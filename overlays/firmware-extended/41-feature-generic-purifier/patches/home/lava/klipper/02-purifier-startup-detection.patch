@@ -1,0 +1,61 @@
+--- a/klippy/extras/purifier.py
++++ b/klippy/extras/purifier.py
+@@ -111,6 +111,10 @@
+         self.power_det_debounce_count = 0
+         self._power_detected = False
+         self._power_det_value = 1
++        self._initial_reading = None
++        self._initial_count = 0
++        self.power_det_startup_timeout = config.getfloat(
++            'power_det_startup_timeout', 3., minval=0., maxval=10.)
+         self.last_print_time = 0
+ 
+         self._exhaust_delay_timer = self.reactor.register_timer(self._exhaust_delay_timer_cb)
+@@ -181,6 +185,9 @@
+         wh = self.printer.lookup_object('webhooks')
+         wh.register_endpoint("control/purifier", self._handle_control_purifier)
+ 
++        if self._power_det_pin is not None and self.power_det_startup_timeout > 0.:
++            self.printer.register_event_handler(
++                "klippy:connect", self._wait_for_power_detection)
+         self.printer.register_event_handler("klippy:ready", self._handle_ready)
+         self.printer.register_event_handler("klippy:shutdown", self._handle_shutdown)
+         self.printer.register_event_handler("gcode:request_restart", self._handle_shutdown)
+@@ -197,6 +204,23 @@
+             self._inner_fan.fan, self.set_inner_fan_speed,
+             lambda: self._power_detected)
+ 
++    def _wait_for_power_detection(self):
++        # Let the ADC settle before the screen reads the first ready status.
++        if self.printer.get_start_args().get('debugoutput'):
++            return
++        start = self.reactor.monotonic()
++        deadline = start + self.power_det_startup_timeout
++        while self._initial_count < self.power_det_debounce_threshold:
++            if self.printer.get_state_message()[1] != 'startup':
++                return
++            now = self.reactor.monotonic()
++            if now >= deadline:
++                logging.warning("[purifier] Initial power detection timed out")
++                return
++            self.reactor.pause(min(now + .050, deadline))
++        logging.info("[purifier] Initial presence=%s after %.3fs",
++                     self._power_detected, self.reactor.monotonic() - start)
++
+     def _handle_ready(self):
+         self.timer_execution_counter = 0
+         self.reactor.update_timer(self._periodic_check_timer, self.reactor.NOW)
+@@ -245,6 +269,13 @@
+         else:
+             _power_detected = False
+ 
++        # At startup, absence needs confirmation too: False is the default.
++        if self._initial_count < self.power_det_debounce_threshold:
++            if self._initial_reading != _power_detected:
++                self._initial_reading = _power_detected
++                self._initial_count = 0
++            self._initial_count += 1
++
+         if _power_detected != self._power_detected:
+             if self.power_det_debounce_count <= self.power_det_debounce_threshold:
+                 self.power_det_debounce_count += 1
