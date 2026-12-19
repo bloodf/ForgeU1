@@ -10,11 +10,14 @@
 
 ## New Features and Key Changes
 
-- TBD
+- Based on stock Snapmaker U1 `2.2.0.262` (`U1_2.2.0.262_20261207151246_upgrade.bin`) from upstream `develop` (`#973`, `#1005`, `#1016`, `#1018`, `#1017`, `#1020`, `#1014`).
+- Integrated 28 curated open upstream PRs (`wave-2`), including OpenRFID restart retry (`#1025`), OpenRFID subtype codes `9`–`18` plus `2.2.0` `Gradient` (`19`, cherry-pick from `#999`), SpoolLink cache expiry/recovery/location mirroring (`#1013`, `#748`, `#987`), RFID holder mapping (`#942`, with malformed `extended2.cfg` fallback fix), Firmware Config pool/refresh/topbar fixes (`#993`, `#950`, `#1027`), Fluidd camera mods (`#933`), Klipper/purifier fixes (`#963` including `printer_v2.cfg`, `#930`, `#869`, `#938`, `#787`, `#929`, `#989`), Moonraker quote/thumbnail fixes (`#750` patch only, `#960`, `#971` with refreshed `mods/afc` patch), SSH `pubkey_only` and persistent keys (`#937`), camera fallback (`#891`), backlight screen-blanking fix (`#896`), remote screen stream proxy (`#827`), `__pycache__` build cleanup (`#853`), AFC mutual exclusion (`#962`), `multiACE` `v2.01` (`#1010`), and print-by-object safe pause re-ported to `2.2.0` (`#763`).
+- Added 4 upstream-targeted fixes (`wave-3`): direct Moonraker spool assignment (`#986`), `enable-ssh.txt` USB recovery trigger (`#1028`), OctoEverywhere `128M` cgroup limit and `fake-service` supervision (`#977`), and HelixScreen `1.1.4`.
+- See [docs/fork_changes.md](docs/fork_changes.md) for the full table, known `2.2.0` issues, and printer-safety checklist.
 
 ## Heroes of this release
 
-- TBD
+- Upstream and community PR authors listed in [docs/fork_changes.md](docs/fork_changes.md) and [HEROES.md](HEROES.md).
 
 See [HEROES.md](HEROES.md) for all-time contributors.
 
