@@ -4,16 +4,25 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
 
 import argparse
+import configparser
+import functools
 import glob
+import gzip
 import json
 import os
+import pwd
 import re
+import shutil
 import signal
 import subprocess
+import tarfile
+import tempfile
 import threading
 import time
 import fcntl
+import urllib.request
 import yaml
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse
@@ -61,6 +70,129 @@ def shell_to_cmd(shell, *args):
         cmd.append("--")
         cmd.extend(args)
     return cmd
+
+EXTENDED_CFG = os.environ.get("EXTENDED_CFG", "/home/lava/printer_data/config/extended/extended2.cfg")
+EXTENDED_DIR = os.environ.get("EXTENDED_DIR", "/home/lava/printer_data/config/extended")
+MOONRAKER_URL = os.environ.get("MOONRAKER_URL", "http://127.0.0.1:7125")
+MOONRAKER_TIMEOUT = 2
+
+def web_flag(key):
+    """Read a `[web]` setting of `extended2.cfg` that is on unless it is set to `false`."""
+    cfg = configparser.RawConfigParser(strict=False)
+    try:
+        cfg.read(EXTENDED_CFG, encoding="utf-8")
+    except (configparser.Error, OSError, UnicodeDecodeError) as e:
+        log(f"Cannot read {EXTENDED_CFG}, using the default for {key}: {e}")
+        return True
+    return cfg.get("web", key, fallback="true").strip().lower() != "false"
+
+ACTIONS_CGROUP = os.path.join(os.environ.get("CGROUP_ROOT", "/sys/fs/cgroup"), "ext", "actions")
+
+def outside_service_cgroup(cmd):
+    """Wrap a command to run in `ext/actions`, without the 64M limit that `S99firmware-config` sets.
+
+    A shell joins the cgroup, because `preexec_fn` is not safe in a threaded server.
+    """
+    if not os.path.isdir(os.path.dirname(ACTIONS_CGROUP)):
+        return cmd
+    try:
+        os.makedirs(ACTIONS_CGROUP, exist_ok=True)
+        with open(os.path.join(ACTIONS_CGROUP, "memory.max"), "w") as f:
+            f.write("max")
+    except OSError as e:
+        log(f"Cannot set up {ACTIONS_CGROUP}: {e}")
+        return cmd
+    join = '{ echo $$ > "$0/cgroup.procs"; } 2>/dev/null; exec "$@"'
+    return ["/bin/sh", "-c", join, ACTIONS_CGROUP, *cmd]
+
+MIB = 1024 * 1024
+RESTORE_MAX_UPLOAD = 10 * MIB
+RESTORE_MAX_TOTAL = 10 * MIB
+RESTORE_MAX_FILE = 2 * MIB
+RESTORE_MAX_MEMBERS = 500
+# Room for the headers and padding of every member.
+RESTORE_MAX_TAR = RESTORE_MAX_TOTAL + 2 * MIB
+
+def unpack_config_backup(archive, workdir):
+    """Check and unpack an uploaded backup. Returns the new config folder, or raises ValueError."""
+    tar_path = os.path.join(workdir, "upload.tar")
+    root = os.path.join(workdir, "config")
+    os.mkdir(root)
+    try:
+        # `tarfile` reads some headers into memory whole, so limit the unpacked size before it sees them.
+        with gzip.open(archive, "rb") as src, open(tar_path, "wb") as dst:
+            while chunk := src.read(64 * 1024):
+                if dst.tell() + len(chunk) > RESTORE_MAX_TAR:
+                    raise ValueError("Archive is larger than 10 MB when unpacked")
+                dst.write(chunk)
+
+        with tarfile.open(tar_path, "r:") as tar:
+            total = 0
+            for count, member in enumerate(tar, 1):
+                parts = member.name.split("/")
+                if count > RESTORE_MAX_MEMBERS:
+                    raise ValueError(f"Archive has more than {RESTORE_MAX_MEMBERS} entries")
+                if member.name.startswith("/") or ".." in parts:
+                    raise ValueError(f"Unsafe path in archive: {member.name}")
+                if not (member.isreg() or member.isdir()):
+                    raise ValueError(f"Archive may only contain files and folders: {member.name}")
+                if member.size > RESTORE_MAX_FILE:
+                    raise ValueError(f"File is larger than 2 MB: {member.name}")
+                total += member.size
+                if total > RESTORE_MAX_TOTAL:
+                    raise ValueError("Archive is larger than 10 MB when unpacked")
+
+                # Written by hand, not with `extract`: no links, owners or special modes.
+                target = os.path.join(root, *(part for part in parts if part not in ("", ".")))
+                if member.isdir():
+                    os.makedirs(target, exist_ok=True)
+                    continue
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                with tar.extractfile(member) as src, open(target, "wb") as dst:
+                    shutil.copyfileobj(src, dst)
+                if member.mode & 0o100:
+                    os.chmod(target, 0o755)
+    except (tarfile.TarError, gzip.BadGzipFile, zlib.error, EOFError) as e:
+        raise ValueError(f"Not a valid .tar.gz archive: {e}") from e
+    except (FileExistsError, IsADirectoryError, NotADirectoryError) as e:
+        raise ValueError("Archive uses the same name for a file and a folder") from e
+
+    # The export has everything in `extended/`. Accept the bare content too.
+    nested = os.path.join(root, "extended")
+    if not os.path.exists(os.path.join(root, "extended2.cfg")) and os.path.isdir(nested):
+        root = nested
+    if not os.path.isfile(os.path.join(root, "extended2.cfg")):
+        raise ValueError("Archive does not contain extended2.cfg")
+    return root
+
+def chown_to_lava(root):
+    if os.geteuid() != 0:
+        return
+    try:
+        user = pwd.getpwnam("lava")
+    except KeyError:
+        log("No lava user, keeping the owner of the restored config")
+        return
+    for folder, _, files in os.walk(root):
+        for path in (folder, *(os.path.join(folder, name) for name in files)):
+            os.chown(path, user.pw_uid, user.pw_gid)
+
+def replace_config_dir(new_dir, config_dir):
+    """Move `new_dir` to `config_dir`. Returns the path that the old config was moved to, if any."""
+    backup = None
+    if os.path.isdir(config_dir):
+        number = 1
+        while os.path.lexists(f"{config_dir}.backup.{number}"):
+            number += 1
+        backup = f"{config_dir}.backup.{number}"
+        os.rename(config_dir, backup)
+    try:
+        os.rename(new_dir, config_dir)
+    except OSError:
+        if backup:
+            os.rename(backup, config_dir)
+        raise
+    return backup
 
 READ_WORKERS = 4
 READ_TIMEOUT = 5
@@ -111,9 +243,24 @@ class ReadPool:
         with self._lock:
             self._inflight.clear()
 
+def exclusive(handler):
+    """Refuse a request with a 409 while another change is running."""
+    @functools.wraps(handler)
+    def wrapper(self, *args):
+        if not self.operation_lock.acquire(blocking=False):
+            self._reject(409, "Another operation is already in progress")
+            return
+        try:
+            handler(self, *args)
+        finally:
+            self.operation_lock.release()
+    return wrapper
+
 class FirmwareConfigHandler(SimpleHTTPRequestHandler):
     html_dir = None
     read_pool = ReadPool(READ_WORKERS)
+    operation_lock = threading.Lock()
+    client_disconnected = False
     functions = {'settings': {}, 'links': {}, 'actions': {}, 'quick_actions': {}, 'status': {}, 'upgrade_url': {}, 'upgrade_upload': {}}
 
     def __init__(self, *args, **kwargs):
@@ -137,10 +284,77 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
         else:
             super().do_GET()
 
+    def _content_length(self):
+        try:
+            return max(0, int(self.headers.get("Content-Length", 0)))
+        except ValueError:
+            return 0
+
+    def send_error(self, code, message=None, explain=None):
+        """Send plain text that the page shows as it is, with the `ERROR:` of a failed stream."""
+        self.send_response(code)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        # No Content-Length: the response ends when the handler is done and its lock is free.
+        self.send_header("Connection", "close")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(f"ERROR: {message or self.responses[code][0]}\n".encode("utf-8", "replace"))
+
+    def _reject(self, code, message, body_read=False):
+        """Refuse a request, after reading the input that is left."""
+        log(f"Rejected {self.path} ({code}): {message}")
+        # Closing with unread input resets the connection, and the client may not get the response.
+        remaining = 0 if body_read else self._content_length()
+        while remaining > 0:
+            chunk = self.rfile.read(min(64 * 1024, remaining))
+            if not chunk:
+                break
+            remaining -= len(chunk)
+        self.send_error(code, message)
+
+    def _check_same_origin(self):
+        """Whether the request may come from this page. Clients other than browsers send neither header."""
+        if self.headers.get("Sec-Fetch-Site", "none").lower() not in ("same-origin", "none"):
+            return False
+        origin = self.headers.get("Origin")
+        if origin is None:
+            return True
+        return urlparse(origin).netloc.lower() == self.headers.get("Host", "").lower()
+
+    def _is_print_protected(self):
+        """Return the print state if a print is active and protected, otherwise None."""
+        if not web_flag("protect_active_print"):
+            return None
+        # With Web Authentication on, Moonraker wants the login of the user even from localhost.
+        headers = {name: self.headers[name] for name in ("Authorization", "X-Api-Key") if self.headers.get(name)}
+        request = urllib.request.Request(f"{MOONRAKER_URL}/printer/objects/query?print_stats", headers=headers)
+        try:
+            with urllib.request.urlopen(request, timeout=MOONRAKER_TIMEOUT) as response:
+                state = json.load(response)["result"]["status"]["print_stats"]["state"]
+        except Exception as e:
+            log(f"Cannot read the print state, not blocking: {e}")
+            return None
+        return state if state in ("printing", "paused") else None
+
+    def _refuse_while_printing(self, body_read=False):
+        """Send a 409 and return True if a protected print is active."""
+        state = self._is_print_protected()
+        if not state:
+            return False
+        self._reject(409, f"Refused while a print is active ({state}). "
+                          'Disable "Protect Active Prints" in Web settings to override.', body_read)
+        return True
+
     def do_POST(self):
+        if not self._check_same_origin():
+            self._reject(403, "Cross-origin request refused")
+            return
         parsed = urlparse(self.path)
         if parsed.path == "/api/upgrade/url":
             self.handle_upgrade_url()
+        elif parsed.path == "/api/config/restore":
+            self.handle_config_restore()
         elif parsed.path == "/api/upgrade/upload":
             self.handle_upgrade_upload()
         elif parsed.path.startswith("/api/settings/"):
@@ -173,10 +387,17 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
         self.end_headers()
 
     def _write_stream_chunk(self, data):
+        # The command goes on without the client. Stopping to read its output would kill it.
+        if self.client_disconnected:
+            return
         if isinstance(data, str):
             data = data.encode("utf-8")
-        self.wfile.write(data)
-        self.wfile.flush()
+        try:
+            self.wfile.write(data)
+            self.wfile.flush()
+        except OSError as e:
+            log(f"Client disconnected from {self.path}: {e}")
+            self.client_disconnected = True
 
     def _finish_text_stream(self):
         pass
@@ -184,12 +405,14 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
     def _stream_command(self, cmd, stop_token=None, env=None):
         self.read_pool.invalidate()
         process = subprocess.Popen(
-            cmd,
+            outside_service_cgroup(cmd),
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            errors="replace",
             bufsize=1,
-            env=env
+            env=env,
+            start_new_session=True
         )
         try:
             for line in iter(process.stdout.readline, ""):
@@ -205,11 +428,15 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                 pass
             self.read_pool.invalidate()
 
+    @exclusive
     def handle_action(self, action):
         try:
             cfg = self._get_action_config(action)
             if not cfg:
                 self.send_error(400, f"Unknown action: {action}")
+                return
+
+            if cfg.get("block_while_printing") and self._refuse_while_printing():
                 return
 
             log(f"Action: {action}")
@@ -218,7 +445,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                 self._start_text_stream()
                 self._write_stream_chunk(f"=== {action} ===\n")
                 self._write_stream_chunk(f"{cfg['message']}\n")
-                subprocess.Popen(cfg["cmd"], start_new_session=True)
+                subprocess.Popen(outside_service_cgroup(cfg["cmd"]), start_new_session=True)
                 self.read_pool.invalidate()
                 self._write_stream_chunk(f"\nSUCCESS: Completed successfully\n")
                 self._finish_text_stream()
@@ -372,6 +599,8 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                             opt_info["hidden"] = True
                         if "inputs" in opt_val:
                             opt_info["inputs"] = opt_val["inputs"]
+                        if opt_val.get("block_while_printing"):
+                            opt_info["block_while_printing"] = True
                         options_data[opt_key] = opt_info
 
                     settings_list.append({
@@ -381,6 +610,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                         "help_url": config.get("help_url"),
                         "current": current_value,
                         "hidden": config.get("hidden", False),
+                        "block_while_printing": config.get("block_while_printing", False),
                         "options": options_data
                     })
                 if settings_list:
@@ -473,7 +703,8 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                         "confirm": cfg.get("confirm", False),
                         "background": cfg.get("background", False),
                         "download_file": cfg.get("download_file"),
-                        "hidden": cfg.get("hidden", False)
+                        "hidden": cfg.get("hidden", False),
+                        "block_while_printing": cfg.get("block_while_printing", False)
                     })
                 if actions_list:
                     result[group_key] = {
@@ -486,6 +717,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             log(f"Get {key} error: {e}")
             self.send_error(500, str(e))
 
+    @exclusive
     def handle_update_setting(self, setting_key, value):
         stream_started = False
         try:
@@ -501,7 +733,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             option_config = config["options"][value]
 
             input_values = {}
-            content_length = int(self.headers.get('Content-Length', 0))
+            content_length = self._content_length()
             if content_length > 0:
                 try:
                     parsed = json.loads(self.rfile.read(content_length))
@@ -517,12 +749,19 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                     continue
                 val = input_values.pop(name, "")
                 rx = inp.get("regex")
-                if not val or (rx and not re.match(rx, val)):
+                if not val and inp.get("optional"):
+                    valid_inputs[name] = ""
+                    continue
+                if not val or (rx and not re.fullmatch(rx, val)):
                     self.send_error(400, f"Invalid or missing input: {name}")
                     return
                 valid_inputs[name] = val
             if input_values:
                 self.send_error(400, f"Unknown inputs: {', '.join(input_values)}")
+                return
+
+            blocked = config.get("block_while_printing") or option_config.get("block_while_printing")
+            if blocked and self._refuse_while_printing(body_read=True):
                 return
 
             cmd_env = {**os.environ, **valid_inputs}
@@ -627,6 +866,50 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                 pass
             raise
 
+    @exclusive
+    def handle_config_restore(self):
+        if not web_flag("config_restore"):
+            self._reject(403, "Extended Config Restore is disabled in Web settings")
+            return
+        if "multipart/form-data" not in self.headers.get("Content-Type", ""):
+            self._reject(400, "Expected multipart/form-data")
+            return
+        # The limit is for the file. The multipart headers around it need a bit more.
+        if self._content_length() > RESTORE_MAX_UPLOAD + 64 * 1024:
+            self._reject(413, "File is larger than 10 MB")
+            return
+        if self._refuse_while_printing():
+            return
+
+        config_dir = os.path.realpath(EXTENDED_DIR)
+        try:
+            # Next to the config, so the new folder can be moved into place with a rename.
+            with tempfile.TemporaryDirectory(prefix=".extended-restore-", dir=os.path.dirname(config_dir)) as workdir:
+                archive, size = self.stream_multipart_to_file("file", os.path.join(workdir, "upload.tar.gz"))
+                if not size:
+                    raise ValueError("No file in request")
+                if size > RESTORE_MAX_UPLOAD:
+                    raise ValueError("File is larger than 10 MB")
+                new_dir = unpack_config_backup(archive, workdir)
+                chown_to_lava(new_dir)
+                backup = replace_config_dir(new_dir, config_dir)
+        except ValueError as e:
+            self._reject(400, str(e), body_read=True)
+            return
+        except OSError as e:
+            self._reject(500, f"Restore failed: {e}", body_read=True)
+            return
+
+        self.read_pool.invalidate()
+        log(f"Restored {config_dir}, old config: {backup}")
+        self._start_text_stream()
+        self._write_stream_chunk("=== Extended Config Restore ===\n")
+        if backup:
+            self._write_stream_chunk(f"Previous config saved as {os.path.basename(backup)}\n")
+        self._write_stream_chunk("Reboot the printer to apply the restored config.\n")
+        self._write_stream_chunk("\nSUCCESS: Extended config restored\n")
+
+    @exclusive
     def handle_upgrade_url(self):
         cfg = self.functions.get('upgrade_url', {})
         if not cfg:
@@ -655,6 +938,9 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                 self.send_error(400, "Missing 'url' parameter")
                 return
 
+            if self._refuse_while_printing(body_read=True):
+                return
+
             log(f"Upgrade from URL: {url}")
             self._start_text_stream()
             stream_started = True
@@ -681,6 +967,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             except Exception:
                 pass
 
+    @exclusive
     def handle_upgrade_upload(self):
         cfg = self.functions.get('upgrade_upload', {})
         if not cfg:
@@ -697,6 +984,9 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             content_type = self.headers.get("Content-Type", "")
             if "multipart/form-data" not in content_type:
                 self.send_error(400, "Expected multipart/form-data")
+                return
+
+            if self._refuse_while_printing():
                 return
 
             file_path, file_size = self.stream_multipart_to_file("file", upload_path)
@@ -786,6 +1076,7 @@ def main():
     log(f"  GET  /api/links                - Get available quick links")
     log(f"  GET  /api/actions              - Get available actions")
     log(f"  POST /api/upgrade                   - Upload file or download from URL and install firmware")
+    log(f"  POST /api/config/restore            - Restore an extended config backup")
     log(f"  POST /api/settings/<option>/<value> - Update a setting")
     log(f"  POST /api/action/<action>           - Execute action")
     log(f"  POST /api/action/<action>/download  - Download action result file")

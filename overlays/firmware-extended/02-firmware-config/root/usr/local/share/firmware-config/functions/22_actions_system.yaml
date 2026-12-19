@@ -8,6 +8,7 @@ actions:
       reboot-system:
         label: Reboot System
         description: Reboot the printer system.
+        block_while_printing: true
         confirm: true
         cmd:
           - /sbin/reboot

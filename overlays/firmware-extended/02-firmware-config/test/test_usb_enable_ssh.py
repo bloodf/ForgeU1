@@ -3,7 +3,7 @@
 # SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
 # SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
 
-"""Isolated tests for USB `enable-ssh.txt` handling in `S49extended-config`."""
+"""Isolated tests for the USB trigger files that `S49extended-config` handles."""
 
 import configparser
 import os
@@ -35,6 +35,12 @@ class UsbEnableSshTests(unittest.TestCase):
 
         # Wrapper so the script invokes `extended-config.py` with the active Python
         # interpreter and without writing bytecode.
+        self.reboots = os.path.join(self.tmpdir, "reboots")
+        self.reboot_cmd = os.path.join(self.tmpdir, "reboot.sh")
+        with open(self.reboot_cmd, "w", encoding="utf-8") as f:
+            f.write(f"#!/bin/sh\necho reboot >> {shlex.quote(self.reboots)}\n")
+        os.chmod(self.reboot_cmd, 0o755)
+
         self.config_wrapper = os.path.join(self.tmpdir, "extended-config-wrapper.sh")
         with open(self.config_wrapper, "w", encoding="utf-8") as f:
             f.write(
@@ -58,6 +64,7 @@ class UsbEnableSshTests(unittest.TestCase):
             ("/usr/local/bin/extended-config.py", config_cmd or self.config_wrapper),
             ("/mnt/udisk", self.udisk),
             ("/oem", self.oem),
+            ("/sbin/reboot", self.reboot_cmd),
             ('chown -R lava:lava "$EXTENDED_DIR"', "true"),
         ]
         for old, new in replacements:
@@ -160,6 +167,56 @@ class UsbEnableSshTests(unittest.TestCase):
 
         self.assertFalse(os.path.exists(recover_trigger))
         self.assertFalse(os.path.exists(ssh_trigger))
+
+    def _read_only_udisk(self):
+        os.chmod(self.udisk, 0o555)
+        self.addCleanup(shutil.rmtree, self.tmpdir, ignore_errors=True)
+        self.addCleanup(os.chmod, self.udisk, 0o755)
+
+    def test_full_recover_reboots_once(self):
+        trigger = os.path.join(self.udisk, "full-recover.txt")
+        self._touch(trigger)
+        self._touch(os.path.join(self.oem, ".printer_data"))
+        os.makedirs(self.extended)
+
+        self._run_init_script()
+        self.assertTrue(os.path.exists(self.reboots))
+        self.assertFalse(os.path.exists(trigger))
+        self.assertFalse(os.path.exists(os.path.join(self.oem, ".printer_data")))
+
+        os.unlink(self.reboots)
+        self._run_init_script()
+        self.assertFalse(os.path.exists(self.reboots))
+        self.assertTrue(os.path.isdir(f"{self.extended}.backup.1"))
+
+    @unittest.skipIf(os.geteuid() == 0, "root can delete from a read-only folder")
+    def test_read_only_recovery_triggers_do_not_loop(self):
+        for name in ("full-recover.txt", "full-recover.txt.txt", "extended-recover.txt"):
+            self._touch(os.path.join(self.udisk, name))
+        self._touch(os.path.join(self.oem, ".printer_data"))
+        self._read_only_udisk()
+
+        for _ in range(2):
+            result = self._run_init_script()
+            self.assertIn("Warning: cannot delete full-recover.txt", result.stderr)
+            self.assertIn("Warning: cannot delete extended-recover.txt", result.stderr)
+
+        self.assertFalse(os.path.exists(self.reboots))
+        self.assertTrue(os.path.exists(os.path.join(self.oem, ".printer_data")))
+        self.assertFalse(os.path.exists(f"{self.extended}.backup.1"))
+
+    @unittest.skipIf(os.geteuid() == 0, "root can delete from a read-only folder")
+    def test_oem_flag_still_recovers_once_with_a_read_only_trigger(self):
+        os.makedirs(self.extended)
+        self._touch(os.path.join(self.udisk, "extended-recover.txt"))
+        self._touch(os.path.join(self.oem, ".extended-recover"))
+        self._read_only_udisk()
+
+        self._run_init_script()
+        self._run_init_script()
+
+        self.assertTrue(os.path.isdir(f"{self.extended}.backup.1"))
+        self.assertFalse(os.path.exists(f"{self.extended}.backup.2"))
 
     def test_default_without_triggers(self):
         self._run_init_script()
