@@ -9,7 +9,9 @@
 # the Klipper `[spoollink]` router, resolves scanned cards (or explicit spool IDs) against the
 # Spoolman REST API, binds card UIDs to spools, keeps Moonraker's active
 # spool in sync with the toolhead, and pushes the resolved filament info
-# back into Klipper via the `spoollink/set` endpoint.
+# back into Klipper via the `spoollink/set` endpoint. `POST
+# /server/spoollink/assign` assigns or clears a spool without G-code, so it
+# does not wait for a running load or print.
 #
 # Card UIDs live in one store, selected by `tag_store`: `card_uids` (the
 # default), the spool extra field that works with every Spoolman version, or
@@ -29,8 +31,10 @@ import time
 from datetime import timezone
 from email.utils import parsedate_to_datetime
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from ..common import RequestType
 
 if TYPE_CHECKING:
+    from ..common import WebRequest
     from ..confighelper import ConfigHelper
     from .http_client import HttpClient, HttpResponse
     from .klippy_apis import KlippyAPI as APIComp
@@ -38,6 +42,8 @@ if TYPE_CHECKING:
 RESOLVE_METHOD = "spoollink_resolve_spool"
 UNLINK_METHOD = "spoollink_unlink_card"
 SET_ENDPOINT = "spoollink/set"
+ASSIGN_ENDPOINT = "/server/spoollink/assign"
+CHANNEL_COUNT = 4
 TAG_API_MIN_VERSION = (0, 27, 0)
 # Cache entries that were not written for this long are dropped
 CACHE_TTL_DAYS = 14
@@ -105,6 +111,8 @@ class SpoolLink:
 
         self.server.register_remote_method(RESOLVE_METHOD, self._resolve_spool)
         self.server.register_remote_method(UNLINK_METHOD, self._unlink_card)
+        self.server.register_endpoint(
+            ASSIGN_ENDPOINT, RequestType.POST, self._handle_assign)
         self.server.register_event_handler(
             "server:klippy_ready", self._handle_klippy_ready)
         self.server.register_event_handler(
@@ -143,6 +151,58 @@ class SpoolLink:
         self._channel_event_times = {}
         self._ptc_spool_ids = []
         self._active_spool_id = None
+
+    # -- Assign endpoint ----------------------------------------------------
+
+    # Does what the `SET_SPOOL_ID` macro does, without the G-code queue. Never
+    # raise a 404 here: JSON-RPC reports it as -32601 (method not found), which
+    # makes Filament Manager fall back to the macro.
+    async def _handle_assign(self, web_request: WebRequest) -> Dict[str, Any]:
+        channel = web_request.get_int("channel")
+        spool_id = web_request.get_int("spool_id")
+        card_uid = web_request.get_str("card_uid", "").strip().upper()
+        if not 0 <= channel < CHANNEL_COUNT:
+            raise self.server.error(
+                f"Invalid channel {channel}, must be 0 to {CHANNEL_COUNT - 1}")
+        if spool_id < 0:
+            raise self.server.error(
+                f"Invalid spool_id {spool_id}, must be 0 or greater")
+        # The UID ends up in cache file names and Spoolman URLs
+        if card_uid and not re.fullmatch(r"(?:[0-9A-F]{2})+", card_uid):
+            raise self.server.error("Invalid card_uid, must be hex bytes")
+        if not card_uid.strip("0"):
+            card_uid = await self._query_card_uid(channel)
+
+        if spool_id:
+            await self._check_spool_exists(spool_id)
+            error = await self._resolve_spool(
+                channel, spool_id=spool_id, card_uid=card_uid or None)
+        else:
+            await self.klippy_apis._send_klippy_request(SET_ENDPOINT, {
+                "channel": channel, "status": "clear",
+                "message": f"SpoolLink: E{channel + 1} spool cleared"})
+            error = await self._unlink_card(channel, card_uid=card_uid or None)
+        if error:
+            raise self.server.error(error, 500)
+        return {"channel": channel, "spool_id": spool_id, "card_uid": card_uid}
+
+    async def _query_card_uid(self, channel: int) -> str:
+        status = await self.klippy_apis.query_objects(
+            {"filament_detect": ["info"]})
+        info = (status.get("filament_detect") or {}).get("info") or []
+        if channel >= len(info) or not isinstance(info[channel], dict):
+            return ""
+        return self._uid_to_hex(info[channel].get("CARD_UID"))
+
+    # `_resolve_spool` falls back to the card's current spool when the
+    # requested one is not found, so check it before anything changes.
+    async def _check_spool_exists(self, spool_id: int) -> None:
+        try:
+            spool = await self._spoolman_get_by_id(spool_id)
+        except Exception as e:
+            raise self.server.error(f"Spoolman request failed: {e}", 502)
+        if spool is None:
+            raise self.server.error(f"Spool #{spool_id} not found in Spoolman")
 
     # -- Remote method / subscription callbacks -----------------------------
 
@@ -369,10 +429,11 @@ class SpoolLink:
             return await self.klippy_apis._send_klippy_request(SET_ENDPOINT, params)
         except self.server.error as e:
             logging.error("[spoollink] ch%d: %s failed: %s", channel, SET_ENDPOINT, e)
-            await self.klippy_apis.run_gcode(
+            # Not awaited, as it waits for the G-code that is running
+            self._fire(self.klippy_apis.run_gcode(
                 'RESPOND TYPE=error MSG="SpoolLink: Spoolman integration '
                 'appears disabled on the printer — re-enable it via '
-                'firmware-config and reboot"', None)
+                'firmware-config and reboot"', None))
             return None
 
     # -- Task helpers -------------------------------------------------------
@@ -730,23 +791,29 @@ class SpoolLink:
 
     # -- Resolution ---------------------------------------------------------
 
-    async def _unlink_card(self, channel: int, card_uid: Any = None) -> None:
+    # `_unlink_card`, `_resolve_spool` and `_apply_spool` log their errors and
+    # return the message, or None on success. Klipper's remote method calls
+    # ignore it, the assign endpoint reports it.
+
+    async def _unlink_card(self, channel: int,
+                           card_uid: Any = None) -> Optional[str]:
         """Unbind a card from every spool holding it, so clearing a channel
         is not undone by the next scan of the same card."""
         card_uid = str(card_uid or "").upper()
         if channel is None or not card_uid.strip("0"):
-            return
+            return None
         if not await self._check_tag_api():
             logging.error("[spoollink] ch%d: unlink card %s skipped: Spoolman "
                           "has no native tags", channel, card_uid)
-            return
+            return f"Card {card_uid} not unlinked: Spoolman has no native tags"
         self._delete_cache(card_uid)
         try:
             spools = await self._retry(self._spoolman_find_by_card, card_uid)
         except Exception as e:
             logging.error("[spoollink] ch%d: unlink card %s failed: %s",
                           channel, card_uid, e)
-            return
+            return f"Card {card_uid} not unlinked: {e}"
+        error = None
         for spool in spools:
             try:
                 await self._retry(
@@ -757,27 +824,29 @@ class SpoolLink:
                 logging.error(
                     "[spoollink] ch%d: unbind card %s from spool %s failed: %s",
                     channel, card_uid, spool["id"], e)
+                error = (f"Card {card_uid} not unlinked from "
+                         f"spool #{spool['id']}: {e}")
+        return error
 
     async def _resolve_spool(self, channel: int, spool_id: Any = None,
-                             card_uid: Any = None) -> None:
+                             card_uid: Any = None) -> Optional[str]:
         spool_id = spool_id or None
         card_uid = card_uid or None
         if channel is None:
             logging.error("[spoollink] resolve_spool: missing channel")
-            return
+            return "Missing channel"
         logging.debug("[spoollink] ch%d: resolve spool_id=%s card_uid=%s",
                       channel, spool_id, card_uid)
         spool_by_id = None
         spools_by_card: List[dict] = []
         spoolman_ok = True
+        error = None
 
         if card_uid is not None and not await self._check_tag_api():
-            await self._spoollink_set(
-                channel,
-                f"SpoolLink: E{channel + 1} native tags need Spoolman "
-                f"v0.27.0 or newer",
-                status="error")
-            return
+            error = (f"SpoolLink: E{channel + 1} native tags need Spoolman "
+                     f"v0.27.0 or newer")
+            await self._spoollink_set(channel, error, status="error")
+            return error
 
         if spool_id is not None:
             try:
@@ -786,6 +855,8 @@ class SpoolLink:
                 logging.error("[spoollink] ch%d: fetch spool %s failed: %s",
                               channel, spool_id, e)
                 spoolman_ok = False
+            if spool_by_id is None:
+                error = f"Spool #{spool_id} could not be read from Spoolman"
 
         if card_uid is not None:
             try:
@@ -800,12 +871,10 @@ class SpoolLink:
             ids = ", ".join(f"#{s['id']}" for s in spools_by_card)
             logging.warning("[spoollink] ch%d: card %s assigned to multiple spools: %s",
                             channel, card_uid, ids)
-            await self._spoollink_set(
-                channel,
-                f"SpoolLink: E{channel + 1} card {card_uid} "
-                f"assigned to multiple spools: {ids}",
-                status="error")
-            return
+            error = (f"SpoolLink: E{channel + 1} card {card_uid} "
+                     f"assigned to multiple spools: {ids}")
+            await self._spoollink_set(channel, error, status="error")
+            return error
         spool_by_card = spools_by_card[0] if spools_by_card else None
         spool = spool_by_id or spool_by_card
         cached = False
@@ -820,11 +889,10 @@ class SpoolLink:
                 if card_uid is not None:
                     if spoolman_ok:
                         self._delete_cache(card_uid)
-                    await self._spoollink_set(
-                        channel,
-                        f"SpoolLink: E{channel + 1} no spool found for card {card_uid}",
-                        status="error")
-                return
+                    error = (f"SpoolLink: E{channel + 1} no spool found "
+                             f"for card {card_uid}")
+                    await self._spoollink_set(channel, error, status="error")
+                return error
 
         if card_uid is not None and spool_by_id is not None:
             # Unbind first: a native tag can only be linked once it is free.
@@ -840,6 +908,8 @@ class SpoolLink:
                     logging.error(
                         "[spoollink] ch%d: unbind card %s from spool %s failed: %s",
                         channel, card_uid, stale["id"], e)
+                    error = (f"Card {card_uid} not unlinked from "
+                             f"spool #{stale['id']}: {e}")
 
             if card_uid.upper() not in self._card_uids(spool_by_id):
                 try:
@@ -850,14 +920,18 @@ class SpoolLink:
                 except Exception as e:
                     logging.error("[spoollink] ch%d: bind spool %s failed: %s",
                                   channel, spool_by_id["id"], e)
+                    error = (f"Card {card_uid} not linked to "
+                             f"spool #{spool_by_id['id']}: {e}")
 
         if card_uid is not None and spoolman_ok:
             self._save_cache(card_uid, spool)
 
-        await self._apply_spool(channel, spool, card_uid or "", cached=cached)
+        apply_error = await self._apply_spool(
+            channel, spool, card_uid or "", cached=cached)
+        return apply_error or error
 
     async def _apply_spool(self, channel: int, spool: dict, uid_hex: str,
-                           cached: bool = False) -> None:
+                           cached: bool = False) -> Optional[str]:
         spool_id = spool.get("id", 0)
         filament = spool.get("filament", {})
         material = filament.get("material", "PLA")
@@ -915,8 +989,10 @@ class SpoolLink:
             f" {variant}" if variant else "",
             color_hex, uid_hex or "none")
         reply = await self._spoollink_set(channel, message, info=info)
-        if reply is not None:
-            logging.info("[spoollink] ch%d: spool %s applied", channel, spool_id)
+        if reply is None:
+            return f"Spool #{spool_id} could not be applied in Klipper"
+        logging.info("[spoollink] ch%d: spool %s applied", channel, spool_id)
+        return None
 
 
 def load_component(config: ConfigHelper) -> SpoolLink:

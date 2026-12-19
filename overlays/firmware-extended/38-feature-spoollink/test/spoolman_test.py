@@ -136,8 +136,16 @@ class Server:
     def register_remote_method(self, *args):
         pass
 
+    def register_endpoint(self, *args):
+        pass
+
     def register_event_handler(self, *args):
         pass
+
+
+class Common:
+    class RequestType:
+        POST = "POST"
 
 
 class ConfigHelper:
@@ -165,7 +173,8 @@ class ConfigHelper:
 
 
 def load_spoollink(**config):
-    spec = importlib.util.spec_from_file_location("spoollink", COMPONENT)
+    sys.modules["moonraker.common"] = Common
+    spec = importlib.util.spec_from_file_location("moonraker.components.spoollink", COMPONENT)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.SpoolLink(ConfigHelper({"server": URL, **config}))
