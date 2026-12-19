@@ -1,6 +1,6 @@
 --- a/fluidd.cfg
 +++ b/fluidd.cfg
-@@ -336,6 +336,10 @@ gcode:
+@@ -338,6 +338,10 @@
  [gcode_macro INNER_PAUSE]
  description: Pause the actual running print
  variable_pause_temp: 40
@@ -11,7 +11,7 @@
  gcode:
      ##### get user parameters or use default #####
      {% set client = printer['gcode_macro _CLIENT_VARIABLE'] | default({}) %}
-@@ -366,6 +370,19 @@ gcode:
+@@ -368,6 +372,19 @@
          {% else %}
              {% set delta_z = 0.0 %}
          {% endif %}
@@ -29,9 +29,9 @@
 +            RESPOND TYPE=echo MSG="Lowering bed {'%.2f' % delta_z} mm to clear printed objects (tallest {'%.2f' % (max_printed_z | float)} mm)"
 +        {% endif %}
          {% if "xyz" in printer.toolhead.homed_axes %}
-             MOVE_TO_DISCARD_FILAMENT_POSITION SPEED=500 ACCEL=10000 Z_OFFSET={delta_z}
-         {% else %}
-@@ -595,7 +612,10 @@ gcode:
+             {% if params.WRAPHEAD | default(0) | int != 0 %}
+                 M204 S10000
+@@ -605,7 +622,10 @@
              CHECK_FILAMENT_RUNOUT SENSOR={runout_sensor_name}
  
              # RESUME_BASE
@@ -43,7 +43,7 @@
          {% else %}
              RESUME_BASE VELOCITY={params.VELOCITY | default(sp_move)} MOVE=0
          {% endif %}
-@@ -650,6 +670,18 @@ description: Overwrite, to get pause_next_layer and pause_at_layer feature
+@@ -660,6 +680,18 @@
  variable_pause_next_layer: { 'enable': False, 'call': "PAUSE" }
  variable_pause_at_layer  : { 'enable': False, 'layer': 0, 'call': "PAUSE" }
  gcode:
