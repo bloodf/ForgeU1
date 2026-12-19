@@ -93,8 +93,12 @@ function initializeWebSocket() {
                 wsReady = true;
                 setConnectionStatus(true);
                 loadInitialData();
-            }).catch(() => {
-                showStatus('Failed to connect to Moonraker', 'error');
+            }).catch(error => {
+                if (isAuthError(error)) {
+                    showStatus('Login required. Log in to Fluidd or Mainsail in this browser, then reload this page', 'error');
+                } else {
+                    showStatus('Failed to connect to Moonraker', 'error');
+                }
             });
     };
 
@@ -124,6 +128,11 @@ function initializeWebSocket() {
             return;
         }
 
+        if (msg.method === 'notify_spoolman_status_changed') {
+            setSpoolmanActive(!!msg.params?.[0]?.spoolman_connected);
+            return;
+        }
+
         // RPC response
         if (msg.id && pendingRequests.has(msg.id)) {
             const { resolve, reject } = pendingRequests.get(msg.id);
@@ -131,6 +140,11 @@ function initializeWebSocket() {
             if (msg.error) reject(msg.error); else resolve(msg.result);
         }
     };
+}
+
+// Moonraker answers 401 when a login is missing, or when a saved one has expired
+function isAuthError(error) {
+    return error?.code === 401 || /unauthorized|jwt/i.test(error?.message || '');
 }
 
 function sendRPC(method, params = {}) {
@@ -163,16 +177,31 @@ async function sendGcode(gcode) {
     }
 }
 
+// Text for a quoted G-code parameter. A quote or line break would end the value,
+// and Klipper cuts the command off at `#`, `*` or `;`, even inside quotes.
+function sanitizeGcodeStr(val) {
+    return String(val ?? '').replace(/["#*;\x00-\x1f\x7f]/g, '').trim();
+}
+
+function sanitizeFilamentType(val) {
+    const type = String(val ?? '').trim();
+    if (!/^[A-Za-z0-9+ _-]+$/.test(type)) throw new Error('Filament type has unsupported characters');
+    return type;
+}
+
 // Assigns a spool through SpoolLink's endpoint, which does not wait for G-code
 // that is running. A spoolId of 0 clears the channel. Moonraker builds without
-// the endpoint get the SET_SPOOL_ID macro.
+// the endpoint get the SET_SPOOL_ID macro. Returns whether the endpoint was used:
+// it answers once the spool is applied and the tag is linked, the macro before.
 async function assignSpool(channel, spoolId, cardUid) {
     try {
-        return await sendRPC('server.spoollink.assign',
+        await sendRPC('server.spoollink.assign',
             { channel, spool_id: spoolId, card_uid: cardUid || '' });
+        return true;
     } catch (error) {
         if (error.code !== -32601 && !error.message?.includes('Method not found')) throw error;
-        return await sendGcode(`SET_SPOOL_ID LANE=E${channel} SPOOL_ID=${spoolId}`);
+        await sendGcode(`SET_SPOOL_ID LANE=E${channel} SPOOL_ID=${spoolId}`);
+        return false;
     }
 }
 
@@ -198,13 +227,17 @@ function setConnectionStatus(connected) {
 
 // ── Initial data load (no gcodes — shows existing printer state) ──────────
 
+function setSpoolmanActive(active) {
+    if (active === spoolmanActive) return;
+    spoolmanActive = active;
+    rebuildFromCache();
+    refreshSpoolsNow();
+}
+
 function loadSpoolmanStatus() {
-    sendRPC('server.spoolman.status').then(status => {
-        if (status.spoolman_connected) {
-            spoolmanActive = true;
-            if (!spoolRefreshTimer) scheduleSpoolRefresh();
-        }
-    }).catch(() => {});
+    sendRPC('server.spoolman.status')
+        .then(status => setSpoolmanActive(!!status.spoolman_connected))
+        .catch(() => {});
 
     sendRPC('server.config').then(config => {
         spoolmanUrl = config.config?.spoolman?.server || null;
@@ -265,13 +298,22 @@ async function refreshSpoolWeights() {
     rebuildFromCache();
 }
 
+// Polls while the page is visible and Spoolman is connected. Keeps a single
+// timer, as a refresh that is still running schedules the next one itself.
 function scheduleSpoolRefresh() {
+    clearTimeout(spoolRefreshTimer);
+    if (document.hidden || !spoolmanActive) return;
     const hasActiveSpool = channelsData.some(ch => ch.spool_id != null);
     const delay = hasActiveSpool ? SPOOL_REFRESH_ACTIVE_MS : SPOOL_REFRESH_IDLE_MS;
     spoolRefreshTimer = setTimeout(async () => {
         await refreshSpoolWeights();
         scheduleSpoolRefresh();
     }, delay);
+}
+
+function refreshSpoolsNow() {
+    if (!document.hidden) refreshSpoolWeights();
+    scheduleSpoolRefresh();
 }
 
 function mergeStatus(status) {
@@ -331,7 +373,6 @@ function parseChannelInfo(i, fd, fdState, ptc) {
     const uid = fd.CARD_UID || [];
     const hasUid = uid.length > 0;
     const cardType = fd.CARD_TYPE || null;
-    const tagStatus = fd.TAG_STATUS || null;
     const fdMainType = fd.MAIN_TYPE && fd.MAIN_TYPE !== 'NONE' ? fd.MAIN_TYPE : null;
     const present = fdState === FD_STATE_DETECTING || hasUid;
 
@@ -370,7 +411,7 @@ function parseChannelInfo(i, fd, fdState, ptc) {
 
     // A bare UID card (third-party / unprogrammed) carries no filament
     // metadata, so the tag reports sentinel defaults — RGB_1 reads back as
-    // FFFFFF (white) and the temps/diameter/density come back as zeros. Only
+    // FFFFFF (white) and the temps/diameter come back as zeros. Only
     // the Card UID is trustworthy in that case, so suppress the derived fields
     // unless the tag actually carries filament data (a material type or vendor).
     const rfidVendor  = fd.VENDOR && fd.VENDOR !== 'NONE' ? fd.VENDOR : null;
@@ -386,7 +427,6 @@ function parseChannelInfo(i, fd, fdState, ptc) {
         max_temp: rfidHasData ? (fd.HOTEND_MAX_TEMP || null) : null,
         bed_temp: rfidHasData ? (fd.BED_TEMP        || null) : null,
         diameter: rfidHasData && fd.DIAMETER ? fd.DIAMETER / 100.0 : null,
-        density:  rfidHasData ? (fd.DENSITY         || null) : null,
         weight:   rfidHasData ? (fd.WEIGHT          || null) : null,
     } : null;
 
@@ -435,8 +475,6 @@ function parseChannelInfo(i, fd, fdState, ptc) {
         force_generic_applied: forceGenericApplied,
         display_vendor: forceGenericApplied ? spoolmanVendor : vendor,
         ptc_sources: ptcSources,
-        empty: hasUid && !fdMainType && tagStatus !== 'error',
-        malformed: hasUid && !fdMainType && tagStatus === 'error',
         filament: {
             type,
             brand: vendor,
@@ -447,11 +485,8 @@ function parseChannelInfo(i, fd, fdState, ptc) {
             remaining_weight: remainingWeight,
             // Extended fields only available via RFID
             diameter:     isOfficial && fd.DIAMETER         ? fd.DIAMETER / 100.0     : null,
-            density:      isOfficial                        ? fd.DENSITY    || null   : null,
             min_temp:     isOfficial                        ? fd.HOTEND_MIN_TEMP || null : null,
             max_temp:     isOfficial                        ? fd.HOTEND_MAX_TEMP || null : null,
-            bed_min_temp: isOfficial                        ? fd.BED_MIN_TEMP    || null : null,
-            bed_max_temp: isOfficial                        ? fd.BED_MAX_TEMP    || null : null,
             weight:       isOfficial                        ? fd.WEIGHT     || null   : null,
         },
     };
@@ -472,7 +507,7 @@ function createChannelCard(channel) {
 
     const displayCh = channel.channel + 1;
     const { present, filament_exists: filamentExists, official: isOfficial,
-            empty: isEmpty, malformed: isMalformed, filament, card_type, uid,
+            filament, card_type, uid,
             spool_id: spoolId, mismatch, display_vendor: displayVendor,
             ptc_sources: ptcSources } = channel;
     const hasUid = uid.length > 0;
@@ -634,10 +669,6 @@ function createChannelCard(channel) {
                 : na);
         }
 
-        if (isMalformed) {
-            addRow('Status', '<span class="tag-warning">Unrecognized RFID data</span>');
-        }
-
         if (filament.first_color) {
             const alphaStr = filament.alpha < 0xFF ? ` ${(filament.alpha / 255 * 100).toFixed(0)}%` : '';
             const colorHtml = [filament.first_color, ...filament.additional_colors].map(h =>
@@ -786,9 +817,7 @@ function normalizeColor(value) {
     return /^[0-9A-F]{6}$/.test(color) ? color : '';
 }
 
-function materialDensity(material, reportedDensity) {
-    const reported = finiteNumber(reportedDensity);
-    if (reported != null && reported >= 0.5 && reported <= 3.0) return reported;
+function materialDensity(material) {
     const wanted = cleanText(material).toUpperCase();
     return MATERIALS.find(([name]) => name === wanted)?.[1] || 1.24;
 }
@@ -1018,8 +1047,8 @@ function requestConfirmation(title, rows) {
 
 async function executeSpoolAssignment(channel, targetSpool, uid) {
     ensureChannelUid(channel, uid);
-    await assignSpool(channel, targetSpool.id, uid);
-    if (!uid) {
+    const confirmed = await assignSpool(channel, targetSpool.id, uid);
+    if (confirmed || !uid) {
         // The assignment already succeeded, so a failed refresh must not be reported
         // as a failed assignment; the periodic refresh catches up.
         const spool = await fetchSpoolmanSpool(targetSpool.id);
@@ -1232,11 +1261,11 @@ async function clearSpoolForChannel(channel) {
     closeModal('spoolman-modal');
     try {
         showStatus('Clearing spool…', 'info');
-        await assignSpool(channel, 0, uid);
+        const confirmed = await assignSpool(channel, 0, uid);
         showStatus(`Extruder ${channel + 1} spool cleared`, 'success');
         if (uid && assigned) {
             // With the SET_SPOOL_ID fallback, the unlink runs after the gcode returns.
-            await new Promise(resolve => setTimeout(resolve, 1500));
+            if (!confirmed) await new Promise(resolve => setTimeout(resolve, 1500));
             const spool = await fetchSpoolmanSpool(assigned.id);
             if (spool) spoolmanSpools.set(Number(spool.id), spool);
             rebuildFromCache();
@@ -1304,7 +1333,7 @@ function syncCreateSpoolDerived() {
             elements.material.value, elements.variant.value, elements.color.value);
     }
     if (!context.edited.has('density')) {
-        elements.density.value = materialDensity(elements.material.value, context.metadata.density);
+        elements.density.value = materialDensity(elements.material.value);
     }
 }
 
@@ -1553,19 +1582,19 @@ function initializeModals() {
         // re-reading the tag (FILAMENT_DT_UPDATE), which would fan out to a
         // Spoolman card-UID resolve and possibly overwrite the tag data.
         const colors = rfid.color ? [rfid.color] : [];
-        const gcode = [
-            'SET_PRINT_FILAMENT_CONFIG',
-            `CONFIG_EXTRUDER=${channel}`,
-            `VENDOR="${rfid.vendor || 'Generic'}"`,
-            `FILAMENT_TYPE=${rfid.type}`,
-            `FILAMENT_SUBTYPE="${rfid.sub_type || ''}"`,
-            `COLOR_NUMS=${colors.length}`,
-            `COLORS=${colors.join(',')}`,
-            'MULTI_MODE=0',
-            'ALPHA=255',
-            'FORCE=1',
-        ].join(' ');
         try {
+            const gcode = [
+                'SET_PRINT_FILAMENT_CONFIG',
+                `CONFIG_EXTRUDER=${channel}`,
+                `VENDOR="${sanitizeGcodeStr(rfid.vendor) || 'Generic'}"`,
+                `FILAMENT_TYPE="${sanitizeFilamentType(rfid.type)}"`,
+                `FILAMENT_SUBTYPE="${sanitizeGcodeStr(rfid.sub_type)}"`,
+                `COLOR_NUMS=${colors.length}`,
+                `COLORS=${colors.join(',')}`,
+                'MULTI_MODE=0',
+                'ALPHA=255',
+                'FORCE=1',
+            ].join(' ');
             showStatus('Applying RFID data…', 'info');
             await sendGcode(gcode);
             showStatus('RFID data applied', 'success');
@@ -1628,7 +1657,7 @@ const FILAMENT_MAX_COLORS = 3;
 
 // Tap-to-select palettes (mirrors repos/PrintTag-Web's material-palette pattern)
 // Palette materials with their nominal densities in g/cm³, used to seed the
-// density field when a tag does not report one.
+// density field, as tags do not report one.
 const MATERIALS = [
     ['PLA',     1.24], ['PETG',    1.27], ['ABS',    1.04], ['ASA',    1.07],
     ['TPU',     1.21], ['PC',      1.19], ['PVA',    1.19], ['NYLON',  1.12],
@@ -2095,8 +2124,8 @@ async function handleOverwriteFilament(e) {
     const formData = new FormData(e.target);
     const channel  = formData.get('channel');
     const type     = formData.get('type');
-    const brand    = (formData.get('brand')   || 'Generic').trim();
-    const subtype  = (formData.get('subtype') ?? '').trim();
+    const brand    = sanitizeGcodeStr(formData.get('brand')) || 'Generic';
+    const subtype  = sanitizeGcodeStr(formData.get('subtype'));
     const alphaHex = (formData.get('alpha') || 'FF').trim().toUpperCase();
     const alphaDec = parseInt(alphaHex, 16);
 
@@ -2104,20 +2133,19 @@ async function handleOverwriteFilament(e) {
         .filter(st => st.enabled)
         .map(st => hsvToHex(st.hue, st.s, st.v));
 
-    const gcode = [
-        'SET_PRINT_FILAMENT_CONFIG',
-        `CONFIG_EXTRUDER=${channel}`,
-        `VENDOR="${brand}"`,
-        `FILAMENT_TYPE=${type}`,
-        `FILAMENT_SUBTYPE="${subtype}"`,
-        `COLOR_NUMS=${colors.length}`,
-        `COLORS=${colors.join(',')}`,
-        'MULTI_MODE=0',
-        `ALPHA=${alphaDec}`,
-        'FORCE=1',
-    ].join(' ');
-
     try {
+        const gcode = [
+            'SET_PRINT_FILAMENT_CONFIG',
+            `CONFIG_EXTRUDER=${channel}`,
+            `VENDOR="${brand}"`,
+            `FILAMENT_TYPE="${sanitizeFilamentType(type)}"`,
+            `FILAMENT_SUBTYPE="${subtype}"`,
+            `COLOR_NUMS=${colors.length}`,
+            `COLORS=${colors.join(',')}`,
+            'MULTI_MODE=0',
+            `ALPHA=${alphaDec}`,
+            'FORCE=1',
+        ].join(' ');
         showStatus('Setting filament…', 'info');
         await sendGcode(gcode);
         closeModal('overwrite-modal');
@@ -2132,6 +2160,7 @@ async function handleOverwriteFilament(e) {
 function initializeEventListeners() {
     const btn = document.getElementById('refresh-all');
     if (btn) btn.addEventListener('click', refreshAllChannels);
+    document.addEventListener('visibilitychange', refreshSpoolsNow);
 }
 
 // ── Status toast ──────────────────────────────────────────────────────────

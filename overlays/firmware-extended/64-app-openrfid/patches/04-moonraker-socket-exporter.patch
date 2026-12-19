@@ -1,0 +1,104 @@
+Export tag reads over Moonraker's unix socket.
+
+Local copy of https://github.com/suchmememanyskill/OpenRFID/pull/45 at
+1aabbec6e7e3be4503b06059edf075e83c766c6e, by Links2004 (GPL-3.0), without
+its test and example. Drop this patch once that PR is merged and the pin in
+pre-scripts/01-install-openrfid.sh is updated past it.
+
+Moonraker does not ask for a login on its unix socket, so tag reads also
+arrive with `force_logins` enabled, where HTTP requests get a 401.
+
+Applied by create_firmware.sh with `patch -F 0` at the rootfs root; the
+paths below are the installed tree under /usr/local/share/openrfid.
+
+--- /dev/null
++++ rootfs/usr/local/share/openrfid/exporters/moonraker_socket.py
+@@ -0,0 +1,69 @@
++import asyncio
++import itertools
++import json
++import jinja2
++from exporters.exporter import Exporter
++from filament.generic import GenericFilament
++from reader.scan_result import ScanResult
++from reader.rfid_reader import RfidReader
++
++# Moonraker's unix socket protocol is JSON-RPC 2.0 with every message terminated by ETX
++MESSAGE_TERMINATOR = b"\x03"
++
++class MoonrakerSocketExporter(Exporter):
++    """Exports data by calling a JSON-RPC method over the Moonraker unix socket."""
++    def __init__(self, config : dict):
++        super().__init__(config)
++        self.env = jinja2.Environment()
++        self.socket_path = str(config["moonraker_socket_path"])
++        self.rpc_method = str(config["rpc_method"])
++        self.params_json = config.get("params_json", None)
++        params_json_template = config.get("params_json_template", None)
++        self.params_json_template = self.env.from_string(params_json_template) if params_json_template else None
++        self.timeout = float(config.get("timeout", 5.0))
++        self._ids = itertools.count(1)
++
++    def export_data(self, scan: ScanResult|None, filament: GenericFilament|None, reader : RfidReader):
++        context = {
++            "scan": scan.to_dict() if scan else None,
++            "filament": filament.to_dict() if filament else None,
++            "reader": {
++                "name": reader.name,
++                "slot": reader.slot
++            }
++        }
++
++        try:
++            if self.params_json:
++                params = self.params_json
++            elif self.params_json_template:
++                params = json.loads(self.params_json_template.render(context))
++            else:
++                params = None
++
++            asyncio.run(asyncio.wait_for(self._call(params), self.timeout))
++        except Exception as e:
++            self.logger.exception(f"Failed to export data via moonraker socket: {e}")
++
++    async def _call(self, params):
++        request = {"jsonrpc": "2.0", "method": self.rpc_method, "id": next(self._ids)}
++        if params is not None:
++            request["params"] = params
++
++        reader, writer = await asyncio.open_unix_connection(self.socket_path)
++        try:
++            writer.write(json.dumps(request).encode("utf-8") + MESSAGE_TERMINATOR)
++            await writer.drain()
++
++            # Moonraker may interleave notifications, so wait for the matching response
++            while True:
++                data = await reader.readuntil(MESSAGE_TERMINATOR)
++                message = json.loads(data[:-1].decode("utf-8"))
++                if message.get("id") != request["id"]:
++                    continue
++                if "error" in message:
++                    raise RuntimeError(f"Moonraker returned an error for '{self.rpc_method}': {message['error']}")
++                return message.get("result")
++        finally:
++            writer.close()
++            await writer.wait_closed()
+--- rootfs.original/usr/local/share/openrfid/main.py
++++ rootfs/usr/local/share/openrfid/main.py
+@@ -5,6 +5,7 @@
+ from config.configuration import Configuration
+ from controllers.moonraker_remote_method import MoonrakerRemoteMethodController
+ from exporters.webhook import WebhookExporter
++from exporters.moonraker_socket import MoonrakerSocketExporter
+ from reader.fm175xx.rfid import Fm175xx
+ from reader.gpio_enabled_rfid_reader import GpioEnabledRfidReader
+ import time
+@@ -74,6 +75,8 @@
+             return QidiTagProcessor(config)
+         case "webhook_exporter":
+             return WebhookExporter(config)
++        case "moonraker_socket_exporter":
++            return MoonrakerSocketExporter(config)
+         case "moonraker_remote_method":
+             return MoonrakerRemoteMethodController(config)
+         case "moonraker_on_property_change":

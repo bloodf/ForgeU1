@@ -20,6 +20,9 @@ if [ "$1" = start ]; then
     TAG_STORE=$(/usr/local/bin/extended-config.py get "$EXTENDED_CFG" spoolman tag_store card_uids 2>/dev/null)
     MIRROR_LOCATION=$(/usr/local/bin/extended-config.py get "$EXTENDED_CFG" spoolman mirror_location false 2>/dev/null)
     PRINTER_NAME=$(/usr/local/bin/extended-config.py get "$EXTENDED_CFG" spoolman printer_name "" 2>/dev/null)
+    DUPLICATE_UID_GUARD=$(/usr/local/bin/extended-config.py get "$EXTENDED_CFG" spoolman duplicate_uid_guard true 2>/dev/null)
+    EXTENDED_COLORS=$(/usr/local/bin/extended-config.py get "$EXTENDED_CFG" spoolman extended_colors true 2>/dev/null)
+    LOG_SPOOL_DROPS=$(/usr/local/bin/extended-config.py get "$EXTENDED_CFG" spoolman log_spool_drops false 2>/dev/null)
 
     if [ -n "$SPOOLMAN_HOST" ]; then
         mkdir -p "$(dirname "$MOONRAKER_CFG")" "$CACHE_DIR"
@@ -39,6 +42,9 @@ force_generic_vendor: $FORCE_GENERIC_VENDOR
 tag_store: ${TAG_STORE:-card_uids}
 mirror_location: ${MIRROR_LOCATION:-false}
 printer_name: $PRINTER_NAME
+duplicate_uid_guard: ${DUPLICATE_UID_GUARD:-true}
+extended_colors: ${EXTENDED_COLORS:-true}
+log_spool_drops: ${LOG_SPOOL_DROPS:-false}
 EOF
         chown lava:lava "$MOONRAKER_CFG"
     else

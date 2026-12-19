@@ -39,7 +39,7 @@ def main():
         handler.setFormatter(formatter)
 
     logging.root.handlers = [syslogHandler, stderrHandler, fileHandler]
-    logging.root.setLevel(logging.DEBUG)
+    logging.root.setLevel(logging.INFO)
 
     target = sys.argv[1]
     sources = sys.argv[2:]

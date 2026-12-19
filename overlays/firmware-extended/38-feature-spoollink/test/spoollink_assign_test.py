@@ -3,7 +3,8 @@
 # SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
 # SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
 
-"""Test `/server/spoollink/assign` and Klipper's `spoollink/set` clear.
+"""Test `/server/spoollink/assign`, how scans and Spoolman filaments are applied,
+and Klipper's `spoollink/set` clear.
 
 Loads the real Moonraker and Klipper `spoollink` modules with stubbed
 surroundings and an in-memory Spoolman. Stdlib only, needs no server:
@@ -62,17 +63,19 @@ class Spoolman:
 class KlippyAPI:
     def __init__(self, info):
         self.info, self.sets, self.fail_set = info, [], False
+        self.error, self.gcode = "Klippy request failed", []
 
     async def query_objects(self, objects):
         return {"filament_detect": {"info": self.info}}
 
     async def _send_klippy_request(self, endpoint, params):
         if self.fail_set:
-            raise ServerError("Klippy request failed")
+            raise ServerError(self.error)
         self.sets.append((endpoint, params))
         return {}
 
-    async def run_gcode(self, *args):
+    async def run_gcode(self, script, *args):
+        self.gcode.append(script)
         await asyncio.Event().wait()  # the G-code queue is busy
 
 
@@ -87,8 +90,8 @@ class WebRequest:
         return str(self.args.get(key, default))
 
 
-def load(spools, info=()):
-    link = spoolman_test.load_spoollink()
+def load(spools, info=(), **config):
+    link = spoolman_test.load_spoollink(**config)
     link.server.error = ServerError
     link.http_client = Spoolman(spools)
     link.klippy_apis = KlippyAPI(list(info))
@@ -161,6 +164,171 @@ async def test_endpoint():
           (500, "Card AA02 not unlinked from spool #5: Spoolman write failed"))
     link.klippy_apis.fail_set = True
     check("Klipper error", await assign(link, channel=0, spool_id=0), (400, "Klippy request failed"))
+
+
+# -- Scans ---------------------------------------------------------------------
+
+def card(uid, time, sku=0):
+    return {"CARD_UID": list(bytes.fromhex(uid)) if uid else 0,
+            "CARD_EVENT_TIME": time, "SKU": sku}
+
+
+async def scan(link, *info, spool_ids=None):
+    """Delivers a Klipper status update and waits for what it starts."""
+    status = {"filament_detect": {"info": list(info)}}
+    if spool_ids is not None:
+        status["print_task_config"] = {"filament_spool_id": spool_ids}
+    link._handle_status_update(status, 0.)
+    await asyncio.sleep(0.05)
+
+
+def applied(link):
+    """(channel, spool ID) of each applied spool, in order."""
+    return [(p["channel"], p["info"]["SPOOL_ID"]) for _, p in link.klippy_apis.sets
+            if "info" in p]
+
+
+async def test_scans():
+    print("-- scans")
+    link = load({5: "AA01"})
+    await scan(link, card("AA01", 1, sku=900123), card("BB01", 1))
+    check("known card applied, unknown card not reported", applied(link), [(0, 5)])
+    check("no console error", [p["status"] for _, p in link.klippy_apis.sets], ["ok"])
+    check("SKU of the tag kept", link.klippy_apis.sets[0][1]["info"]["SKU"], 900123)
+    await link._resolve_spool(1, card_uid="BB01")
+    check("unknown card reported when asked for", link.klippy_apis.sets[-1][1]["status"], "error")
+    link._handle_klippy_disconnect()
+    check("SKU forgotten on disconnect", link._channel_sku(0), 0)
+
+    print("-- duplicate tag guard")
+    link = load({5: "AA01"})
+    with spoolman_test.LogCapture() as records:
+        await scan(link, card("AA01", 2), card("", 0))
+        await scan(link, card("AA01", 2), card("AA01", 3))
+        await scan(link, card("AA01", 2), card("AA01", 3))
+    check("second channel skipped", applied(link), [(0, 5)])
+    check("logged once", sum("already on ch0" in r.getMessage() for r in records), 1)
+    await scan(link, card("AA01", 4), card("AA01", 3))
+    check("rescan of the first channel resolves", applied(link), [(0, 5), (0, 5)])
+    await scan(link, card("", 5), card("AA01", 3))
+    check("spool moved: resolves once the first channel is cleared", applied(link)[2:], [(1, 5)])
+    link = load({5: "AA01"})
+    await scan(link, card("AA01", 3), card("AA01", 2))
+    check("both at once: the first read wins", applied(link), [(1, 5)])
+    link = load({5: "AA01"}, [card("AA01", 1), card("AA01", 2)])
+    link._klippy_ready = True
+    await scan(link, *link.klippy_apis.info)
+    link.klippy_apis.sets.clear()
+    await link._recover_channels()
+    check("recovery skips the second channel", applied(link), [(0, 5)])
+    link = load({5: "AA01"}, duplicate_uid_guard=False)
+    await scan(link, card("AA01", 2), card("AA01", 3))
+    check("guard off", applied(link), [(0, 5), (1, 5)])
+
+    print("-- requested spool only")
+    link = load({6: "AA01"})
+    error = await link._resolve_spool(0, spool_id=5, card_uid="AA01")
+    check("missing spool is an error", "#5 could not be read" in error, True)
+    check("the card's spool is not applied", (applied(link), link.http_client.uids()), ([], {6: "AA01"}))
+
+    print("-- one channel at a time")
+    link = load({5: "AA01", 6: ""})
+    active, most = {0: 0, 1: 0}, {0: 0, 1: 0}
+    apply_spool = link._apply_spool
+
+    async def slow_apply(channel, *args, **kwargs):
+        active[channel] += 1
+        most[channel] = max(most[channel], active[channel])
+        overlap.append(sum(active.values()))
+        await asyncio.sleep(0.02)
+        active[channel] -= 1
+        return await apply_spool(channel, *args, **kwargs)
+
+    overlap = []
+    link._apply_spool = slow_apply
+    await asyncio.gather(link._resolve_spool(0, card_uid="AA01"),
+                         link._resolve_spool(0, spool_id=6), link._resolve_spool(1, spool_id=6))
+    check("same channel waits, others do not", (most, max(overlap)), ({0: 1, 1: 1}, 2))
+    check("applied in order", [spool for ch, spool in applied(link) if ch == 0], [5, 6])
+
+    print("-- Klipper errors")
+    for message, hint in (("Klippy request timed out", "could not be updated"),
+                          ("webhooks: No registered callback for path 'spoollink/set'", "appears disabled"),
+                          ("spoollink not supported", "appears disabled")):
+        link = load({5: ""})
+        link.klippy_apis.fail_set, link.klippy_apis.error = True, message
+        await link._resolve_spool(0, spool_id=5)
+        await asyncio.sleep(0)
+        check(message, [hint in g for g in link.klippy_apis.gcode], [True])
+
+
+async def test_filament():
+    print("-- Spoolman filament")
+
+    async def info(filament, **config):
+        link = load({5: ""}, **config)
+        link.http_client.spools[5]["filament"].update(filament)
+        await link._resolve_spool(0, spool_id=5)
+        return link.klippy_apis.sets[-1][1]["info"]
+
+    def color(i):
+        return [i[f"RGB_{n}"] for n in range(1, 6)][:i["COLOR_NUMS"]], i["ALPHA"], i["MULTI_MODE"]
+
+    six = "010000,020000,030000,040000,050000,060000"
+    check("six colors are capped", color(await info({"multi_color_hexes": six})),
+          ([0x10000, 0x20000, 0x30000, 0x40000, 0x50000], 0xFF, 0))
+    check("one color", color(await info({"color_hex": "ff8000"})), ([0xFF8000], 0xFF, 0))
+    rgba = await info({"color_hex": "FF800040"})
+    check("alpha is last", (color(rgba), rgba["ARGB_COLOR"]), (([0xFF8000], 0x40, 0), 0x40FF8000))
+    for direction, mode in (("coaxial", 1), ("longitudinal", 2), (None, 0)):
+        check(f"direction {direction}", color(await info(
+            {"multi_color_hexes": "FF000080,00FF00", "multi_color_direction": direction})),
+            ([0xFF0000, 0xFF00], 0x80, mode))
+    check("extended colors off", color(await info(
+        {"multi_color_hexes": "FF000080,00FF00", "multi_color_direction": "coaxial"},
+        extended_colors=False)), ([0xFF0000, 0xFF00], 0xFF, 0))
+
+    for vendor, default in (("Snapmaker", "Basic"), ("Other", "")):
+        for variant, want in ((None, default), ('""', default), ('"-"', ""), ('"None"', ""),
+                              ('" - "', ""), ('"Silk"', "Silk")):
+            filament = {"vendor": {"name": vendor}, "extra": {"variant": variant}}
+            check(f"{vendor} variant {variant}", (await info(filament))["SUB_TYPE"], want)
+
+
+async def test_drops():
+    print("-- spool drops")
+
+    async def drops(**config):
+        link = load({}, **config)
+        with spoolman_test.LogCapture() as records:
+            await scan(link, card("AA01", 1, sku=7), spool_ids=[5, 6])
+            await scan(link, card("", 2), spool_ids=[0, 6])
+            link._handle_klippy_disconnect()  # a spool lost in a Klipper restart
+            await scan(link, card("", 0), spool_ids=[0, 0])
+        return [json.loads(r.getMessage().split("spool drop: ")[1]) for r in records
+                if "spool drop: " in r.getMessage()]
+
+    check("off by default", await drops(), [])
+    check("logged", await drops(log_spool_drops=True), [
+        {"ch": 0, "spool_id": 5, "CARD_UID": "", "SKU": 0, "CARD_EVENT_TIME": 2,
+         "klippy_ready": False, "spoolman_connected": False},
+        {"ch": 1, "spool_id": 6, "CARD_UID": "", "SKU": 0, "CARD_EVENT_TIME": 0,
+         "klippy_ready": False, "spoolman_connected": False}])
+
+
+async def test_startup():
+    print("-- startup")
+    link = load({})
+    blocked = asyncio.Event()
+
+    async def hang(*args, **kwargs):
+        await blocked.wait()
+        raise RuntimeError("unreachable")
+    link.http_client.get = hang
+    await asyncio.wait_for(link.component_init(), 1)
+    check("does not wait for Spoolman", link._init_task.done(), False)
+    blocked.set()
+    await link._init_task
 
 
 # -- Klipper `spoollink/set` ---------------------------------------------------
@@ -254,7 +422,8 @@ def test_klipper_clear():
 
 
 def main():
-    asyncio.run(test_endpoint())
+    for test in (test_endpoint, test_scans, test_filament, test_drops, test_startup):
+        asyncio.run(test())
     test_klipper_clear()
     print(f"\n{spoolman_test._passes} passed, {spoolman_test._failures} failed")
     return 1 if spoolman_test._failures else 0

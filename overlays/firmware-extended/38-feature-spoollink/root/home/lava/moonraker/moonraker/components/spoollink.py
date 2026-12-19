@@ -30,7 +30,7 @@ import socket
 import time
 from datetime import timezone
 from email.utils import parsedate_to_datetime
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 from ..common import RequestType
 
 if TYPE_CHECKING:
@@ -49,6 +49,13 @@ TAG_API_MIN_VERSION = (0, 27, 0)
 CACHE_TTL_DAYS = 14
 # Empty file in the cache directory. It marks that the entry times come from Spoolman
 CACHE_CLOCK_MARKER = ".spoolman-time"
+# `filament_color_multi` in Klipper holds at most this many colors
+MAX_COLORS = 5
+# `variant` values that mean "no subtype". Spoolman's web form stores an
+# untouched field as an empty string, so an empty value cannot mean it.
+NO_VARIANT = ("-", "none")
+# Spoolman's `multi_color_direction` as Klipper's `MULTI_MODE`
+MULTI_MODES = {"coaxial": 1, "longitudinal": 2}
 
 
 def _unquote(value: str) -> str:
@@ -69,10 +76,20 @@ def _parse_tag_uids(spool: dict) -> List[str]:
 
 
 def _parse_variant(vendor: str, filament: dict) -> str:
-    variant = _unquote((filament.get("extra") or {}).get("variant") or "")
+    variant = _unquote(
+        (filament.get("extra") or {}).get("variant") or "").strip()
+    if variant.lower() in NO_VARIANT:
+        return ""
     if variant:
         return variant
     return "Basic" if vendor.lower() == "snapmaker" else ""
+
+
+# Splits a Spoolman color into RRGGBB and alpha. Spoolman stores `RRGGBB` or
+# `RRGGBBAA`, alpha last. A color without alpha is opaque.
+def _split_color(color: str) -> Tuple[str, int]:
+    color = color.strip().upper()
+    return color[:6], int(color[6:8], 16) if len(color) == 8 else 0xFF
 
 
 class SpoolLink:
@@ -97,9 +114,29 @@ class SpoolLink:
         self.http_client: HttpClient = self.server.lookup_component("http_client")
         self.klippy_apis: APIComp = self.server.lookup_component("klippy_apis")
 
+        self._duplicate_uid_guard: bool = config.getboolean(
+            "duplicate_uid_guard", True)
+        self._extended_colors: bool = config.getboolean(
+            "extended_colors", True)
+        self._log_spool_drops: bool = config.getboolean(
+            "log_spool_drops", False)
+
         self._channel_event_times: Dict[int, float] = {}
+        # Last `filament_detect.info` of each channel
+        self._channel_info: Dict[int, Dict[str, Any]] = {}
+        # Card each channel was resolved for, and the cards that were skipped
+        # because another channel holds them
+        self._held_uids: Dict[int, str] = {}
+        self._duplicate_uids: Dict[int, str] = {}
+        # Serializes what is done to one channel: scan, assign and recovery
+        self._channel_locks: Dict[int, asyncio.Lock] = {}
+        self._mirror_lock = asyncio.Lock()
+        self._init_task: Optional[asyncio.Future] = None
         self._toolhead_extruder: str = "extruder"
         self._ptc_spool_ids: List[int] = []
+        # Like `_ptc_spool_ids`, but kept while Klippy is disconnected, so a
+        # spool lost in a Klipper restart is logged as a drop too
+        self._last_spool_ids: List[int] = []
         self._active_spool_id: Optional[int] = None
         self._klippy_ready: bool = False
         self._spoolman_connected: bool = False
@@ -129,6 +166,11 @@ class SpoolLink:
             self._spoolman_url, self._cache_dir or "disabled",
             self._force_generic_vendor,
             "native" if self._tag_api else "card_uids")
+        # Not awaited: with Spoolman unreachable, each request would hold up
+        # Moonraker's startup until it times out
+        self._init_task = self._fire(self._prepare_spoolman())
+
+    async def _prepare_spoolman(self) -> None:
         await self._check_tag_api()
         await self._ensure_fields()
 
@@ -149,6 +191,9 @@ class SpoolLink:
         logging.info("[spoollink] Klippy disconnected")
         self._klippy_ready = False
         self._channel_event_times = {}
+        self._channel_info = {}
+        self._held_uids = {}
+        self._duplicate_uids = {}
         self._ptc_spool_ids = []
         self._active_spool_id = None
 
@@ -178,10 +223,12 @@ class SpoolLink:
             error = await self._resolve_spool(
                 channel, spool_id=spool_id, card_uid=card_uid or None)
         else:
-            await self.klippy_apis._send_klippy_request(SET_ENDPOINT, {
-                "channel": channel, "status": "clear",
-                "message": f"SpoolLink: E{channel + 1} spool cleared"})
-            error = await self._unlink_card(channel, card_uid=card_uid or None)
+            async with self._channel_lock(channel):
+                await self.klippy_apis._send_klippy_request(SET_ENDPOINT, {
+                    "channel": channel, "status": "clear",
+                    "message": f"SpoolLink: E{channel + 1} spool cleared"})
+                error = await self._unlink_card(
+                    channel, card_uid=card_uid or None)
         if error:
             raise self.server.error(error, 500)
         return {"channel": channel, "spool_id": spool_id, "card_uid": card_uid}
@@ -194,8 +241,7 @@ class SpoolLink:
             return ""
         return self._uid_to_hex(info[channel].get("CARD_UID"))
 
-    # `_resolve_spool` falls back to the card's current spool when the
-    # requested one is not found, so check it before anything changes.
+    # Checked here to tell the client why the spool cannot be assigned.
     async def _check_spool_exists(self, spool_id: int) -> None:
         try:
             spool = await self._spoolman_get_by_id(spool_id)
@@ -219,6 +265,8 @@ class SpoolLink:
             return
         self._recovering = True
         try:
+            if self._init_task is not None:
+                await asyncio.wait([self._init_task])
             await self._ensure_fields()
             if not self._klippy_ready:
                 return
@@ -235,10 +283,13 @@ class SpoolLink:
                 if not uid:
                     continue
                 current_spool = (spool_ids[ch] if ch < len(spool_ids) else 0) or 0
-                if current_spool == 0:
+                if current_spool == 0 and self._uid_holder(ch, uid) is None:
                     logging.info("[spoollink] ch%d: recovering spool for card %s",
                                  ch, uid)
-                    await self._resolve_spool(ch, card_uid=uid)
+                    await self._resolve_spool(
+                        ch, card_uid=uid, notify_missing=False)
+            # Locations that could not be written while Spoolman was away
+            await self._mirror_locations([], self._ptc_spool_ids)
         except Exception as e:
             logging.error("[spoollink] recovery scan failed: %s", e)
         finally:
@@ -261,6 +312,10 @@ class SpoolLink:
                 self._toolhead_extruder = extruder
                 self._fire(self._sync_active_spool())
 
+        info_list = (status.get("filament_detect") or {}).get("info") or []
+        for ch, info in enumerate(info_list):
+            self._track_channel_info(ch, info)
+
         ptc = status.get("print_task_config")
         # Status updates are diffs, and Moonraker merges all components'
         # subscriptions: an update may carry other print_task_config fields
@@ -271,30 +326,79 @@ class SpoolLink:
             if new_ids != self._ptc_spool_ids:
                 logging.info("[spoollink] spool_ids changed: %s → %s",
                              self._ptc_spool_ids, new_ids)
+                if self._log_spool_drops:
+                    self._log_dropped_spools(self._last_spool_ids, new_ids)
                 previous = self._ptc_spool_ids
-                self._ptc_spool_ids = new_ids
+                self._ptc_spool_ids = self._last_spool_ids = new_ids
                 self._fire(self._sync_active_spool())
                 self._fire(self._mirror_locations(previous, new_ids))
 
-        fd = status.get("filament_detect")
-        if fd is None:
-            return
-        info_list = fd.get("info", [])
-        for ch, info in enumerate(info_list):
-            self._handle_filament_detect_channel(ch, info)
+        # Oldest event first: of two channels with the same card, the one that
+        # read it first holds it
+        for ch in sorted(range(len(info_list)), key=self._event_time):
+            self._handle_filament_detect_channel(ch)
 
-    def _handle_filament_detect_channel(self, ch: int, info: Any) -> None:
+    def _event_time(self, ch: int) -> float:
+        return self._channel_info.get(ch, {}).get("CARD_EVENT_TIME") or 0
+
+    def _channel_uid(self, ch: int) -> str:
+        return self._uid_to_hex(self._channel_info.get(ch, {}).get("CARD_UID"))
+
+    def _channel_sku(self, ch: int) -> int:
+        sku = self._channel_info.get(ch, {}).get("SKU")
+        return sku if isinstance(sku, int) else 0
+
+    def _track_channel_info(self, ch: int, info: Any) -> None:
         if not isinstance(info, dict):
             return
-        event_time = info.get("CARD_EVENT_TIME") or 0
+        self._channel_info[ch] = info
+        uid_hex = self._channel_uid(ch)
+        for uids in (self._held_uids, self._duplicate_uids):
+            if uids.get(ch) != uid_hex:
+                uids.pop(ch, None)
+
+    def _uid_holder(self, ch: int, uid_hex: str) -> Optional[int]:
+        """The other channel that already holds this card, if any."""
+        if not self._duplicate_uid_guard:
+            return None
+        return next((c for c, uid in self._held_uids.items()
+                     if c != ch and uid == uid_hex), None)
+
+    def _handle_filament_detect_channel(self, ch: int) -> None:
+        event_time = self._event_time(ch)
         if event_time <= self._channel_event_times.get(ch, 0):
             return
+        uid_hex = self._channel_uid(ch)
+        holder = self._uid_holder(ch, uid_hex) if uid_hex else None
+        if holder is not None:
+            # The event time is not recorded, so the card is checked again on
+            # the next update and resolves once the other channel is cleared
+            if ch not in self._duplicate_uids:
+                logging.warning(
+                    "[spoollink] ch%d: card %s is already on ch%d, not "
+                    "resolving it again", ch, uid_hex, holder)
+                self._duplicate_uids[ch] = uid_hex
+            return
         self._channel_event_times[ch] = event_time
-        uid_hex = self._uid_to_hex(info.get("CARD_UID"))
         if uid_hex:
+            self._held_uids[ch] = uid_hex
             logging.info("[spoollink] ch%d: detected at %.3f (card %s), resolving",
                          ch, event_time, uid_hex)
-            self._fire(self._resolve_spool(ch, card_uid=uid_hex))
+            self._fire(self._resolve_spool(
+                ch, card_uid=uid_hex, notify_missing=False))
+
+    def _log_dropped_spools(self, previous: List[int],
+                            current: List[int]) -> None:
+        for ch, (old_id, new_id) in enumerate(zip(previous, current)):
+            if old_id and not new_id:
+                logging.info("[spoollink] spool drop: %s", json.dumps({
+                    "ch": ch,
+                    "spool_id": old_id,
+                    "CARD_UID": self._channel_uid(ch),
+                    "SKU": self._channel_sku(ch),
+                    "CARD_EVENT_TIME": self._event_time(ch),
+                    "klippy_ready": self._klippy_ready,
+                    "spoolman_connected": self._spoolman_connected}))
 
     # -- Active spool sync --------------------------------------------------
 
@@ -349,17 +453,19 @@ class SpoolLink:
                                 current: List[int]) -> None:
         if not self._mirror_location or not self._spoolman_url:
             return
-        heads = range(max(len(previous), len(current)))
-        for ch in heads:
-            old_id = previous[ch] if ch < len(previous) else 0
-            new_id = current[ch] if ch < len(current) else 0
-            if old_id == new_id:
-                continue
-            head = f"{self._printer_name} T{ch + 1}"
-            if old_id:
-                await self._clear_location_if_match(old_id, head)
-            if new_id:
-                await self._set_location(new_id, head)
+        # One change at a time, in the order they happened. Otherwise two
+        # changes of one spool could leave the older location in Spoolman.
+        async with self._mirror_lock:
+            for ch in range(max(len(previous), len(current))):
+                old_id = previous[ch] if ch < len(previous) else 0
+                new_id = current[ch] if ch < len(current) else 0
+                if old_id == new_id:
+                    continue
+                head = f"{self._printer_name} T{ch + 1}"
+                if old_id:
+                    await self._clear_location_if_match(old_id, head)
+                if new_id:
+                    await self._set_location(new_id, head)
 
     async def _get_location(self, spool_id: int) -> Optional[str]:
         try:
@@ -429,11 +535,17 @@ class SpoolLink:
             return await self.klippy_apis._send_klippy_request(SET_ENDPOINT, params)
         except self.server.error as e:
             logging.error("[spoollink] ch%d: %s failed: %s", channel, SET_ENDPOINT, e)
+            # Only these two mean that Klipper runs without `[spoollink]`
+            if re.search("No registered callback|spoollink not supported", str(e)):
+                hint = ("Spoolman integration appears disabled on the printer — "
+                        "re-enable it via firmware-config and reboot")
+            else:
+                # Klipper ends a command at `#`, `*` or `;`, and a value at `"`
+                reason = re.sub(r'[\x00-\x1f"#*;]+', " ", str(e)).strip()
+                hint = f"E{channel + 1} could not be updated in Klipper: {reason}"
             # Not awaited, as it waits for the G-code that is running
             self._fire(self.klippy_apis.run_gcode(
-                'RESPOND TYPE=error MSG="SpoolLink: Spoolman integration '
-                'appears disabled on the printer — re-enable it via '
-                'firmware-config and reboot"', None))
+                f'RESPOND TYPE=error MSG="SpoolLink: {hint}"', None))
             return None
 
     # -- Task helpers -------------------------------------------------------
@@ -828,13 +940,25 @@ class SpoolLink:
                          f"spool #{spool['id']}: {e}")
         return error
 
+    def _channel_lock(self, channel: int) -> asyncio.Lock:
+        return self._channel_locks.setdefault(channel, asyncio.Lock())
+
+    # `notify_missing` reports a card without a spool as an error on Klipper's
+    # console. Scans and recovery only log it: a tag that is not in Spoolman is
+    # normal there, and would be reported on every start.
     async def _resolve_spool(self, channel: int, spool_id: Any = None,
-                             card_uid: Any = None) -> Optional[str]:
-        spool_id = spool_id or None
-        card_uid = card_uid or None
+                             card_uid: Any = None,
+                             notify_missing: bool = True) -> Optional[str]:
         if channel is None:
             logging.error("[spoollink] resolve_spool: missing channel")
             return "Missing channel"
+        async with self._channel_lock(channel):
+            return await self._resolve_spool_locked(
+                channel, spool_id or None, card_uid or None, notify_missing)
+
+    async def _resolve_spool_locked(self, channel: int, spool_id: Any,
+                                    card_uid: Any,
+                                    notify_missing: bool) -> Optional[str]:
         logging.debug("[spoollink] ch%d: resolve spool_id=%s card_uid=%s",
                       channel, spool_id, card_uid)
         spool_by_id = None
@@ -856,7 +980,11 @@ class SpoolLink:
                               channel, spool_id, e)
                 spoolman_ok = False
             if spool_by_id is None:
-                error = f"Spool #{spool_id} could not be read from Spoolman"
+                # Never apply another spool than the one asked for
+                error = (f"SpoolLink: E{channel + 1} spool #{spool_id} could "
+                         f"not be read from Spoolman")
+                await self._spoollink_set(channel, error, status="error")
+                return error
 
         if card_uid is not None:
             try:
@@ -891,7 +1019,11 @@ class SpoolLink:
                         self._delete_cache(card_uid)
                     error = (f"SpoolLink: E{channel + 1} no spool found "
                              f"for card {card_uid}")
-                    await self._spoollink_set(channel, error, status="error")
+                    if notify_missing:
+                        await self._spoollink_set(channel, error, status="error")
+                    else:
+                        logging.info("[spoollink] ch%d: no spool found for "
+                                     "card %s", channel, card_uid)
                 return error
 
         if card_uid is not None and spool_by_id is not None:
@@ -944,17 +1076,23 @@ class SpoolLink:
             variant = ""
 
         raw_multi = filament.get("multi_color_hexes") or ""
-        colors = [c.strip().upper()[:6] for c in raw_multi.split(",") if c.strip()]
-        color_hex = colors[0] if colors else (filament.get("color_hex") or "FFFFFF")[:6].upper()
-
-        color_list = colors or [color_hex]
-        color_nums = len(color_list)
-        while len(color_list) < 5:
-            color_list.append("000000")
+        raw_colors = [c for c in raw_multi.split(",") if c.strip()]
+        # More colors than Klipper stores make it reset `print_task.json` on
+        # its next start
+        colors = [_split_color(c) for c in raw_colors
+                  or [filament.get("color_hex") or "FFFFFF"]][:MAX_COLORS]
+        color_nums = len(colors)
+        color_list = ([rgb for rgb, _ in colors]
+                      + ["000000"] * (MAX_COLORS - color_nums))
+        alpha, multi_mode = 0xFF, 0
+        if self._extended_colors:
+            alpha = colors[0][1]
+            if color_nums > 1:
+                multi_mode = MULTI_MODES.get(
+                    filament.get("multi_color_direction"), 0)
 
         card_uid = [int(uid_hex[i:i+2], 16)
                     for i in range(0, len(uid_hex), 2)] if uid_hex else []
-        alpha = 0xFF
         info = {
             "VENDOR": vendor,
             "MAIN_TYPE": material,
@@ -967,9 +1105,11 @@ class SpoolLink:
             "ALPHA": alpha,
             "ARGB_COLOR": (alpha << 24) | int(color_list[0], 16),
             "COLOR_NUMS": color_nums,
-            "MULTI_MODE": 0,
+            "MULTI_MODE": multi_mode,
             "OFFICIAL": True,
-            "SKU": 0,
+            # The tag's own SKU: Klipper compares it on the next read, and with
+            # another one it replaces the spool and resets the flow calibration
+            "SKU": self._channel_sku(channel),
             "SPOOL_ID": spool_id,
             "CARD_UID": card_uid,
             "CARD_TYPE": 0,
@@ -987,7 +1127,7 @@ class SpoolLink:
             "[spoollink] ch%d: applying spool %s — %s %s%s #%s (card %s)",
             channel, spool_id, vendor, material,
             f" {variant}" if variant else "",
-            color_hex, uid_hex or "none")
+            color_list[0], uid_hex or "none")
         reply = await self._spoollink_set(channel, message, info=info)
         if reply is None:
             return f"Spool #{spool_id} could not be applied in Klipper"

@@ -264,7 +264,6 @@ header h1 {
 
 .temp-range { color: var(--warning); }
 .tag-info-msg { font-size: 12px; color: var(--muted); font-style: italic; }
-.tag-warning  { font-size: 12px; color: var(--warning); }
 
 /* ── Card action strip ───────────────────────────────────────────────────── */
 
