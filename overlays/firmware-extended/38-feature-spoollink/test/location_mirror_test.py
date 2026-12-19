@@ -121,8 +121,16 @@ class Server:
     def register_remote_method(self, *args):
         pass
 
+    def register_endpoint(self, *args):
+        pass
+
     def register_event_handler(self, *args):
         pass
+
+
+class Common:
+    class RequestType:
+        POST = "POST"
 
 
 class ConfigHelper:
@@ -156,7 +164,8 @@ def load(mirror_location="false", printer_name="U1", spools=None):
     if spools is None:
         spools = {}
     sm = FakeSpoolman(spools)
-    spec = importlib.util.spec_from_file_location("spoollink", COMPONENT)
+    sys.modules["moonraker.common"] = Common
+    spec = importlib.util.spec_from_file_location("moonraker.components.spoollink", COMPONENT)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     values = {"server": URL, "mirror_location": mirror_location,

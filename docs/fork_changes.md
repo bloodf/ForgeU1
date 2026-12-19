@@ -52,6 +52,19 @@ The table below lists the upstream pull requests integrated into fork `develop`.
 | `#1010` | `Update multiACE to v2.01` | Updates `multiace` package version to `v2.01` in `overlays/mods/multiace/70-app-multiace` (see [multiACE](multiace.md)). | Integrated |
 | `#763` | `Park safely when pausing a print-by-object job` | Re-ported `14-patch-pbo-safe-pause` to stock `2.2.0` `fluidd.cfg` (preserving the `params.WRAPHEAD` branch) to clear taller finished objects in `INNER_PAUSE` and pass `XY_FIRST=1` in `INNER_RESUME`. | Integrated (re-ported to `2.2.0`) |
 
+## Upstream-targeted fixes (`wave-3`)
+
+These branches are based directly on `upstream/develop` (`7a94b56a`) and integrated into fork `develop`:
+
+| Issue / Branch | Summary | Integration notes |
+|---|---|---|
+| `chore/helixscreen-1.1.4` | Update bundled HelixScreen from `1.1.3` to `1.1.4` | Verified archive SHA-256 and layout in `69-app-helixscreen` `extended-pkg/helixscreen` (related to `#1012`/`#1021`). |
+| `#977` (`fix/octoeverywhere-oom-supervision-977`) | Raise OctoEverywhere cgroup limit to `128M` and supervise with `fake-service --retry 5` | Guards log rotation, drops broken `-u lava` match filter in `S99cloud`, and fixes `$DIR`/`$STATE_DIR` handling in `octoeverywhered`. |
+| `#1028` (`fix/usb-enable-ssh-1028`) | Support `enable-ssh.txt` and `enable-ssh.txt.txt` USB trigger in `S49extended-config` | Re-enables `[remote_access] ssh = true` before `S50dropbear` starts and documents recovery behavior in [Firmware Configuration](firmware_config.md) and [SSH Access](ssh_access.md). |
+| `#986` (`fix/spoollink-direct-assign-986`) | Add `POST /server/spoollink/assign` (`server.spoollink.assign`) and Klipper `status: "clear"` | Bypasses the G-code queue from Filament Manager (falls back to `SET_SPOOL_ID` only on `-32601`). Does not run `FLOW_RESET_K` on clear. |
+
+Held back: `#897` (`fix/spoollink-empty-variant-897`) is not integrated because SpoolLink currently creates the `variant` extra field with `default_value: '""'`, which causes Spoolman's create form to submit `'""'` even when left blank and would drop Snapmaker's `Basic` fallback for form-created filaments.
+
 ## Known `2.2.0` upstream issues
 
 - **HelixScreen connection loss (`#1012`, `#1021`)**: Open upstream issues report HelixScreen losing links (`disconnected`) or failing to connect and update on `2.2.0` rolling builds (`v2.2.0-paxx12-develop-f312e3a`, `v2.2.0-paxx12-develop-12cdc9c`). See [HelixScreen](helixscreen.md) before enabling `gui: helixscreen`.
