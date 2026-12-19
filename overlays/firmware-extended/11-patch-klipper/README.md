@@ -10,9 +10,10 @@
 6. snapmaker: Fix self.test references after upstream refactor
 7. snapmaker: Wait for the park detector to settle before the post-park and pre-pick checks
 
-## U1 fix (not in Snapmaker/u1-klipper yet)
+## U1 fixes (not in Snapmaker/u1-klipper yet)
 
 9. filament_parameters: on a 0.2 mm nozzle, `startswith('PC')` also matches PCTG, so a copolyester is refused with the polycarbonates (u1-klipper#14, print start code 25). PCTG is allowed; PC, PC-ABS, PC-CF and the rest of the 0.2 list stay refused. PCTG-CF and PCTG-GF stay refused because of the -CF/-GF rule. Regression: `tests/test_issue14pc.py` in github.com/DesignMaster-Solutions/u1-fixpack. Not run on a physical U1.
+9. print_task_config: compare each used file tool with the head `extruder_map_table` gives it, instead of comparing every used head with `nozzle_diameter[0]`. Fixes Snapmaker/u1-klipper#30 and the touchscreen refusal in #35. This is not #774: that patch still reads the file list by physical head number, so a tool remapped onto another head is checked against the wrong entry. Regression: `tests/test_issue30.py` in github.com/DesignMaster-Solutions/u1-fixpack (stock refuses a matching mixed-nozzle file; patched prints; a real mismatch and a remap onto the wrong size are still refused). Not run on a physical U1.
 
 ## U1 fixes (offered to Snapmaker/u1-klipper, not merged there yet)
 
