@@ -79,6 +79,12 @@ def cmd_set_rfid(host, channel, vendor, ftype, subtype, color, card_uid=None):
 
 
 def cmd_clear_rfid(host, channel):
+    result = post(host, "filament_detect/set", {"channel": channel, "info": {}})
+    print(json.dumps(result, indent=2))
+
+
+def cmd_not_present(host, channel):
+    """What OpenRFID sends when it reads no tag: `info` is left out."""
     result = post(host, "filament_detect/set", {"channel": channel})
     print(json.dumps(result, indent=2))
 

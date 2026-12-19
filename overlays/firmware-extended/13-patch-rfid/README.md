@@ -21,6 +21,8 @@ Patch set in `overlays/firmware-extended/13-rfid-support/patches`:
     - `cmd_FILAMENT_DT_SELF_TEST`: raises early error when reader is disabled.
 - `05-add-filament-detect-set-endpoint.patch`
   - Adds webhook endpoint `filament_detect/set`.
+  - A call without `info` keeps the channel's record while it has a `CARD_UID`, and clears it
+    otherwise. A call with an empty `info` always clears it.
 - `08-pass-uid-on-m1-auth-failure.patch`
   - When M1 auth fails, sets `card_data` to the UID bytes from the anticollision/SELECT phase
     (`self.__picc_a.UID[0:4]`) so that `CARD_UID` and `CARD_TYPE` are still populated via the

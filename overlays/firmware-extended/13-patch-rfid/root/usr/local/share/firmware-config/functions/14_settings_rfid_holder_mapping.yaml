@@ -11,26 +11,32 @@ settings:
         options:
           top_left_bottom_left:
             label: Top Left ↔ Bottom Left
+            block_while_printing: true
             confirm: This swaps the toolhead assignments for these holders and keeps the mapping one-to-one. Klipper restarts; do not apply during a print.
             cmd: [/usr/local/bin/rfid_reader_mapping.py, swap, "0", "1"]
           top_left_top_right:
             label: Top Left ↔ Top Right
+            block_while_printing: true
             confirm: This swaps the toolhead assignments for these holders and keeps the mapping one-to-one. Klipper restarts; do not apply during a print.
             cmd: [/usr/local/bin/rfid_reader_mapping.py, swap, "0", "2"]
           top_left_bottom_right:
             label: Top Left ↔ Bottom Right
+            block_while_printing: true
             confirm: This swaps the toolhead assignments for these holders and keeps the mapping one-to-one. Klipper restarts; do not apply during a print.
             cmd: [/usr/local/bin/rfid_reader_mapping.py, swap, "0", "3"]
           bottom_left_top_right:
             label: Bottom Left ↔ Top Right
+            block_while_printing: true
             confirm: This swaps the toolhead assignments for these holders and keeps the mapping one-to-one. Klipper restarts; do not apply during a print.
             cmd: [/usr/local/bin/rfid_reader_mapping.py, swap, "1", "2"]
           bottom_left_bottom_right:
             label: Bottom Left ↔ Bottom Right
+            block_while_printing: true
             confirm: This swaps the toolhead assignments for these holders and keeps the mapping one-to-one. Klipper restarts; do not apply during a print.
             cmd: [/usr/local/bin/rfid_reader_mapping.py, swap, "1", "3"]
           top_right_bottom_right:
             label: Top Right ↔ Bottom Right
+            block_while_printing: true
             confirm: This swaps the toolhead assignments for these holders and keeps the mapping one-to-one. Klipper restarts; do not apply during a print.
             cmd: [/usr/local/bin/rfid_reader_mapping.py, swap, "2", "3"]
       rfid_external_channel_mode:
