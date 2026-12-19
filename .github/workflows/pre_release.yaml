@@ -54,6 +54,26 @@ jobs:
         path: tmp/kernel/
         key: kernels-${{ runner.os }}-${{ runner.arch }}-${{ env.KERNEL_SHA }}
 
+    - name: Restore ccache
+      uses: actions/cache/restore@v4
+      with:
+        path: tmp/ccache/
+        key: ccache-${{ runner.os }}-${{ runner.arch }}-release
+        restore-keys: |
+          ccache-${{ runner.os }}-${{ runner.arch }}-
+
+    - name: Restore downloads cache
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          tmp/cache/**/.git
+          tmp/cache/**/*.zip
+          tmp/cache/**/*.gz
+          tmp/cache/**/*.xz
+        key: downloads-${{ runner.os }}-${{ runner.arch }}-release
+        restore-keys: |
+          downloads-${{ runner.os }}-${{ runner.arch }}-
+
     - name: Set GIT_VERSION
       shell: bash
       run: |
@@ -63,25 +83,29 @@ jobs:
     - name: Download firmware
       run: ./dev.sh make firmware
 
-    - name: Build with Extended Fluidd firmware
+    - name: Build release profiles
       env:
         FIRMWARE_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
         # Repository variable, set only on the upstream repository
         FIRMWARE_UPGRADE_URL: ${{ vars.FIRMWARE_UPGRADE_URL }}
-      run: ./dev.sh make build PROFILE=extended OUTPUT_FILE=U1_extended_${{ env.GIT_VERSION }}_upgrade.bin
+      run: |
+        for profile in $(sed -e 's/#.*//' -e '/^\s*$/d' .github/rolling-profiles.txt); do
+          ./dev.sh make build PROFILE=$profile OUTPUT_FILE=U1_${profile}_${{ env.GIT_VERSION }}_upgrade.bin
+        done
 
     - name: Generate Changelog
       run: make changelog >> RELEASE.md
 
     - name: Append checksums to release notes
-      run: node .github/scripts/append_checksums.js RELEASE.md U1_extended_${{ env.GIT_VERSION }}_upgrade.bin
+      run: node .github/scripts/append_checksums.js RELEASE.md U1_*_${{ env.GIT_VERSION }}_upgrade.bin
 
     - name: 'Release debian files'
       uses: ncipollo/release-action@v1
       with:
         tag: "v${{ env.GIT_VERSION }}"
         name: "v${{ env.GIT_VERSION }}"
-        allowUpdates: false
+        allowUpdates: true
+        removeArtifacts: true
         updateOnlyUnreleased: true
         draft: true
         bodyFile: RELEASE.md
@@ -100,3 +124,19 @@ jobs:
       with:
         path: tmp/kernel/
         key: kernels-${{ runner.os }}-${{ runner.arch }}-${{ env.KERNEL_SHA }}
+
+    - name: Save ccache
+      uses: actions/cache/save@v4
+      with:
+        path: tmp/ccache/
+        key: ccache-${{ runner.os }}-${{ runner.arch }}-release-${{ github.run_id }}
+
+    - name: Save downloads cache
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          tmp/cache/**/.git
+          tmp/cache/**/*.zip
+          tmp/cache/**/*.gz
+          tmp/cache/**/*.xz
+        key: downloads-${{ runner.os }}-${{ runner.arch }}-release-${{ github.run_id }}

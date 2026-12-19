@@ -81,7 +81,8 @@ def locked(cfg_file):
     cfg_file = os.path.realpath(cfg_file)
     if not os.path.exists(cfg_file):
         fail(f"Config file '{cfg_file}' does not exist")
-    with open(f"{cfg_file}.lock", "a") as lock:
+    lock_path = os.path.join(os.path.dirname(cfg_file), f".{os.path.basename(cfg_file)}.lock")
+    with open(lock_path, "a") as lock:
         if os.geteuid() == 0:
             # The owner of the config must be able to take the lock too.
             st = os.stat(cfg_file)

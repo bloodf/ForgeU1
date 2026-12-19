@@ -185,7 +185,7 @@ class ExtendedConfigTest(unittest.TestCase):
         self.assertTrue(os.path.islink(self.cfg))
         self.assertEqual(stat.S_IMODE(os.stat(target).st_mode), 0o640)
         self.assertEqual(self.read(), "[web]\na: 2\n")
-        self.assertEqual(sorted(os.listdir(os.path.dirname(target))), ["test.cfg", "test.cfg.link", "test.cfg.lock"])
+        self.assertEqual(sorted(os.listdir(os.path.dirname(target))), [".test.cfg.lock", "test.cfg", "test.cfg.link"])
 
     def test_concurrent_writers_do_not_lose_changes(self):
         self.write("[web]\n")
@@ -195,7 +195,8 @@ class ExtendedConfigTest(unittest.TestCase):
 
     def test_writer_waits_for_the_lock(self):
         self.write("[web]\na: 1\n")
-        with open(f"{self.cfg}.lock", "a") as lock:
+        lock_path = os.path.join(os.path.dirname(self.cfg), f".{os.path.basename(self.cfg)}.lock")
+        with open(lock_path, "a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             with subprocess.Popen(self.command("add", "web", "a", "2"), stdout=subprocess.DEVNULL) as writer:
                 time.sleep(0.5)

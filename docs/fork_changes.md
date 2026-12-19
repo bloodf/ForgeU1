@@ -105,6 +105,28 @@ Integration adjustments:
 - Removed `auth_request /firmware-config/auth_check;` from `68-app-filament-ui/root/etc/nginx/fluidd.d/filament.conf` because static page loads do not send a Bearer token and would return `401` when `force_logins` is enabled; Filament Manager data continues to use the authenticated Moonraker WebSocket.
 - Updated `overlays/mods/paxx12/60-camera-ai-mpp/patches/03-camera-settings-stop-rknn.patch` to match the updated `S90lmd` lines in `15_settings_camera.yaml`.
 
+## Wave 5 application updates and release readiness
+
+Updated bundled applications and closed remaining non-blocking P2 review items on `develop`:
+
+| Component | Previous | Updated | Notes |
+|---|---|---|---|
+| Fluidd (`62-app-fluidd`) | `v1.38.2` | `v1.39.0` | `01-sw-extended-pages.sh` accepts Fluidd `v1.39.0`'s root-only navigation `allowlist` (fails if neither `denylist` nor root-only `allowlist` matches once). |
+| `multiACE` (`mods/multiace`) | `v2.01` | `v2.01.1` | Hotfix pre-release from commit `ce7017c` (`test_multiace_config_sanitizer.sh` and [multiace.md](multiace.md) updated). |
+| `prometheus-klipper-exporter` (`67-app-monitoring`) | `9eacec28` | `7c0c8206` | Built with `GOTOOLCHAIN=auto` so Debian Trixie's `go 1.24` fetches `go 1.25.0` required by `go.mod`. |
+| `pandabreath-klipper` (`37-feature-chamber-heater`) | `2fc8c03b` | `28541550` | Updated `panda_breath.py` for v1.0.3/v1.0.4 compatibility. |
+| `AFC-Klipper-Add-On` (`mods/afc`) | `9d18ca2b` | `790e74d4` | Docs-only PR `#992` (coding standards). |
+
+Note on `rsync`: `01-system-utils` remains at `3.2.7` because it is the newest prebuilt `centos-8-aarch64` binary published on `download.samba.org`; upgrading further requires cross-compiling `rsync`.
+
+Hardening and release workflow updates:
+- [`.github/workflows/pre_release.yaml`](../.github/workflows/pre_release.yaml): builds and attaches all three profiles from `.github/rolling-profiles.txt` (`extended`, `extended-afc`, `extended-multiace`), appends checksums for all `U1_*_upgrade.bin` files, enables `ccache`/`downloads` caching with per-run keys, and sets `allowUpdates: true` + `removeArtifacts: true` (keeping `updateOnlyUnreleased: true` and `draft: true`) so draft releases stay complete.
+- `extended-config.py`: stores sibling advisory lockfiles as dotfiles (`.<name>.lock`) so they stay hidden in Fluidd.
+- `extended-diag`: redacts `auth` keys in addition to `pass`/`token`/`key`/`secret`, and masks embedded `scheme://user:pass@host` credentials via `sed -E`.
+- `S99cloud`: sends `SIGKILL` and waits 1 s if OctoEverywhere stays alive after the 10 s `TERM` wait.
+- `01-check-ssh-config.patch`: refuses symlinked `$home/.ssh` directories before `chmod 700`.
+- `overlays/mods/paxx12/60-camera-ai-mpp/patches/02-extended2-cfg-comment.patch`: refreshed against the current `extended2.cfg`.
+
 ## Known `2.2.0` upstream issues
 
 - **HelixScreen connection loss (`#1012`, `#1021`)**: Open upstream issues report HelixScreen losing links (`disconnected`) or failing to connect and update on `2.2.0` rolling builds (`v2.2.0-paxx12-develop-f312e3a`, `v2.2.0-paxx12-develop-12cdc9c`). Wave 4 adds `03-fix-klippy-ready-state.patch` in `12-patch-moonraker` to fix the `notify_klippy_ready` / `_klippy_started` race that exposed `startup` during ready notifications; verify HelixScreen on a printer before enabling `gui: helixscreen`.

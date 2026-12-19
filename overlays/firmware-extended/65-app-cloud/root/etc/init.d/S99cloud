@@ -66,7 +66,9 @@ stop() {
             _i=$((_i + 1))
         done
         if [ -n "$_pid" ] && kill -0 "$_pid" 2>/dev/null; then
-            echo "still running after 10s"
+            echo "still running after 10s, sending KILL"
+            start-stop-daemon -K -q -p "$OCTOEVERYWHERE_PIDFILE" -s KILL
+            sleep 1
         fi
         rm -f "$OCTOEVERYWHERE_PIDFILE"
         echo "OK"

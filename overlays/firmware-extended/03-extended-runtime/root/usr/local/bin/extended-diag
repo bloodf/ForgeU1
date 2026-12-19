@@ -116,8 +116,9 @@ pidfiles() {
 }
 pidfiles > "$BUNDLE/pidfiles.txt" 2>&1
 
-# Redact the value of every line that mentions a password, token, key or
-# secret, and any indented continuation lines that follow it.
+# Redact the value of every line that mentions a password, token, key, secret
+# or auth, any indented continuation lines that follow it, and embedded URL
+# credentials (scheme://user:pass@host).
 redact_cfg() {
     if [ ! -f "$EXTENDED_CFG" ]; then
         echo "$EXTENDED_CFG not found"
@@ -126,7 +127,7 @@ redact_cfg() {
     awk '
         /^[ \t]/ && cont { next }
         { cont = 0 }
-        tolower($0) ~ /pass|token|key|secret/ {
+        tolower($0) ~ /pass|token|key|secret|auth/ {
             if (match($0, /[:=]/)) {
                 print substr($0, 1, RSTART) " [redacted]"
             } else {
@@ -136,7 +137,7 @@ redact_cfg() {
             next
         }
         { print }
-    ' "$EXTENDED_CFG"
+    ' "$EXTENDED_CFG" | sed -E 's#([A-Za-z][A-Za-z0-9+.-]*://)[^/@[:space:]]+@#\1[redacted]@#g'
 }
 redact_cfg > "$BUNDLE/extended2.cfg" 2>&1
 
