@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 GIT_URL=https://github.com/AFCProject/AFC-Klipper-Add-On.git
-GIT_REF=main
+GIT_REF=9d18ca2b17d2ec36f10be54f2382569df551c6ba
 
 if [[ -z "$CREATE_FIRMWARE" ]]; then
   echo "Error: This script should be run within the create_firmware.sh environment."
@@ -16,8 +16,6 @@ LAVA_GID=1000
 DEST_DIR="$ROOTFS_DIR/home/lava/AFC-Klipper-Add-On"
 
 cache_git.sh "$TARGET_DIR" "$GIT_URL" "$GIT_REF"
-# Pull to verify that local main is up to date with remote
-git -C "$TARGET_DIR" pull
 
 echo ">> Installing AFC-Klipper-Add-On..."
 rm -rf "$DEST_DIR"

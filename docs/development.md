@@ -187,7 +187,7 @@ Overlays are applied in the following order:
 
 ### Integrating Upstream Klipper Patches
 
-The `20-klipper-patches` overlay in `firmware-extended/` backports upstream Klipper commits. To add new patches:
+The `11-patch-klipper` overlay in `firmware-extended/` backports upstream Klipper commits. To add new patches:
 
 1. **Download the commit as a patch from GitHub:**
    ```bash
@@ -204,7 +204,7 @@ The `20-klipper-patches` overlay in `firmware-extended/` backports upstream Klip
 
 3. **Place in the target path within the overlay:**
    ```text
-   overlays/firmware-extended/20-klipper-patches/patches/home/lava/klipper/
+   overlays/firmware-extended/11-patch-klipper/patches/home/lava/klipper/
    ```
    The `patches/` directory maps to the firmware root, so `patches/home/lava/klipper/` applies patches to `/home/lava/klipper/` where Klipper is installed.
 
@@ -212,7 +212,7 @@ The `20-klipper-patches` overlay in `firmware-extended/` backports upstream Klip
    Upstream commits often include `docs/` and config changes that don't apply. Remove those hunks, keeping only the Python code changes in `klippy/`.
 
 5. **Document in the overlay README:**
-   Update `20-klipper-patches/README.md` with links to the upstream commits.
+   Update `11-patch-klipper/README.md` with links to the upstream commits.
 
 ## Project Structure
 
