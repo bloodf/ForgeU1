@@ -83,13 +83,17 @@ jobs:
     - name: Set GIT_VERSION
       shell: bash
       run: |
-        nextVer=$(./scripts/next_version.sh paxx12 "develop-$(git describe --abbrev --always)")
+        nextVer=$(./scripts/next_version.sh bloodf "develop-$(git describe --abbrev --always)")
         echo "GIT_VERSION=${nextVer#v}" | tee -a $GITHUB_ENV
 
     - name: Download firmware
       run: ./dev.sh make firmware
 
     - name: Build rolling profiles
+      env:
+        FIRMWARE_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+        # Repository variable, set only on the upstream repository
+        FIRMWARE_UPGRADE_URL: ${{ vars.FIRMWARE_UPGRADE_DEVELOP_URL }}
       run: |
         for profile in $(sed -e 's/#.*//' -e '/^\s*$/d' .github/rolling-profiles.txt); do
           ./dev.sh make build PROFILE=$profile OUTPUT_FILE=U1_${profile}_${{ env.GIT_VERSION }}_upgrade.bin

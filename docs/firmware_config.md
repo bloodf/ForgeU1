@@ -14,7 +14,15 @@ The extended firmware provides two ways to configure firmware behavior:
 
 ## Firmware Config Web Interface
 
-Access the Firmware Config tool at `http://<printer-ip>/firmware-config/`
+Access the Firmware Config tool at `http://<printer-ip>/firmware-config/`, or
+with **Firmware Config** in the top bar of Fluidd and Mainsail. The button opens
+in a new tab. Fluidd shows it when the selected Moonraker connection uses the
+same hostname as this page, regardless of port, and hides it when another
+hostname is selected.
+
+| Fluidd | Mainsail |
+| --- | --- |
+| ![Firmware Config in the Fluidd top bar](screenshots/firmware-config-topbar.png) | ![Firmware Config in the Mainsail top bar](screenshots/firmware-config-topbar-mainsail.png) |
 
 **Note:** The Firmware Config interface is only available when Advanced Mode is enabled. On the printer touchscreen, go to **Settings > Maintenance > Advanced Mode** and enable it, then restart the printer.
 
@@ -38,6 +46,11 @@ Dynamic links based on current settings:
 - **Push Notifications** - Notification settings ([Push Notifications](notifications.md))
 
 ### Settings
+
+After a save, the dialog waits for the updated settings. If the save succeeded
+but the page could not reload them, close the dialog and choose **Refresh**
+instead of repeating the change. Refresh requests time out after 30 seconds.
+Actions become available as each list loads with its confirmation prompts.
 
 Toggle settings directly from the web interface:
 
@@ -202,7 +215,7 @@ See [Alternative Filament Detection](design/rfid.md#enabling-openrfid) for setup
 #### [rfid_power]
 
 **slot34** - RFID reader power of slots 3 and 4
-- `stock` (default) - Stock power
+- `stock` (default) - Power from the stock config (`medium` for slot 3 on some boards, otherwise full)
 - `reduced` - About 25% of stock power for slots 3 and 4
 
 See [RFID Reader Power](design/rfid.md#rfid-reader-power).
@@ -210,8 +223,11 @@ See [RFID Reader Power](design/rfid.md#rfid-reader-power).
 #### [remote_access]
 
 **ssh** - Enable SSH remote access via dropbear
-- `true` - Enable SSH access
+- `true` - Enable SSH access (password and public key login)
+- `pubkey_only` - Enable SSH access, public key login only (password login disabled)
 - `false` (default) - SSH disabled
+
+See [SSH Access](ssh_access.md) for details on authorized keys and host keys.
 
 **vpn** - VPN provider for remote access (only one can be active)
 - `none` (default) - VPN disabled
@@ -262,7 +278,7 @@ rtsp: false
 rfid: snapmaker
 
 [remote_access]
-# Enable SSH access: true, false
+# Enable SSH access: true, pubkey_only, false
 ssh: false
 # VPN provider for remote access: none, tailscale
 # Must SSH and run "tailscale up" to complete login flow
@@ -330,6 +346,11 @@ If an invalid configuration breaks Moonraker (printer won't connect to WiFi):
 On Windows with "Hide extensions for known file types" enabled, the file may be
 saved as `extended-recover.txt.txt`. Both names are recognised.
 
+**Important:** Both `extended-recover.txt` and `full-recover.txt` reset
+`[remote_access]` `ssh` to `false`. If onboarding cannot finish, SSH is locked
+out unless you also place `enable-ssh.txt` on the USB drive (see
+[Re-enabling SSH via USB](#re-enabling-ssh-via-usb)).
+
 ### Full Recovery
 
 If the extended reset above is not enough — for example a persisted change or
@@ -346,9 +367,29 @@ and `/oem/.debug`, then reboots so the overlay (`S01aoverlayfs`) and printer dat
    flags the extended configuration for reset, and reboots
 5. Remove the USB drive
 
-**Important:** Full recovery resets ALL extended configuration and clears
-persisted changes and printer data. Use it only when a normal
-`extended-recover.txt` reset does not resolve the issue.
+**Important:** Full recovery resets ALL extended configuration (including
+`[remote_access]` `ssh` back to `false`) and clears persisted changes and
+printer data. Use it only when a normal `extended-recover.txt` reset does not
+resolve the issue.
+
+### Re-enabling SSH via USB
+
+Both `extended-recover.txt` and `full-recover.txt` reset `[remote_access]` `ssh`
+in `extended2.cfg` to `false`, which locks out SSH if onboarding cannot finish.
+To enable SSH on boot without the touchscreen or web interface:
+
+1. Create an empty file named `enable-ssh.txt` on a FAT32 USB drive
+   (`enable-ssh.txt.txt` is also recognised on Windows with hidden file
+   extensions)
+2. Insert the USB drive into the printer
+3. Restart the printer
+4. During boot, `S49extended-config` sets `[remote_access]` `ssh` to `true` in
+   `extended2.cfg` and deletes the trigger file, then `S50dropbear` starts SSH
+5. Remove the USB drive
+
+You can place `enable-ssh.txt` alongside `extended-recover.txt` (or
+`full-recover.txt`) on the same USB drive to reset the configuration and keep
+SSH enabled after recovery.
 
 ### Custom Extensions Installed via SSH
 

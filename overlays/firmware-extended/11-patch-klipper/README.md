@@ -8,6 +8,23 @@
 4. [resonance_tester: Added a new sweeping_vibrations resonance test method](https://github.com/Klipper3d/klipper/commit/16b4b6b30)
 5. [toolhead: Reduce LOOKAHEAD_FLUSH_TIME to 0.150 seconds](https://github.com/Klipper3d/klipper/commit/16fc46fe5)
 6. snapmaker: Fix self.test references after upstream refactor
+7. snapmaker: Wait for the park detector to settle before the post-park and pre-pick checks
+
+## U1 fixes (not in Snapmaker/u1-klipper yet)
+
+9. filament_parameters: on a 0.2 mm nozzle, `startswith('PC')` also matches PCTG, so a copolyester is refused with the polycarbonates (u1-klipper#14, print start code 25). PCTG is allowed; PC, PC-ABS, PC-CF and the rest of the 0.2 list stay refused. PCTG-CF and PCTG-GF stay refused because of the -CF/-GF rule. Regression: `tests/test_issue14pc.py` in github.com/DesignMaster-Solutions/u1-fixpack. Not run on a physical U1.
+9. print_task_config: compare each used file tool with the head `extruder_map_table` gives it, instead of comparing every used head with `nozzle_diameter[0]`. Fixes Snapmaker/u1-klipper#30 and the touchscreen refusal in #35. This is not #774: that patch still reads the file list by physical head number, so a tool remapped onto another head is checked against the wrong entry. Regression: `tests/test_issue30.py` in github.com/DesignMaster-Solutions/u1-fixpack (stock refuses a matching mixed-nozzle file; patched prints; a real mismatch and a remap onto the wrong size are still refused). Not run on a physical U1.
+11. purifier: after a Klipper `RESTART`, the touchscreen could read the initial `power_detected=False` before the ADC confirmed the Top Cover, and show a false disconnect warning. During `klippy:connect`, Klipper now waits until `power_det_debounce_threshold` consecutive readings agree. This can delay `ready` even without a cover. The optional `power_det_startup_timeout` in `[purifier]` limits the wait in seconds (`0` to `10`, default `3`, `0` skips the wait). On timeout, Klipper logs a warning and continues.
+
+## U1 fixes (offered to Snapmaker/u1-klipper, not merged there yet)
+
+10. [exclude_object: drop the skipped-object offset after a park outside the transform](https://github.com/Snapmaker/u1-klipper/pull/24) (fixes [u1-klipper#22](https://github.com/Snapmaker/u1-klipper/issues/22): skip an object, pause, and Resume fails with "Move out of range")
+
+The part-fan fix for [u1-klipper#18](https://github.com/Snapmaker/u1-klipper/issues/18) (M106/M107 switch the fan
+seconds early) is #787, by @alternativniy (`09_fan_gcode_sync.patch`).
+
+It comes with a printer-free regression test in
+[u1-fixpack](https://github.com/DesignMaster-Solutions/u1-fixpack) (`tests/extended/`).
 
 ## How patches were generated
 

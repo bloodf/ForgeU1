@@ -163,6 +163,19 @@ async function sendGcode(gcode) {
     }
 }
 
+// Assigns a spool through SpoolLink's endpoint, which does not wait for G-code
+// that is running. A spoolId of 0 clears the channel. Moonraker builds without
+// the endpoint get the SET_SPOOL_ID macro.
+async function assignSpool(channel, spoolId, cardUid) {
+    try {
+        return await sendRPC('server.spoollink.assign',
+            { channel, spool_id: spoolId, card_uid: cardUid || '' });
+    } catch (error) {
+        if (error.code !== -32601 && !error.message?.includes('Method not found')) throw error;
+        return await sendGcode(`SET_SPOOL_ID LANE=E${channel} SPOOL_ID=${spoolId}`);
+    }
+}
+
 async function queryAndSubscribe() {
     if (!subscribed) {
         await sendRPC('printer.objects.subscribe', { objects: QUERY_OBJECTS });
@@ -1005,9 +1018,9 @@ function requestConfirmation(title, rows) {
 
 async function executeSpoolAssignment(channel, targetSpool, uid) {
     ensureChannelUid(channel, uid);
-    await sendGcode(`SET_SPOOL_ID LANE=E${channel} SPOOL_ID=${targetSpool.id}`);
+    await assignSpool(channel, targetSpool.id, uid);
     if (!uid) {
-        // The gcode already succeeded, so a failed refresh must not be reported
+        // The assignment already succeeded, so a failed refresh must not be reported
         // as a failed assignment; the periodic refresh catches up.
         const spool = await fetchSpoolmanSpool(targetSpool.id);
         if (spool) spoolmanSpools.set(Number(spool.id), spool);
@@ -1015,9 +1028,10 @@ async function executeSpoolAssignment(channel, targetSpool, uid) {
         return;
     }
 
-    // SET_SPOOL_ID returns before the UID has moved: Moonraker dispatches the
-    // remote method asynchronously and SpoolLink then does its own retried
-    // lookups and writes, so poll until the target spool owns the UID on its own.
+    // The SET_SPOOL_ID fallback returns before the UID has moved: Moonraker
+    // dispatches the remote method asynchronously and SpoolLink then does its own
+    // retried lookups and writes, so poll until the target spool owns the UID on
+    // its own.
     for (const wait of [500, 750, 1000, 1500, 2000, 2000]) {
         await new Promise(resolve => setTimeout(resolve, wait));
         const spools = await fetchSpoolmanList('/v1/spool').catch(() => null);
@@ -1218,10 +1232,10 @@ async function clearSpoolForChannel(channel) {
     closeModal('spoolman-modal');
     try {
         showStatus('Clearing spool…', 'info');
-        await sendGcode(`SET_SPOOL_ID LANE=E${channel} SPOOL_ID=0`);
+        await assignSpool(channel, 0, uid);
         showStatus(`Extruder ${channel + 1} spool cleared`, 'success');
         if (uid && assigned) {
-            // The unlink runs asynchronously in SpoolLink, after the gcode returns.
+            // With the SET_SPOOL_ID fallback, the unlink runs after the gcode returns.
             await new Promise(resolve => setTimeout(resolve, 1500));
             const spool = await fetchSpoolmanSpool(assigned.id);
             if (spool) spoolmanSpools.set(Number(spool.id), spool);
@@ -1235,7 +1249,7 @@ async function clearSpoolForChannel(channel) {
 // ── Spool creation ────────────────────────────────────────────────────────
 
 // Spoolman records are created directly, and the new spool gets its UID right
-// away. Moving a UID between spools still goes through SET_SPOOL_ID, so
+// away. Moving a UID between spools still goes through assignSpool, so
 // SpoolLink stays the single writer for UID movement.
 
 function setCreateSpoolNotice(message, type = 'warning') {

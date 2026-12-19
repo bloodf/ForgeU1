@@ -19,15 +19,16 @@ start_octoeverywhere() {
     fi
 
     . /usr/local/sbin/limits-helper.sh
-    limits_enter octoeverywhere 80M
+    limits_enter octoeverywhere 128M
 
     printf "Starting moonraker_octoeverywhere: "
     mkdir -p "$OCTOEVERYWHERE_STATE_DIR"
-    mv "$OCTOEVERYWHERE_LOGFILE" "$OCTOEVERYWHERE_LOGFILE.old"
+    [ -f "$OCTOEVERYWHERE_LOGFILE" ] && mv "$OCTOEVERYWHERE_LOGFILE" "$OCTOEVERYWHERE_LOGFILE.old"
 
-    start-stop-daemon -S -b -m -u lava \
+    start-stop-daemon -S -b -m \
         -p "$OCTOEVERYWHERE_PIDFILE" \
-        -x "$OCTOEVERYWHERE_DAEMON"
+        -x /usr/local/bin/fake-service -- \
+        --retry 5 "$OCTOEVERYWHERE_DAEMON"
 
     echo "OK"
 }
@@ -48,7 +49,7 @@ stop() {
     # Stop all cloud services, if any are running.
     printf "Stopping OctoEverywhere: "
     if [ -f "$OCTOEVERYWHERE_PIDFILE" ]; then
-        start-stop-daemon -K -p "$OCTOEVERYWHERE_PIDFILE" -s TERM
+        start-stop-daemon -K -q -p "$OCTOEVERYWHERE_PIDFILE" -s TERM
         rm -f "$OCTOEVERYWHERE_PIDFILE"
         echo "OK"
     else

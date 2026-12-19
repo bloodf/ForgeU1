@@ -202,6 +202,8 @@ it does not maintain its own WebSocket connection.
    it is the [card UID store](#choosing-the-store)). With `tag_store: native` it first
    checks `GET api/v1/info` for native tag support.
 3. Klipper (or AFC) calls `spoollink_resolve_spool` with `channel`, `spool_id`, and/or `card_uid`.
+   `POST /server/spoollink/assign` runs the same step directly, without G-code. With
+   `spool_id: 0` it instead calls `spoollink/set` with `status: "clear"` and unlinks the card.
 4. `spoollink` resolves the spool from Spoolman:
    - By ID: `GET api/v1/spool/{id}`
    - By card UID: `GET api/v1/spool?tag={uid}` with native tags, otherwise
@@ -233,3 +235,6 @@ it does not maintain its own WebSocket connection.
 the firmware-config commands against a temporary `extended2.cfg`. It covers both card
 UID stores, migration in both directions, and native tags being refused on an older
 Spoolman. It needs Docker and Python 3, and PyYAML for the firmware-config checks.
+
+`spoollink_assign_test.py`, in the same directory, tests `/server/spoollink/assign` and the
+`spoollink/set` clear without Docker, against an in-memory Spoolman.

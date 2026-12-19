@@ -61,6 +61,10 @@ Build extended firmware:
 ./dev.sh make build PROFILE=extended OUTPUT_FILE=firmware/U1_extended.bin
 ```
 
+The release workflows set `FIRMWARE_SOURCE_URL` to the URL of the repository
+they run in, and the image stores it in `/etc/FIRMWARE_SOURCE_URL`. Other
+builds do not have this file.
+
 Open a shell in the development environment:
 
 ```bash
@@ -151,7 +155,10 @@ over CAN bus. It:
 - Exposes an **Enable AFC-Klipper-Add-On Plugin** toggle under
   **Integrations** in Fluidd/Mainsail firmware config, which runs
   AFC-Klipper-Add-On's own installer to wire it into Klipper. It is disabled
-  by default even on `extended-afc` builds.
+  by default even on `extended-afc` builds. AFC Lite and the full add-on
+  are mutually exclusive: enabling the full add-on removes AFC Lite's
+  config, and enabling AFC Lite while the full add-on is active is
+  refused — disable the full add-on first.
 
 ### Directory Structure
 
