@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+
+settings:
+  tweaks:
+    items:
+      klipper_hooks:
+        label: Klipper Lifecycle Hooks
+        description: Runs custom _PRINT_START_, _PRINT_END_, and _CANCEL_PRINT_ macros in sorted order with per-hook error isolation so a failing hook does not abort print cleanup.
+        help_url: https://snapmakeru1-extended-firmware.pages.dev/tweaks#klipper-lifecycle-hooks
+        block_while_printing: true
+        get_cmd:
+          - bash
+          - -c
+          - |
+            CFG=/oem/printer_data/config/extended/klipper/01_print_hooks.cfg
+            if [ ! -f "$CFG" ] || grep -qiE '^[[:space:]]*enabled[[:space:]]*:[[:space:]]*(false|0|no|off)([[:space:]]*(#.*)?)?$' "$CFG" 2>/dev/null; then
+              echo "disabled"
+            else
+              echo "enabled"
+            fi
+        options:
+          enabled:
+            label: Enabled (Error-Isolated)
+            cmd:
+              - bash
+              - -xc
+              - |
+                mkdir -p /oem/printer_data/config/extended/klipper &&
+                cp /usr/local/share/firmware-config/extended/klipper/01_print_hooks.cfg /oem/printer_data/config/extended/klipper/01_print_hooks.cfg &&
+                echo "Klipper lifecycle hooks enabled. Restarting Klipper..." &&
+                /etc/init.d/S60klipper restart
+          disabled:
+            label: Disabled
+            confirm: "Disable Klipper lifecycle hooks? Custom _PRINT_START_, _PRINT_END_, and _CANCEL_PRINT_ macros will be skipped until re-enabled."
+            cmd:
+              - bash
+              - -xc
+              - |
+                mkdir -p /oem/printer_data/config/extended/klipper &&
+                sed 's/^enabled:.*/enabled: False/' /usr/local/share/firmware-config/extended/klipper/01_print_hooks.cfg > /oem/printer_data/config/extended/klipper/01_print_hooks.cfg &&
+                echo "Klipper lifecycle hooks disabled. Restarting Klipper..." &&
+                /etc/init.d/S60klipper restart
+        default: enabled

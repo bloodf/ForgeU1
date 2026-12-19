@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+
+settings:
+  print_preferences:
+    items:
+      pbo_safe_pause:
+        label: Print-by-Object Safe Pause
+        description: Lowers the bed to clear taller completed objects before parking on pause, and moves XY before raising Z on resume.
+        help_url: https://snapmakeru1-extended-firmware.pages.dev/tweaks#print-by-object-safe-pause
+        block_while_printing: true
+        get_cmd:
+          - bash
+          - -c
+          - |
+            CFG=/oem/printer_data/config/extended/klipper/pbo_safe_pause.cfg
+            if [ ! -e "$CFG" ]; then
+              echo "enabled_2mm"
+            elif grep -q '^variable_enabled:[[:space:]]*0' "$CFG" 2>/dev/null; then
+              echo "disabled"
+            elif grep -q '^variable_park_clearance:[[:space:]]*5' "$CFG" 2>/dev/null; then
+              echo "enabled_5mm"
+            else
+              echo "enabled_2mm"
+            fi
+        options:
+          enabled_2mm:
+            label: Enabled — 2 mm clearance
+            cmd:
+              - bash
+              - -xc
+              - |
+                rm -f /oem/printer_data/config/extended/klipper/pbo_safe_pause.cfg &&
+                echo "Print-by-Object Safe Pause set to 2 mm clearance. Restarting Klipper..." &&
+                /etc/init.d/S60klipper restart
+          enabled_5mm:
+            label: Enabled — 5 mm clearance
+            cmd:
+              - bash
+              - -xc
+              - |
+                mkdir -p /oem/printer_data/config/extended/klipper &&
+                ln -sf /usr/local/share/firmware-config/tweaks/klipper/pbo_safe_pause_5mm.cfg /oem/printer_data/config/extended/klipper/pbo_safe_pause.cfg &&
+                echo "Print-by-Object Safe Pause set to 5 mm clearance. Restarting Klipper..." &&
+                /etc/init.d/S60klipper restart
+          disabled:
+            label: Disabled
+            confirm: "Disable Print-by-Object Safe Pause? Pausing during a print-by-object job will use the stock 5 mm drop and diagonal resume move, which can collide with taller completed objects."
+            cmd:
+              - bash
+              - -xc
+              - |
+                mkdir -p /oem/printer_data/config/extended/klipper &&
+                ln -sf /usr/local/share/firmware-config/tweaks/klipper/pbo_safe_pause_disabled.cfg /oem/printer_data/config/extended/klipper/pbo_safe_pause.cfg &&
+                echo "Print-by-Object Safe Pause disabled. Restarting Klipper..." &&
+                /etc/init.d/S60klipper restart
+        default: enabled_2mm

@@ -4,7 +4,7 @@ title: Klipper Tweaks
 
 # Klipper Tweaks
 
-Advanced experimental tweaks for Klipper configuration and printer features. These settings can **only** be configured via the [Firmware Configuration](firmware_config.md) web interface. The Heated Bed Type setting is under **Settings → Snapmaker Components**; the other settings on this page are under **Settings → Tweaks**.
+Advanced experimental tweaks for Klipper configuration and printer features. These settings are configured via the [Firmware Configuration](firmware_config.md) web interface. **Heated Bed Type** is under **Settings → Snapmaker Components**, **Print-by-Object Safe Pause** and **Object Processing for Adaptive Mesh** are under **Settings → Print Preferences**, and the remaining settings on this page are under **Settings → Tweaks**. Settings that restart Klipper are blocked while a print is active.
 
 > **Warning**: These are experimental features that can modify low-level printer settings. Use with caution and monitor your printer carefully after enabling.
 
@@ -24,27 +24,28 @@ See [Printer Versions](design/printer_versions.md) for details.
 
 ## TMC AutoTune
 
-Applies optimized stepper motor driver settings for TMC2240 drivers.
+Adjusts SpreadCycle chopper and delay registers for the X and Y TMC2240 stepper drivers.
+
+Stock `2.2.0` firmware runs the X and Y TMC2240 drivers in SpreadCycle mode (StealthChop and CoolStep thresholds are not enabled) and applies `TOFF=5`, `TBL=1`, `HSTRT=7`, `HEND=8`, `TPFD=2`, and `SLOPE_CONTROL=2` via `SET_TMC_FIELDS` after homing. Because StealthChop (`driver_PWM_*`) and CoolStep (`driver_SE*`) registers have no effect in stock SpreadCycle mode, `tmc_autotune.cfg` omits them and keeps only the active SpreadCycle parameters (`driver_TOFF`, `driver_HSTRT`, `driver_HEND: 9`, `driver_TBL`, `driver_TPFD`, `driver_MULTISTEP_FILT`, `driver_IHOLDDELAY`, and `driver_IRUNDELAY`).
 
 **What it does:**
-- Optimizes PWM settings for quieter operation
-- Configures StallGuard and CoolStep parameters
-- Adjusts timing parameters for better heat management
-- Fine-tunes driver parameters for improved performance
+- Raises `driver_HEND` from stock `8` to `9` on `stepper_x` and `stepper_y` (also picked up by the post-homing `SET_TMC_FIELDS` macro)
+- Sets `driver_MULTISTEP_FILT: True`, `driver_IHOLDDELAY: 12`, and `driver_IRUNDELAY: 0`
+- Keeps stock `driver_TOFF: 5`, `driver_HSTRT: 7`, `driver_TBL: 1`, and `driver_TPFD: 2`
 
 **Risks:**
-- May cause motors to overheat if cooling is insufficient
+- May change motor resonance or cause motors to run warmer
 - Could result in reduced torque or skipped steps under heavy load
-- Incorrect settings may affect print quality
-- Changes low-level driver parameters that override defaults
+- Changes low-level driver parameters that override stock defaults
 
 **Recommendation:**
+- Re-run motor vibration compensation (input shaper / `SHAPER_CALIBRATE`) after enabling or disabling this tweak
 - Monitor motor temperatures during first use
 - Test with simple prints before production work
 - Revert to disabled if you experience issues
 
 **Configuration:**
-This feature can **only** be configured via Firmware Configuration web interface. Manual configuration is not supported.
+Configure under **Settings → Tweaks → TMC AutoTune** in the Firmware Configuration web interface. Blocked while a print is active.
 
 ## TMC Reduced Current
 
@@ -61,12 +62,13 @@ Lowers the stepper motor run current from 1.2A to 1.0A for X and Y axes.
 - May reduce positioning accuracy under high acceleration
 
 **Recommendation:**
+- Re-run motor vibration compensation (input shaper / `SHAPER_CALIBRATE`) after enabling or disabling this tweak
 - Monitor print quality after enabling
 - Watch for layer shifts or positioning issues
 - Disable if you experience motion problems
 
 **Configuration:**
-This feature can **only** be configured via Firmware Configuration web interface. Manual configuration is not supported.
+Configure under **Settings → Tweaks → TMC Reduced Current** in the Firmware Configuration web interface. Blocked while a print is active.
 
 ## Max Speed
 
@@ -177,6 +179,42 @@ selecting `R3men Graphite Bed` again overwrites the file and restores
 **Configuration:**
 Select the installed bed under **Settings → Snapmaker Components → Heated Bed Type** in the Firmware Configuration web interface. Confirm the warning. Klipper restarts to apply the selection.
 
+## Print-by-Object Safe Pause
+
+Prevents the toolhead from colliding with taller completed objects when pausing or resuming a print-by-object job.
+
+**What it does:**
+- Resets `INNER_PAUSE.max_printed_z` to `0.0` in `PRINT_START`
+- Updates `max_printed_z` monotonically in `SET_PRINT_STATS_INFO` whenever the current Z exceeds the stored value, so slicers that reset `CURRENT_LAYER` per object do not clear the tracked height
+- On pause, lowers the bed by the larger of the stock 5 mm drop and the distance needed to clear `max_printed_z` plus the configured clearance (`2.0` mm default or `5.0` mm), capped at `move_z_max_heigh`
+- On resume, passes `XY_FIRST=1` to `RESUME_BASE` so the toolhead moves horizontally over the active object before raising the bed
+- When set to `Disabled`, skips both the extra Z clearance in `INNER_PAUSE` and `XY_FIRST=1` in `INNER_RESUME` to restore stock pause and resume behavior
+
+**Options:**
+- `Enabled — 2 mm clearance` (default): clears the tallest printed object by 2 mm
+- `Enabled — 5 mm clearance`: clears the tallest printed object by 5 mm
+- `Disabled`: uses stock pause drop and diagonal resume move
+
+**Configuration:**
+Configure under **Settings → Print Preferences → Print-by-Object Safe Pause** in the Firmware Configuration web interface. Blocked while a print is active.
+
+## Klipper Lifecycle Hooks
+
+Runs custom `gcode_macro` hooks registered with the `_PRINT_START_`, `_PRINT_END_`, and `_CANCEL_PRINT_` prefixes through the `print_hooks` Klipper extra (`RUN_PRINT_HOOKS`). See [Klipper Print Hooks](klipper_hooks.md) for macro examples.
+
+**What it does:**
+- Executes matching hooks in sorted alphabetical order by macro name
+- Isolates each hook in its own error handler: if one hook fails, the error is logged and echoed to the console while remaining hooks and the calling macro continue
+- Runs `_CANCEL_PRINT_` hooks after `TURN_OFF_HEATERS` in `CANCEL_PRINT` so heaters are turned off before any cancel hook executes
+- Guards hook calls in `fluidd.cfg` with `{% if 'print_hooks' in printer %}` so missing config never raises an unknown command error
+
+**Options:**
+- `Enabled (Error-Isolated)` (default): sets `enabled: True` in `extended/klipper/01_print_hooks.cfg`
+- `Disabled`: sets `enabled: False` in `extended/klipper/01_print_hooks.cfg` so all lifecycle hooks are skipped
+
+**Configuration:**
+Configure under **Settings → Tweaks → Klipper Lifecycle Hooks** in the Firmware Configuration web interface. Blocked while a print is active.
+
 ## Object Processing for Adaptive Mesh
 
 Enables object processing in Moonraker's file manager to support adaptive mesh features.
@@ -222,8 +260,10 @@ Changes take effect immediately after Klipper restarts (no reboot required).
 
 ## Technical Details
 
-These tweaks work by adding or removing configuration files from `/oem/printer_data/config/extended/`:
-- `klipper/tmc_autotune.cfg` - TMC AutoTune parameters
+These tweaks work by adding, updating, or removing configuration files in `/oem/printer_data/config/extended/`:
+- `klipper/01_print_hooks.cfg` - Klipper lifecycle hooks enable/disable setting (`[print_hooks]`)
+- `klipper/pbo_safe_pause.cfg` - Print-by-Object Safe Pause override symlink (`[gcode_macro _PBO_SAFE_PAUSE_CONFIG]`, absent for the 2 mm default)
+- `klipper/tmc_autotune.cfg` - TMC AutoTune SpreadCycle parameters
 - `klipper/tmc_current.cfg` - Reduced current settings
 - `klipper/10_max_speed.cfg` - Max Speed motion limits and tool change speeds (either tier installs to this one file)
 - `klipper/r3men_bed.cfg` - R3men graphite bed heater and Z-axis settings
