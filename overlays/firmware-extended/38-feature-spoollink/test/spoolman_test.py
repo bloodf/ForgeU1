@@ -25,7 +25,6 @@ import re
 import subprocess
 import sys
 import tempfile
-import types
 import urllib.error
 import urllib.request
 
@@ -139,6 +138,11 @@ class Server:
         pass
 
 
+class Common:
+    class RequestType:
+        POST = "POST"
+
+
 class ConfigHelper:
     error = ValueError
 
@@ -164,9 +168,7 @@ class ConfigHelper:
 
 
 def load_spoollink(**config):
-    # The component imports `RequestType` from Moonraker's `common`
-    sys.modules["moonraker.common"] = types.SimpleNamespace(
-        RequestType=types.SimpleNamespace(POST="POST"))
+    sys.modules["moonraker.common"] = Common
     spec = importlib.util.spec_from_file_location("moonraker.components.spoollink", COMPONENT)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
