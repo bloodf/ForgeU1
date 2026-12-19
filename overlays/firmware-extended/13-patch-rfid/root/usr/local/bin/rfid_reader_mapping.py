@@ -87,17 +87,23 @@ def render_openrfid_mapping(mapping):
     return "\n".join(lines)
 
 
-def read_settings(config_file=CONFIG_FILE):
+def read_settings(config_file=CONFIG_FILE, strict=False):
     config = configparser.RawConfigParser(interpolation=None)
-    config.read(config_file)
-    raw_mapping = config.get("components", "rfid_mapping", fallback="0,1,2,3")
+    try:
+        config.read(config_file)
+        raw_mapping = config.get("components", "rfid_mapping", fallback="0,1,2,3")
+        rfid_mode = config.get("components", "rfid", fallback="snapmaker").strip().lower()
+        external_mode = config.get("components", "rfid_external_channel", fallback="toolhead").strip().lower()
+    except (configparser.Error, OSError, UnicodeDecodeError) as exc:
+        if strict:
+            raise ValueError(f"cannot read {config_file}: {exc}") from exc
+        print(f"Failed to read {config_file} ({exc}); using defaults", file=sys.stderr)
+        return DEFAULT_MAPPING, "snapmaker", "toolhead"
     try:
         mapping = parse_mapping(raw_mapping)
     except ValueError as exc:
         print(f"Invalid saved RFID mapping ({exc}); using defaults", file=sys.stderr)
         mapping = DEFAULT_MAPPING
-    rfid_mode = config.get("components", "rfid", fallback="snapmaker").strip().lower()
-    external_mode = config.get("components", "rfid_external_channel", fallback="toolhead").strip().lower()
     if external_mode not in EXTERNAL_CHANNEL_MODES:
         print("Invalid external RFID channel mode; using toolhead channels", file=sys.stderr)
         external_mode = "toolhead"
@@ -176,7 +182,8 @@ def main(argv=None):
     generate.add_argument("power_path", nargs="?", help="output for reduced reader power")
 
     args = parser.parse_args(argv)
-    mapping, rfid_mode, external_mode = read_settings()
+    strict = args.command in ("swap", "set") or (args.command == "external" and args.mode is not None)
+    mapping, rfid_mode, external_mode = read_settings(strict=strict)
 
     if args.command == "get":
         print(mapping[args.reader])
