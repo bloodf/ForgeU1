@@ -8,7 +8,8 @@ EXTENDED_DIR="/home/lava/printer_data/config/extended"
 
 start() {
     # `.txt.txt` covers Windows users with "Hide extensions for known file types" enabled,
-    # who type `extended-recover.txt`/`full-recover.txt` but get a double extension from Explorer.
+    # who type `extended-recover.txt`, `full-recover.txt` or `enable-ssh.txt` but get a
+    # double extension from Explorer.
 
     # Full recovery clears the extended config, printer data and the debug/overlay
     # persistence flag, then reboots so the cleared flags take effect: `/oem/.debug`
@@ -50,6 +51,15 @@ start() {
     # Copy default config files without overwriting existing ones
     echo "Copying default config files..."
     cp -rn "$DEFAULT_DIR/." "$EXTENDED_DIR/"
+
+    if [ -f /mnt/udisk/enable-ssh.txt ] || [ -f /mnt/udisk/enable-ssh.txt.txt ]; then
+        echo "Enabling SSH from USB trigger..."
+        if /usr/local/bin/extended-config.py add "$EXTENDED_DIR/extended2.cfg" remote_access ssh true; then
+            rm -f /mnt/udisk/enable-ssh.txt /mnt/udisk/enable-ssh.txt.txt
+        else
+            echo "Warning: failed to enable SSH in extended2.cfg; keeping USB trigger file." >&2
+        fi
+    fi
 
     # Remove invalid symlinks that may exist in the extended config directory
     # The busybox `find` command does not support `-xtype l`, so we use a workaround to find broken symlinks
