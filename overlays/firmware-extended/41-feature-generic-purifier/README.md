@@ -8,9 +8,12 @@ circulation_fan` in the object query API, Fluidd/Mainsail fan panels, etc.)
 instead of being opaque to everything except the purifier's own
 `SET_PURIFIER`/webhook API.
 
+The overlay also fixes a false Top Cover disconnect warning after a Klipper
+`RESTART` by waiting for the first stable detector reading before `ready`.
+
 ## How purifier presence is detected
 
-Unrelated to the fan change, and left untouched here: `[purifier]` reads an ADC
+Unchanged by the fan routing patch: `[purifier]` reads an ADC
 pin (`power_det_pin`, `PA7` on U1) that senses a voltage divider on the
 purifier's connector. When a purifier is plugged in the sensed value drops
 below `power_det_threshold` (`0.88`, in the `0..1` ADC-fraction units Klipper
@@ -23,6 +26,8 @@ the `control/purifier` webhook) rejects a nonzero speed while
 `_power_detected` is `False`.
 
 ## What changed
+
+### Fan routing
 
 - `patches/home/lava/origin_printer_data/config/01-purifier-fan-generic.patch` (`printer.cfg`):
   - Splits the pin/PWM config out of `[purifier]` into `[fan_generic exhaust_fan]`
@@ -97,6 +102,23 @@ the `PurifierFanRouter`, the fan panels, and all purifier mode/delay-off
 behaviour are untouched, and `M106 P2` (cavity/aux fan) still works as
 before.
 
-## Provenance
+### Top Cover detection at startup
+
+Without a startup wait, the touchscreen can read the initial
+`power_detected=False` before the ADC confirms that the cover is connected.
+Each `02` patch applies after the `01` patch in the same directory:
+
+- `patches/home/lava/klipper/02-purifier-startup-detection.patch` (`purifier.py`):
+  During `klippy:connect`, Klipper keeps processing ADC callbacks until
+  `power_det_debounce_threshold` consecutive readings agree. This can delay
+  `ready` even when the cover is absent. Runtime detection is unchanged.
+- `patches/home/lava/origin_printer_data/config/02-purifier-startup-detection.patch` (`printer.cfg`):
+  Adds `power_det_startup_timeout: 3.0` to `[purifier]`. The limit is in
+  seconds (`0` to `10`). Set it to `0` to skip the wait. Existing configs
+  without this setting use the same 3-second default.
+
+On timeout, Klipper logs a warning and continues without overriding the detector.
+
+## Fan routing provenance
 
 This is the complete implementation from [justinh-rahb/u1-klipper PR #6](https://github.com/justinh-rahb/u1-klipper/pull/6), adapted to the Extended Firmware overlay layout and verified against the stock U1 1.6.0 root filesystem used by PAXX PR #663. It supersedes the incomplete/incorrectly laid-out implementation in PAXX PR #670.
