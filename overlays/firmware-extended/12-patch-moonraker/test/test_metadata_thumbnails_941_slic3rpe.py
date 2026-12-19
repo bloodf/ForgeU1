@@ -91,6 +91,11 @@ class _FakeImage:
         self.height = min(self.height, size[1])
 
     def save(self, path, format=None):  # noqa: A002 - matches PIL's kwarg
+        # Stock 2.2.0 `_sync_save_png` passes an open file object; older
+        # code passed a path.
+        if hasattr(path, "write"):
+            path.write(b"FAKEPNG")
+            return
         with open(path, "wb") as f:
             f.write(b"FAKEPNG")
 
