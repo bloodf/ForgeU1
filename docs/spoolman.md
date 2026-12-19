@@ -134,12 +134,13 @@ SpoolLink keeps each spool's Spoolman location in step with the toolhead it is
 loaded on:
 
 - Loading a spool on extruder `T<n>` sets its Spoolman location to
-  `<printer> T<n>`, so the location column in Spoolman — and any Spoolman app
-  — shows where a spool physically is, even when OrcaSlicer is closed and a tag
+  `<printer> T<n>` (replacing any previous location, including one set
+  manually), so the location column in Spoolman — and any Spoolman app —
+  shows where a spool physically is, even when OrcaSlicer is closed and a tag
   is scanned straight at the printer.
 - Unloading a spool clears its location, but only when the location still
-  names that head (`<printer> T<n>`). Locations you set yourself — "Drawer",
-  a shelf, another printer's slot — are never overwritten.
+  names that head (`<printer> T<n>`). Manually set locations (such as
+  "Drawer", a shelf, or another printer's slot) are preserved on unload.
 - `print_task_config.filament_spool_id` remains the source of truth for
   reading which spool is on which head; this only writes Spoolman's location
   column. All Spoolman writes are best-effort: failures are logged and never

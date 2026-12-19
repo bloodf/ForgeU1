@@ -160,8 +160,9 @@ settings:
         label: Mirror Spoolman Location
         description: |
           Keep each loaded spool's Spoolman location in step with the toolhead
-          it is on (<printer> T1..T4), even when OrcaSlicer is closed. Locations
-          you set yourself (e.g. "Drawer") are never overwritten.
+          it is on (<printer> T1..T4), even when OrcaSlicer is closed. Loading
+          replaces the spool's previous location; unloading only clears
+          <printer> T<n> and preserves manually set locations (e.g. "Drawer").
         help_url: http://snapmakeru1-extended-firmware.pages.dev/spoolman#location-mirroring
         hidden: true
         if_cmd: test -n "$(/usr/local/bin/extended-config.py get /oem/printer_data/config/extended/extended2.cfg spoolman host '' 2>/dev/null)"
@@ -174,7 +175,7 @@ settings:
         options:
           enabled:
             label: Enabled
-            confirm: "Mirror loaded spools to Spoolman location?\n\nEach time a spool is loaded or unloaded on a toolhead, its Spoolman location is set to <printer> T<n> (or cleared), so the location column stays current in any Spoolman app. Locations you set yourself (e.g. \"Drawer\") are never overwritten. Moonraker restarts."
+            confirm: "Mirror loaded spools to Spoolman location?\n\nEach time a spool is loaded on a toolhead, its Spoolman location is set to <printer> T<n> (replacing its previous location). Unloading clears the location only if it still matches <printer> T<n>, preserving manually set locations (e.g. \"Drawer\"). Moonraker restarts."
             inputs:
               - name: PRINTER_NAME
                 label: Printer name
