@@ -104,9 +104,11 @@ jobs:
       with:
         tag: "v${{ env.GIT_VERSION }}"
         name: "v${{ env.GIT_VERSION }}"
+        commit: "${{ github.sha }}"
         allowUpdates: true
         removeArtifacts: true
         updateOnlyUnreleased: true
+        artifactErrorsFailBuild: true
         draft: true
         bodyFile: RELEASE.md
         artifacts: "U1_*_upgrade.bin"

@@ -113,8 +113,8 @@ Updated bundled applications and closed remaining non-blocking P2 review items o
 |---|---|---|---|
 | Fluidd (`62-app-fluidd`) | `v1.38.2` | `v1.39.0` | `01-sw-extended-pages.sh` accepts Fluidd `v1.39.0`'s root-only navigation `allowlist` (fails if neither `denylist` nor root-only `allowlist` matches once). |
 | `multiACE` (`mods/multiace`) | `v2.01` | `v2.01.1` | Hotfix pre-release from commit `ce7017c` (`test_multiace_config_sanitizer.sh` and [multiace.md](multiace.md) updated). |
-| `prometheus-klipper-exporter` (`67-app-monitoring`) | `9eacec28` | `7c0c8206` | Built with `GOTOOLCHAIN=auto` so Debian Trixie's `go 1.24` fetches `go 1.25.0` required by `go.mod`. |
-| `pandabreath-klipper` (`37-feature-chamber-heater`) | `2fc8c03b` | `28541550` | Updated `panda_breath.py` for v1.0.3/v1.0.4 compatibility. |
+| `prometheus-klipper-exporter` (`67-app-monitoring`) | `9eacec28` | `7c0c8206` | Explicitly sets `GOTOOLCHAIN=auto` so `go.mod` (`go 1.25`) fetches `go 1.25.0` cleanly regardless of host `GOTOOLCHAIN` defaults. |
+| `pandabreath-klipper` (`37-feature-chamber-heater`) | `2fc8c03b` | `28541550` | Updated `panda_breath.py` for `v1.0.3`/`v1.0.4` compatibility. |
 | `AFC-Klipper-Add-On` (`mods/afc`) | `9d18ca2b` | `790e74d4` | Docs-only PR `#992` (coding standards). |
 
 Note on `rsync`: `01-system-utils` remains at `3.2.7` because it is the newest prebuilt `centos-8-aarch64` binary published on `download.samba.org`; upgrading further requires cross-compiling `rsync`.
@@ -123,7 +123,7 @@ Hardening and release workflow updates:
 - [`.github/workflows/pre_release.yaml`](../.github/workflows/pre_release.yaml): builds and attaches all three profiles from `.github/rolling-profiles.txt` (`extended`, `extended-afc`, `extended-multiace`), appends checksums for all `U1_*_upgrade.bin` files, enables `ccache`/`downloads` caching with per-run keys, and sets `allowUpdates: true` + `removeArtifacts: true` (keeping `updateOnlyUnreleased: true` and `draft: true`) so draft releases stay complete.
 - `extended-config.py`: stores sibling advisory lockfiles as dotfiles (`.<name>.lock`) so they stay hidden in Fluidd.
 - `extended-diag`: redacts `auth` keys in addition to `pass`/`token`/`key`/`secret`, and masks embedded `scheme://user:pass@host` credentials via `sed -E`.
-- `S99cloud`: sends `SIGKILL` and waits 1 s if OctoEverywhere stays alive after the 10 s `TERM` wait.
+- `S99cloud`: kills the `ext/octoeverywhere` cgroup via `cgroup.kill` (falling back to `start-stop-daemon -s KILL`) and waits 1 s if OctoEverywhere stays alive after the 10 s `TERM` wait.
 - `01-check-ssh-config.patch`: refuses symlinked `$home/.ssh` directories before `chmod 700`.
 - `overlays/mods/paxx12/60-camera-ai-mpp/patches/02-extended2-cfg-comment.patch`: refreshed against the current `extended2.cfg`.
 

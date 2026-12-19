@@ -67,6 +67,9 @@ stop() {
         done
         if [ -n "$_pid" ] && kill -0 "$_pid" 2>/dev/null; then
             echo "still running after 10s, sending KILL"
+            if [ -w /sys/fs/cgroup/ext/octoeverywhere/cgroup.kill ]; then
+                echo 1 > /sys/fs/cgroup/ext/octoeverywhere/cgroup.kill 2>/dev/null || true
+            fi
             start-stop-daemon -K -q -p "$OCTOEVERYWHERE_PIDFILE" -s KILL
             sleep 1
         fi

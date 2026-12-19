@@ -33,7 +33,10 @@ For detailed installation instructions, see the [Installation Guide](docs/instal
 
 Quick steps:
 
-1. Download `.bin` and put on FAT32 formatted USB device
+1. Download the `.bin` matching your setup and put it on a FAT32-formatted USB device:
+   - `U1_extended_<version>_upgrade.bin` for standard builds
+   - `U1_extended-afc_<version>_upgrade.bin` for the full AFC add-on
+   - `U1_extended-multiace_<version>_upgrade.bin` for multiACE
 2. On the printer go to `Settings` > `About` > `Firmware Version` > `Local Update`
 3. Select `.bin` and confirm.
 

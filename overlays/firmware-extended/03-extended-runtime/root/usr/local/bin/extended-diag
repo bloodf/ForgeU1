@@ -137,7 +137,7 @@ redact_cfg() {
             next
         }
         { print }
-    ' "$EXTENDED_CFG" | sed -E 's#([A-Za-z][A-Za-z0-9+.-]*://)[^/@[:space:]]+@#\1[redacted]@#g'
+    ' "$EXTENDED_CFG" | sed -E 's#([A-Za-z][A-Za-z0-9+.-]*://)[^/[:space:]]+@#\1[redacted]@#g'
 }
 redact_cfg > "$BUNDLE/extended2.cfg" 2>&1
 
