@@ -111,6 +111,7 @@ quick_actions:
         if_cmd: >-
           [ -s /tmp/.firmware-upgrade-latest.json ] && [ -s /tmp/.firmware-upgrade-latest-desc.json ]
         confirm: "Download and install the firmware upgrade now? The printer will reboot when finished."
+        block_while_printing: true
         cmd:
           - python3
           - -c
@@ -124,6 +125,12 @@ quick_actions:
             LATEST_JSON = "/tmp/.firmware-upgrade-latest.json"
             DESC_JSON = "/tmp/.firmware-upgrade-latest-desc.json"
             BIN_FILE = "/userdata/firmware_upgrade.bin"
+
+            def remove_quiet(path):
+                try:
+                    os.remove(path)
+                except FileNotFoundError:
+                    pass
 
             def main():
                 try:
@@ -141,19 +148,16 @@ quick_actions:
                 tmp_file = BIN_FILE + ".tmp"
 
                 print("Downloading firmware upgrade...")
-                try:
-                    os.remove(tmp_file)
-                except FileNotFoundError:
-                    pass
+                remove_quiet(tmp_file)
                 if subprocess.run(["curl", "-L", "-f", "--progress-bar", bin_url, "-o", tmp_file]).returncode != 0:
                     print("ERROR: Failed to download firmware upgrade file.")
-                    os.remove(tmp_file)
+                    remove_quiet(tmp_file)
                     return 1
 
                 actual_size = os.path.getsize(tmp_file)
                 if actual_size != expected_size:
                     print(f"ERROR: Downloaded file size ({actual_size} bytes) does not match expected size ({expected_size} bytes).")
-                    os.remove(tmp_file)
+                    remove_quiet(tmp_file)
                     return 1
 
                 print("Verifying SHA256 checksum...")
@@ -166,7 +170,7 @@ quick_actions:
                     print("ERROR: SHA256 mismatch.")
                     print(f"  expected: {expected_sha256}")
                     print(f"  actual:   {actual_sha256}")
-                    os.remove(tmp_file)
+                    remove_quiet(tmp_file)
                     return 1
                 print("SHA256 verified.")
 

@@ -11,6 +11,14 @@ links:
       setting: camera-internal
       value: paxx12
 
+  internal-camera-controls:
+    url: /webcam/control
+    icon: "⚙"
+    label: Internal Camera Controls
+    condition:
+      setting: camera-internal
+      value: paxx12
+
   usb-camera:
     url: /webcam2/
     icon: "📹"
@@ -18,6 +26,47 @@ links:
     condition:
       setting: camera-usb
       value: paxx12
+
+  usb-camera-controls:
+    url: /webcam2/control
+    icon: "⚙"
+    label: USB Camera Controls
+    condition:
+      setting: camera-usb
+      value: paxx12
+
+actions:
+  services:
+    items:
+      restart-cameras:
+        label: Restart Camera Streams
+        description: Restart enabled hardware-accelerated camera stream services.
+        if_cmd: >-
+          [ "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg camera internal paxx12)" = "paxx12" ] ||
+          [ "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg camera internal paxx12)" = "paxx12-ai" ] ||
+          [ "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg camera usb none)" = "paxx12" ]
+        confirm: true
+        cmd:
+          - bash
+          - -c
+          - |
+            set -e
+            CFG=/home/lava/printer_data/config/extended/extended2.cfg
+            INTERNAL=$(/usr/local/bin/extended-config.py get "$CFG" camera internal paxx12)
+            USB=$(/usr/local/bin/extended-config.py get "$CFG" camera usb none)
+            restarted=0
+            if [ "$INTERNAL" = "paxx12" ] || [ "$INTERNAL" = "paxx12-ai" ]; then
+              /etc/init.d/S99v4l2-mpp-mipi restart
+              restarted=1
+            fi
+            if [ "$USB" = "paxx12" ]; then
+              /etc/init.d/S99v4l2-mpp-usb restart
+              restarted=1
+            fi
+            if [ "$restarted" -eq 0 ]; then
+              echo "No paxx12 camera streams are enabled."
+            fi
+        message: "Restarting camera streams..."
 
 settings:
   camera:
@@ -41,7 +90,8 @@ settings:
               - |
                 /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg camera internal paxx12 &&
                 /etc/init.d/S90lmd stop &&
-                /etc/init.d/S99v4l2-mpp-mipi restart
+                /etc/init.d/S99v4l2-mpp-mipi restart &&
+                /etc/init.d/S90lmd start
           snapmaker:
             label: Snapmaker
             cmd:
@@ -50,9 +100,10 @@ settings:
               - |
                 /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg camera internal snapmaker &&
                 /etc/init.d/S99v4l2-mpp-mipi stop &&
-                /etc/init.d/S90lmd start
+                /etc/init.d/S90lmd restart
           none:
             label: Disabled
+            confirm: "Disable the internal camera? Stopping lmd turns off the touchscreen until the printer reboots or the internal camera is re-enabled."
             cmd:
               - bash
               - -xc
@@ -61,6 +112,61 @@ settings:
                 /etc/init.d/S99v4l2-mpp-mipi stop &&
                 /etc/init.d/S90lmd stop
         default: paxx12
+
+      camera-internal-stream-mode:
+        label: Internal Camera Stream Mode
+        description: Select the Moonraker stream mode for the built-in MIPI camera.
+        if_cmd: test "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg camera internal paxx12)" = "paxx12"
+        get_cmd:
+          - bash
+          - -c
+          - |
+            CFG=/home/lava/printer_data/config/extended/moonraker/02_internal_camera.cfg
+            if /usr/local/bin/extended-config.py has "$CFG" "webcam h264" >/dev/null 2>&1; then
+              echo "h264"
+            elif /usr/local/bin/extended-config.py has "$CFG" "webcam mjpeg" >/dev/null 2>&1; then
+              echo "mjpeg"
+            else
+              echo "webrtc"
+            fi
+        options:
+          webrtc:
+            label: WebRTC
+            cmd:
+              - bash
+              - -xc
+              - |
+                CFG=/home/lava/printer_data/config/extended/moonraker/02_internal_camera.cfg
+                /usr/local/bin/extended-config.py comment "$CFG" "webcam h264" &&
+                /usr/local/bin/extended-config.py comment "$CFG" "webcam mjpeg" &&
+                /usr/local/bin/extended-config.py uncomment "$CFG" "webcam case" &&
+                /usr/local/bin/extended-config.py update "$CFG" "webcam case" enabled true &&
+                /etc/init.d/S61moonraker restart
+          h264:
+            label: H.264
+            cmd:
+              - bash
+              - -xc
+              - |
+                CFG=/home/lava/printer_data/config/extended/moonraker/02_internal_camera.cfg
+                /usr/local/bin/extended-config.py comment "$CFG" "webcam case" &&
+                /usr/local/bin/extended-config.py comment "$CFG" "webcam mjpeg" &&
+                /usr/local/bin/extended-config.py uncomment "$CFG" "webcam h264" &&
+                /usr/local/bin/extended-config.py update "$CFG" "webcam h264" enabled true &&
+                /etc/init.d/S61moonraker restart
+          mjpeg:
+            label: MJPEG
+            cmd:
+              - bash
+              - -xc
+              - |
+                CFG=/home/lava/printer_data/config/extended/moonraker/02_internal_camera.cfg
+                /usr/local/bin/extended-config.py comment "$CFG" "webcam case" &&
+                /usr/local/bin/extended-config.py comment "$CFG" "webcam h264" &&
+                /usr/local/bin/extended-config.py uncomment "$CFG" "webcam mjpeg" &&
+                /usr/local/bin/extended-config.py update "$CFG" "webcam mjpeg" enabled true &&
+                /etc/init.d/S61moonraker restart
+        default: webrtc
 
       camera-internal-resolution:
         label: Internal Camera Resolution
