@@ -1,30 +1,43 @@
+Subject: [PATCH] purifier: Wait for the first stable Top Cover reading before ready
+
+_power_detected starts as False, and the touchscreen can read it before
+the ADC has confirmed the cover, so a RESTART shows a false "top cover
+has been disconnected" warning.
+
+During klippy:connect, wait until power_det_debounce_threshold
+consecutive readings agree, for up to power_det_startup_timeout seconds.
+
+Upstream pull request #989 by Xoma163, with the hunks placed so that
+41-feature-generic-purifier still applies after it.
+
+---
 --- a/klippy/extras/purifier.py
 +++ b/klippy/extras/purifier.py
-@@ -111,6 +111,10 @@
-         self.power_det_debounce_count = 0
-         self._power_detected = False
-         self._power_det_value = 1
+@@ -218,6 +218,10 @@
+             self._power_det_pin.setup_adc_callback(DEFAULT_POWER_DT_REPORT_TIME, self._adc_callback)
+         self._power_det_threshold = config.getfloat('power_det_threshold', DEFAULT_POWER_DT_THRESHOLD)
+         self.power_det_debounce_threshold = config.getint('power_det_debounce_threshold', 3, minval=1)
 +        self._initial_reading = None
 +        self._initial_count = 0
 +        self.power_det_startup_timeout = config.getfloat(
 +            'power_det_startup_timeout', 3., minval=0., maxval=10.)
-         self.last_print_time = 0
- 
-         self._exhaust_delay_timer = self.reactor.register_timer(self._exhaust_delay_timer_cb)
-@@ -181,6 +185,9 @@
+         self.power_det_debounce_count = 0
+         self._power_detected = False
+         self._power_det_value = 1
+@@ -293,6 +297,9 @@
          wh = self.printer.lookup_object('webhooks')
          wh.register_endpoint("control/purifier", self._handle_control_purifier)
- 
+
 +        if self._power_det_pin is not None and self.power_det_startup_timeout > 0.:
 +            self.printer.register_event_handler(
 +                "klippy:connect", self._wait_for_power_detection)
          self.printer.register_event_handler("klippy:ready", self._handle_ready)
          self.printer.register_event_handler("klippy:shutdown", self._handle_shutdown)
          self.printer.register_event_handler("gcode:request_restart", self._handle_shutdown)
-@@ -197,6 +204,23 @@
-             self._inner_fan.fan, self.set_inner_fan_speed,
-             lambda: self._power_detected)
- 
+@@ -341,6 +348,23 @@
+         self.dynamic_fan_power_adjust_time = None
+         # Reset preheat wait state
+         self.preheat_wait_enabled = False
 +    def _wait_for_power_detection(self):
 +        # Let the ADC settle before the screen reads the first ready status.
 +        if self.printer.get_start_args().get('debugoutput'):
@@ -42,13 +55,13 @@
 +        logging.info("[purifier] Initial presence=%s after %.3fs",
 +                     self._power_detected, self.reactor.monotonic() - start)
 +
-     def _handle_ready(self):
-         self.timer_execution_counter = 0
-         self.reactor.update_timer(self._periodic_check_timer, self.reactor.NOW)
-@@ -245,6 +269,13 @@
+     def _adc_callback(self, read_time, read_value):
+         self._power_det_value = read_value
+         _power_detected = False
+@@ -349,6 +373,13 @@
          else:
              _power_detected = False
- 
+
 +        # At startup, absence needs confirmation too: False is the default.
 +        if self._initial_count < self.power_det_debounce_threshold:
 +            if self._initial_reading != _power_detected:
