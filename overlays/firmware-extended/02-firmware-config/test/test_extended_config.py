@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+
+"""Tests for the `extended-config.py` command line on temporary config files."""
+
+import concurrent.futures
+import configparser
+import fcntl
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+OVERLAY_DIR = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+EXTENDED_CONFIG_PY = os.path.join(OVERLAY_DIR, "root/usr/local/bin/extended-config.py")
+DEFAULT_CFG = os.path.join(OVERLAY_DIR, "root/usr/local/share/firmware-config/extended/extended2.cfg")
+
+
+class ExtendedConfigTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.cfg = os.path.join(tmp.name, "test.cfg")
+
+    def write(self, text):
+        with open(self.cfg, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def read(self):
+        with open(self.cfg, encoding="utf-8") as f:
+            return f.read()
+
+    def command(self, operation, *args):
+        return [sys.executable, "-B", EXTENDED_CONFIG_PY, operation, self.cfg, *args]
+
+    def run_config(self, operation, *args, code=0):
+        result = subprocess.run(self.command(operation, *args), capture_output=True, text=True)
+        self.assertEqual(result.returncode, code, result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        return result
+
+    def get(self, *args):
+        return self.run_config("get", *args).stdout.strip()
+
+    def parse(self):
+        parser = configparser.RawConfigParser(strict=True)
+        with open(self.cfg, encoding="utf-8") as f:
+            parser.read_file(f)
+        return {section: dict(parser[section]) for section in parser.sections()}
+
+    # add
+
+    def test_add_without_trailing_newline(self):
+        self.write("[web]\nfrontend: fluidd")
+        self.run_config("add", "web", "remote_screen", "true")
+        self.assertEqual(self.read(), "[web]\nfrontend: fluidd\nremote_screen: true\n")
+        self.write("[web]\nfrontend: fluidd")
+        self.run_config("add", "camera", "usb", "none")
+        self.assertEqual(self.read(), "[web]\nfrontend: fluidd\n\n[camera]\nusb: none\n")
+
+    def test_add_updates_a_key_after_a_blank_line(self):
+        self.write("[web]\nfrontend: fluidd\n\nremote_screen: false\n\n[camera]\nusb: none\n")
+        self.run_config("add", "web", "remote_screen", "true")
+        self.assertEqual(self.read(), "[web]\nfrontend: fluidd\n\nremote_screen: true\n\n[camera]\nusb: none\n")
+
+    def test_add_puts_a_new_key_after_the_last_line_of_the_section(self):
+        self.write("[web]\nfrontend: fluidd\n\na: 1\n\n\n[camera]\nusb: none\n")
+        self.run_config("add", "web", "b", "2")
+        self.assertEqual(self.read(), "[web]\nfrontend: fluidd\n\na: 1\nb: 2\n\n\n[camera]\nusb: none\n")
+
+    def test_add_keeps_the_comments_of_the_next_section_in_place(self):
+        self.write("[web]\n# web key\n# a: 1\n\n# About the camera\n[camera]\nusb: none\n")
+        self.run_config("add", "web", "a", "2")
+        self.assertEqual(self.read(), "[web]\n# web key\n# a: 1\na: 2\n\n# About the camera\n[camera]\nusb: none\n")
+
+    def test_add_to_an_empty_file_and_an_empty_section(self):
+        self.write("")
+        self.run_config("add", "web", "a", "1")
+        self.assertEqual(self.read(), "[web]\na: 1\n")
+        self.write("[web]\n\n[camera]\n")
+        self.run_config("add", "web", "a", "1")
+        self.assertEqual(self.read(), "[web]\na: 1\n\n[camera]\n")
+
+    def test_add_removes_duplicates(self):
+        # What `add` left behind before, when the key came after a blank line.
+        self.write("[web]\na: 1\nb: 1\n\nb: 2\n\n[web]\nb: 3\n")
+        self.run_config("add", "web", "b", "4")
+        self.assertEqual(self.read(), "[web]\na: 1\nb: 4\n\n\n[web]\n")
+        self.assertEqual(self.get("web", "b"), "4")
+
+    def test_add_refuses_more_than_one_line(self):
+        self.write("[web]\na: 1\n")
+        self.run_config("add", "web", "a", "2\n[remote_access]\nssh: true", code=1)
+        self.assertEqual(self.read(), "[web]\na: 1\n")
+
+    def test_update_needs_the_section(self):
+        self.write("[web]\na: 1\n")
+        self.run_config("update", "camera", "usb", "none", code=1)
+        self.run_config("update", "web", "a", "2")
+        self.assertEqual(self.read(), "[web]\na: 2\n")
+
+    # get
+
+    def test_get_returns_percent_values(self):
+        self.write("[web]\na: 50% of %(b)s\n")
+        self.assertEqual(self.get("web", "a"), "50% of %(b)s")
+        self.run_config("add", "web", "a", "100%")
+        self.assertEqual(self.get("web", "a", "x"), "100%")
+
+    def test_get_survives_duplicates(self):
+        self.write("[web]\na: 1\na: 2\n[web]\nb: 3\n")
+        self.assertEqual(self.get("web", "a", "x"), "2")
+        self.assertEqual(self.get("web", "b"), "3")
+
+    def test_get_from_a_broken_file(self):
+        for content in (b"no section\n", b"[web]\na: 1\nbroken line\n", b"[web]\na: \xff\xfe\n"):
+            with self.subTest(content):
+                with open(self.cfg, "wb") as f:
+                    f.write(content)
+                result = self.run_config("get", "web", "a", " fallback ")
+                self.assertEqual(result.stdout, "fallback\n")
+                self.assertIn("WARNING:", result.stderr)
+                result = self.run_config("get", "web", "a", code=1)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("ERROR:", result.stderr)
+
+    def test_get_missing_values(self):
+        self.write("[web]\na: 1\n")
+        self.assertEqual(self.get("web", "b", "x"), "x")
+        self.assertEqual(self.get("other", "b", ""), "")
+        self.assertIn("Key 'b' not found", self.run_config("get", "web", "b", code=1).stderr)
+        self.assertIn("Section 'other' not found", self.run_config("get", "other", "b", code=1).stderr)
+
+    # comment, uncomment
+
+    def test_comment_covers_the_section_and_nothing_else(self):
+        self.write("[a]\nx: 1\n\n# prose\ny: 2\n[b]\nz: 3\n")
+        self.run_config("comment", "a")
+        self.assertEqual(self.read(), "# [a]\n# x: 1\n\n# prose\n# y: 2\n[b]\nz: 3\n")
+        self.run_config("uncomment", "a")
+        self.assertEqual(self.read(), "[a]\nx: 1\n\n# prose\ny: 2\n[b]\nz: 3\n")
+
+    def test_uncomment_keeps_prose(self):
+        self.write("# About a: the first\n# [a]\n# Enable this on the printer\n# Example: x: 5\n"
+                   "# https://example.com\n# - x - the first\n# x: 1\n\n# y = 2\n\n"
+                   "# [b]\n# z: 3\n\n[c]\n# w: 4\n")
+        self.run_config("uncomment", "a")
+        self.assertEqual(self.read(), "# About a: the first\n[a]\n# Enable this on the printer\n# Example: x: 5\n"
+                                      "# https://example.com\n# - x - the first\nx: 1\n\ny = 2\n\n"
+                                      "# [b]\n# z: 3\n\n[c]\n# w: 4\n")
+        self.assertEqual(self.parse(), {"a": {"x": "1", "y": "2"}, "c": {}})
+
+    def test_uncomment_without_a_match_changes_nothing(self):
+        self.write("[a]\n# x: 1\n")
+        self.assertIn("No section found", self.run_config("uncomment", "a").stdout)
+        self.assertEqual(self.read(), "[a]\n# x: 1\n")
+
+    def test_sections_of_the_default_config_survive_a_round_trip(self):
+        with open(DEFAULT_CFG, encoding="utf-8") as f:
+            self.write(f.read())
+        before = self.parse()
+        for section in before:
+            with self.subTest(section):
+                self.run_config("comment", section)
+                self.assertEqual(self.parse(), {name: keys for name, keys in before.items() if name != section})
+                self.assertNotEqual(self.run_config("uncomment", section).stdout, "")
+                after = self.parse()
+                self.assertEqual({**after[section], **before[section]}, after[section])
+                with open(DEFAULT_CFG, encoding="utf-8") as f:
+                    self.write(f.read())
+
+    # writing
+
+    def test_write_keeps_the_mode_and_symlinks(self):
+        self.write("[web]\na: 1\n")
+        os.chmod(self.cfg, 0o640)
+        target, self.cfg = self.cfg, f"{self.cfg}.link"
+        os.symlink(target, self.cfg)
+        self.run_config("add", "web", "a", "2")
+        self.assertTrue(os.path.islink(self.cfg))
+        self.assertEqual(stat.S_IMODE(os.stat(target).st_mode), 0o640)
+        self.assertEqual(self.read(), "[web]\na: 2\n")
+        self.assertEqual(sorted(os.listdir(os.path.dirname(target))), ["test.cfg", "test.cfg.link", "test.cfg.lock"])
+
+    def test_concurrent_writers_do_not_lose_changes(self):
+        self.write("[web]\n")
+        with concurrent.futures.ThreadPoolExecutor(8) as pool:
+            list(pool.map(lambda i: self.run_config("add", "web", f"key{i}", str(i)), range(24)))
+        self.assertEqual(self.parse(), {"web": {f"key{i}": str(i) for i in range(24)}})
+
+    def test_writer_waits_for_the_lock(self):
+        self.write("[web]\na: 1\n")
+        with open(f"{self.cfg}.lock", "a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            with subprocess.Popen(self.command("add", "web", "a", "2"), stdout=subprocess.DEVNULL) as writer:
+                time.sleep(0.5)
+                self.assertIsNone(writer.poll())
+                self.assertEqual(self.read(), "[web]\na: 1\n")
+                fcntl.flock(lock, fcntl.LOCK_UN)
+                self.assertEqual(writer.wait(timeout=10), 0)
+        self.assertEqual(self.read(), "[web]\na: 2\n")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

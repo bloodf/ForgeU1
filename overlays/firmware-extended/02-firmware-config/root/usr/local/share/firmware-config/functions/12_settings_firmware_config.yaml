@@ -34,3 +34,65 @@ settings:
                 /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg web firmware_config false &&
                 /etc/init.d/S99firmware-config stop
         default: "true"
+      protect_active_print:
+        label: Protect Active Prints
+        description: Refuse firmware upgrades, config restores, restarts and other changes that would stop a print while one is printing or paused.
+        get_cmd:
+          - /usr/local/bin/extended-config.py
+          - get
+          - /home/lava/printer_data/config/extended/extended2.cfg
+          - web
+          - protect_active_print
+          - "true"
+        options:
+          "true":
+            label: Enabled
+            cmd:
+              - /usr/local/bin/extended-config.py
+              - add
+              - /home/lava/printer_data/config/extended/extended2.cfg
+              - web
+              - protect_active_print
+              - "true"
+          "false":
+            label: Disabled
+            confirm: Firmware upgrades, restarts and other changes will be able to stop an active print. Continue?
+            cmd:
+              - /usr/local/bin/extended-config.py
+              - add
+              - /home/lava/printer_data/config/extended/extended2.cfg
+              - web
+              - protect_active_print
+              - "false"
+        default: "true"
+      config_restore:
+        label: Extended Config Restore
+        description: Show the backup and restore section for the extended configuration on this page.
+        get_cmd:
+          - /usr/local/bin/extended-config.py
+          - get
+          - /home/lava/printer_data/config/extended/extended2.cfg
+          - web
+          - config_restore
+          - "true"
+        options:
+          "true":
+            label: Enabled
+            cmd:
+              - /usr/local/bin/extended-config.py
+              - add
+              - /home/lava/printer_data/config/extended/extended2.cfg
+              - web
+              - config_restore
+              - "true"
+          "false":
+            label: Disabled
+            confirm: Hide the backup and restore section and refuse restore uploads?
+            cmd:
+              - /usr/local/bin/extended-config.py
+              - add
+              - /home/lava/printer_data/config/extended/extended2.cfg
+              - web
+              - config_restore
+              - "false"
+        default: "true"
