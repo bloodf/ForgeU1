@@ -1,6 +1,6 @@
 --- rootfs.original/usr/local/share/openrfid/tag/snapmaker/constants.py
 +++ rootfs/usr/local/share/openrfid/tag/snapmaker/constants.py
-@@ -25,6 +25,16 @@
+@@ -25,6 +25,17 @@
  FILAMENT_PROTO_SUB_TYPE_HF                      = 6
  FILAMENT_PROTO_SUB_TYPE_95A                     = 7
  FILAMENT_PROTO_SUB_TYPE_95A_HF                  = 8
@@ -14,10 +14,11 @@
 +FILAMENT_PROTO_SUB_TYPE_MARBLE                   = 16
 +FILAMENT_PROTO_SUB_TYPE_STARLIGHT                = 17
 +FILAMENT_PROTO_SUB_TYPE_AERO                     = 18
++FILAMENT_PROTO_SUB_TYPE_GRADIENT                 = 19
  
  FILAMENT_PROTO_SUB_TYPE_MAPPING = {
      FILAMENT_PROTO_SUB_TYPE_BASIC:        "Basic",
-@@ -35,6 +45,16 @@
+@@ -35,6 +46,17 @@
      FILAMENT_PROTO_SUB_TYPE_HF:           "HF",
      FILAMENT_PROTO_SUB_TYPE_95A:          "95A",
      FILAMENT_PROTO_SUB_TYPE_95A_HF:       "95A HF",
@@ -31,6 +32,7 @@
 +    FILAMENT_PROTO_SUB_TYPE_MARBLE:       "Marble",
 +    FILAMENT_PROTO_SUB_TYPE_STARLIGHT:    "Starlight",
 +    FILAMENT_PROTO_SUB_TYPE_AERO:         "Aero",
++    FILAMENT_PROTO_SUB_TYPE_GRADIENT:     "Gradient",
      FILAMENT_PROTO_SUB_TYPE_RESERVED:     "Reserved"
  }
  

@@ -6,7 +6,7 @@
 # Offline check for the OpenRFID Snapmaker decoder (issues #948, #835).
 #
 # Verifies, against a patched OpenRFID tree, that Snapmaker M1 tags with
-# subtype codes 9-18 decode (they were rejected as "Unknown sub type
+# subtype codes 9-19 decode (they were rejected as "Unknown sub type
 # code" before the fix) and that a still-unknown subtype code falls back
 # to the base material ("Basic") instead of rejecting the whole tag.
 #
@@ -58,6 +58,7 @@ STOCK_SUB_TYPES = {
     5: "Support", 6: "HF", 7: "95A", 8: "95A HF", 9: "90A", 10: "85A",
     11: "Wood", 12: "Translucent", 13: "Full Spectrum", 14: "Glow",
     15: "Rainbow", 16: "Marble", 17: "Starlight", 18: "Aero",
+    19: "Gradient",
 }
 
 _passes = 0
@@ -136,7 +137,7 @@ def main():
     scan = ScanResult(TagType.MifareClassic1k, bytes((0xD0, 0x4C, 0x71, 0x6A)),
                       bytes((0x04, 0x00)), bytes((0x87,)), bytes((0x08,)))
 
-    print("\n=== Subtype codes 0-18 decode to the stock Klipper names ===")
+    print("\n=== Subtype codes 0-19 decode to the stock Klipper names ===")
     for code, name in sorted(STOCK_SUB_TYPES.items()):
         tag = make_m1_tag(C, C.FILAMENT_PROTO_MAIN_TYPE_PLA, code)
         result = proc.process_tag(scan, tag)
@@ -158,7 +159,7 @@ def main():
           ("PETG", ["Translucent"]))
 
     print("\n=== Unknown subtype falls back to base material, tag not rejected ===")
-    for code in (19, 99, 255):
+    for code in (20, 99, 255):
         result = proc.process_tag(scan, make_m1_tag(C, C.FILAMENT_PROTO_MAIN_TYPE_PLA, code))
         check(f"unknown subtype {code} returns a filament",
               result is not None, True)
