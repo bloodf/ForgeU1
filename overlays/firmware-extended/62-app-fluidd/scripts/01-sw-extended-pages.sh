@@ -13,10 +13,17 @@ set -eo pipefail
 SW="$ROOTFS_DIR/home/lava/fluidd/sw.js"
 
 # Keep the service worker away from /firmware-config/, or it answers the page with
-# the app shell (HTTPS only). The denylist must be there once, so an update that
-# moves it stops the build.
-[[ "$(grep -o -F 'denylist:[' "$SW" | wc -l)" -eq 1 ]] || { echo "ERROR: service worker denylist not found once in $SW"; exit 1; }
-sed -i 's#denylist:\[#&/^\\/firmware-config(\\/|$)/,#' "$SW"
+# the app shell (HTTPS only). Older Fluidd used a catch-all route with `denylist:[`;
+# v1.39.0+ restricts navigation to a root-only allowlist that excludes subpaths.
+# Fail the build if neither pattern appears once.
+if [[ "$(grep -o -F 'denylist:[' "$SW" | wc -l)" -eq 1 ]]; then
+  sed -i 's#denylist:\[#&/^\\/firmware-config(\\/|$)/,#' "$SW"
+elif [[ "$(grep -o -E 'allowlist:\[RegExp\(`\^\$\{[A-Za-z0-9_$]+\}\(index\\\\\.html\)\?\(\\\\\?\|\$\)`\)\]' "$SW" | wc -l)" -eq 1 ]]; then
+  echo ">> Service worker already limits navigation to root index.html"
+else
+  echo "ERROR: neither service worker denylist nor root-only allowlist found once in $SW"
+  exit 1
+fi
 
 # A new revision for each firmware build: the service worker keeps serving its
 # cached index.html until the revision changes, so browsers fetch it again after

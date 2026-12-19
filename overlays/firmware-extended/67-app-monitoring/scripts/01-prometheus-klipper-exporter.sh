@@ -11,7 +11,7 @@ fi
 set -e
 
 GIT_URL=https://github.com/scross01/prometheus-klipper-exporter.git
-GIT_SHA=9eacec280108a4da8156b47c01c2862219d86ecd
+GIT_SHA=7c0c8206da0a344628c92b2a59701d0ec30aa3de
 
 TARGET_DIR="$CACHE_DIR/prometheus-klipper-exporter"
 
@@ -19,7 +19,8 @@ cache_git.sh "$TARGET_DIR" "$GIT_URL" "$GIT_SHA"
 
 echo ">> Compiling prometheus-klipper-exporter..."
 # Note: Requires Go toolchain in build environment
-GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go -C "$TARGET_DIR" build -o "$1/usr/local/bin/prometheus-klipper-exporter" .
+# GOTOOLCHAIN=auto lets Debian Trixie's go 1.24 fetch the go 1.25 toolchain required by go.mod.
+GOTOOLCHAIN=auto GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go -C "$TARGET_DIR" build -o "$1/usr/local/bin/prometheus-klipper-exporter" .
 
 echo ">> Validate binaries..."
 stat "$1/usr/local/bin/prometheus-klipper-exporter" >/dev/null

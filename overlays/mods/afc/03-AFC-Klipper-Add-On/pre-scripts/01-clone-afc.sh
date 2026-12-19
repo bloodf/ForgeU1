@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 GIT_URL=https://github.com/AFCProject/AFC-Klipper-Add-On.git
-GIT_REF=9d18ca2b17d2ec36f10be54f2382569df551c6ba
+GIT_REF=790e74d4567e351c1716b7f1f723348e22287546
 
 if [[ -z "$CREATE_FIRMWARE" ]]; then
   echo "Error: This script should be run within the create_firmware.sh environment."
