@@ -64,6 +64,7 @@ class Response:
     def json(self):
         return json.loads(self._data) if self._data else None
 
+    @property
     def text(self):
         return self._data.decode() if self._data else ""
 
@@ -82,7 +83,7 @@ def http(method, url, body=None):
 def api(method, path, body=None):
     resp = http(method, f"{URL}/api/v1{path}", body)
     if resp.status_code not in (200, 201, 204):
-        raise RuntimeError(f"{method} {path}: HTTP {resp.status_code} {resp.text()}")
+        raise RuntimeError(f"{method} {path}: HTTP {resp.status_code} {resp.text}")
     return resp.json()
 
 
