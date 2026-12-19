@@ -13,7 +13,7 @@ title: Fork Changes
 - **Repository**: `bloodf/SnapmakerU1-Extended-Firmware` (notices in [README.md](../README.md), [RELEASE.md](../RELEASE.md), and [RELEASE.dev.md](../RELEASE.dev.md)).
 - **Stock baseline**: `2.2.0.262` (`U1_2.2.0.262_20261207151246_upgrade.bin`, configured in [vars.mk](../vars.mk)).
 - **Version tag codename**: Workflow builds invoke [`scripts/next_version.sh`](../scripts/next_version.sh) with codename `bloodf`, producing release tags starting at `v2.2.0-bloodf-1` (and `v2.2.0-bloodf-develop-<sha>` for rolling builds, `v2.2.0-bloodf-pr<num>` for pull requests).
-- **OTA updates disabled**: `FIRMWARE_UPGRADE_URL` is unset in fork builds, so `/etc/FIRMWARE_UPGRADE_URL` is omitted from the image and the firmware-upgrade check stays disabled. Install and update fork images via USB Local Update as described in [Installation Guide](install.md).
+- **OTA updates**: `FIRMWARE_UPGRADE_URL` is unset in fork builds, so upstream mirror checks stay disabled. An opt-in **Fork Firmware Updates (GitHub)** setting in Firmware Config checks GitHub Releases on `FIRMWARE_SOURCE_URL` (`stable` or `rolling`) and verifies SHA-256 checksums before flashing (disabled by default; USB Local Update in [Installation Guide](install.md) remains available).
 - **Cloudflare Pages guard**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) is restricted to `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` so fork pushes do not run upstream docs deployments.
 - **Upstream sync model**: Upstream changes are integrated via `git merge upstream/develop`, keeping fork identity files and carried PR branches layered on top of upstream commits.
 
@@ -63,11 +63,73 @@ These branches are based directly on `upstream/develop` (`7a94b56a`) and integra
 | `#1028` (`fix/usb-enable-ssh-1028`) | Support `enable-ssh.txt` and `enable-ssh.txt.txt` USB trigger in `S49extended-config` | Re-enables `[remote_access] ssh = true` before `S50dropbear` starts and documents recovery behavior in [Firmware Configuration](firmware_config.md) and [SSH Access](ssh_access.md). |
 | `#986` (`fix/spoollink-direct-assign-986`) | Add `POST /server/spoollink/assign` (`server.spoollink.assign`) and Klipper `status: "clear"` | Bypasses the G-code queue from Filament Manager (falls back to `SET_SPOOL_ID` only on `-32601`). Does not run `FLOW_RESET_K` on clear. |
 
-Held back: `#897` (`fix/spoollink-empty-variant-897`) is not integrated because SpoolLink currently creates the `variant` extra field with `default_value: '""'`, which causes Spoolman's create form to submit `'""'` even when left blank and would drop Snapmaker's `Basic` fallback for form-created filaments.
+Resolved in `wave-4`: SpoolLink now supports sentinel values `-` and `none` in Spoolman's `variant` field to mean an explicit empty subtype while preserving the Snapmaker `Basic` fallback when the form leaves `variant` blank or `'""'`.
+
+## Wave 4 hardening, fixes, and Firmware Config toggles
+
+Wave 4 integrates six parallel tracks on top of `develop` (`c3b01c94`):
+
+- **`wave4/firmware-config`**: rewrote `extended-config.py` section scanning with `RawConfigParser(strict=False)`, file locking, and atomic temp-file replacement; added same-origin CSRF checks (`Host` via `$http_host`), child cgroup escape (`ext/actions`), disconnect drain, action serialization lock (`409`), `re.fullmatch`, `optional: true` inputs, `block_while_printing` active-print guard (forwarding auth), and safe `.tar.gz` config backup and restore; guarded `S49extended-config` against read-only USB reboot loops; cleaned v1 tweak files on `gd32h757` in `S99firmware-config`; added `extended2.cfg` comments for new keys.
+- **`wave4/runtime-diag`**: moved `fake-service` to `03-extended-runtime` with `--max-retry` exponential backoff and 60 s stability reset; added `service_supervisor_enabled()` supervision for `S99vpn`, `S99cloud`, `S99fb-http`, and `S99prometheus-klipper-exporter` (plus `S99cloud` exit wait and `octoeverywhered` redundant-write guard); added `extended-diag` redacted diagnostics tarball and memory/cgroup status panel; made `extended-pkg` atomic with curl timeouts and preserved `PKG_CLEAN_PATHS` on `download` (per-version OctoEverywhere venv); hardened `wlan-powersave-disable` (`set -u`), `S50dropbear` (reject symlinked key store, `chown -h`), and `restore-mac` (`|| true`); prevented `61_settings_monitoring.yaml` from commenting out all of `[monitoring]`.
+- **`wave4/moonraker-ota-camera`**: fixed Moonraker's `notify_klippy_ready` / `_klippy_started` race (`03-fix-klippy-ready-state.patch`); fixed subfolder thumbnail lookups (`04-fix-list-thumbs-relpath.patch`) and `mods/afc` per-subdirectory thumbnail mirroring; guarded `os.remove(tmp_file)` and added `fork-firmware-upgrade.py` (GitHub Releases OTA with SHA-256 verification); fixed `camera-internal` `S90lmd` lifecycle, added stream mode and control links, validated hex colors in `camera-overlay.js`, and guarded `wpa_supplicant` restart in `30-helixscreen.sh`.
+- **`wave4/spoollink-rfid-ui`**: capped SpoolLink colors at 5, passed tag `SKU` instead of `0`, serialized location mirroring with reconnect replay and per-channel locks, made `spool_id` handling strict, made `component_init` non-blocking, reduced startup console noise, and implemented `#897` sentinel variant handling; added duplicate-UID guard (`#694`), extended gradient/alpha color parsing (`#818`), and spool-ID drop diagnostics (`#1003`); preserved `CARD_UID` on empty `filament_detect/set` (`#847`); carried OpenRFID PR `#45` Unix socket exporter with `socket`/`http` transport toggle, supervision, and `INFO` log level; sanitized G-code arguments in Filament Manager (`script.js`), subscribed to `notify_spoolman_status_changed`, and paused hidden-tab polling.
+- **`wave4/klipper-safety`**: made Print-by-Object Safe Pause configurable via `_PBO_SAFE_PAUSE_CONFIG` (`2 mm`, `5 mm`, disabled) and reset `max_printed_z` in `PRINT_START` with monotonic updates; added error-isolated `print_hooks.py` (`RUN_PRINT_HOOKS`) and moved `_CANCEL_PRINT_` after `TURN_OFF_HEATERS`; removed dead `driver_PWM_*` and `driver_SE*` lines from `tmc_autotune.cfg` and added vibration-compensation recalibration notices and `block_while_printing: true`.
+- **`wave4/ci-build`**: fixed `Makefile` changelog tag matching (`--match 'v[0-9]*'`, `--first-parent`, drop `@`), added commit-log fallback for fork rolling notes, ignored `docs/**` on rolling builds, fixed immutable CI cache keys, hardened `pull_request_comment.yaml` to resolve PRs via `head_sha`, expanded `pull_request.yaml` unit tests, added fail-fast output check and unconditional `/cache` and `.omc`/`.DS_Store` cleanup in `create_firmware.sh`, pinned `AFC-Klipper-Add-On` to `9d18ca2b17d2ec36f10be54f2382569df551c6ba`, added `scripts/check_patches.sh` and `upstream_sync_check.yaml`, fixed three `scripts/dev/` scripts, and updated `docs/development.md`.
+
+### New Firmware Config pages and toggles
+
+| Section | Key / ID | Control | Default |
+|---|---|---|---|
+| Web | `protect_active_print` | Protect Active Prints (`true` / `false`) | `true` |
+| Web | `config_restore` | Extended Config Restore (`true` / `false`) | `true` |
+| Recovery (Action) | `export-extended-config` | Export Extended Config Backup (`tar -czhf`) | — |
+| Camera | `camera-internal-stream-mode` | Internal Camera Stream Mode (`webrtc` / `h264` / `mjpeg`) | `webrtc` |
+| Camera (Links) | `internal-camera-controls`, `usb-camera-controls` | `/webcam/control`, `/webcam2/control` | — |
+| Services (Action) | `restart-cameras` | Restart Camera Streams | — |
+| Integrations | `fork-firmware-upgrade` | Fork Firmware Updates (GitHub) (`none` / `stable` / `rolling`) | `none` |
+| Upgrades (Actions) | `fork-firmware-upgrade-check`, `fork-firmware-upgrade-install` | Check and install GitHub release update | — |
+| Integrations | `spoolman_mirror_location` | Mirror Spoolman Location (now visible, optional `PRINTER_NAME`) | `disabled` |
+| Integrations | `spoolman_duplicate_uid_guard` | Duplicate-UID Guard (`#694`) | `true` |
+| Integrations | `spoolman_extended_colors` | Extended Color Metadata (`#818`) | `true` |
+| Integrations | `spoolman_drop_logging` | Spool-ID Drop Diagnostics (`#1003`) | `false` |
+| Snapmaker Components | `openrfid_transport` | OpenRFID Moonraker Transport (`socket` / `http`) | `socket` |
+| Print Preferences | `pbo_safe_pause` | Print-by-Object Safe Pause (`enabled_2mm` / `enabled_5mm` / `disabled`) | `enabled_2mm` |
+| Tweaks | `klipper_hooks` | Klipper Lifecycle Hooks (`enabled` / `disabled`) | `enabled` |
+| Tweaks | `wlan_powersave_disable` | Disable Wi-Fi Power Save (`true` / `false`) | `true` |
+| Monitoring & Debugging | `service_supervisor` | Service Auto-Restart Supervisor (`true` / `false`) | `true` |
+| Monitoring & Debugging | `memory_status` | Extended Memory Status Panel (`true` / `false`) | `true` |
+| Status | `memory` | Memory & Cgroups panel (`ext/*`, `oom_kill`, `memory.peak`) | — |
+| Troubleshooting (Action) | `collect-extended-diag` | Collect Extended Diagnostics (redacted tarball) | — |
+
+Integration adjustments:
+- Removed `auth_request /firmware-config/auth_check;` from `68-app-filament-ui/root/etc/nginx/fluidd.d/filament.conf` because static page loads do not send a Bearer token and would return `401` when `force_logins` is enabled; Filament Manager data continues to use the authenticated Moonraker WebSocket.
+- Updated `overlays/mods/paxx12/60-camera-ai-mpp/patches/03-camera-settings-stop-rknn.patch` to match the updated `S90lmd` lines in `15_settings_camera.yaml`.
+
+## Wave 5 application updates and release readiness
+
+Updated bundled applications and closed remaining non-blocking P2 review items on `develop`:
+
+| Component | Previous | Updated | Notes |
+|---|---|---|---|
+| Fluidd (`62-app-fluidd`) | `v1.38.2` | `v1.39.0` | `01-sw-extended-pages.sh` accepts Fluidd `v1.39.0`'s root-only navigation `allowlist` (fails if neither `denylist` nor root-only `allowlist` matches once). |
+| `multiACE` (`mods/multiace`) | `v2.01` | `v2.01.1` | Hotfix pre-release from commit `ce7017c` (`test_multiace_config_sanitizer.sh` and [multiace.md](multiace.md) updated). |
+| `prometheus-klipper-exporter` (`67-app-monitoring`) | `9eacec28` | `7c0c8206` | Explicitly sets `GOTOOLCHAIN=auto` so `go.mod` (`go 1.25`) fetches `go 1.25.0` cleanly regardless of host `GOTOOLCHAIN` defaults. |
+| `pandabreath-klipper` (`37-feature-chamber-heater`) | `2fc8c03b` | `28541550` | Updated `panda_breath.py` for `v1.0.3`/`v1.0.4` compatibility. |
+| `AFC-Klipper-Add-On` (`mods/afc`) | `9d18ca2b` | `790e74d4` | Docs-only PR `#992` (coding standards). |
+
+Note on `rsync`: `01-system-utils` remains at `3.2.7` because it is the newest prebuilt `centos-8-aarch64` binary published on `download.samba.org`; upgrading further requires cross-compiling `rsync`.
+
+Hardening and release workflow updates:
+- [`.github/workflows/pre_release.yaml`](../.github/workflows/pre_release.yaml): builds and attaches all three profiles from `.github/rolling-profiles.txt` (`extended`, `extended-afc`, `extended-multiace`), appends checksums for all `U1_*_upgrade.bin` files, enables `ccache`/`downloads` caching with per-run keys, and sets `allowUpdates: true` + `removeArtifacts: true` (keeping `updateOnlyUnreleased: true` and `draft: true`) so draft releases stay complete.
+- `extended-config.py`: stores sibling advisory lockfiles as dotfiles (`.<name>.lock`) so they stay hidden in Fluidd.
+- `extended-diag`: redacts `auth` keys in addition to `pass`/`token`/`key`/`secret`, and masks embedded `scheme://user:pass@host` credentials via `sed -E`.
+- `S99cloud`: kills the `ext/octoeverywhere` cgroup via `cgroup.kill` (falling back to `start-stop-daemon -s KILL`) and waits 1 s if OctoEverywhere stays alive after the 10 s `TERM` wait.
+- `01-check-ssh-config.patch`: refuses symlinked `$home/.ssh` directories before `chmod 700`.
+- `overlays/mods/paxx12/60-camera-ai-mpp/patches/02-extended2-cfg-comment.patch`: refreshed against the current `extended2.cfg`.
 
 ## Known `2.2.0` upstream issues
 
-- **HelixScreen connection loss (`#1012`, `#1021`)**: Open upstream issues report HelixScreen losing links (`disconnected`) or failing to connect and update on `2.2.0` rolling builds (`v2.2.0-paxx12-develop-f312e3a`, `v2.2.0-paxx12-develop-12cdc9c`). See [HelixScreen](helixscreen.md) before enabling `gui: helixscreen`.
+- **HelixScreen connection loss (`#1012`, `#1021`)**: Open upstream issues report HelixScreen losing links (`disconnected`) or failing to connect and update on `2.2.0` rolling builds (`v2.2.0-paxx12-develop-f312e3a`, `v2.2.0-paxx12-develop-12cdc9c`). Wave 4 adds `03-fix-klippy-ready-state.patch` in `12-patch-moonraker` to fix the `notify_klippy_ready` / `_klippy_started` race that exposed `startup` during ready notifications; verify HelixScreen on a printer before enabling `gui: helixscreen`.
 - **Intermittent network drops (`#973` reports)**: Multiple users reported Wi-Fi/network disconnects every 2–3 minutes and ping spikes over `3000 ms` on `2.2.0.262` builds, while other users reported normal connectivity. Verify link stability on the target printer before long prints.
 - **TMC tweaks vs. motor vibration compensation (untested)**: `32-feature-klipper-tweaks` (`tmc_autotune.cfg` and `tmc_current.cfg`) overrides TMC2240/TMC2209 driver parameters on TMC-equipped mainboards (hidden on `gd32h757` mainboards; see [Klipper Tweaks](tweaks.md) and [Printer Versions](design/printer_versions.md)). Interaction between those overrides and `2.2.0` motor vibration compensation has not been verified on hardware.
 - **Clumping detection with `[camera] internal: paxx12` (untested)**: When `[camera] internal` is `paxx12`, `60-app-camera` launches `lmd` with `libv4l2-imposter.so` (`1920x1080` NV12 via `/tmp/capture-mipi-raw.sock` and `/dev/video11`). Stock `2.2.0` clumping detection has not been verified under the `paxx12` camera imposter service.

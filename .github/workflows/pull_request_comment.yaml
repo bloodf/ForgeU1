@@ -14,6 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
     permissions:
+      contents: read
       pull-requests: write
       actions: read
     steps:
@@ -30,19 +31,51 @@ jobs:
       with:
         script: |
           const fs = require('fs');
-          const prNumber = parseInt(fs.readFileSync('pr-info/number', 'utf8').trim());
-          const headSha = fs.readFileSync('pr-info/head_sha', 'utf8').trim();
-          const mergeSha = fs.readFileSync('pr-info/merge_sha', 'utf8').trim();
-          const baseRef = fs.readFileSync('pr-info/base_ref', 'utf8').trim();
-          const version = fs.readFileSync('pr-info/version', 'utf8').trim();
-          const jobStart = parseInt(fs.readFileSync('pr-info/job_start', 'utf8').trim());
-          const jobEnd = parseInt(fs.readFileSync('pr-info/job_end', 'utf8').trim());
+          const sanitize = (value, allowSlash = false) => {
+            const pattern = allowSlash ? /[^a-zA-Z0-9._/-]/g : /[^a-zA-Z0-9._-]/g;
+            return String(value || '').replace(pattern, '');
+          };
 
-          const runId = ${{ github.event.workflow_run.id }};
+          const headSha = context.payload.workflow_run.head_sha;
+          if (!headSha) {
+            core.info('Missing workflow_run head_sha; skipping comment.');
+            return;
+          }
+
+          const { data: associatedPrs } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            commit_sha: headSha
+          });
+          let matchingPr = associatedPrs.find(pr => pr.state === 'open' && pr.head.sha === headSha);
+          if (!matchingPr) {
+            const { data: openPrs } = await github.rest.pulls.list({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              sort: 'updated',
+              direction: 'desc',
+              per_page: 100
+            });
+            matchingPr = openPrs.find(pr => pr.head.sha === headSha);
+          }
+          if (!matchingPr) {
+            core.info(`No open PR found matching head SHA ${headSha}; skipping comment.`);
+            return;
+          }
+
+          const prNumber = matchingPr.number;
+          const baseRef = sanitize(matchingPr.base.ref, true) || 'unknown';
+          const mergeShaRaw = sanitize(fs.readFileSync('pr-info/merge_sha', 'utf8').trim());
+          const version = sanitize(fs.readFileSync('pr-info/version', 'utf8').trim()) || 'unknown';
+          const jobStart = parseInt(fs.readFileSync('pr-info/job_start', 'utf8').trim(), 10);
+          const jobEnd = parseInt(fs.readFileSync('pr-info/job_end', 'utf8').trim(), 10);
+
+          const runId = context.payload.workflow_run.id;
           const durationSec = jobEnd - jobStart;
-          const durationMin = Math.floor(durationSec / 60);
-          const durationRemSec = durationSec % 60;
-          const duration = `${durationMin}m ${durationRemSec}s`;
+          const duration = Number.isFinite(durationSec) && durationSec >= 0
+            ? `${Math.floor(durationSec / 60)}m ${durationSec % 60}s`
+            : 'unknown';
 
           const { data: artifacts } = await github.rest.actions.listWorkflowRunArtifacts({
             owner: context.repo.owner,
@@ -50,29 +83,33 @@ jobs:
             run_id: runId
           });
 
-          const artifactNames = fs.readFileSync('pr-info/artifacts', 'utf8').trim().split('\n');
-          const buildArtifacts = artifacts.artifacts.filter(a => artifactNames.includes(a.name));
+          const artifactNames = new Set(
+            fs.readFileSync('pr-info/artifacts', 'utf8').trim().split('\n').map(s => s.trim()).filter(Boolean)
+          );
+          const buildArtifacts = artifacts.artifacts.filter(a => artifactNames.has(a.name));
+          const repoSlug = `${context.repo.owner}/${context.repo.repo}`;
           const artifactLines = buildArtifacts.map(a => {
-            const url = `https://github.com/${{ github.repository }}/actions/runs/${runId}/artifacts/${a.id}`;
+            const safeName = sanitize(a.name) || 'artifact';
+            const url = `https://github.com/${repoSlug}/actions/runs/${runId}/artifacts/${a.id}`;
             const size = (a.size_in_bytes / 1024 / 1024).toFixed(2);
-            return `| [\`${a.name}\`](${url}) | ${size} MB |`;
+            return `| [\`${safeName}\`](${url}) | ${size} MB |`;
           }).join('\n');
 
           const prHeadSha = headSha.substring(0, 7);
-          const mergeCommitSha = mergeSha.substring(0, 7);
+          const mergeCommitSha = (mergeShaRaw || headSha).substring(0, 7);
 
           const body = [
             '## ✅ Build Artifacts',
             '',
             `**Version:** \`${version}\``,
-            `**Build:** \`${mergeCommitSha}\` (merge of [${prHeadSha}](https://github.com/${{ github.repository }}/commit/${headSha}) into \`${baseRef}\`)`,
+            `**Build:** \`${mergeCommitSha}\` (merge of [${prHeadSha}](https://github.com/${repoSlug}/commit/${headSha}) into \`${baseRef}\`)`,
             `**Duration:** ${duration}`,
             '',
             '| Artifact | Size |',
             '|----------|------|',
             artifactLines,
             '',
-            `[View workflow run](https://github.com/${{ github.repository }}/actions/runs/${runId})`
+            `[View workflow run](https://github.com/${repoSlug}/actions/runs/${runId})`
           ].join('\n');
 
           await github.rest.issues.createComment({

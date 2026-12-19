@@ -46,8 +46,11 @@ repository variable:
 | rolling `develop` (`develop.yaml`) | `FIRMWARE_UPGRADE_DEVELOP_URL` |
 
 An image without `/etc/FIRMWARE_UPGRADE_URL` (a fork's release, a pull request build or a local
-`make build`) has no upgrades: the setting and the quick actions are hidden,
-and the update check stays blocked as if `none` were selected.
+`make build`) hides the Snapmaker Cloud mirror setting (`components.upgrade`) and keeps
+`unisrv`'s update check blocked as if `none` were selected. Release builds that do not ship
+`/etc/FIRMWARE_UPGRADE_URL` and instead ship `/etc/FIRMWARE_SOURCE_URL` expose the direct
+GitHub Releases updater described in [Fork GitHub Releases updates](#fork-github-releases-updates)
+below.
 
 To test upgrades in a local build, set `FIRMWARE_UPGRADE_URL`:
 
@@ -88,6 +91,30 @@ network info, or usage data.
 
 When `none` is selected, no request is made at all: the check is failed
 locally before any network I/O happens.
+
+Both `firmware-upgrade-install` and `fork-firmware-upgrade-install` set
+`block_while_printing: true` so Firmware Config refuses to start an upgrade
+while a print is active.
+
+## Fork GitHub Releases updates
+
+Fork builds that omit `/etc/FIRMWARE_UPGRADE_URL` and include a GitHub repository URL in
+`/etc/FIRMWARE_SOURCE_URL` provide an on-demand updater under **Integrations → Fork Firmware Updates (GitHub)**
+in Firmware Config, stored in `extended/extended2.cfg`:
+
+```ini
+[components]
+fork_upgrade: none   # or: stable, rolling
+```
+
+- **none** (default) — disables fork update checks and hides the fork check quick action.
+- **stable** — queries `https://api.github.com/repos/<owner>/<repo>/releases/latest` for the latest non-prerelease build.
+- **rolling** — queries `https://api.github.com/repos/<owner>/<repo>/releases/tags/rolling` for the rolling `develop` build.
+
+This updater runs from Firmware Config (`fork-firmware-upgrade.py`) and does not require Snapmaker Cloud or a reboot when changing channels:
+
+1. **Check for Fork Firmware Upgrade** reads `/etc/FIRMWARE_SOURCE_URL`, `/etc/BUILD_PROFILE` (for example `extended`, `extended-afc`, or `extended-multiace`), and `/etc/FULLVERSION`, matches the `U1_<profile>_*_upgrade.bin` asset for the current profile, parses its byte size and SHA256 digest from the `## Checksums` table in the release notes, compares the release version against `/etc/FULLVERSION`, and writes `/run/fork-upgrade/pending.json` (in a mode `0700` directory) when an update is available.
+2. **Install Fork Firmware Upgrade** appears when `/run/fork-upgrade/pending.json` is present, verifies the download URL matches the configured repository's `releases/download/` prefix on `github.com`, downloads the matched `.bin` asset over HTTPS, verifies the exact byte size and SHA256 digest against the checked release metadata (removing the temporary file and aborting on any mismatch), and runs `/home/lava/bin/systemUpgrade.sh upgrade all /userdata/firmware_upgrade.bin`.
 
 See [`overlays/firmware-extended/40-feature-upgrade-firmware`](https://github.com/paxx12/SnapmakerU1/tree/main/overlays/firmware-extended/40-feature-upgrade-firmware)
 for the implementation.

@@ -27,10 +27,31 @@ actions:
 
   recovery:
     items:
+      export-extended-config:
+        label: Export Extended Config Backup
+        description: Bundle and download the extended configuration.
+        confirm: "The backup contains your extended configuration, including any passwords and tokens stored in it. Do not share it publicly. Continue?"
+        cmd:
+          - /bin/bash
+          - -c
+          - |
+            # -h stores the content of linked tweaks, because a restore refuses links.
+            umask 077
+            rm -f /userdata/extended-config-backup.tar.gz
+            if ! tar -czhf /userdata/extended-config-backup.tar.gz -C /home/lava/printer_data/config extended; then
+              rm -f /userdata/extended-config-backup.tar.gz
+              echo "Failed to create the backup."
+              exit 1
+            fi
+            ls -lh /userdata/extended-config-backup.tar.gz
+        message: "Creating extended config backup..."
+        download_file: /userdata/extended-config-backup.tar.gz
+
       reset-extended-to-defaults:
         label: Reset Extended to Defaults
         description: Clear all extended settings and reboot to a clean state.
         confirm: "Reset all extended settings to defaults and reboot?"
+        block_while_printing: true
         background: true
         cmd:
           - /bin/bash
@@ -45,6 +66,7 @@ actions:
         label: Reset Extended to Backup Firmware
         description: Clear all extended settings, switch to the backup firmware slot, and reboot.
         confirm: "Reset all extended settings to defaults, switch to backup firmware and reboot?"
+        block_while_printing: true
         background: true
         cmd:
           - /bin/bash
@@ -59,6 +81,7 @@ actions:
         label: Switch to Backup Firmware
         description: Boot from the backup firmware slot on next reboot.
         confirm: "Switch to backup firmware and reboot?"
+        block_while_printing: true
         background: true
         cmd:
           - /bin/bash

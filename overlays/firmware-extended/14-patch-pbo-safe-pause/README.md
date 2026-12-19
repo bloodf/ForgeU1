@@ -8,12 +8,20 @@ Stock `INNER_PAUSE` lowers the bed a fixed 5 mm before parking. In a print-by-ob
 
 `patches/home/lava/origin_printer_data/config/01-pbo-safe-pause.patch` (`fluidd.cfg`):
 
-- `SET_PRINT_STATS_INFO` records the tallest Z printed so far, resetting at the start of each print.
-- `INNER_PAUSE` lowers the bed by the larger of the stock 5 mm and enough to clear that height by 2 mm, capped at the bed's travel, and logs when it goes further than stock.
-- `INNER_RESUME` passes `XY_FIRST=1` to `RESUME_BASE`, so the toolhead crosses back at the lowered height before the bed rises.
+- Adds `[gcode_macro _PBO_SAFE_PAUSE_CONFIG]` with defaults `variable_enabled: 1` and `variable_park_clearance: 2.0`.
+- `PRINT_START` resets `INNER_PAUSE.max_printed_z` to `0.0` at the start of each print.
+- `SET_PRINT_STATS_INFO` raises `INNER_PAUSE.max_printed_z` monotonically whenever the current Z is greater than `max_printed_z`, so slicers that reset `CURRENT_LAYER` per object do not wipe the tracked height.
+- When `_PBO_SAFE_PAUSE_CONFIG.enabled` is non-zero, `INNER_PAUSE` lowers the bed by the larger of the stock 5 mm and enough to clear `max_printed_z` by `park_clearance`, capped at the bed's travel, and logs when it goes further than stock.
+- When `_PBO_SAFE_PAUSE_CONFIG.enabled` is non-zero, `INNER_RESUME` passes `XY_FIRST=1` to `RESUME_BASE`, so the toolhead crosses back at the lowered height before the bed rises.
 
-Print-by-layer pauses still lower the bed exactly 5 mm.
+Firmware Config setting (`Settings -> Print Preferences -> Print-by-Object Safe Pause`):
+
+- `enabled_2mm` (default): removes `/oem/printer_data/config/extended/klipper/pbo_safe_pause.cfg` so the 2 mm default applies.
+- `enabled_5mm`: symlinks `pbo_safe_pause_5mm.cfg` for 5 mm clearance.
+- `disabled`: symlinks `pbo_safe_pause_disabled.cfg` to restore stock pause and resume behavior.
+
+Print-by-layer pauses still lower the bed 5 mm when enabled with 2 mm clearance.
 
 ## Upstream
 
-This is the same change as [Snapmaker/u1-klipper#17](https://github.com/Snapmaker/u1-klipper/pull/17). Remove this overlay once a Snapmaker firmware release includes it.
+This builds on [Snapmaker/u1-klipper#17](https://github.com/Snapmaker/u1-klipper/pull/17).

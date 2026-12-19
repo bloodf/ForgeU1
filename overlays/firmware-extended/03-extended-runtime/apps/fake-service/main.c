@@ -18,6 +18,12 @@
 #include <getopt.h>
 #include <libgen.h>
 
+// A child that stays up this long counts as healthy: the retry delay and the
+// retry counter start over on its next exit.
+#ifndef STABLE_UPTIME_SECONDS
+#define STABLE_UPTIME_SECONDS 60
+#endif
+
 static volatile sig_atomic_t received_signal = 0;
 static volatile pid_t child_pid = 0;
 static bool use_syslog = false;
@@ -112,7 +118,12 @@ static void log_child_output(int fd)
     char buf[4096];
     ssize_t n;
 
-    while ((n = read(fd, buf, sizeof(buf) - 1)) > 0) {
+    // A forwarded signal interrupts read(); keep draining so the child's
+    // shutdown output is logged and it does not die on a closed pipe.
+    while ((n = read(fd, buf, sizeof(buf) - 1)) > 0 || (n < 0 && errno == EINTR)) {
+        if (n < 0) {
+            continue;
+        }
         buf[n] = '\0';
         char *line = buf;
         char *newline;
@@ -134,19 +145,23 @@ static void print_usage(const char *prog)
     printf("Usage: %s [options] <command> [args...]\n", prog);
     printf("\n");
     printf("Options:\n");
-    printf("  --retry <seconds>   Retry delay in seconds (default: 3)\n");
+    printf("  --retry <seconds>   Initial retry delay in seconds (default: 3)\n");
+    printf("  --max-retry <sec>   Upper bound for the retry delay, which doubles on each\n");
+    printf("                      consecutive crash (default: 0, disabled)\n");
     printf("  --syslog            Enable syslog logging\n");
     printf("  --help              Show this help\n");
     printf("\n");
     printf("Examples:\n");
     printf("  %s sleep 5\n", prog);
-    printf("  %s --retry 5 --syslog /path/to/program arg1 arg2\n", prog);
+    printf("  %s --retry 5 --max-retry 300 --syslog /path/to/program arg1 arg2\n", prog);
 }
 
 int main(int argc, char *argv[])
 {
     int retry_seconds = 3;
+    int max_retry_seconds = 0;
     int retry_count = 0;
+    int delay_seconds;
     int status;
     int exit_code = 0;
     char **cmd_argv = NULL;
@@ -156,12 +171,14 @@ int main(int argc, char *argv[])
 
     enum {
         OPT_RETRY = 1,
+        OPT_MAX_RETRY,
         OPT_SYSLOG,
         OPT_HELP,
     };
 
     static struct option long_options[] = {
         {"retry", required_argument, 0, OPT_RETRY},
+        {"max-retry", required_argument, 0, OPT_MAX_RETRY},
         {"syslog", no_argument, 0, OPT_SYSLOG},
         {"help", no_argument, 0, OPT_HELP},
         {0, 0, 0, 0}
@@ -171,6 +188,15 @@ int main(int argc, char *argv[])
         switch (opt) {
         case OPT_RETRY:
             retry_seconds = atoi(optarg);
+            if (retry_seconds < 0) {
+                retry_seconds = 0;
+            }
+            break;
+        case OPT_MAX_RETRY:
+            max_retry_seconds = atoi(optarg);
+            if (max_retry_seconds < 0) {
+                max_retry_seconds = 0;
+            }
             break;
         case OPT_SYSLOG:
             use_syslog = true;
@@ -205,7 +231,9 @@ int main(int argc, char *argv[])
     for (int i = 0; i < cmd_argc; i++) {
         fprintf(stdout, " %s", cmd_argv[i]);
     }
-    fprintf(stdout, "Retry delay: %d seconds\n", retry_seconds);
+    fprintf(stdout, "\nRetry delay: %d seconds\n", retry_seconds);
+    fprintf(stdout, "Max retry delay: %d seconds\n", max_retry_seconds);
+    delay_seconds = retry_seconds;
 
     sa.sa_handler = signal_handler;
     sigemptyset(&sa.sa_mask);
@@ -217,6 +245,7 @@ int main(int argc, char *argv[])
 
     while (received_signal == 0) {
         int pipe_fd[2];
+        struct timespec started, ended;
 
         if (pipe(pipe_fd) < 0) {
             log_error("pipe: %s\n", strerror(errno));
@@ -247,6 +276,7 @@ int main(int argc, char *argv[])
         }
 
         close(pipe_fd[1]);
+        clock_gettime(CLOCK_MONOTONIC, &started);
 
         log_error("Starting child process %d\n", child_pid);
 
@@ -267,6 +297,7 @@ int main(int argc, char *argv[])
         }
 
         child_pid = 0;
+        clock_gettime(CLOCK_MONOTONIC, &ended);
 
         if (WIFEXITED(status)) {
             exit_code = WEXITSTATUS(status);
@@ -286,9 +317,19 @@ int main(int argc, char *argv[])
             break;
         }
 
+        if (ended.tv_sec - started.tv_sec >= STABLE_UPTIME_SECONDS) {
+            delay_seconds = retry_seconds;
+            retry_count = 0;
+        }
+
         log_error("Restarting child process in %d seconds (retry %d)\n",
-                retry_seconds, ++retry_count);
-        sleep(retry_seconds);
+                delay_seconds, ++retry_count);
+        sleep(delay_seconds);
+
+        if (max_retry_seconds > 0 && delay_seconds < max_retry_seconds) {
+            long next = (long)delay_seconds * 2;
+            delay_seconds = next > max_retry_seconds ? max_retry_seconds : (int)next;
+        }
     }
 
     if (use_syslog) {

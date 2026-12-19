@@ -20,7 +20,7 @@
 
  	# If /etc/dropbear is a symlink to /var/run/dropbear, and
  	#   - the filesystem is RO (i.e. we can not rm the symlink),
-@@ -34,6 +45,32 @@
+@@ -34,6 +45,40 @@
  		fi
  	fi
 
@@ -46,8 +46,16 @@
 +		if [ -e "$ak" ] || [ -L "$ak" ]; then
 +			continue
 +		fi
++		if [ -L "$store" ]; then
++			log "Refusing to use $store: it is a symlink"
++			continue
++		fi
++		if [ -L "$home/.ssh" ]; then
++			log "Refusing to use $home/.ssh: it is a symlink"
++			continue
++		fi
 +		log "Setting up persistent $ak -> $store"
-+		mkdir -p "$home/.ssh" && touch "$store" && chown "$user" "$home/.ssh" "$store" && chmod 700 "$home/.ssh" "$store" && ln -s "$store" "$ak" && chown -h "$user" "$ak" || log "Failed to set up $ak"
++		mkdir -p "$home/.ssh" && touch "$store" && chown -h "$user" "$home/.ssh" "$store" && chmod 700 "$home/.ssh" "$store" && ln -s "$store" "$ak" && chown -h "$user" "$ak" || log "Failed to set up $ak"
 +	done
 +
  	log "Starting dropbear sshd: "

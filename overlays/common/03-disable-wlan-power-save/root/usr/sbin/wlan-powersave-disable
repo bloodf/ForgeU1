@@ -6,7 +6,8 @@
 # Monitor and disable WiFi power save mode
 # Usage: wlan-powersave-disable IFACE [INTERVAL]
 
-set -eu
+# No `-e`: a transient `iw` or command failure must not end the monitoring loop.
+set -u
 
 IFACE="${1:?Missing IFACE argument}"
 INTERVAL="${2:-60}"

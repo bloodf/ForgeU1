@@ -101,6 +101,9 @@ class KlippyAPI:
     def __init__(self):
         self.sets = []
 
+    async def query_objects(self, objects):
+        return {}
+
     async def _send_klippy_request(self, endpoint, params):
         self.sets.append(params)
         return {}
@@ -174,10 +177,15 @@ def load(mirror_location="false", printer_name="U1", spools=None):
     return link, sm
 
 
+async def init(link):
+    await link.component_init()
+    await link._init_task
+
+
 async def tests():
     # -- default off: nothing is written -----------------------------------
     link, sm = load(mirror_location="false")
-    await link.component_init()
+    await init(link)
     sm.calls.clear()
     await link._mirror_locations([0, 0, 0, 0], [0, 38, 0, 0])
     check("default off: no Spoolman writes", sm.calls, [])
@@ -185,7 +193,7 @@ async def tests():
     # -- bind: mirror new spool to its head --------------------------------
     link, sm = load(mirror_location="true", printer_name="U1",
                     spools={38: {"id": 38, "location": ""}})
-    await link.component_init()
+    await init(link)
     sm.calls.clear()
     await link._mirror_locations([0, 0, 0, 0], [38, 0, 0, 0])
     check("bind T1: set location", patch_calls(sm),
@@ -200,7 +208,7 @@ async def tests():
     # -- replace: clear the old head's spool only when it matches -----------
     link, sm = load(mirror_location="true", printer_name="U1",
                     spools={38: {"id": 38, "location": "U1 T1"}})
-    await link.component_init()
+    await init(link)
     sm.calls.clear()
     await link._mirror_locations([38, 0, 0, 0], [0, 38, 0, 0])
     pc = patch_calls(sm)
@@ -213,7 +221,7 @@ async def tests():
     # -- replace: old head's location does not match: left alone ------------
     link, sm = load(mirror_location="true", printer_name="U1",
                     spools={38: {"id": 38, "location": "Drawer"}})
-    await link.component_init()
+    await init(link)
     sm.calls.clear()
     await link._mirror_locations([38, 0, 0, 0], [0, 38, 0, 0])
     check("replace: old head manual location untouched", patch_calls(sm),
@@ -222,7 +230,7 @@ async def tests():
     # -- unbind: manual location ("Drawer") is preserved --------------------
     link, sm = load(mirror_location="true", printer_name="U1",
                     spools={38: {"id": 38, "location": "Drawer"}})
-    await link.component_init()
+    await init(link)
     sm.calls.clear()
     await link._mirror_locations([38, 0, 0, 0], [0, 0, 0, 0])
     check("unbind manual location: left alone", patch_calls(sm), [])
@@ -231,7 +239,7 @@ async def tests():
     # -- unbind: matching location is cleared -------------------------------
     link, sm = load(mirror_location="true", printer_name="U1",
                     spools={38: {"id": 38, "location": "U1 T1"}})
-    await link.component_init()
+    await init(link)
     sm.calls.clear()
     await link._mirror_locations([38, 0, 0, 0], [0, 0, 0, 0])
     check("unbind match: cleared", patch_calls(sm),
@@ -242,7 +250,7 @@ async def tests():
     link, sm = load(mirror_location="true", printer_name="U1",
                     spools={7: {"id": 7, "location": "U1 T1"},
                             38: {"id": 38, "location": "U1 T2"}})
-    await link.component_init()
+    await init(link)
     sm.calls.clear()
     await link._mirror_locations([7, 38, 0, 0], [38, 7, 0, 0])
     check("swap: four writes in head order", patch_calls(sm),
@@ -256,7 +264,7 @@ async def tests():
     # -- best-effort: failing Spoolman never raises --------------------------
     link, sm = load(mirror_location="true", printer_name="U1",
                     spools={7: {"id": 7, "location": ""}})
-    await link.component_init()
+    await init(link)
     sm.fail_patch = True
     sm.calls.clear()
     try:
@@ -264,6 +272,35 @@ async def tests():
         check("failing Spoolman: no exception raised", True, True)
     except Exception as e:  # pragma: no cover - failure path
         check(f"failing Spoolman: no exception raised ({e!r})", False, True)
+
+    # -- two changes of one spool: the later one wins -------------------------
+    link, sm = load(mirror_location="true", printer_name="U1",
+                    spools={38: {"id": 38, "location": ""}})
+    await init(link)
+    get = sm.get
+    waits = [0.05]
+
+    async def slow_first_get(url, enable_cache=True):
+        if waits:
+            await asyncio.sleep(waits.pop())
+        return await get(url)
+    sm.get = slow_first_get
+    await asyncio.gather(link._mirror_locations([0, 0], [38, 0]),
+                         link._mirror_locations([38, 0], [0, 38]))
+    check("changes do not interleave", sm.spools[38]["location"], "U1 T2")
+
+    # -- Spoolman reconnects: locations are written again ---------------------
+    link, sm = load(mirror_location="true", printer_name="U1",
+                    spools={7: {"id": 7, "location": ""},
+                            38: {"id": 38, "location": "U1 T2"}})
+    await init(link)
+    link._klippy_ready = True
+    link._ptc_spool_ids = [7, 38, 0, 0]
+    sm.calls.clear()
+    link._handle_spoolman_status_changed({"spoolman_connected": True})
+    await asyncio.sleep(0.05)
+    check("reconnect: missing location written", patch_calls(sm),
+          [("PATCH", f"{URL}/api/v1/spool/7", {"location": "U1 T1"})])
 
     print(f"\n{_passes} passed, {_failures} failed")
     return 1 if _failures else 0

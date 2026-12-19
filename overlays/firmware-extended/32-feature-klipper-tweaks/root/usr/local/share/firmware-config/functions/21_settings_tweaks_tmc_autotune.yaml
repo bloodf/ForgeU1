@@ -7,9 +7,10 @@ settings:
     items:
       tmc_autotune:
         label: TMC AutoTune
-        description: Optimizes TMC2240 driver settings for quieter operation and better performance.
+        description: Adjusts TMC2240 SpreadCycle chopper and delay parameters for X and Y steppers. Re-run motor vibration compensation (input shaper) calibration after enabling or disabling.
         help_url: http://snapmakeru1-extended-firmware.pages.dev/tweaks#tmc-autotune
         if_cmd: test -e /var/run/printer-v1
+        block_while_printing: true
         get_cmd:
           - bash
           - -c
@@ -17,7 +18,7 @@ settings:
         options:
           enabled:
             label: Enabled
-            confirm: "Enable TMC AutoTune? This optimizes TMC2240 driver settings for quieter operation and better performance. Monitor motor temperatures, print quality, and skipped steps during first use."
+            confirm: "Enable TMC AutoTune? This changes TMC2240 SpreadCycle chopper and delay registers for X and Y. Re-run motor vibration compensation (input shaper) calibration after changing this setting, and monitor motor temperatures, print quality, and skipped steps during first use."
             cmd:
               - bash
               - -xc

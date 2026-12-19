@@ -130,8 +130,8 @@ class Server:
     def __init__(self):
         self.components = {"http_client": HttpClient(), "klippy_apis": KlippyAPI()}
 
-    def lookup_component(self, name):
-        return self.components[name]
+    def lookup_component(self, name, default=None):
+        return self.components.get(name, default)
 
     def register_remote_method(self, *args):
         pass
@@ -205,7 +205,8 @@ async def test_stores(native):
         return api("POST", "/spool", body)["id"]
 
     legacy = load_spoollink()
-    await legacy.component_init()  # creates the card_uids field
+    await legacy.component_init()
+    await legacy._init_task  # creates the card_uids field
 
     try:
         load_spoollink(tag_store="bogus")
@@ -225,8 +226,21 @@ async def test_stores(native):
     check("move writes card_uids only", (card_uids(a), card_uids(b), tags(b)),
           ("", "AA01", ["AA02"] if native else []))
 
+    print("-- filament fields")
+    extended = api("POST", "/filament", {
+        "name": "Gradient", "vendor_id": vendor["id"], "material": "PLA", "density": 1.24,
+        "diameter": 1.75, "multi_color_hexes": "FF000080,00FF00FF",
+        "multi_color_direction": "longitudinal", "extra": {"variant": json.dumps("-")}})
+    c = api("POST", "/spool", {"filament_id": extended["id"]})["id"]
+    await legacy._resolve_spool(0, spool_id=c)
+    info = last_set(legacy)["info"]
+    check("colors, alpha, direction and no variant",
+          (info["RGB_1"], info["RGB_2"], info["ALPHA"], info["MULTI_MODE"], info["SUB_TYPE"]),
+          (0xFF0000, 0x00FF00, 0x80, 2, ""))
+
     link = load_spoollink(tag_store="native")
     await link.component_init()
+    await link._init_task
     if not native:
         print("-- native store on Spoolman without native tags")
         await link._resolve_spool(0, card_uid="AA01")
@@ -321,6 +335,26 @@ def test_firmware_config(native):
         check("Moonraker restarted", result.stdout.strip().splitlines()[-1], "moonraker start")
         result = run(setting["options"]["card_uids"]["cmd"])
         check("switch to card_uids", (result.returncode, current()), (0, "card_uids"))
+
+        items = settings["settings"]["integrations"]["items"]
+        for name in ("spoolman_mirror_location", "spoolman_duplicate_uid_guard",
+                     "spoolman_extended_colors", "spoolman_drop_logging"):
+            item = items[name]
+            states = [run(item["get_cmd"]).stdout.strip()]
+            for value in ("enabled", "disabled"):
+                run(item["options"][value]["cmd"])
+                states.append(run(item["get_cmd"]).stdout.strip())
+            check(name, (item["hidden"] if "hidden" in item else False, states),
+                  (False, [item["default"], "enabled", "disabled"]))
+
+        def printer_name(name):
+            cmd = items["spoolman_mirror_location"]["options"]["enabled"]["cmd"]
+            subprocess.run([cmd[0], cmd[1], localize(cmd[2])], capture_output=True,
+                           env={**os.environ, "PRINTER_NAME": name})
+            return subprocess.run(f"{config_tool} get {cfg} spoolman printer_name unset",
+                                  shell=True, capture_output=True, text=True).stdout.strip()
+
+        check("printer name set and cleared", (printer_name("Left U1"), printer_name("")), ("Left U1", ""))
 
 
 async def settle():

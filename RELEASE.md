@@ -1,6 +1,6 @@
 ## Notice
 
-> **Fork notice**: This is a release from the unofficial fork `https://github.com/bloodf/SnapmakerU1-Extended-Firmware`, modified from `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` for stock `2.2.0.262` with curated open pull requests. OTA updates are disabled in fork builds; install using USB Local Update. Report fork-specific issues to the fork repository, not upstream.
+> **Fork notice**: This is a release from the unofficial fork `https://github.com/bloodf/SnapmakerU1-Extended-Firmware`, modified from `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` for stock `2.2.0.262` with curated open pull requests and fork hardening. Upstream mirror OTA checks are disabled; an opt-in GitHub Releases updater is available in Firmware Config (disabled by default) and USB Local Update remains available. Report fork-specific issues to the fork repository, not upstream.
 
 > **Warning**: While installing custom firmware does not automatically void the product warranty, any damage caused by or attributable to the installation or use of custom firmware is not covered under warranty. Use at your own risk. See [Snapmaker Terms of Use](https://www.snapmaker.com/terms-of-use) for details.
 >
@@ -13,7 +13,9 @@
 - Based on stock Snapmaker U1 `2.2.0.262` (`U1_2.2.0.262_20261207151246_upgrade.bin`) from upstream `develop` (`#973`, `#1005`, `#1016`, `#1018`, `#1017`, `#1020`, `#1014`).
 - Integrated 28 curated open upstream PRs (`wave-2`), including OpenRFID restart retry (`#1025`), OpenRFID subtype codes `9`–`18` plus `2.2.0` `Gradient` (`19`, cherry-pick from `#999`), SpoolLink cache expiry/recovery/location mirroring (`#1013`, `#748`, `#987`), RFID holder mapping (`#942`, with malformed `extended2.cfg` fallback fix), Firmware Config pool/refresh/topbar fixes (`#993`, `#950`, `#1027`), Fluidd camera mods (`#933`), Klipper/purifier fixes (`#963` including `printer_v2.cfg`, `#930`, `#869`, `#938`, `#787`, `#929`, `#989`), Moonraker quote/thumbnail fixes (`#750` patch only, `#960`, `#971` with refreshed `mods/afc` patch), SSH `pubkey_only` and persistent keys (`#937`), camera fallback (`#891`), backlight screen-blanking fix (`#896`), remote screen stream proxy (`#827`), `__pycache__` build cleanup (`#853`), AFC mutual exclusion (`#962`), `multiACE` `v2.01` (`#1010`), and print-by-object safe pause re-ported to `2.2.0` (`#763`).
 - Added 4 upstream-targeted fixes (`wave-3`): direct Moonraker spool assignment (`#986`), `enable-ssh.txt` USB recovery trigger (`#1028`), OctoEverywhere `128M` cgroup limit and `fake-service` supervision (`#977`), and HelixScreen `1.1.4`.
-- See [docs/fork_changes.md](docs/fork_changes.md) for the full table, known `2.2.0` issues, and printer-safety checklist.
+- Hardened core runtime, security, and configurability (`wave-4`): rewrote `extended-config.py` with locking and atomic replacement; added Firmware Config CSRF checks, cgroup escape (`ext/actions`), disconnect drain, action lock, active-print protection (`block_while_printing`), and config backup/restore; moved `fake-service` to `03-extended-runtime` with `--max-retry` backoff (default `0`) and added service supervision, `extended-diag` redacted diagnostics, and memory status panel; fixed Moonraker `notify_klippy_ready` / `_klippy_started` race and subfolder/AFC thumbnails; added opt-in GitHub Releases fork updater (`/run/fork-upgrade/pending.json`, SHA-256 and repo-prefix verified); hardened SpoolLink (5-color cap, tag `SKU`, locks, `#897` sentinel variant, `#694` duplicate-UID guard, `#818` extended colors, `#1003` drop logging), RFID `#847`, OpenRFID PR `#45` socket transport toggle, and Filament Manager G-code sanitization; made Print-by-Object Safe Pause and error-isolated `print_hooks` configurable (with `_CANCEL_PRINT_` after `TURN_OFF_HEATERS`) and cleaned `tmc_autotune.cfg`.
+- Updated bundled applications and release packaging (`wave-5`): Fluidd `v1.39.0` (with root-only service-worker check), `multiACE` `v2.01.1`, `prometheus-klipper-exporter` `7c0c8206` (Go `1.25` via `GOTOOLCHAIN=auto`), `pandabreath-klipper` `28541550`, and `AFC-Klipper-Add-On` `790e74d4`; updated `pre_release.yaml` to build and publish all three profiles (`extended`, `extended-afc`, `extended-multiace`); hid `extended-config.py` lockfiles as dotfiles; broadened `extended-diag` URL-credential and `auth` key redaction; added `SIGKILL` fallback to `S99cloud stop`; rejected symlinked `$home/.ssh` in `S50dropbear`; and refreshed `mods/paxx12` `02-extended2-cfg-comment.patch`.
+- See [docs/fork_changes.md](docs/fork_changes.md) for the full table, Firmware Config toggles, known `2.2.0` issues, and printer-safety checklist.
 
 ## Heroes of this release
 
@@ -31,7 +33,10 @@ For detailed installation instructions, see the [Installation Guide](docs/instal
 
 Quick steps:
 
-1. Download `.bin` and put on FAT32 formatted USB device
+1. Download the `.bin` matching your setup and put it on a FAT32-formatted USB device:
+   - `U1_extended_<version>_upgrade.bin` for standard builds
+   - `U1_extended-afc_<version>_upgrade.bin` for the full AFC add-on
+   - `U1_extended-multiace_<version>_upgrade.bin` for multiACE
 2. On the printer go to `Settings` > `About` > `Firmware Version` > `Local Update`
 3. Select `.bin` and confirm.
 

@@ -32,3 +32,40 @@ settings:
                 /etc/init.d/S99openrfid restart
                 /etc/init.d/S60klipper restart
                 echo Please read the relevant documentation for this feature. Bambu Lab and Creality spools are not enabled by default.
+      openrfid_transport:
+        label: OpenRFID Moonraker Transport
+        description: How OpenRFID sends tag reads to Moonraker. Over HTTP they are rejected when Moonraker requires a login.
+        if_cmd: /usr/local/bin/extended-config.py get /oem/printer_data/config/extended/extended2.cfg components rfid snapmaker 2>/dev/null | grep -qE '^openrfid(-generic)?$'
+        get_cmd:
+          - /usr/local/bin/extended-config.py
+          - get
+          - /oem/printer_data/config/extended/extended2.cfg
+          - components
+          - openrfid_transport
+          - socket
+        options:
+          socket:
+            label: Unix Socket (Auth-Compatible)
+            confirm: Send tag reads over Moonraker's unix socket? OpenRFID restarts.
+            cmd:
+              - bash
+              - -c
+              - |
+                /usr/local/bin/extended-config.py add /oem/printer_data/config/extended/extended2.cfg components openrfid_transport socket || {
+                  echo "ERROR: Failed to save the setting."
+                  exit 1
+                }
+                /etc/init.d/S99openrfid restart
+          http:
+            label: HTTP (Legacy)
+            confirm: Send tag reads over HTTP? They are rejected when Moonraker requires a login. OpenRFID restarts.
+            cmd:
+              - bash
+              - -c
+              - |
+                /usr/local/bin/extended-config.py add /oem/printer_data/config/extended/extended2.cfg components openrfid_transport http || {
+                  echo "ERROR: Failed to save the setting."
+                  exit 1
+                }
+                /etc/init.d/S99openrfid restart
+        default: socket

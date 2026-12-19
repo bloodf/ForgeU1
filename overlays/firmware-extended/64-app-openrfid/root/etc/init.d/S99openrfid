@@ -5,17 +5,23 @@
 
 PIDFILE="/var/run/openrfid.pid"
 EXTENDED2_CFG="/oem/printer_data/config/extended/extended2.cfg"
+CONFIG_DIR="/usr/local/share/openrfid/extended"
+
+# True when services are restarted after a crash: `[runtime] service_supervisor`
+supervised() {
+    [ -x /usr/local/bin/fake-service ] && [ "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg runtime service_supervisor true 2>/dev/null)" = "true" ]
+}
 
 start() {
     RFID=$(/usr/local/bin/extended-config.py get "$EXTENDED2_CFG" components rfid snapmaker 2>/dev/null)
-    DETECT_CONFIG=""
+    DETECT=""
     case "$RFID" in
         openrfid)
-            DETECT_CONFIG=/usr/local/share/openrfid/extended/openrfid_u1_vendor.cfg
+            DETECT=vendor
             ;;
 
         openrfid-generic)
-            DETECT_CONFIG=/usr/local/share/openrfid/extended/openrfid_u1_generic.cfg
+            DETECT=generic
             ;;
 
         *)
@@ -28,6 +34,17 @@ start() {
         echo "OpenRFID already running"
         return 0
     fi
+
+    # How tag reads reach Moonraker: `[components] openrfid_transport`
+    TRANSPORT=$(/usr/local/bin/extended-config.py get "$EXTENDED2_CFG" components openrfid_transport socket 2>/dev/null)
+    case "$TRANSPORT" in
+        socket|http) ;;
+        "") TRANSPORT=socket ;;
+        *)
+            echo "openrfid_transport: invalid value '$TRANSPORT', using socket" >&2
+            TRANSPORT=socket
+            ;;
+    esac
 
     ADDITIONAL_CONFIG=/oem/printer_data/config/extended/openrfid_user.cfg
     if ! test -f "$ADDITIONAL_CONFIG"; then
@@ -50,16 +67,22 @@ start() {
     . /usr/local/sbin/limits-helper.sh
     limits_enter openrfid 48M
 
-    printf "Starting OpenRFID: "
-    start-stop-daemon -S -b -m \
-        -p "$PIDFILE" \
-        -x /usr/bin/python3 -- /usr/local/bin/openrfid.py \
+    set -- /usr/bin/python3 /usr/local/bin/openrfid.py \
         /tmp/openrfid.cfg \
-        /usr/local/share/openrfid/extended/openrfid_u1_base.cfg \
-        $DETECT_CONFIG \
+        "$CONFIG_DIR/openrfid_u1_base.cfg" \
+        "$CONFIG_DIR/openrfid_u1_$TRANSPORT.cfg" \
+        "$CONFIG_DIR/openrfid_u1_${DETECT}_$TRANSPORT.cfg" \
         $POWER_CONFIG \
         $ADDITIONAL_CONFIG \
         "$MAPPING_CONFIG"
+    if supervised; then
+        set -- /usr/local/bin/fake-service --retry 5 --max-retry 300 --syslog "$@"
+    fi
+    DAEMON=$1
+    shift
+
+    printf "Starting OpenRFID: "
+    start-stop-daemon -S -b -m -p "$PIDFILE" -x "$DAEMON" -- "$@"
     echo "OK"
 }
 

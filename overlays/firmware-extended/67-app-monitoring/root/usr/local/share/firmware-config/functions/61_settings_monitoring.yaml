@@ -21,6 +21,8 @@ settings:
               - bash
               - -xc
               - |
+                # Only uncomment a section older versions commented out.
+                [ "$(/usr/local/bin/extended-config.py has /home/lava/printer_data/config/extended/extended2.cfg monitoring)" = "yes" ] ||
                 /usr/local/bin/extended-config.py uncomment /home/lava/printer_data/config/extended/extended2.cfg monitoring &&
                 /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg monitoring klipper_exporter ":9101" &&
                 /etc/init.d/S99prometheus-klipper-exporter restart
@@ -30,6 +32,8 @@ settings:
               - bash
               - -xc
               - |
-                /usr/local/bin/extended-config.py comment /home/lava/printer_data/config/extended/extended2.cfg monitoring &&
+                # Clear the address instead of commenting out the whole section,
+                # which would also hide other `[monitoring]` keys such as `memory_status`.
+                /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg monitoring klipper_exporter "" &&
                 /etc/init.d/S99prometheus-klipper-exporter stop
         default: "false"

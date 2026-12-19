@@ -3,18 +3,22 @@
 # SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
 # SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
 
-"""Tests for the pool that runs the read commands of firmware-config.py."""
+"""Tests for `firmware-config.py` over HTTP, with a fake Moonraker and temporary files."""
 
 import concurrent.futures
 import importlib.util
+import io
 import json
 import os
+import socket
+import tarfile
 import tempfile
 import threading
 import time
 import unittest
+import urllib.error
 import urllib.request
-from http.server import ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 OVERLAY_DIR = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 FIRMWARE_CONFIG_PY = os.path.join(OVERLAY_DIR, "root/usr/local/bin/firmware-config.py")
@@ -28,13 +32,27 @@ def setting(get_cmd, **extra):
     return {"label": "S", "get_cmd": get_cmd, "default": "def", "options": {}, **extra}
 
 
-class ReadPoolTest(unittest.TestCase):
+class Server(ThreadingHTTPServer):
+    request_queue_size = 64
+
+
+class ServerTestCase(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.tmp = tmp.name
         self.timeout = fc.READ_TIMEOUT
         self.addCleanup(setattr, fc, "READ_TIMEOUT", self.timeout)
+        self.cfg = self.path("extended2.cfg")
+        self.patch("EXTENDED_CFG", self.cfg)
+        # Nothing listens here, so the print state is unknown.
+        self.patch("MOONRAKER_URL", "http://127.0.0.1:1")
+        self.patch("ACTIONS_CGROUP", self.path("no-cgroup/ext/actions"))
+        self.patch("log", lambda _msg: None)
+
+    def patch(self, name, value):
+        self.addCleanup(setattr, fc, name, getattr(fc, name))
+        setattr(fc, name, value)
 
     def path(self, name):
         return os.path.join(self.tmp, name)
@@ -43,9 +61,11 @@ class ReadPoolTest(unittest.TestCase):
         class Handler(fc.FirmwareConfigHandler):
             html_dir = self.tmp
             read_pool = fc.ReadPool(fc.READ_WORKERS)
+            operation_lock = threading.Lock()
 
+        self.handler = Handler
         Handler.functions = functions
-        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        server = Server(("127.0.0.1", 0), Handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
@@ -56,10 +76,18 @@ class ReadPoolTest(unittest.TestCase):
         with urllib.request.urlopen(self.url + path, timeout=30) as r:
             return json.load(r)
 
-    def post(self, path):
-        req = urllib.request.Request(self.url + path, method="POST")
+    def post(self, path, data=None, headers={}):
+        req = urllib.request.Request(self.url + path, data=data, headers=headers, method="POST")
         with urllib.request.urlopen(req, timeout=30) as r:
             return r.read().decode()
+
+    def assert_refused(self, code, text, path, data=None, headers={}):
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            self.post(path, data, headers)
+        with caught.exception as response:
+            body = response.read().decode()
+        self.assertEqual(response.code, code, body)
+        self.assertIn(text, body)
 
     def wait_for(self, path):
         deadline = time.monotonic() + 5
@@ -67,6 +95,8 @@ class ReadPoolTest(unittest.TestCase):
             self.assertLess(time.monotonic(), deadline, f"{path} not created")
             time.sleep(0.01)
 
+
+class ReadPoolTest(ServerTestCase):
     def test_overlapping_page_loads_use_at_most_the_pool_size(self):
         lock = threading.Lock()
         active = peak = 0
@@ -179,6 +209,277 @@ class ReadPoolTest(unittest.TestCase):
         busy = [pool.submit(f"sleep 2; echo {i}") for i in range(fc.READ_WORKERS * 2)]
         self.assertIn("pong", self.post("/api/action/ping"))
         self.assertFalse(any(f.done() for f in busy))
+
+
+def action(cmd, **extra):
+    return {"g": {"items": {"run": {"message": "ok", "cmd": cmd, **extra}}}}
+
+
+class RequestGuardTest(ServerTestCase):
+    def fake_moonraker(self, state, auth=None):
+        class Moonraker(BaseHTTPRequestHandler):
+            def do_GET(self):
+                denied = auth and self.headers.get("Authorization") != auth
+                self.send_response(401 if denied else 200)
+                self.end_headers()
+                if not denied:
+                    self.wfile.write(json.dumps({"result": {"status": {"print_stats": {"state": state}}}}).encode())
+
+            def log_message(self, *_args):
+                pass
+
+        server = Server(("127.0.0.1", 0), Moonraker)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        fc.MOONRAKER_URL = f"http://127.0.0.1:{server.server_address[1]}"
+
+    def test_cross_origin_posts_are_refused(self):
+        ran = self.path("ran")
+        self.serve(actions=action(["touch", ran]))
+        for headers in (
+            {"Origin": "http://evil.example"},
+            {"Origin": "null"},
+            {"Origin": self.url + "0"},
+            {"Sec-Fetch-Site": "cross-site"},
+            {"Sec-Fetch-Site": "same-site", "Origin": self.url},
+        ):
+            with self.subTest(headers):
+                self.assert_refused(403, "Cross-origin", "/api/action/run", b"{}", headers)
+        self.assertFalse(os.path.exists(ran))
+        for headers in (
+            {},
+            {"Origin": self.url, "Sec-Fetch-Site": "same-origin"},
+            {"Origin": "http://PRINTER", "Host": "printer"},
+            {"Sec-Fetch-Site": "none"},
+        ):
+            with self.subTest(headers):
+                self.assertIn("SUCCESS:", self.post("/api/action/run", headers=headers))
+
+    def test_input_validation(self):
+        out = self.path("out")
+        options = {"set": {
+            "label": "Set",
+            "inputs": [{"name": "HOST", "regex": "^[a-z]+$"}, {"name": "NAME", "regex": "[a-z]+", "optional": True}],
+            "cmd": ["sh", "-c", f'echo "$HOST/${{NAME-unset}}" > {out}'],
+        }}
+        self.serve(settings={"g": {"items": {"k": setting(["true"], options=options)}}})
+
+        def update(**inputs):
+            return json.dumps(inputs).encode()
+
+        for inputs in ({"HOST": "abc\n"}, {"HOST": "abc\nx: y"}, {"HOST": "abc1"}, {"HOST": ""}, {},
+                       {"HOST": "abc", "NAME": "1"}, {"HOST": "abc", "NAME": "a\n"}):
+            with self.subTest(inputs):
+                self.assert_refused(400, "Invalid or missing input", "/api/settings/k/set", update(**inputs))
+        self.assertFalse(os.path.exists(out))
+
+        for inputs, expected in (({"HOST": "abc"}, "abc/"), ({"HOST": "abc", "NAME": ""}, "abc/"),
+                                 ({"HOST": "abc", "NAME": "x"}, "abc/x")):
+            with self.subTest(inputs):
+                self.assertIn("SUCCESS:", self.post("/api/settings/k/set", update(**inputs)))
+                with open(out) as f:
+                    self.assertEqual(f.read().strip(), expected)
+
+    def test_command_finishes_after_the_client_disconnects(self):
+        done, started, go = self.path("done"), self.path("started"), self.path("go")
+        # More output than the pipe holds, so it only finishes if the server keeps reading.
+        script = (f"touch {started}; while [ ! -e {go} ]; do sleep 0.05; done; "
+                  f"i=0; while [ $i -lt 5000 ]; do echo 'a line of at least 40 characters of output'; i=$((i+1)); done; "
+                  f"touch {done}")
+        self.serve(actions=action(["sh", "-c", script]))
+        host, port = self.url[len("http://"):].split(":")
+        with socket.create_connection((host, int(port))) as client:
+            client.sendall(b"POST /api/action/run HTTP/1.0\r\n\r\n")
+            self.wait_for(started)
+        with open(go, "w"):
+            pass
+        self.wait_for(done)
+        # The lock is free again once the command is done.
+        self.assertTrue(self.handler.operation_lock.acquire(timeout=5))
+        self.handler.operation_lock.release()
+
+    def test_only_one_change_at_a_time(self):
+        started, go = self.path("started"), self.path("go")
+        options = {"on": {"label": "On", "cmd": ["true"]}}
+        self.serve(
+            actions=action(["sh", "-c", f"touch {started}; while [ ! -e {go} ]; do sleep 0.05; done"]),
+            settings={"g": {"items": {"k": setting(["true"], options=options)}}},
+            upgrade_url={"shell": "true"}, upgrade_upload={"shell": "true", "upload_path": self.path("up")},
+        )
+        with concurrent.futures.ThreadPoolExecutor(1) as client:
+            running = client.submit(self.post, "/api/action/run")
+            self.wait_for(started)
+            for path in ("/api/action/run", "/api/settings/k/on", "/api/upgrade/url", "/api/upgrade/upload",
+                         "/api/config/restore"):
+                with self.subTest(path):
+                    self.assert_refused(409, "Another operation is already in progress", path, b"x" * 300000)
+            with open(go, "w"):
+                pass
+            self.assertIn("SUCCESS:", running.result())
+        self.assertIn("SUCCESS:", self.post("/api/settings/k/on"))
+
+    def test_active_print_blocks_marked_changes(self):
+        ran = self.path("ran")
+        cmd = ["touch", ran]
+        options = {"on": {"label": "On", "cmd": cmd, "block_while_printing": True}, "off": {"label": "Off", "cmd": ["true"]}}
+        self.serve(
+            actions={"g": {"items": {
+                "blocked": {"message": "", "cmd": cmd, "block_while_printing": True, "background": True},
+                "free": {"message": "", "cmd": ["true"]},
+            }}},
+            settings={"g": {"items": {
+                "option": setting(["true"], options=options),
+                "whole": setting(["true"], options={"off": options["off"]}, block_while_printing=True),
+            }}},
+            upgrade_url={"shell": "touch " + ran}, upgrade_upload={"shell": "touch " + ran, "upload_path": self.path("up")},
+        )
+        url = json.dumps({"url": "http://x"}).encode()
+        multipart = {"Content-Type": "multipart/form-data; boundary=b"}
+        for state in ("printing", "paused"):
+            self.fake_moonraker(state)
+            for path, data, headers in (
+                ("/api/action/blocked", None, {}), ("/api/settings/option/on", None, {}),
+                ("/api/settings/whole/off", None, {}), ("/api/upgrade/url", url, {}),
+                ("/api/upgrade/upload", b"x" * 300000, multipart), ("/api/config/restore", b"x" * 300000, multipart),
+            ):
+                with self.subTest(path, state=state):
+                    self.assert_refused(409, f"Refused while a print is active ({state})", path, data, headers)
+            self.assertIn("SUCCESS:", self.post("/api/action/free"))
+            self.assertIn("SUCCESS:", self.post("/api/settings/option/off"))
+        self.assertFalse(os.path.exists(ran))
+
+        with open(self.cfg, "w") as f:
+            f.write("[web]\nprotect_active_print: false\n")
+        self.assertIn("SUCCESS:", self.post("/api/settings/option/on"))
+        os.unlink(self.cfg)
+        self.fake_moonraker("complete")
+        self.assertIn("SUCCESS:", self.post("/api/settings/option/on"))
+        fc.MOONRAKER_URL = "http://127.0.0.1:1"
+        self.assertIn("SUCCESS:", self.post("/api/settings/option/on"))
+
+        items = {item["id"]: item for item in self.get("/api/settings")["g"]["items"]}
+        self.assertTrue(items["whole"]["block_while_printing"])
+        self.assertTrue(items["option"]["options"]["on"]["block_while_printing"])
+        self.assertTrue(self.get("/api/actions")["g"]["items"][0]["block_while_printing"])
+
+    def test_print_state_is_read_with_the_login_of_the_user(self):
+        self.fake_moonraker("printing", auth="Bearer token")
+        self.serve(actions=action(["true"], block_while_printing=True))
+        self.assert_refused(409, "print is active", "/api/action/run", headers={"Authorization": "Bearer token"})
+
+    def test_commands_leave_the_cgroup_of_the_service(self):
+        actions_cgroup = self.path("ext/actions")
+        fc.ACTIONS_CGROUP = actions_cgroup
+        os.mkdir(self.path("ext"))
+        self.serve(actions=action(["sh", "-c", 'echo "pid=$$ arg=$1"', "sh", "a  b"]))
+        output = self.post("/api/action/run")
+        with open(os.path.join(actions_cgroup, "cgroup.procs")) as f:
+            self.assertIn(f"pid={f.read().strip()} arg=a  b", output)
+        with open(os.path.join(actions_cgroup, "memory.max")) as f:
+            self.assertEqual(f.read(), "max")
+
+
+class ConfigRestoreTest(ServerTestCase):
+    def setUp(self):
+        super().setUp()
+        self.parent = self.path("config")
+        self.extended = os.path.join(self.parent, "extended")
+        os.makedirs(self.extended)
+        self.patch("EXTENDED_DIR", self.extended)
+        with open(os.path.join(self.extended, "extended2.cfg"), "w") as f:
+            f.write("old")
+        self.serve()
+
+    def archive(self, *members):
+        """Build a .tar.gz of (name, content or TarInfo type, size) entries."""
+        out = io.BytesIO()
+        with tarfile.open(fileobj=out, mode="w:gz") as tar:
+            for name, content in members:
+                info = tarfile.TarInfo(name)
+                if isinstance(content, bytes) and len(content) != 1:
+                    info.size = len(content)
+                    tar.addfile(info, io.BytesIO(content))
+                else:
+                    info.type, info.linkname = content, "/etc/passwd"
+                    tar.addfile(info)
+        return out.getvalue()
+
+    def restore(self, data, call=None):
+        body = (b'--b\r\nContent-Disposition: form-data; name="file"; filename="x.tar.gz"\r\n'
+                b'Content-Type: application/gzip\r\n\r\n' + data + b"\r\n--b--\r\n")
+        headers = {"Content-Type": "multipart/form-data; boundary=b"}
+        return (call or self.post)("/api/config/restore", body, headers)
+
+    def assert_restore_refused(self, code, text, data):
+        self.restore(data, lambda *args: self.assert_refused(code, text, *args))
+        # Neither the config nor the folder around it changed.
+        self.assertEqual(os.listdir(self.parent), ["extended"])
+        self.assertEqual(self.read("extended2.cfg"), "old")
+
+    def read(self, name, folder=None):
+        with open(os.path.join(folder or self.extended, name)) as f:
+            return f.read()
+
+    def test_restore(self):
+        for number, prefix in enumerate(("extended/", "./", ""), 1):
+            with self.subTest(prefix):
+                previous = self.read("extended2.cfg")
+                new = f"new {number}"
+                output = self.restore(self.archive(
+                    (prefix + "klipper", tarfile.DIRTYPE),
+                    (prefix + "extended2.cfg", new.encode()),
+                    (prefix + "moonraker/a.cfg", b"[a]\n"),
+                ))
+                self.assertIn(f"extended.backup.{number}", output)
+                self.assertTrue(output.rstrip().splitlines()[-1].startswith("SUCCESS:"))
+                self.assertEqual(self.read("extended2.cfg"), new)
+                self.assertEqual(self.read("moonraker/a.cfg"), "[a]\n")
+                self.assertTrue(os.path.isdir(os.path.join(self.extended, "klipper")))
+                self.assertEqual(self.read("extended2.cfg", f"{self.extended}.backup.{number}"), previous)
+                self.assertEqual(len(os.listdir(self.parent)), number + 1)
+
+    def test_unsafe_archives_are_refused(self):
+        cfg = ("extended/extended2.cfg", b"new")
+        for text, member in (
+            ("Unsafe path", ("extended/../../evil", b"xx")),
+            ("Unsafe path", ("/tmp/evil", b"xx")),
+            ("files and folders", ("extended/link", tarfile.SYMTYPE)),
+            ("files and folders", ("extended/link", tarfile.LNKTYPE)),
+            ("files and folders", ("extended/fifo", tarfile.FIFOTYPE)),
+            ("files and folders", ("extended/dev", tarfile.CHRTYPE)),
+            ("same name", ("extended/extended2.cfg/x", b"xx")),
+            ("2 MB", ("extended/big", bytes(fc.RESTORE_MAX_FILE + 1))),
+        ):
+            with self.subTest(member[0], text=text):
+                self.assert_restore_refused(400, text, self.archive(cfg, member))
+
+    def test_archive_limits(self):
+        cfg = ("extended2.cfg", b"new")
+        too_many = [(f"f{i}", b"") for i in range(fc.RESTORE_MAX_MEMBERS)]
+        too_big = [(f"f{i}", bytes(fc.RESTORE_MAX_FILE)) for i in range(5)]
+        self.assert_restore_refused(400, "500 entries", self.archive(cfg, *too_many))
+        self.assert_restore_refused(400, "10 MB when unpacked", self.archive(cfg, *too_big))
+        self.assert_restore_refused(400, "10 MB when unpacked", self.archive(cfg, ("f", bytes(20 * fc.MIB))))
+        self.assert_restore_refused(400, "10 MB", bytes(fc.RESTORE_MAX_UPLOAD + 1))
+        self.assert_restore_refused(413, "10 MB", bytes(fc.RESTORE_MAX_UPLOAD + fc.MIB))
+
+    def test_invalid_uploads_are_refused(self):
+        good = self.archive(("extended2.cfg", os.urandom(5000)))
+        self.assert_restore_refused(400, "Not a valid .tar.gz", b"not an archive")
+        self.assert_restore_refused(400, "Not a valid .tar.gz", good[:len(good) // 2])
+        self.assert_restore_refused(400, "No file", b"")
+        self.assert_restore_refused(400, "does not contain extended2.cfg", self.archive(("other.cfg", b"xx")))
+
+    def test_failed_move_puts_the_old_config_back(self):
+        with self.assertRaises(OSError):
+            fc.replace_config_dir(self.path("missing"), self.extended)
+        self.assertEqual(os.listdir(self.parent), ["extended"])
+
+    def test_restore_can_be_disabled(self):
+        with open(self.cfg, "w") as f:
+            f.write("[web]\nconfig_restore: false\n")
+        self.assert_restore_refused(403, "disabled", self.archive(("extended2.cfg", b"new")))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,37 @@
+
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+
+settings:
+  tweaks:
+    items:
+      wlan_powersave_disable:
+        label: Disable Wi-Fi Power Save
+        description: Keep Wi-Fi power save off on wlan0. A background service checks every 60 seconds and turns it off again if the driver turns it on. Turning this off stops the service, and power save stays as it is until the next reboot.
+        if_cmd: test -x /etc/init.d/S99wlan-powersave-disable
+        get_cmd:
+          - /usr/local/bin/extended-config.py
+          - get
+          - /home/lava/printer_data/config/extended/extended2.cfg
+          - network
+          - wlan_powersave_disable
+          - "true"
+        options:
+          "true":
+            label: Enabled
+            cmd:
+              - bash
+              - -xec
+              - |
+                /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg network wlan_powersave_disable true
+                /etc/init.d/S99wlan-powersave-disable restart
+          "false":
+            label: Disabled
+            cmd:
+              - bash
+              - -xec
+              - |
+                /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg network wlan_powersave_disable false
+                /etc/init.d/S99wlan-powersave-disable stop
+        default: "true"

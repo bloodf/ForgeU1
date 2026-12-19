@@ -64,6 +64,8 @@ Toggle settings directly from the web interface:
 | USB Camera | Enabled, Disabled | Enable USB camera support |
 | USB Camera Resolution | 1080p30, 1080p25, 1080p5, 720p30, 720p25, 720p5, 360p30, 360p25, 360p5 | Resolution and framerate for the USB camera (paxx12 service only) |
 | Remote Screen | Enabled, Disabled | Enable remote screen access |
+| Protect Active Prints | Enabled, Disabled | Refuse changes that would stop an active print ([details](#protect-active-prints)) |
+| Extended Config Restore | Enabled, Disabled | Show the backup and restore section ([details](#backup-and-restore)) |
 | Klipper Metrics Exporter | Enabled, Disabled | Enable Prometheus metrics |
 | VPN Provider | None, Tailscale | Enable VPN remote access (Experimental) |
 | Cloud | None, OctoEverywhere | Enable Cloud-based remote access (Experimental) |
@@ -76,6 +78,27 @@ Toggle settings directly from the web interface:
 ![Firmware Config settings](screenshots/firmware-config-settings.png)
 
 Changes are applied immediately and relevant services are restarted.
+
+Firmware Config runs one change at a time. A change started while another one is
+running is refused with `Another operation is already in progress`. A change that
+has started runs to the end, even if you close the page.
+
+### Protect Active Prints
+
+While a print is printing or paused, Firmware Config refuses:
+
+- Firmware upgrades, from a URL or a file
+- Restoring an extended config backup
+- **Restart Klipper** and **Reboot System**
+- **Reset Extended to Defaults**, **Reset Extended to Backup Firmware** and **Switch to Backup Firmware**
+- Other settings and actions marked with `block_while_printing: true` in their YAML file
+
+Settings without that mark still restart services during a print. Firmware Config
+asks Moonraker for the print state. If Moonraker does not answer within 2 seconds,
+the change is allowed, so you can still repair a printer with a broken configuration.
+
+To make these changes during a print anyway, set **Protect Active Prints** to
+**Disabled**.
 
 ### RFID Reader Power (Slots 3 and 4)
 
@@ -101,11 +124,34 @@ Each slot should show its own filament every time. Details: [RFID Reader Power](
 Available actions:
 - **Show MCUs Version** - Display microcontroller firmware versions
 - **Collect System Logs** - Generate and download system logs for debugging
+- **Export Extended Config Backup** - Download the extended configuration ([details](#backup-and-restore))
 - **Restart Klipper** - Restart the Klipper service
 - **Restart Moonraker** - Restart the Moonraker service
 - **Reboot System** - Reboot the printer
 - **Revert Changes** - Remove configuration changes and disable data persistence
 - **Recover to Backup Firmware** - Restore previous firmware version
+
+### Backup and Restore
+
+**Export** downloads `extended-config-backup.tar.gz`, a copy of the `extended`
+folder with `extended2.cfg` and the files in `klipper/` and `moonraker/`. It
+contains any passwords and tokens stored in these files, so don't share it
+publicly. Tweaks that are links to files in the firmware are stored as copies.
+After a restore they stay as they were in the backup, and firmware upgrades no
+longer update them. To link such a tweak again, disable and enable it.
+
+To restore a backup:
+
+1. Select the `.tar.gz` file and press **Restore**
+2. The current `extended` folder is renamed to `extended.backup.N`, and the backup takes its place
+3. Reboot the printer
+
+The file may be up to 10 MB, and up to 10 MB when unpacked, with at most 500 entries
+and 2 MB per file. Archives with links, device files or paths outside the folder
+are refused, and the current configuration stays as it is.
+
+Set **Extended Config Restore** to **Disabled** to hide the section and refuse
+restore uploads.
 
 ### Firmware Upgrade
 
@@ -178,6 +224,14 @@ After saving, reboot the printer.
 
 Note: Remote screen requires additional Moonraker configuration. See [Remote Screen Access](remote_screen.md) for complete setup.
 
+**protect_active_print** - Refuse Firmware Config changes that would stop an active print
+- `true` (default) - See [Protect Active Prints](#protect-active-prints)
+- `false` - Allow them
+
+**config_restore** - Restore an extended config backup in Firmware Config
+- `true` (default) - See [Backup and Restore](#backup-and-restore)
+- `false` - Hide the section and refuse restore uploads
+
 #### [camera]
 
 **internal** - Internal camera service selection (only one can be active)
@@ -241,6 +295,12 @@ See [VPN Remote Access](vpn.md) for setup instructions.
 
 See the [3D Printing Clouds](cloud.md) for setup instructions.
 
+#### [runtime]
+
+**service_supervisor** - Restart services of the extended firmware when they crash
+- `true` (default) - Run Firmware Config and other supported services under `fake-service`
+- `false` - Start them directly
+
 #### [monitoring]
 
 **klipper_exporter** - Enable Prometheus metrics exporter for Klipper
@@ -260,6 +320,10 @@ frontend: fluidd
 firmware_config: true
 # Enable access at http://<printer-ip>/screen/: true, false
 remote_screen: false
+# Refuse Firmware Config changes that would stop a print while one is active: true, false
+# protect_active_print: true
+# Allow restoring an extended config backup in Firmware Config: true, false
+# config_restore: true
 
 [camera]
 # Internal (Case) camera options: paxx12, snapmaker, none
@@ -309,6 +373,7 @@ The `.default` files are updated on each boot to reflect the current firmware de
 - After making changes to `extended2.cfg`, reboot the printer for changes to take effect
 - The file uses INI-style format with sections like `[camera]` and `[web]`
 - Lines starting with `#` are comments and ignored
+- If `extended2.cfg` has a line that can't be parsed, services use their default settings until it is fixed
 - Only one camera service can be active at a time for internal camera
 - Only one web interface can be active at a time
 - Many Firmware Config settings update `extended2.cfg`, but some options also
@@ -345,6 +410,10 @@ If an invalid configuration breaks Moonraker (printer won't connect to WiFi):
 
 On Windows with "Hide extensions for known file types" enabled, the file may be
 saved as `extended-recover.txt.txt`. Both names are recognised.
+
+The printer must be able to delete `extended-recover.txt` and `full-recover.txt`. If
+the USB drive is write-protected, the recovery is skipped, because it would repeat
+on every boot.
 
 **Important:** Both `extended-recover.txt` and `full-recover.txt` reset
 `[remote_access]` `ssh` to `false`. If onboarding cannot finish, SSH is locked

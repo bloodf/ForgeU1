@@ -25,12 +25,22 @@ start_tailscale() {
     printf "Starting tailscaled: "
     mkdir -p "$TAILSCALE_STATE_DIR"
 
-    GOMEMLIMIT=64MiB \
-    GOGC=70 \
-    start-stop-daemon -S -b -m \
-        -p "$TAILSCALE_PIDFILE" \
-        -x "$TAILSCALE_DAEMON" -- \
-        --state="$TAILSCALE_STATE_DIR/tailscaled.state"
+    # Exported so the Go runtime limits apply to the supervised child too.
+    export GOMEMLIMIT=64MiB GOGC=70
+
+    if service_supervisor_enabled; then
+        start-stop-daemon -S -b -m \
+            -p "$TAILSCALE_PIDFILE" \
+            -x /usr/local/bin/fake-service -- \
+            --retry 5 --max-retry 300 --syslog \
+            "$TAILSCALE_DAEMON" \
+            --state="$TAILSCALE_STATE_DIR/tailscaled.state"
+    else
+        start-stop-daemon -S -b -m \
+            -p "$TAILSCALE_PIDFILE" \
+            -x "$TAILSCALE_DAEMON" -- \
+            --state="$TAILSCALE_STATE_DIR/tailscaled.state"
+    fi
 
     echo "OK"
 

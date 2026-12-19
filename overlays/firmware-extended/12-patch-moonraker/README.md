@@ -34,6 +34,23 @@ filename order by `scripts/create_firmware.sh`
     `parse_thumbnails` (root file, one-level subdir, nested subdir,
     file with no thumbnails) and, with `--expect-buggy`, proves the
     harness catches the bug on unpatched code.
+- `02-subscription-cache-exclusions.patch`
+  - Prevents `KlippyConnection._request_subscripton` from serving a
+    cached status response when the caller requested fields omitted by
+    `CACHE_EXCLUSIONS` (`configfile.config` and `configfile.settings`),
+    falling through to a Klippy query instead.
+- `03-fix-klippy-ready-state.patch`
+  - Sets `self._klippy_started = True` right before notifying
+    `server:klippy_ready` listeners so WebSocket clients receiving
+    `notify_klippy_ready` observe `KlippyState.READY` instead of
+    `KlippyState.STARTUP` (`503`). Wraps the notification and any
+    follow-up shutdown info query in `try ... except BaseException` so
+    `self._klippy_started` reverts to `False` if startup retries, while
+    keeping `self._klippy_initializing = False` at the end of
+    `_check_ready`.
+  - Test: `test/test_klippy_ready_state.py` drives `KlippyConnection`
+    to verify `READY` during `server:klippy_ready`, rollback to
+    `STARTUP` on listener failure, and terminal non-`READY` startup.
 - `03-metadata-thumbnail-subdir-path-cura.patch` (sibling of #941)
   - The same doubled-subdir flaw, in a different function:
     `Cura.parse_thumbnails` — the fallback that reports thumbnails
@@ -55,31 +72,30 @@ filename order by `scripts/create_firmware.sh`
     nested subdir, file with no thumbnail on disk) and, with
     `--expect-buggy`, proves the harness catches the bug on
     unpatched code.
+- `04-fix-list-thumbs-relpath.patch`
+  - Updates `FileManager._handle_list_thumbs` (`/server/files/thumbnails`)
+    to resolve each thumbnail `relative_path` against the G-code file's
+    directory via `os.path.normpath` and verify the resolved path stays
+    inside the `gcodes` root with `os.path.commonpath`. Fixes both the
+    false-damaged reparse and the `.thumbs/.thumbs/` double-prefix on
+    `../.thumbs/<subdir>/<name>` paths while rejecting directory
+    traversal entries. Covered by `test/test_metadata_thumbnails_941.py`.
 
 ## Compatibility notes
 
-- Patches apply on top of each other in order; 02 touches only the
-  two `relative_path` computations inside the base `parse_thumbnails`
-  and 03 touches only the two inside `Cura.parse_thumbnails` — neither
-  overlaps 01's hunks or each other.
+- Patches apply on top of each other in filename order without hunk
+  overlap across `metadata.py`, `klippy_apis.py`,
+  `klippy_connection.py`, and `file_manager.py`.
 - The optional `mods/afc` overlay carries its own thumbnail rewrite
-  (`02-metadata-thumbnail-fix.patch`), which replaces the whole base
-  `parse_thumbnails` function. Its hunks were rebased onto the base
-  function as changed by patch 02, so `mods/afc` still applies with
-  `patch -F 0` after 01, 02 and 03. The AFC rewrite keeps its own
-  `.thumbs` layout (a `.thumbs` directory next to each G-code file),
-  so patch 02's `relpath` change does not take effect there. Patch 03
-  is unaffected: the AFC rewrite does not touch
-  `Cura.parse_thumbnails`.
-- Both thumbnail fixes rely on standard URL dot-segment
-  normalisation: the reported path for subdir files contains `..`,
-  and the browser (for Fluidd/Mainsail) or the HTTP client
-  (Home Assistant uses aiohttp, which normalises the same way)
-  resolves it to the real file. A client that fetched the raw
-  string without normalising would still request the doubled path.
-  Note also that Moonraker's own `/server/files/thumbnails`
-  endpoint (`_handle_list_thumbs` in `file_manager.py`) strips the
-  first `/`-separated segment of `relative_path` before joining it
-  under `.thumbs`, so it does not resolve `..`-prefixed paths the
-  way Fluidd does — that endpoint predates both fixes and is out of
-  scope for this patch series.
+  (`02-metadata-thumbnail-fix.patch`), which replaces the base
+  `parse_thumbnails` function onto the layout where `.thumbs` sits next
+  to each G-code file, while mirroring `96x96` and `300x300` thumbnails
+  into `gcodes/.thumbs/<subdir>/` for the printer touchscreen so
+  same-named G-code files in different folders do not overwrite each
+  other. Patch 03 (Cura UFP) and patch 04 (`_handle_list_thumbs`) work
+  with both `extended` and `extended-afc`.
+- Both `metadata.py` thumbnail fixes rely on standard URL dot-segment
+  normalisation when clients resolve `relative_path` relative to the
+  G-code file's directory, while Moonraker's `/server/files/thumbnails`
+  endpoint resolves `relative_path` directly to a `gcodes`-relative
+  `thumbnail_path` via patch 04.

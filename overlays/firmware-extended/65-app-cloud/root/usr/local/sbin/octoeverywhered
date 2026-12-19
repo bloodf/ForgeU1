@@ -3,9 +3,15 @@
 # SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
 # SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
 
-DIR="/oem/apps/octoeverywhere/latest"
+APP_DIR="/oem/apps/octoeverywhere"
+INSTALL_DIR="$APP_DIR/latest"
+DIR="$INSTALL_DIR"
 PIDFILE="/var/run/octoeverywhere.pid"
-PYTHON="/oem/apps/octoeverywhere/venv/bin/python3"
+# Each version carries its own venv. Installs from before that keep a single
+# venv beside the versioned directory.
+VENV="$INSTALL_DIR/venv"
+[[ -x "$VENV/bin/python3" ]] || VENV="$APP_DIR/venv"
+PYTHON="$VENV/bin/python3"
 STATE_DIR="/home/lava/printer_data/octoeverywhere-store"
 
 if [[ ! -e "$PYTHON" ]]; then
@@ -24,22 +30,30 @@ if ! mkdir -p "$STATE_DIR" || [[ ! -d "$STATE_DIR" ]]; then
 fi
 
 config_json() {
-    cat <<"EOF"
+    cat <<EOF
 {
     "ConfigFolder": "/home/lava/printer_data/config",
     "LogFolder": "/home/lava/printer_data/logs",
     "LocalFileStoragePath": "/home/lava/printer_data/octoeverywhere-store",
     "ServiceName": "octoeverywhere",
-    "VirtualEnvPath": "/oem/apps/octoeverywhere/venv",
-    "RepoRootFolder": "/oem/apps/octoeverywhere/latest",
+    "VirtualEnvPath": "$VENV",
+    "RepoRootFolder": "$DIR",
     "IsCompanion": true
 }
 EOF
 }
 
+# Set a value in the companion section only when it differs, so a restart
+# loop does not rewrite the config file on every attempt.
+OE_CONF="/home/lava/printer_data/config/octoeverywhere.conf"
+set_companion() {
+    [[ "$(/usr/local/bin/extended-config.py get "$OE_CONF" companion "$1" "" 2>/dev/null)" == "$2" ]] ||
+        /usr/local/bin/extended-config.py add "$OE_CONF" companion "$1" "$2"
+}
+
 # Set address to Moonraker, as required by companion mode
-/usr/local/bin/extended-config.py add /home/lava/printer_data/config/octoeverywhere.conf companion ip_or_hostname localhost
-/usr/local/bin/extended-config.py add /home/lava/printer_data/config/octoeverywhere.conf companion port 7125
+set_companion ip_or_hostname localhost
+set_companion port 7125
 
 # Tune malloc for embedded systems, so PY doesn't each so much memory.
 export MALLOC_TRIM_THRESHOLD_=65536

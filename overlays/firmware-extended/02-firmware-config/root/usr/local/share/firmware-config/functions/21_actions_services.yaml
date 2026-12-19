@@ -8,6 +8,7 @@ actions:
       restart-klipper:
         label: Restart Klipper
         description: Restart the Klipper firmware service.
+        block_while_printing: true
         confirm: true
         cmd:
           - /etc/init.d/S60klipper

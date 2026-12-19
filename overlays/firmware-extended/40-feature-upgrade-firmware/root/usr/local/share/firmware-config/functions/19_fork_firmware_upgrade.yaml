@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+
+settings:
+  integrations:
+    items:
+      fork-firmware-upgrade:
+        label: Fork Firmware Updates (GitHub)
+        description: >-
+          Select a GitHub Releases update channel for fork builds. Does not require Snapmaker Cloud.
+        if_cmd: "[ ! -e /etc/FIRMWARE_UPGRADE_URL ] && [ -s /etc/FIRMWARE_SOURCE_URL ]"
+        get_cmd:
+          - /usr/local/bin/extended-config.py
+          - get
+          - /home/lava/printer_data/config/extended/extended2.cfg
+          - components
+          - fork_upgrade
+          - none
+        options:
+          none:
+            label: Disabled
+            cmd:
+              - bash
+              - -xc
+              - |
+                /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg components fork_upgrade none &&
+                rm -f /run/fork-upgrade/pending.json
+          stable:
+            label: Stable Releases
+            cmd:
+              - bash
+              - -xc
+              - |
+                /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg components fork_upgrade stable &&
+                rm -f /run/fork-upgrade/pending.json
+          rolling:
+            label: Rolling Develop
+            cmd:
+              - bash
+              - -xc
+              - |
+                /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg components fork_upgrade rolling &&
+                rm -f /run/fork-upgrade/pending.json
+        default: none
+
+quick_actions:
+  upgrades:
+    label: Upgrades
+    items:
+      fork-firmware-upgrade-check:
+        label: Check for Fork Firmware Upgrade
+        description: Query GitHub Releases on the selected fork channel and show release notes if a newer build is available.
+        if_cmd: >-
+          [ ! -e /etc/FIRMWARE_UPGRADE_URL ] &&
+          [ -s /etc/FIRMWARE_SOURCE_URL ] &&
+          [ "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg components fork_upgrade none)" != "none" ]
+        cmd:
+          - python3
+          - /usr/local/bin/fork-firmware-upgrade.py
+          - check
+        message: "Checking GitHub Releases for firmware upgrades..."
+
+      fork-firmware-upgrade-install:
+        label: Install Fork Firmware Upgrade
+        description: Download the checked fork firmware upgrade, verify its size and SHA256 checksum, and install it.
+        if_cmd: "[ -s /run/fork-upgrade/pending.json ]"
+        confirm: "Download and install the fork firmware upgrade now? The printer will reboot when finished."
+        block_while_printing: true
+        cmd:
+          - python3
+          - /usr/local/bin/fork-firmware-upgrade.py
+          - install
+        stop_token: "upgrade soc finish, prepare to reboot"
+        message: "Installing fork firmware upgrade..."

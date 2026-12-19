@@ -126,9 +126,52 @@ carries its time in the `Date` header, and SpoolLink uses that instead:
 A card that was not scanned for 14 days is no longer in the cache. If Spoolman
 is unreachable when it is scanned the next time, it cannot be resolved offline.
 
+## Filament Data
+
+SpoolLink applies the Spoolman filament's vendor, material, variant and colors
+to the extruder channel.
+
+### Variant
+
+The `variant` filament extra field sets the subtype. When it is empty, the
+subtype is `Basic` for Snapmaker filaments and empty for all other vendors.
+Enter `-` or `none` to leave the subtype empty for a Snapmaker filament too.
+
+### Colors
+
+The printer stores up to 5 colors. Further colors of a Spoolman filament are
+left out.
+
+With **Spoolman Transparency and Gradients** enabled (the default), two more
+values are applied:
+
+- **Transparency.** Spoolman stores a color as `RRGGBB` or `RRGGBBAA`, with
+  alpha as the last two digits. It is applied as `ALPHA`. A 6-digit color is
+  opaque (`0xFF`). The printer has one alpha value per filament, so a
+  multi-color filament uses the alpha of its first color.
+- **Multi-color direction.** Spoolman's `multi_color_direction` sets
+  `MULTI_MODE`: `1` for `coaxial`, `2` for `longitudinal`, `0` when not set.
+
+When disabled, `ALPHA` is `0xFF` and `MULTI_MODE` is `0`. The setting is
+`extended_colors` in the `[spoolman]` section of `extended2.cfg`.
+
+## Duplicate Tag Guard
+
+An RFID reader can pick up the tag of the spool in the neighboring slot. With
+**Spoolman Duplicate Tag Guard** enabled (the default), SpoolLink ignores a tag
+that is already on another toolhead and logs a warning, so the spool of the
+first one is not assigned twice. After moving a spool, its tag resolves once the
+old toolhead is cleared. Assigning a spool by hand is never blocked.
+
+The guard covers what SpoolLink assigns. Filament data stored on the tag itself
+is applied by Klipper and is not filtered.
+
+Disable it to assign one spool to several toolheads by the same tag. The setting
+is `duplicate_uid_guard` in the `[spoolman]` section of `extended2.cfg`.
+
 ## Location Mirroring
 
-When **Mirror Spoolman Location** is enabled (hidden setting under
+When **Mirror Spoolman Location** is enabled (under
 **Settings > Integrations**, off by default),
 SpoolLink keeps each spool's Spoolman location in step with the toolhead it is
 loaded on:
@@ -145,9 +188,12 @@ loaded on:
   reading which spool is on which head; this only writes Spoolman's location
   column. All Spoolman writes are best-effort: failures are logged and never
   interrupt a bind.
+- When the connection to Spoolman comes back, the locations of the loaded spools
+  are written again. A spool unloaded in the meantime keeps its old location.
 
-The printer name defaults to the printer's hostname; set `printer_name` under
-`[spoolman]` in `extended2.cfg` to override it. Because this runs inside the
+The printer name defaults to the printer's hostname. Enter another one when
+enabling the setting, or leave it empty to go back to the hostname. It is stored
+as `printer_name` under `[spoolman]` in `extended2.cfg`. Because this runs inside the
 printer's Moonraker, it covers RFID scans, `SET_SPOOL_ID` and OrcaSlicer binds
 alike — the u1control OrcaSlicer plugin offers the same opt-in
 ([bloodf/u1control#254](https://github.com/bloodf/u1control/pull/254)) but
@@ -239,7 +285,9 @@ Community hardware readers push detected tags to the same
 to resolve a Spoolman spool by UID, the reader must report the UID for every
 detected tag — even one it can't otherwise read — the same way
 [OpenRFID](design/rfid.md#enabling-openrfid) falls back to a UID-only report
-when a tag can't be parsed:
+when a tag can't be parsed. A call without `info` keeps the card the slot already
+holds; to clear the slot, send an empty `info`, see
+[Set semantics](design/filament_detect.md#set-semantics).
 
 | Project | Author | SpoolLink support | Source | Support the author |
 |---------|--------|--------------------|--------|---------------------|
@@ -295,6 +343,23 @@ It answers with `channel`, `spool_id` and the `card_uid` used once the spool is
 applied, or with an error. Unlike `SET_SPOOL_ID SPOOL_ID=0`, clearing does not
 reset the extruder's flow calibration.
 
+The spool must exist: when Spoolman does not return the requested spool, nothing
+is applied, also if the card is linked to another spool.
+
+## Spool Drop Log
+
+To find out why a toolhead loses its spool, enable **Log Spoolman Spool Drops**
+(`log_spool_drops` in the `[spoolman]` section of `extended2.cfg`, off by
+default). Each time the spool ID of a toolhead changes to `0`, also across a
+Klipper restart, one line is written to `moonraker.log`:
+
+```
+[spoollink] spool drop: {"ch": 0, "spool_id": 5, "CARD_UID": "04A1B2C3", "SKU": 0, "CARD_EVENT_TIME": 812.4, "klippy_ready": true, "spoolman_connected": true}
+```
+
+`ch` is the channel (`0`-`3`) and `spool_id` the spool it had. The other values
+are those at the time of the drop.
+
 ## Known Conflicts
 
 - **Leftover pre-SpoolLink Spoolman macros.** If Spoolman was previously
@@ -317,8 +382,8 @@ reset the extruder's flow calibration.
 - Spoolman must be reachable from the printer over HTTP.
 - Creation and RFID assignment require Spoolman's current v1 API.
 - UID ownership checks use the same 1000-spool candidate limit as SpoolLink.
-- Variant defaults to `Basic` for Snapmaker-branded filaments when not
-  set in Spoolman; empty for all other vendors.
+- A scanned card that is not linked to a spool is only noted in
+  `moonraker.log`, not on the Klipper console.
 
 For the wire format, custom fields, and component flow see the
 [design notes](design/spoolman.md). For AFC lane status that surfaces

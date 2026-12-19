@@ -31,6 +31,10 @@ you can enable SSH on boot with a FAT32 USB drive:
    `extended2.cfg` and deletes the trigger file, then `S50dropbear` starts SSH.
 4. Remove the USB drive.
 
+`enable-ssh.txt` always sets `ssh` to `true`. If `ssh` was `pubkey_only`, the
+trigger overrides it and password login works again until you set
+`Enabled (Public key only)` in the web interface once more.
+
 You can place `enable-ssh.txt` alongside `extended-recover.txt` on the same USB
 drive to reset the configuration without losing SSH access. See
 [Re-enabling SSH via USB](firmware_config.md#re-enabling-ssh-via-usb) for

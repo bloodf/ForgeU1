@@ -10,6 +10,7 @@ on:
       - develop
     paths-ignore:
       - '*.md'
+      - 'docs/**'
       - .github/workflows/*.yaml
   workflow_dispatch:
 
@@ -64,8 +65,9 @@ jobs:
       uses: actions/cache/restore@v4
       with:
         path: tmp/ccache/
-        key: ccache-${{ runner.os }}-${{ runner.arch }}-develop
+        key: ccache-${{ runner.os }}-${{ runner.arch }}-develop-${{ github.run_id }}
         restore-keys: |
+          ccache-${{ runner.os }}-${{ runner.arch }}-develop-
           ccache-${{ runner.os }}-${{ runner.arch }}-
 
     - name: Restore downloads cache
@@ -76,8 +78,9 @@ jobs:
           tmp/cache/**/*.zip
           tmp/cache/**/*.gz
           tmp/cache/**/*.xz
-        key: downloads-${{ runner.os }}-${{ runner.arch }}-develop
+        key: downloads-${{ runner.os }}-${{ runner.arch }}-develop-${{ github.run_id }}
         restore-keys: |
+          downloads-${{ runner.os }}-${{ runner.arch }}-develop-
           downloads-${{ runner.os }}-${{ runner.arch }}-
 
     - name: Set GIT_VERSION
@@ -135,9 +138,16 @@ jobs:
           }
           includedPrs.sort((a, b) => b.mergedAt - a.mergedAt);
 
-          const changelog = includedPrs.length > 0
-            ? includedPrs.map(pr => `- #${pr.number}: ${pr.title} (@${pr.author})`).join('\n')
-            : '- No changes queued yet — `develop` matches the last release.';
+          let changelog;
+          if (includedPrs.length > 0) {
+            changelog = includedPrs.map(pr => `- #${pr.number}: ${pr.title} (@${pr.author})`).join('\n');
+          } else {
+            let commits = execSync('git log --first-parent origin/main..HEAD --merges --format="- %s (%h)"', { encoding: 'utf8' }).trim();
+            if (!commits) {
+              commits = execSync('git log --first-parent origin/main..HEAD --no-merges --format="- %s (%h)"', { encoding: 'utf8' }).trim();
+            }
+            changelog = commits || '- No changes queued yet — `develop` matches the last release.';
+          }
 
           const template = fs.readFileSync('RELEASE.dev.md', 'utf8');
           fs.writeFileSync('RELEASE.dev.md', template.replace('<!-- CHANGELOG_PLACEHOLDER -->', changelog));
@@ -180,7 +190,7 @@ jobs:
       uses: actions/cache/save@v4
       with:
         path: tmp/ccache/
-        key: ccache-${{ runner.os }}-${{ runner.arch }}-develop
+        key: ccache-${{ runner.os }}-${{ runner.arch }}-develop-${{ github.run_id }}
 
     - name: Save downloads cache
       uses: actions/cache/save@v4
@@ -190,4 +200,4 @@ jobs:
           tmp/cache/**/*.zip
           tmp/cache/**/*.gz
           tmp/cache/**/*.xz
-        key: downloads-${{ runner.os }}-${{ runner.arch }}-develop
+        key: downloads-${{ runner.os }}-${{ runner.arch }}-develop-${{ github.run_id }}

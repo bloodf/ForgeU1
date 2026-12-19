@@ -77,7 +77,7 @@
          if not os.path.exists(thumb_dir):
              try:
                  os.mkdir(thumb_dir)
-@@ -346,17 +353,57 @@
+@@ -346,17 +353,60 @@
                  logger.info(f"Unable to create thumb dir: {thumb_dir}")
                  return None
  
@@ -89,13 +89,12 @@
 +        def rel_thumb_path_for(name: str) -> str:
 +            return os.path.join(".thumbs", name)
 +
-+        # The Snapmaker U1 screens don't consistently resolve thumbnails via
-+        # the JSON relative_path - the file-selection screen looks for a
-+        # 96x96 and the Filament Setup screen looks for a 300x300, both
-+        # directly out of a single flat .thumbs directory at the root of
-+        # the "gcodes" folder (the layout the original Snapmaker firmware
-+        # patch used), regardless of which subfolder the gcode file itself
-+        # lives in.
++        # The Snapmaker U1 screens do not consistently resolve thumbnails via
++        # the JSON relative_path: the file-selection screen reads 96x96 and
++        # the Filament Setup screen reads 300x300 from gcodes/.thumbs/<subdir>
++        # (matching the stock Snapmaker layout). Preserve the file's relative
++        # subdirectory so same-named G-code files in different folders do not
++        # overwrite each other's mirrored thumbnails.
 +        path_parts = self.path.split(os.sep)
 +        gcodes_index = -1
 +        for i, part in enumerate(path_parts):
@@ -106,7 +105,11 @@
 +            os.sep.join(path_parts[:gcodes_index + 1])
 +            if gcodes_index != -1 else file_dir
 +        )
-+        root_thumb_dir = os.path.join(root_dir, ".thumbs")
++        rel_dir = os.path.relpath(file_dir, root_dir)
++        root_thumb_dir = (
++            os.path.join(root_dir, ".thumbs", rel_dir)
++            if rel_dir != "." else os.path.join(root_dir, ".thumbs")
++        )
  
 +        try:
 +            os.makedirs(root_thumb_dir, exist_ok=True)
@@ -141,7 +144,7 @@
              info = regex_find_ints(r"(%D)", lines[0])
              data = "".join(lines[1:-1])
              if len(info) != 3:
-@@ -369,56 +416,84 @@
+@@ -369,56 +419,84 @@
                      f"MetadataError: Thumbnail Size Mismatch: "
                      f"detected {info[2]}, actual {len(data)}")
                  continue
@@ -262,7 +265,7 @@
              except Exception as e:
                  logger.info(str(e))
          return parsed_matches
-@@ -575,14 +650,7 @@
+@@ -575,14 +653,7 @@
          return None
  
      def parse_filament_type(self) -> Optional[str]:
@@ -278,7 +281,7 @@
  
      def parse_filament_is_support(self) -> Optional[List[int]]:
          line = regex_find_string(
-@@ -718,6 +786,18 @@
+@@ -718,6 +789,18 @@
              return res
          return regex_find_int(r"; total filament change = (%D)", self.footer_data)
  

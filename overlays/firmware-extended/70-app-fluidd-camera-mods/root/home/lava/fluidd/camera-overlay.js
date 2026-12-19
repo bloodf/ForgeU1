@@ -111,7 +111,7 @@
     if (!c) return null;
     c = String(c).trim();
     if (/^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(c)) c = '#' + c;
-    return c;
+    return /^#[0-9a-fA-F]{3,8}$/.test(c) ? c : null;
   }
 
   // ---- time remaining ----
@@ -237,7 +237,7 @@
       q('tools').innerHTML = cfg.extruders.length < 2 ? '' : cfg.extruders.map((e, i) => {
         const c = color(st[cfg.lanes[i]]);
         return '<div class="u1ov-tool' + (cur === e ? ' active' : '') + '">T' + i +
-          (c ? '<span class="u1ov-sw" style="background:' + c + '"></span>' : '') + t(st[e]) + '</div>';
+          (c && /^#[0-9a-fA-F]{3,8}$/.test(c) ? '<span class="u1ov-sw" style="background:' + c + '"></span>' : '') + t(st[e]) + '</div>';
       }).join('');
 
       q('lightwrap').style.display = cfg.light ? 'flex' : 'none';

@@ -80,3 +80,15 @@ limits_enter() {
     export MALLOC_TRIM_THRESHOLD_=65536
     export MALLOC_MMAP_THRESHOLD_=65536
 }
+
+# service_supervisor_enabled
+#
+# True when init scripts should launch their daemon under `fake-service`,
+# which restarts it after a crash with a growing delay. Controlled by
+# `[runtime] service_supervisor` in extended2.cfg, on by default. Falls
+# back to false when `fake-service` is not installed, so the caller can
+# start the daemon directly.
+service_supervisor_enabled() {
+    [ -x /usr/local/bin/fake-service ] && \
+        [ "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg runtime service_supervisor true 2>/dev/null)" = "true" ]
+}

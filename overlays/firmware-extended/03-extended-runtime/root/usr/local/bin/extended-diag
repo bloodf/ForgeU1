@@ -1,0 +1,153 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+#
+# Collect a diagnostics bundle for the extended firmware: versions, memory and
+# cgroup state, network and Wi-Fi state, service liveness and a redacted copy
+# of extended2.cfg. Reads system state only. The one file it writes is the
+# archive, `/userdata/extended-diag.tar.gz` by default.
+#
+# Usage: extended-diag [output.tar.gz]
+#
+
+OUT=${1:-${EXTENDED_DIAG_OUT:-/userdata/extended-diag.tar.gz}}
+CGROUP_ROOT=${CGROUP_ROOT:-/sys/fs/cgroup}
+EXTENDED_CFG=${EXTENDED_CFG:-/home/lava/printer_data/config/extended/extended2.cfg}
+PID_DIRS=${PID_DIRS:-"/var/run /run"}
+
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+export PATH
+
+WORK=$(mktemp -d /tmp/extended-diag.XXXXXX) || exit 1
+trap 'rm -rf "$WORK"' EXIT INT TERM
+BUNDLE="$WORK/extended-diag"
+mkdir -p "$BUNDLE"
+
+# capture <name> <command...>: save output and exit status of a command.
+capture() {
+    _name=$1
+    shift
+    {
+        "$@" 2>&1
+        echo "[exit status: $?]"
+    } > "$BUNDLE/$_name.txt"
+}
+
+# pids_of <name>: PIDs whose command line mentions <name>, excluding this script.
+pids_of() {
+    for _d in /proc/[0-9]*; do
+        _p=${_d#/proc/}
+        [ "$_p" = "$$" ] && continue
+        [ -r "$_d/cmdline" ] || continue
+        case "$(tr '\0' ' ' < "$_d/cmdline" 2>/dev/null)" in
+            *"$1"*) echo "$_p" ;;
+        esac
+    done
+}
+
+versions() {
+    for _f in /etc/*VERSION* /etc/BUILD_PROFILE; do
+        [ -f "$_f" ] || continue
+        printf '%s: ' "$_f"
+        cat "$_f"
+        echo
+    done
+}
+versions > "$BUNDLE/versions.txt" 2>&1
+
+if command -v memory-report >/dev/null 2>&1; then
+    capture memory-report memory-report
+fi
+capture meminfo cat /proc/meminfo
+
+cgroups() {
+    for _cg in "$CGROUP_ROOT"/ext/*/ "$CGROUP_ROOT/apps/" "$CGROUP_ROOT/rt/"; do
+        [ -d "$_cg" ] || continue
+        _cg=${_cg%/}
+        echo "== ${_cg#"$CGROUP_ROOT"/}"
+        for _f in memory.current memory.peak memory.max; do
+            [ -f "$_cg/$_f" ] && echo "$_f: $(cat "$_cg/$_f" 2>/dev/null)"
+        done
+        if [ -f "$_cg/memory.events" ]; then
+            echo "memory.events:"
+            sed 's/^/  /' "$_cg/memory.events"
+            echo "oom_kill: $(awk '$1 == "oom_kill" {print $2}' "$_cg/memory.events")"
+        fi
+        echo
+    done
+}
+cgroups > "$BUNDLE/cgroups.txt" 2>&1
+
+proc_cgroups() {
+    for _name in klippy moonraker dropbear firmware-config tailscaled openrfid; do
+        echo "== $_name"
+        _found=0
+        for _pid in $(pids_of "$_name"); do
+            _found=1
+            echo "pid $_pid: $(tr '\0' ' ' < /proc/$_pid/cmdline 2>/dev/null | cut -c1-120)"
+            cat "/proc/$_pid/cgroup" 2>&1
+        done
+        [ "$_found" = 1 ] || echo "not running"
+        echo
+    done
+}
+proc_cgroups > "$BUNDLE/proc-cgroups.txt" 2>&1
+
+capture dmesg dmesg
+capture wlan0-link iw dev wlan0 link
+capture wlan0-power-save iw dev wlan0 get power_save
+capture ip-addr ip addr
+capture ip-route ip route
+capture df df -h
+
+pidfiles() {
+    for _dir in $PID_DIRS; do
+        for _pf in "$_dir"/*.pid; do
+            [ -f "$_pf" ] || continue
+            _pid=$(cat "$_pf" 2>/dev/null)
+            if [ -n "$_pid" ] && kill -0 "$_pid" 2>/dev/null; then
+                echo "alive  $_pf (pid $_pid)"
+            else
+                echo "stale  $_pf (pid ${_pid:-?})"
+            fi
+        done
+    done
+}
+pidfiles > "$BUNDLE/pidfiles.txt" 2>&1
+
+# Redact the value of every line that mentions a password, token, key, secret
+# or auth, any indented continuation lines that follow it, and embedded URL
+# credentials (scheme://user:pass@host).
+redact_cfg() {
+    if [ ! -f "$EXTENDED_CFG" ]; then
+        echo "$EXTENDED_CFG not found"
+        return
+    fi
+    awk '
+        /^[ \t]/ && cont { next }
+        { cont = 0 }
+        tolower($0) ~ /pass|token|key|secret|auth/ {
+            if (match($0, /[:=]/)) {
+                print substr($0, 1, RSTART) " [redacted]"
+            } else {
+                print "[redacted]"
+            }
+            cont = 1
+            next
+        }
+        { print }
+    ' "$EXTENDED_CFG" | sed -E 's#([A-Za-z][A-Za-z0-9+.-]*://)[^/[:space:]]+@#\1[redacted]@#g'
+}
+redact_cfg > "$BUNDLE/extended2.cfg" 2>&1
+
+mkdir -p "$(dirname "$OUT")" || exit 1
+TMP_OUT="$OUT.tmp.$$"
+if ! tar -czf "$TMP_OUT" -C "$WORK" extended-diag; then
+    rm -f "$TMP_OUT"
+    echo "Failed to create $OUT" >&2
+    exit 1
+fi
+chmod 644 "$TMP_OUT"
+mv -f "$TMP_OUT" "$OUT"
+echo "Diagnostics written to $OUT"

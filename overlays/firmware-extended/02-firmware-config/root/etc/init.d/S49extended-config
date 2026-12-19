@@ -6,6 +6,18 @@
 DEFAULT_DIR="/usr/local/share/firmware-config/extended"
 EXTENDED_DIR="/home/lava/printer_data/config/extended"
 
+# Delete a trigger file from the USB drive. Succeeds if there was one and it is gone.
+# A trigger that can't be deleted, for example on a read-only drive, would repeat the
+# recovery on every boot, so it is ignored.
+take_usb_trigger() {
+    [ -f "/mnt/udisk/$1" ] || [ -f "/mnt/udisk/$1.txt" ] || return 1
+    rm -f "/mnt/udisk/$1" "/mnt/udisk/$1.txt"
+    if [ -f "/mnt/udisk/$1" ] || [ -f "/mnt/udisk/$1.txt" ]; then
+        echo "Warning: cannot delete $1 from the USB drive, skipping the recovery it asks for." >&2
+        return 1
+    fi
+}
+
 start() {
     # `.txt.txt` covers Windows users with "Hide extensions for known file types" enabled,
     # who type `extended-recover.txt`, `full-recover.txt` or `enable-ssh.txt` but get a
@@ -15,17 +27,16 @@ start() {
     # persistence flag, then reboots so the cleared flags take effect: `/oem/.debug`
     # is read by `S01aoverlayfs` and `/oem/.printer_data` by `S48setup-lava-env`,
     # both of which run before this script, so the reset only applies on next boot.
-    if [ -f /mnt/udisk/full-recover.txt ] || [ -f /mnt/udisk/full-recover.txt.txt ] || [ -f /oem/.full-recover ]; then
+    if take_usb_trigger full-recover.txt || [ -f /oem/.full-recover ]; then
         echo "Performing full recovery: removing extended config, printer data and debug flag, then rebooting..."
-        rm -f /mnt/udisk/full-recover.txt /mnt/udisk/full-recover.txt.txt /oem/.full-recover
-        rm -f /oem/.printer_data /oem/.debug
+        rm -f /oem/.full-recover /oem/.printer_data /oem/.debug
         touch /oem/.extended-recover
         sync
         /sbin/reboot
         exit 0
     fi
 
-    if [ -f /mnt/udisk/extended-recover.txt ] || [ -f /mnt/udisk/extended-recover.txt.txt ] || [ -f /oem/.extended-recover ]; then
+    if take_usb_trigger extended-recover.txt || [ -f /oem/.extended-recover ]; then
         # Move existing extended config to a backup location
         # find the next available backup number
         if [ -d "$EXTENDED_DIR" ]; then
@@ -35,7 +46,7 @@ start() {
             done
             mv "$EXTENDED_DIR" "$EXTENDED_DIR.backup.$BACKUP_NUM"
         fi
-        rm -f /mnt/udisk/extended-recover.txt /mnt/udisk/extended-recover.txt.txt /oem/.extended-recover
+        rm -f /oem/.extended-recover
     fi
 
     mkdir -p "$EXTENDED_DIR"

@@ -25,10 +25,17 @@ start_octoeverywhere() {
     mkdir -p "$OCTOEVERYWHERE_STATE_DIR"
     [ -f "$OCTOEVERYWHERE_LOGFILE" ] && mv "$OCTOEVERYWHERE_LOGFILE" "$OCTOEVERYWHERE_LOGFILE.old"
 
-    start-stop-daemon -S -b -m \
-        -p "$OCTOEVERYWHERE_PIDFILE" \
-        -x /usr/local/bin/fake-service -- \
-        --retry 5 "$OCTOEVERYWHERE_DAEMON"
+    if service_supervisor_enabled; then
+        start-stop-daemon -S -b -m \
+            -p "$OCTOEVERYWHERE_PIDFILE" \
+            -x /usr/local/bin/fake-service -- \
+            --retry 5 --max-retry 300 --syslog \
+            "$OCTOEVERYWHERE_DAEMON"
+    else
+        start-stop-daemon -S -b -m \
+            -p "$OCTOEVERYWHERE_PIDFILE" \
+            -x "$OCTOEVERYWHERE_DAEMON"
+    fi
 
     echo "OK"
 }
@@ -49,7 +56,23 @@ stop() {
     # Stop all cloud services, if any are running.
     printf "Stopping OctoEverywhere: "
     if [ -f "$OCTOEVERYWHERE_PIDFILE" ]; then
+        _pid=$(cat "$OCTOEVERYWHERE_PIDFILE" 2>/dev/null)
         start-stop-daemon -K -q -p "$OCTOEVERYWHERE_PIDFILE" -s TERM
+        # Wait for the supervisor and its child to exit, so a restart never
+        # runs two instances inside the one 128M cgroup.
+        _i=0
+        while [ -n "$_pid" ] && kill -0 "$_pid" 2>/dev/null && [ "$_i" -lt 10 ]; do
+            sleep 1
+            _i=$((_i + 1))
+        done
+        if [ -n "$_pid" ] && kill -0 "$_pid" 2>/dev/null; then
+            echo "still running after 10s, sending KILL"
+            if [ -w /sys/fs/cgroup/ext/octoeverywhere/cgroup.kill ]; then
+                echo 1 > /sys/fs/cgroup/ext/octoeverywhere/cgroup.kill 2>/dev/null || true
+            fi
+            start-stop-daemon -K -q -p "$OCTOEVERYWHERE_PIDFILE" -s KILL
+            sleep 1
+        fi
         rm -f "$OCTOEVERYWHERE_PIDFILE"
         echo "OK"
     else

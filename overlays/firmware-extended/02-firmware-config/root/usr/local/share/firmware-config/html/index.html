@@ -142,6 +142,22 @@
             <div id="actions-container"><div class="loading"><span class="spinner"></span> Loading...</div></div>
         </div>
 
+        <div class="card" id="config-backup-card" style="display:none">
+            <div class="card-header"><span class="card-title">Extended Config Backup &amp; Restore</span></div>
+            <div class="row" onclick="runAction('export-extended-config')">
+                <div class="row-label-wrap">
+                    <span class="row-label">Backup</span>
+                    <span class="row-desc">Download the extended configuration as a .tar.gz file.</span>
+                </div>
+                <button class="btn btn-primary" style="pointer-events:none">Export</button>
+            </div>
+            <div class="input-row" style="margin-top:12px;margin-bottom:0">
+                <input type="file" id="restore-input" accept=".gz,.tgz" onchange="handleRestoreFile(this)" style="display:none">
+                <input type="text" class="input" id="restore-display" aria-label="Backup file to restore" placeholder="Click to select a backup file" readonly onclick="$('restore-input').click()">
+                <button class="btn btn-warning" id="restore-btn" disabled onclick="restoreConfig()">Restore</button>
+            </div>
+        </div>
+
         <div class="card" id="upgrade-card">
             <div class="card-header"><span class="card-title">Firmware Upgrade</span></div>
             <div class="input-row">
@@ -243,7 +259,12 @@
             if (resp.status === 401) {
                 showAuthNotice();
                 throw new Error('Authentication required');
-            } else if (resp.status === 502) {
+            }
+            if (!resp.ok && resp.headers.get('content-type')?.startsWith('text/plain')) {
+                // The service explains the refusal.
+                throw new Error((await resp.text()).trim().replace(/^ERROR: /, ''));
+            }
+            if (resp.status === 502) {
                 showServiceNotice();
                 throw new Error('Service unavailable');
             } else if (resp.status >= 500 && resp.status < 600) {
@@ -430,6 +451,8 @@
                 const grouped = await (await apiFetch('api/settings', { signal, cache: 'no-store' })).json();
                 if (signal !== activeRefresh.signal) return false;
                 const groups = Object.entries(grouped);
+                const restoreSetting = grouped.web?.items.find(setting => setting.id === 'config_restore');
+                $('config-backup-card').style.display = restoreSetting?.current === 'true' ? 'block' : 'none';
 
                 if (groups.length === 0) {
                     card.style.display = 'none';
@@ -539,6 +562,7 @@
                     <input type="text" class="input" style="width:100%" id="cfi-${inp.name}" name="${inp.name}"
                         placeholder="${inp.placeholder || ''}"
                         data-regex="${inp.regex || ''}"
+                        data-optional="${inp.optional ? 'true' : 'false'}"
                         oninput="validateConfirmInputs()">
                     <div id="cfe-${inp.name}" style="font-size:11px;color:var(--error);margin-top:3px;min-height:14px;"></div>
                 </div>`
@@ -555,9 +579,9 @@
                 const val = field.value.trim();
                 const rx = field.dataset.regex;
                 if (!val) {
-                    valid = false;
+                    if (field.dataset.optional !== 'true') valid = false;
                     if (errEl) errEl.textContent = '';
-                } else if (rx && !new RegExp(rx).test(val)) {
+                } else if (rx && !new RegExp(`^(?:${rx})$`).test(val)) {
                     valid = false;
                     if (errEl) errEl.textContent = 'Invalid format';
                 } else {
@@ -774,6 +798,44 @@
             };
 
             xhr.send(formData);
+        }
+
+        // ========================================
+        // Config Restore Functions
+        // ========================================
+
+        function handleRestoreFile(input) {
+            const file = input.files[0];
+            $('restore-display').value = file ? `${file.name} (${formatSize(file.size)})` : '';
+            $('restore-btn').disabled = !file;
+        }
+
+        function restoreConfig() {
+            const file = $('restore-input').files[0];
+            if (!file) return;
+
+            showConfirmModal(
+                'Restore Extended Config',
+                `Replace the extended configuration with "${file.name}"? The current configuration is kept as extended.backup.N. Reboot the printer afterwards to apply it.`,
+                () => doRestoreConfig(file)
+            );
+        }
+
+        async function doRestoreConfig(file) {
+            showActionModal('Restore Extended Config', 'Restoring...');
+            $('action-log').classList.add('visible');
+
+            const formData = new FormData();
+            formData.append('file', file);
+            try {
+                const resp = await apiFetch('api/config/restore', { method: 'POST', body: formData });
+                await streamResponse(resp);
+                refreshAll();
+            } catch (e) {
+                appendLog(`\nERROR: ${e.message}`);
+                setMessage('Failed', 'var(--error)');
+                enableCloseButton();
+            }
         }
 
         // ========================================

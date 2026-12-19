@@ -28,8 +28,29 @@ jobs:
         fetch-depth: 0
         submodules: recursive
 
-    - name: Test RFID reader mapping
-      run: python3 -B -m unittest discover -s overlays/firmware-extended/13-patch-rfid/test -p test_rfid_reader_mapping.py -v
+    - name: Run isolated unit tests
+      run: |
+        set -e
+        if ! python3 -c "import yaml" 2>/dev/null; then
+          sudo apt-get update && sudo apt-get install -y python3-yaml
+        fi
+        for t in \
+          overlays/firmware-extended/13-patch-rfid/test/test_rfid_reader_mapping.py \
+          overlays/firmware-extended/02-firmware-config/test/test_usb_enable_ssh.py \
+          overlays/firmware-extended/02-firmware-config/test/test_extended_config.py \
+          overlays/firmware-extended/02-firmware-config/test/test_firmware_config.py \
+          overlays/firmware-extended/31-feature-afc-lite/test/test_afc_lite_full_mutual_exclusion_709.py \
+          overlays/firmware-extended/38-feature-spoollink/test/spoollink_assign_test.py \
+          overlays/firmware-extended/38-feature-spoollink/test/location_mirror_test.py \
+          overlays/firmware-extended/35-feature-klipper-hooks/test/test_print_hooks.py \
+          overlays/firmware-extended/01-system-utils/test/test_extended_pkg.py \
+          overlays/firmware-extended/40-feature-upgrade-firmware/test/test_fork_upgrade.py \
+          overlays/firmware-extended/12-patch-moonraker/test/test_klippy_ready_state.py; do
+          if [ -f "$t" ]; then
+            echo "=== Running $t ==="
+            PYTHONDONTWRITEBYTECODE=1 python3 -B "$t"
+          fi
+        done
 
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v3
@@ -66,8 +87,9 @@ jobs:
       uses: actions/cache/restore@v4
       with:
         path: tmp/ccache/
-        key: ccache-${{ runner.os }}-${{ runner.arch }}-${{ github.head_ref || github.ref_name }}
+        key: ccache-${{ runner.os }}-${{ runner.arch }}-${{ github.head_ref || github.ref_name }}-${{ github.run_id }}
         restore-keys: |
+          ccache-${{ runner.os }}-${{ runner.arch }}-${{ github.head_ref || github.ref_name }}-
           ccache-${{ runner.os }}-${{ runner.arch }}-
 
     - name: Restore downloads cache
@@ -79,8 +101,9 @@ jobs:
           tmp/cache/**/*.zip
           tmp/cache/**/*.gz
           tmp/cache/**/*.xz
-        key: downloads-${{ runner.os }}-${{ runner.arch }}-${{ github.head_ref || github.ref_name }}
+        key: downloads-${{ runner.os }}-${{ runner.arch }}-${{ github.head_ref || github.ref_name }}-${{ github.run_id }}
         restore-keys: |
+          downloads-${{ runner.os }}-${{ runner.arch }}-${{ github.head_ref || github.ref_name }}-
           downloads-${{ runner.os }}-${{ runner.arch }}-
 
     - name: Set GIT_VERSION (for Pull Request)
@@ -133,7 +156,7 @@ jobs:
       uses: actions/cache/save@v4
       with:
         path: tmp/ccache/
-        key: ccache-${{ runner.os }}-${{ runner.arch }}-${{ github.head_ref || github.ref_name }}
+        key: ccache-${{ runner.os }}-${{ runner.arch }}-${{ github.head_ref || github.ref_name }}-${{ github.run_id }}
 
     - name: Save downloads cache
       uses: actions/cache/save@v4
@@ -143,7 +166,7 @@ jobs:
           tmp/cache/**/*.zip
           tmp/cache/**/*.gz
           tmp/cache/**/*.xz
-        key: downloads-${{ runner.os }}-${{ runner.arch }}-${{ github.head_ref || github.ref_name }}
+        key: downloads-${{ runner.os }}-${{ runner.arch }}-${{ github.head_ref || github.ref_name }}-${{ github.run_id }}
 
   upload-artifacts:
     needs: custom-firmware-build

@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+
+"""Isolated tests for the `extended-pkg` install swap.
+
+The script runs against a temporary app directory and a stub download tool, so
+the tests cover the `latest` symlink swap, the rollback of a failed install and
+the state directories that `download` must keep.
+"""
+
+import hashlib
+import io
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import unittest
+
+OVERLAY_DIR = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+EXTENDED_PKG = os.path.join(OVERLAY_DIR, "root/usr/local/bin/extended-pkg")
+
+
+def make_archive(path, version, marker):
+    """Write a tarball with one top-level directory and a `bin/app` file."""
+    with tarfile.open(path, "w:gz") as tar:
+        for name, data, mode in (
+            (f"app-{version}/bin/app", f"#!/bin/sh\necho {marker}\n".encode(), 0o755),
+        ):
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            info.mode = mode
+            tar.addfile(info, io.BytesIO(data))
+
+
+class ExtendedPkgTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="test-extended-pkg-")
+        self.app_dir = os.path.join(self.tmp, "apps", "demo")
+        self.state_dir = os.path.join(self.tmp, "state")
+        self.share_dir = os.path.join(self.tmp, "share")
+        self.bin_dir = os.path.join(self.tmp, "bin")
+        self.archives = os.path.join(self.tmp, "archives")
+        for d in (self.share_dir, self.bin_dir, self.archives):
+            os.makedirs(d)
+
+        # Stub download tool: copies `<archives>/<basename of URL>` to `-o`.
+        # With `FAIL_DOWNLOAD` set it fails like a dead connection.
+        self.curl = os.path.join(self.bin_dir, "curl")
+        self._write_exec(
+            self.curl,
+            "#!/bin/sh\n"
+            '[ -z "$FAIL_DOWNLOAD" ] || exit 22\n'
+            'while [ $# -gt 0 ]; do\n'
+            '  case "$1" in\n'
+            '    -o) out=$2; shift 2 ;;\n'
+            '    -*) shift ;;\n'
+            '    *) url=$1; shift ;;\n'
+            '  esac\n'
+            'done\n'
+            f'cp "{self.archives}/$(basename "$url")" "$out"\n',
+        )
+        # macOS has no GNU `sha256sum -c`; `shasum` takes the same input.
+        if sys.platform == "darwin":
+            self._write_exec(
+                os.path.join(self.bin_dir, "sha256sum"),
+                '#!/bin/sh\nexec shasum -a 256 "$@"\n',
+            )
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    @staticmethod
+    def _write_exec(path, text):
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.chmod(path, 0o755)
+
+    def _define(self, version, marker, post_install=None):
+        """Publish version `version` of the `demo` package."""
+        name = f"demo-{version}.tgz"
+        archive = os.path.join(self.archives, name)
+        make_archive(archive, version, marker)
+        with open(archive, "rb") as f:
+            digest = hashlib.sha256(f.read()).hexdigest()
+        text = (
+            'PKG_LABEL="Demo"\n'
+            f'PKG_VERSION={version}\n'
+            f'PKG_URL="https://example.invalid/{name}"\n'
+            f"PKG_SHA256={digest}\n"
+            'PKG_PREFIX="app"\n'
+            f'PKG_APP_DIR={shlex.quote(self.app_dir)}\n'
+            'PKG_BINARIES="bin/app"\n'
+            f'PKG_CLEAN_PATHS={shlex.quote(self.state_dir)}\n'
+        )
+        if post_install:
+            text += f"pkg_post_install() {{\n{post_install}\n}}\n"
+        with open(os.path.join(self.share_dir, "demo"), "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def _run(self, command, fail_download=False):
+        env = dict(os.environ)
+        env["PATH"] = self.bin_dir + os.pathsep + env["PATH"]
+        env["PKG_SHARE_DIR"] = self.share_dir
+        env["PKG_CURL"] = self.curl
+        if fail_download:
+            env["FAIL_DOWNLOAD"] = "1"
+        return subprocess.run(
+            ["bash", EXTENDED_PKG, "demo", command],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def _latest(self):
+        link = os.path.join(self.app_dir, "latest")
+        return os.readlink(link) if os.path.islink(link) else None
+
+    def _entries(self):
+        return sorted(os.listdir(self.app_dir)) if os.path.isdir(self.app_dir) else []
+
+    def _marker(self):
+        with open(os.path.join(self.app_dir, "latest", "bin", "app"), encoding="utf-8") as f:
+            return f.read().splitlines()[-1].split()[-1]
+
+    def test_upgrade_swaps_latest_and_removes_old_version(self):
+        self._define("1.0", "one")
+        self.assertEqual(self._run("upgrade").returncode, 0)
+        self.assertEqual(self._latest(), "app-1.0")
+
+        self._define("2.0", "two")
+        result = self._run("upgrade")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self._latest(), "app-2.0")
+        self.assertEqual(self._marker(), "two")
+        self.assertEqual(self._entries(), ["app-2.0", "latest"])
+
+    def test_failed_install_keeps_current_version(self):
+        self._define("1.0", "one")
+        self.assertEqual(self._run("upgrade").returncode, 0)
+
+        self._define("2.0", "two", post_install="return 1")
+        result = self._run("upgrade")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self._latest(), "app-1.0")
+        self.assertEqual(self._marker(), "one")
+        self.assertEqual(self._entries(), ["app-1.0", "latest"])
+
+    def test_failed_download_keeps_current_version(self):
+        self._define("1.0", "one")
+        self.assertEqual(self._run("upgrade").returncode, 0)
+
+        self._define("2.0", "two")
+        result = self._run("upgrade", fail_download=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self._latest(), "app-1.0")
+        self.assertEqual(self._entries(), ["app-1.0", "latest"])
+
+    def test_same_version_reinstall_replaces_directory(self):
+        self._define("1.0", "one")
+        self.assertEqual(self._run("upgrade").returncode, 0)
+
+        self._define("1.0", "one-again")
+        result = self._run("upgrade")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self._latest(), "app-1.0")
+        self.assertEqual(self._marker(), "one-again")
+        self.assertEqual(self._entries(), ["app-1.0", "latest"])
+
+    def test_failed_same_version_reinstall_keeps_install(self):
+        self._define("1.0", "one")
+        self.assertEqual(self._run("upgrade").returncode, 0)
+
+        self._define("1.0", "one-again", post_install="return 1")
+        self.assertNotEqual(self._run("upgrade").returncode, 0)
+        self.assertEqual(self._marker(), "one")
+        self.assertEqual(self._entries(), ["app-1.0", "latest"])
+
+    def test_download_keeps_clean_paths(self):
+        os.makedirs(self.state_dir)
+        state_file = os.path.join(self.state_dir, "node.state")
+        with open(state_file, "w", encoding="utf-8") as f:
+            f.write("identity")
+
+        self._define("1.0", "one")
+        result = self._run("download")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self._latest(), "app-1.0")
+        self.assertTrue(os.path.exists(state_file))
+
+    def test_failed_download_command_keeps_clean_paths(self):
+        os.makedirs(self.state_dir)
+        state_file = os.path.join(self.state_dir, "node.state")
+        with open(state_file, "w", encoding="utf-8") as f:
+            f.write("identity")
+
+        self._define("1.0", "one")
+        self.assertNotEqual(self._run("download", fail_download=True).returncode, 0)
+        self.assertTrue(os.path.exists(state_file))
+
+    def test_clean_still_removes_clean_paths(self):
+        os.makedirs(self.state_dir)
+        self._define("1.0", "one")
+        self.assertEqual(self._run("upgrade").returncode, 0)
+        self.assertEqual(self._run("clean").returncode, 0)
+        self.assertFalse(os.path.exists(self.state_dir))
+        self.assertFalse(os.path.exists(self.app_dir))
+
+
+if __name__ == "__main__":
+    unittest.main()

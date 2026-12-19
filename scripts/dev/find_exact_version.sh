@@ -20,7 +20,9 @@ if [[ $# -lt 3 ]]; then
   exit 1
 fi
 
-ROOT_DIR="$(realpath "$(dirname "$0")/..")"
+set -eo pipefail
+
+ROOT_DIR="$(realpath "$(dirname "$0")/../..")"
 REPO="$1"
 REPO_NAME="$(basename "$REPO" .git)"
 LOCAL_PATH="$(realpath "$2")"
