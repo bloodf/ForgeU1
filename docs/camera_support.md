@@ -44,6 +44,10 @@ Camera controls are accessible at:
 - Internal camera: `http://<printer-ip>/webcam/control`
 - USB camera: `http://<printer-ip>/webcam2/control`
 
+When the corresponding camera is set to `paxx12`, Firmware Config also exposes **Internal Camera Controls** and **USB Camera Controls** quick links alongside the camera stream links.
+
+To restart enabled `paxx12` camera stream services (`S99v4l2-mpp-mipi` and `S99v4l2-mpp-usb`) without rebooting, run **Restart Camera Streams** under **Actions → Services** in Firmware Config.
+
 ### Settings Persistence
 
 Camera settings are automatically saved across reboots:
@@ -60,7 +64,12 @@ By default, the extended firmware uses a custom hardware-accelerated camera serv
 
 #### Using firmware-config Web UI (preferred)
 
-Navigate to the [firmware-config](firmware_config.md) web interface, go to the Camera section, and select your preferred internal camera service or disable it.
+Navigate to the [firmware-config](firmware_config.md) web interface, go to the Camera section, and select your preferred internal camera service or disable it:
+- **Paxx12** (`paxx12`) stops `S90lmd`, restarts `S99v4l2-mpp-mipi`, and starts `S90lmd` again so `20-camera-selection.sh` preloads `libv4l2-imposter.so` and keeps the touchscreen active.
+- **Snapmaker** (`snapmaker`) stops `S99v4l2-mpp-mipi` and restarts `S90lmd` on the stock camera path.
+- **Disabled** (`none`) prompts for confirmation and stops both `S99v4l2-mpp-mipi` and `S90lmd`, which turns off the touchscreen until the printer reboots or the internal camera is re-enabled.
+
+When `camera-internal` is set to `paxx12`, **Internal Camera Stream Mode** (`camera-internal-stream-mode`) also appears in the Camera section with `WebRTC` (default), `H.264`, and `MJPEG` options. Changing it updates `/home/lava/printer_data/config/extended/moonraker/02_internal_camera.cfg` and restarts Moonraker immediately without a full reboot.
 
 #### Manual Setup (advanced)
 

@@ -1,0 +1,62 @@
+--- a/moonraker/components/file_manager/file_manager.py
++++ b/moonraker/components/file_manager/file_manager.py
+@@ -629,15 +629,29 @@
+         # would never be regenerated.  Force a re-extraction whenever any
+         # thumbnail is damaged.
+         gc_path: str = self.file_paths.get("gcodes", "")
++        file_dir = os.path.dirname(target_abs)
++
++        def _resolve_thumb_abs(thumb_rel: str) -> Optional[str]:
++            if not thumb_rel or os.path.isabs(thumb_rel):
++                return None
++            thumb_abs = os.path.normpath(os.path.join(file_dir, thumb_rel))
++            try:
++                if os.path.commonpath([root_abs, thumb_abs]) != root_abs:
++                    return None
++            except ValueError:
++                return None
++            if thumb_abs == root_abs:
++                return None
++            return thumb_abs
+ 
+         def _thumbnails_damaged(md: Dict[str, Any]) -> bool:
+-            return any(
+-                not _thumbnail_file_valid(
+-                    os.path.join(gc_path, info.get("relative_path", "")),
+-                    info.get("size", 0)
+-                )
+-                for info in md.get("thumbnails", [])
+-            )
++            for info in md.get("thumbnails", []):
++                thumb_abs = _resolve_thumb_abs(info.get("relative_path", ""))
++                if thumb_abs is not None and not _thumbnail_file_valid(
++                    thumb_abs, info.get("size", 0)
++                ):
++                    return True
++            return False
+ 
+         if _thumbnails_damaged(metadata):
+             async with self.sync_lock:
+@@ -663,13 +677,19 @@
+                     if metadata is None or "thumbnails" not in metadata:
+                         return []
+                 thumblist = metadata["thumbnails"]
++        valid_thumbs: List[Dict[str, Any]] = []
+         for info in thumblist:
+             relpath: Optional[str] = info.pop("relative_path", None)
+             if relpath is None:
+                 continue
+-            thumbpath = pathlib.Path(".thumbs").joinpath(relpath.split("/", 1)[-1] if "/" in relpath else relpath)
+-            info["thumbnail_path"] = str(thumbpath)
+-        return thumblist
++            thumb_abs = _resolve_thumb_abs(relpath)
++            if thumb_abs is None:
++                continue
++            info["thumbnail_path"] = os.path.relpath(
++                thumb_abs, root_abs
++            ).replace(os.sep, "/")
++            valid_thumbs.append(info)
++        return valid_thumbs
+ 
+     async def _handle_directory_request(self,
+                                         web_request: WebRequest

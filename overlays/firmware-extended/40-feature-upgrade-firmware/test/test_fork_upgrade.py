@@ -1,0 +1,269 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+
+"""Isolated unit tests for fork-firmware-upgrade.py."""
+
+import hashlib
+import importlib.util
+import io
+import json
+import os
+import pathlib
+import tempfile
+import unittest
+
+
+OVERLAY_DIR = pathlib.Path(__file__).resolve().parents[1]
+SCRIPT_PATH = (
+    OVERLAY_DIR / "root" / "usr" / "local" / "bin" / "fork-firmware-upgrade.py"
+)
+
+
+def _load_fork_upgrade():
+    spec = importlib.util.spec_from_file_location("fork_firmware_upgrade", str(SCRIPT_PATH))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+fu = _load_fork_upgrade()
+
+
+def _make_release_payload(ver: str = "2.2.0-bloodf-4", rolling: bool = False):
+    blobs = {}
+    rows = []
+    assets = []
+    for idx, profile in enumerate(("extended", "extended-afc", "extended-multiace")):
+        payload = f"firmware-{profile}-{ver}-{idx}".encode("utf-8") * 16
+        md5 = hashlib.md5(payload).hexdigest()
+        sha256 = hashlib.sha256(payload).hexdigest()
+        size = len(payload)
+        fname = f"U1_{profile}_{ver}_upgrade.bin"
+        blobs[fname] = payload
+        # Exact table row format produced by .github/scripts/append_checksums.js
+        rows.append(f"| {fname} | {md5} | {sha256} | {size} |")
+        assets.append({
+            "id": 100 + idx,
+            "name": fname,
+            "size": size,
+            "browser_download_url": (
+                "https://github.com/bloodf/SnapmakerU1-Extended-Firmware/"
+                f"releases/download/{'rolling' if rolling else 'v' + ver}/{fname}"
+            ),
+        })
+
+    body = "\n".join([
+        "## Notice",
+        "",
+        "> Rolling build notice.",
+        "",
+        "## New Features and Key Changes",
+        "",
+        "- #42: Fix Moonraker ready race (@bloodf)",
+        "- #43: Add fork OTA updater (@bloodf)",
+        "",
+        "## Checksums",
+        "",
+        "| File | MD5 | SHA256 | Size |",
+        "| --- | --- | --- | --- |",
+        *rows,
+    ])
+    release = {
+        "tag_name": "rolling" if rolling else f"v{ver}",
+        "name": f"Rolling: v{ver}" if rolling else f"v{ver}",
+        "body": body,
+        "assets": assets,
+    }
+    return release, blobs
+
+
+class ForkUpgradeTests(unittest.TestCase):
+    def test_repo_url_and_api_url_validation(self) -> None:
+        self.assertEqual(
+            fu.build_release_api_url(
+                "https://github.com/bloodf/SnapmakerU1-Extended-Firmware\n",
+                "stable",
+            ),
+            "https://api.github.com/repos/bloodf/SnapmakerU1-Extended-Firmware/releases/latest",
+        )
+        self.assertEqual(
+            fu.build_release_api_url(
+                "https://github.com/bloodf/SnapmakerU1-Extended-Firmware.git/",
+                "rolling",
+            ),
+            "https://api.github.com/repos/bloodf/SnapmakerU1-Extended-Firmware/releases/tags/rolling",
+        )
+        with self.assertRaises(fu.UpgradeError):
+            fu.build_release_api_url("http://github.com/bloodf/repo", "stable")
+        with self.assertRaises(fu.UpgradeError):
+            fu.build_release_api_url("https://evil.example.com/bloodf/repo", "stable")
+
+    def test_raw_config_parser_handles_duplicate_keys(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = os.path.join(tmp, "extended2.cfg")
+            with open(cfg, "w", encoding="utf-8") as f:
+                f.write(
+                    "[components]\n"
+                    "fork_upgrade: stable\n"
+                    "fork_upgrade: rolling\n"
+                    "percent_val: 50%\n"
+                )
+            self.assertEqual(fu.read_fork_upgrade_channel(cfg), "rolling")
+
+    def test_asset_matching_and_checksums_across_profiles(self) -> None:
+        ver = "2.2.0-bloodf-develop-gabc1234"
+        release, blobs = _make_release_payload(ver=ver, rolling=True)
+        for profile in ("extended", "extended-afc", "extended-multiace"):
+            asset = fu.match_release_asset(release, profile)
+            expected_name = f"U1_{profile}_{ver}_upgrade.bin"
+            self.assertEqual(asset["name"], expected_name)
+            checksums = fu.parse_checksums_table(release["body"], expected_name)
+            self.assertEqual(
+                checksums["sha256"],
+                hashlib.sha256(blobs[expected_name]).hexdigest(),
+            )
+            self.assertEqual(checksums["size"], len(blobs[expected_name]))
+
+        with self.assertRaises(fu.UpgradeError):
+            fu.match_release_asset(release, "extended-nonexistent")
+
+    def test_check_writes_pending_json_and_up_to_date_skips(self) -> None:
+        ver = "2.2.0-bloodf-5"
+        release, blobs = _make_release_payload(ver=ver, rolling=False)
+        with tempfile.TemporaryDirectory() as tmp:
+            src_path = os.path.join(tmp, "FIRMWARE_SOURCE_URL")
+            ver_path = os.path.join(tmp, "FULLVERSION")
+            prof_path = os.path.join(tmp, "BUILD_PROFILE")
+            cfg_path = os.path.join(tmp, "extended2.cfg")
+            pending_path = os.path.join(tmp, "pending.json")
+
+            pathlib.Path(src_path).write_text(
+                "https://github.com/bloodf/SnapmakerU1-Extended-Firmware\n",
+                encoding="utf-8",
+            )
+            pathlib.Path(ver_path).write_text("2.2.0-bloodf-4\n", encoding="utf-8")
+            pathlib.Path(prof_path).write_text("extended-afc\n", encoding="utf-8")
+            pathlib.Path(cfg_path).write_text(
+                "[components]\nfork_upgrade: stable\n",
+                encoding="utf-8",
+            )
+
+            buf = io.StringIO()
+            rc = fu.check_upgrade(
+                source_url_path=src_path,
+                fullversion_path=ver_path,
+                build_profile_path=prof_path,
+                cfg_path=cfg_path,
+                pending_path=pending_path,
+                fetch_json=lambda url: release,
+                out=buf,
+            )
+            self.assertEqual(rc, 0)
+            self.assertTrue(os.path.isfile(pending_path))
+            pending = json.loads(pathlib.Path(pending_path).read_text(encoding="utf-8"))
+            want_asset = f"U1_extended-afc_{ver}_upgrade.bin"
+            self.assertEqual(pending["asset_name"], want_asset)
+            self.assertEqual(pending["version"], ver)
+            self.assertEqual(
+                pending["sha256"],
+                hashlib.sha256(blobs[want_asset]).hexdigest(),
+            )
+            self.assertIn("Fix Moonraker ready race", buf.getvalue())
+
+            # Already up to date clears any stale pending metadata and returns 0.
+            pathlib.Path(ver_path).write_text(f"{ver}\n", encoding="utf-8")
+            buf_up = io.StringIO()
+            rc_up = fu.check_upgrade(
+                source_url_path=src_path,
+                fullversion_path=ver_path,
+                build_profile_path=prof_path,
+                cfg_path=cfg_path,
+                pending_path=pending_path,
+                fetch_json=lambda url: release,
+                out=buf_up,
+            )
+            self.assertEqual(rc_up, 0)
+            self.assertFalse(os.path.exists(pending_path))
+            self.assertIn("Already up to date", buf_up.getvalue())
+
+    def test_install_checksum_pass_and_mismatch_rejection(self) -> None:
+        ver = "2.2.0-bloodf-6"
+        release, blobs = _make_release_payload(ver=ver, rolling=True)
+        asset_name = f"U1_extended_{ver}_upgrade.bin"
+        good_bytes = blobs[asset_name]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pending_path = os.path.join(tmp, "pending.json")
+            bin_path = os.path.join(tmp, "userdata", "firmware_upgrade.bin")
+            pending_meta = {
+                "channel": "rolling",
+                "profile": "extended",
+                "name": f"Rolling: v{ver}",
+                "tag_name": "rolling",
+                "version": ver,
+                "current_version": "2.2.0-bloodf-5",
+                "asset_name": asset_name,
+                "download_url": release["assets"][0]["browser_download_url"],
+                "sha256": hashlib.sha256(good_bytes).hexdigest(),
+                "md5": hashlib.md5(good_bytes).hexdigest(),
+                "size": len(good_bytes),
+            }
+
+            # 1. Corrupt bytes (same size, wrong SHA256) must abort and remove .tmp.
+            pathlib.Path(pending_path).write_text(
+                json.dumps(pending_meta), encoding="utf-8"
+            )
+            upgraded = []
+
+            def bad_download(url, dest):
+                bad = bytearray(good_bytes)
+                bad[0] ^= 0xFF
+                pathlib.Path(dest).write_bytes(bytes(bad))
+                return 0
+
+            with self.assertRaises(fu.UpgradeError) as ctx:
+                fu.install_upgrade(
+                    pending_path=pending_path,
+                    bin_path=bin_path,
+                    download_fn=bad_download,
+                    upgrade_fn=lambda path, out=None: upgraded.append(path) or 0,
+                    out=io.StringIO(),
+                )
+            self.assertIn("SHA256 mismatch", str(ctx.exception))
+            self.assertFalse(os.path.exists(f"{bin_path}.tmp"))
+            self.assertFalse(os.path.exists(bin_path))
+            self.assertEqual(upgraded, [])
+
+            # 2. Failed download before file creation must not raise FileNotFoundError.
+            with self.assertRaises(fu.UpgradeError):
+                fu.install_upgrade(
+                    pending_path=pending_path,
+                    bin_path=bin_path,
+                    download_fn=lambda url, dest: 22,
+                    upgrade_fn=lambda path, out=None: upgraded.append(path) or 0,
+                    out=io.StringIO(),
+                )
+            self.assertFalse(os.path.exists(f"{bin_path}.tmp"))
+
+            # 3. Valid bytes pass verification, move to bin_path, and invoke upgrade.
+            def good_download(url, dest):
+                pathlib.Path(dest).write_bytes(good_bytes)
+                return 0
+
+            rc = fu.install_upgrade(
+                pending_path=pending_path,
+                bin_path=bin_path,
+                download_fn=good_download,
+                upgrade_fn=lambda path, out=None: upgraded.append(path) or 0,
+                out=io.StringIO(),
+            )
+            self.assertEqual(rc, 0)
+            self.assertEqual(upgraded, [bin_path])
+            self.assertEqual(pathlib.Path(bin_path).read_bytes(), good_bytes)
+            self.assertFalse(os.path.exists(pending_path))
+
+
+if __name__ == "__main__":
+    unittest.main()

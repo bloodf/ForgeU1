@@ -19,14 +19,44 @@ if [ "$1" = start ]; then
 
 	if [ "$HELIX_SELECTED" = helixscreen ] && [ -x "$HELIX_ROOT/bin/helix-screen" ]; then
 		# Restart wpa_supplicant with GUI controlled `wpa_supplicant.conf`
+		# only when a config exists and wpa_supplicant is not already using it.
 		HELIX_WPA_CONF=/oem/printer_data/gui/wpa_supplicant.conf
-		mkdir -p "$(dirname "$HELIX_WPA_CONF")"
-		cp -n /etc/wpa_supplicant.conf "$HELIX_WPA_CONF"
-		chown -R lava:lava "$HELIX_WPA_CONF"
-		killall wpa_supplicant 2>/dev/null
-		sleep 1
-		wpa_supplicant -B -i wlan0 -c "$HELIX_WPA_CONF"
-		unset HELIX_WPA_CONF
+		HELIX_WPA_RUNNING=
+		if [ ! -f /etc/wpa_supplicant.conf ] && [ ! -f "$HELIX_WPA_CONF" ]; then
+			logger -p user.warning -t "lmd[$$]" -- "HelixScreen: missing /etc/wpa_supplicant.conf and $HELIX_WPA_CONF; skipping wpa_supplicant restart"
+		else
+			mkdir -p "$(dirname "$HELIX_WPA_CONF")"
+			if [ ! -f "$HELIX_WPA_CONF" ] && [ -f /etc/wpa_supplicant.conf ]; then
+				cp -n /etc/wpa_supplicant.conf "$HELIX_WPA_CONF"
+			fi
+			if [ ! -f "$HELIX_WPA_CONF" ]; then
+				logger -p user.warning -t "lmd[$$]" -- "HelixScreen: $HELIX_WPA_CONF unavailable; skipping wpa_supplicant restart"
+			else
+				chown lava:lava "$HELIX_WPA_CONF"
+				for HELIX_CMDLINE in /proc/[0-9]*/cmdline; do
+					[ -r "$HELIX_CMDLINE" ] || continue
+					case "$(tr '\0' ' ' < "$HELIX_CMDLINE" 2>/dev/null)" in
+						*wpa_supplicant*" -c $HELIX_WPA_CONF"|*wpa_supplicant*" -c $HELIX_WPA_CONF "*|*wpa_supplicant*" -c$HELIX_WPA_CONF"|*wpa_supplicant*" -c$HELIX_WPA_CONF "*)
+							HELIX_WPA_RUNNING=yes
+							break
+							;;
+					esac
+				done
+				if [ -z "$HELIX_WPA_RUNNING" ]; then
+					if (ps w 2>/dev/null || ps -ef 2>/dev/null) | grep '[w]pa_supplicant' | grep -q -F -- "-c $HELIX_WPA_CONF"; then
+						HELIX_WPA_RUNNING=yes
+					fi
+				fi
+				if [ -z "$HELIX_WPA_RUNNING" ]; then
+					killall wpa_supplicant 2>/dev/null
+					sleep 1
+					if ! wpa_supplicant -B -i wlan0 -c "$HELIX_WPA_CONF"; then
+						logger -p user.warning -t "lmd[$$]" -- "HelixScreen: failed to restart wpa_supplicant with $HELIX_WPA_CONF"
+					fi
+				fi
+			fi
+		fi
+		unset HELIX_WPA_CONF HELIX_WPA_RUNNING HELIX_CMDLINE
 
 		# Assets resolve from `/proc/self/exe`, which the bind mount makes `/usr/bin/gui`.
 		export HELIX_DATA_DIR="$HELIX_ROOT"

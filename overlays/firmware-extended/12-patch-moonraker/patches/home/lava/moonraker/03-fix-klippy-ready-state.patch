@@ -1,0 +1,55 @@
+--- a/moonraker/components/klippy_connection.py
++++ b/moonraker/components/klippy_connection.py
+@@ -773,35 +773,43 @@
+                     logging.info(
+                         f"Klippy ready (attempts={self.init_attempts + 1}, "
+                         f"elapsed={elapsed:.3f}s)")
+-                    await self._run_startup_step(
+-                        "notify Klippy ready listeners",
+-                        self.server.send_event("server:klippy_ready"))
++                    self._klippy_started = True
++                    try:
++                        await self._run_startup_step(
++                            "notify Klippy ready listeners",
++                            self.server.send_event("server:klippy_ready"))
++                    except BaseException:
++                        self._klippy_started = False
++                        raise
+                     if self._state == KlippyState.SHUTDOWN:
+                         # Klippy shutdown during ready event
+                         self.server.send_event("server:klippy_shutdown")
+                     else:
+                         is_klippy_shutdown = False
+                 else:
+                     logging.info(
+                         "Klippy state transition from ready during init, "
+                         f"new state: {self._state}"
+                     )
+ 
+                 if is_klippy_shutdown:
+                     result: Dict[str, Any]
+-                    result = await self._run_startup_step(
+-                        "request final Klippy info",
+-                        self.klippy_apis.get_klippy_info(send_id))
++                    try:
++                        result = await self._run_startup_step(
++                            "request final Klippy info",
++                            self.klippy_apis.get_klippy_info(send_id))
++                    except BaseException:
++                        self._klippy_started = False
++                        raise
+                     # klippy_info = dict(result)
+                     # logging.info(f"Klippy Info: {klippy_info}")
+                     self._klippy_info = dict(result)
+                     if "state_message" in self._klippy_info:
+                         state_message = self._klippy_info["state_message"]
+                         _handle_coded_exception(state_message)
+-            # Publish STARTUP completion only after all required ready
+-            # listeners have returned.  This keeps ``state`` truthful while a
+-            # retry is still in progress.
++            # Mark startup complete for non-READY states as well; READY sets
++            # _klippy_started before ready listeners run and reverts on error.
+             self._klippy_started = True
+             self._klippy_initializing = False
+ 
+     async def _verify_klippy_requirements(self) -> None:
