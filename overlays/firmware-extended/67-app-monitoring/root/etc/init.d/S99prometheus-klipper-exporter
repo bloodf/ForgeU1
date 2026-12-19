@@ -25,7 +25,14 @@ start() {
     . /usr/local/sbin/limits-helper.sh
     limits_enter monitoring 32M
 
-	start-stop-daemon -S -m -q -b -c lava -p "$PIDFILE" -x $DAEMON -- -web.listen-address "$EXPORTER_ADDRESS"
+    if service_supervisor_enabled; then
+        start-stop-daemon -S -m -q -b -c lava -p "$PIDFILE" \
+            -x /usr/local/bin/fake-service -- \
+            --retry 5 --max-retry 300 --syslog \
+            "$DAEMON" -web.listen-address "$EXPORTER_ADDRESS"
+    else
+        start-stop-daemon -S -m -q -b -c lava -p "$PIDFILE" -x "$DAEMON" -- -web.listen-address "$EXPORTER_ADDRESS"
+    fi
     echo "OK"
 }
 

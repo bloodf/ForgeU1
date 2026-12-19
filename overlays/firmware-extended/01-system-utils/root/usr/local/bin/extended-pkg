@@ -31,6 +31,7 @@
 #                    and be executable for the package to count as installed.
 #                    When empty, the install directory merely has to exist.
 #   PKG_CLEAN_PATHS  Extra paths `clean` removes, e.g. state directories.
+#                    `download` and `upgrade` leave them alone.
 #   PKG_LEGACY_DIR   Pre-`latest` install directory. Used until an upgrade
 #                    replaces it, and removed once one does.
 #
@@ -38,12 +39,19 @@
 #
 #   pkg_post_install <staging_dir>
 #                    Run after extraction, before the install is moved into
-#                    place. Returning non-zero fails the install.
+#                    place. Returning non-zero fails the install and leaves
+#                    the current install untouched.
+#
+# Environment overrides, meant for isolated tests:
+#
+#   PKG_SHARE_DIR    Directory with the package definitions
+#   PKG_CURL         Download tool, called as `curl`
 #
 
 set -u
 
-PKG_SHARE_DIR="/usr/local/share/extended-pkg"
+PKG_SHARE_DIR="${PKG_SHARE_DIR:-/usr/local/share/extended-pkg}"
+PKG_CURL="${PKG_CURL:-/usr/local/bin/curl}"
 
 usage() {
     echo "Usage: extended-pkg <name> check|needs_upgrade|download|upgrade|clean"
@@ -173,6 +181,48 @@ extract() {
     esac
 }
 
+# Point `latest` at `$1`, replacing it in one rename. Without `mv -T` (an old
+# BusyBox, or BSD `mv` on a development machine) fall back to remove-then-move.
+swap_link() {
+    local link=$1 new=$1.new
+    ln -sfn "$2" "$new" || return 1
+    if mv --help 2>&1 | grep -q -- -T; then
+        mv -Tf "$new" "$link" || { rm -f "$new"; return 1; }
+    else
+        rm -f "$link" && mv -f "$new" "$link" || { rm -f "$new"; return 1; }
+    fi
+}
+
+# Move the staged install next to its final name, then into place, then
+# repoint `latest`. A same-version reinstall parks the old directory first and
+# puts it back if a later step fails.
+swap_in() {
+    local fresh="$VERSIONED_DIR.new" parked="$VERSIONED_DIR.old"
+
+    rm -rf "$fresh" "$parked"
+    mv "$STAGING_DIR" "$fresh" || return 1
+
+    if [[ -e "$VERSIONED_DIR" ]]; then
+        if ! mv "$VERSIONED_DIR" "$parked"; then
+            rm -rf "$fresh"
+            return 1
+        fi
+    fi
+
+    if ! mv "$fresh" "$VERSIONED_DIR"; then
+        [[ -e "$parked" ]] && mv "$parked" "$VERSIONED_DIR"
+        rm -rf "$fresh"
+        return 1
+    fi
+
+    if ! swap_link "$PKG_APP_DIR/latest" "$PKG_PREFIX-$PKG_VERSION"; then
+        echo "Failed to switch $PKG_LABEL to $PKG_VERSION"
+        rm -rf "$VERSIONED_DIR"
+        [[ -e "$parked" ]] && mv "$parked" "$VERSIONED_DIR"
+        return 1
+    fi
+}
+
 download() {
     local archive="$TMP_DIR/${PKG_URL##*/}"
 
@@ -180,7 +230,8 @@ download() {
     mkdir -p "$TMP_DIR"
 
     echo "Downloading $PKG_LABEL $PKG_VERSION..."
-    if ! /usr/local/bin/curl -fSL -o "$archive" "$PKG_URL"; then
+    if ! "$PKG_CURL" -fSL --connect-timeout 15 --max-time 600 --retry 2 --retry-delay 3 \
+        -o "$archive" "$PKG_URL"; then
         echo "Download failed"
         return 1
     fi
@@ -210,10 +261,17 @@ download() {
         fi
     done
 
+    # Everything above only touched $TMP_DIR, so a failure there leaves the
+    # current install as it was. From here on, each step is undone if it fails.
+    swap_in || return 1
+
+    # Only now is it safe to drop the previous versions and the legacy layout.
+    local old
+    for old in "$PKG_APP_DIR/$PKG_PREFIX-"*; do
+        [[ -e "$old" && "$old" != "$VERSIONED_DIR" ]] && rm -rf "$old"
+    done
     # shellcheck disable=SC2086
-    rm -rf "$PKG_APP_DIR/$PKG_PREFIX-"* $PKG_LEGACY_DIR
-    mv "$STAGING_DIR" "$PKG_APP_DIR/"
-    ln -sfn "$PKG_PREFIX-$PKG_VERSION" "$PKG_APP_DIR/latest"
+    [[ -z "$PKG_LEGACY_DIR" ]] || rm -rf $PKG_LEGACY_DIR
     rm -rf "$TMP_DIR"
     echo "$PKG_LABEL $PKG_VERSION installed to $PKG_APP_DIR"
 }
@@ -249,12 +307,12 @@ case "$COMMAND" in
             exit 0
         fi
         enter_actions_cgroup
-        if ! clean; then
-            echo "Failed to clean old installation"
-            exit 1
-        fi
+        # Not `clean`: that also removes $PKG_CLEAN_PATHS, such as Tailscale's
+        # node identity, which has to survive a reinstall. Only a stale
+        # download is dropped, then the install swaps in atomically.
+        rm -rf "$TMP_DIR"
         if ! download; then
-            rm -rf "$PKG_APP_DIR"
+            rm -rf "$TMP_DIR"
             exit 1
         fi
         ;;
