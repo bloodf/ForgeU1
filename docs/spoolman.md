@@ -228,8 +228,9 @@ available whenever Spoolman is enabled, with or without AFC-Lite.
 - Spoolman must be reachable from the printer over HTTP.
 - Creation and RFID assignment require Spoolman's current v1 API.
 - UID ownership checks use the same 1000-spool candidate limit as SpoolLink.
-- Variant defaults to `Basic` for Snapmaker-branded filaments when not
-  set in Spoolman; empty for all other vendors.
+- Variant defaults to `Basic` for Snapmaker-branded filaments when the
+  `variant` field was never set in Spoolman; empty for all other vendors. A
+  `variant` that is set to an empty value stays empty.
 
 For the wire format, custom fields, and component flow see the
 [design notes](design/spoolman.md). For AFC lane status that surfaces

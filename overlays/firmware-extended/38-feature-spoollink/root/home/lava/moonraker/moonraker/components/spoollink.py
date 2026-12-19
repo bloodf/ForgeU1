@@ -55,9 +55,11 @@ def _parse_tag_uids(spool: dict) -> List[str]:
 
 
 def _parse_variant(vendor: str, filament: dict) -> str:
-    variant = _unquote((filament.get("extra") or {}).get("variant") or "")
-    if variant:
-        return variant
+    # Spoolman keeps an explicit empty variant ('""') apart from a variant
+    # that was never set (key absent), so only the absent case gets the default.
+    variant = (filament.get("extra") or {}).get("variant")
+    if variant is not None:
+        return _unquote(variant)
     return "Basic" if vendor.lower() == "snapmaker" else ""
 
 

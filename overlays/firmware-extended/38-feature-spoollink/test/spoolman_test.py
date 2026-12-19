@@ -257,6 +257,35 @@ async def test_stores(native):
     check("resolves by card_uids again", last_set(legacy)["info"]["SPOOL_ID"], s2)
 
 
+async def test_variant():
+    print("-- variant")
+    link = load_spoollink()
+    await link.component_init()  # creates the variant field
+    vendors = {name: api("POST", "/vendor", {"name": name})["id"]
+               for name in ("Snapmaker", "Other")}
+
+    # Sets the variant to each value in turn, none for a filament that never
+    # had one, and returns the SUB_TYPE sent to the printer.
+    async def sub_type(vendor, *variants):
+        filament = api("POST", "/filament", {
+            "name": "Variant", "vendor_id": vendors[vendor], "material": "PLA",
+            "density": 1.24, "diameter": 1.75, "color_hex": "FF0000"})
+        for variant in variants:
+            api("PATCH", f"/filament/{filament['id']}",
+                {"extra": {"variant": json.dumps(variant)}})
+        spool = api("POST", "/spool", {"filament_id": filament["id"]})
+        await link._resolve_spool(0, spool_id=spool["id"])
+        return last_set(link)["info"]["SUB_TYPE"]
+
+    check("Snapmaker, never set", await sub_type("Snapmaker"), "Basic")
+    check("Snapmaker, set to empty", await sub_type("Snapmaker", ""), "")
+    check("Snapmaker, Matte then empty", await sub_type("Snapmaker", "Matte", ""), "")
+    check("Snapmaker, Matte", await sub_type("Snapmaker", "Matte"), "Matte")
+    check("other vendor, never set", await sub_type("Other"), "")
+    check("other vendor, set to empty", await sub_type("Other", ""), "")
+    check("other vendor, Matte", await sub_type("Other", "Matte"), "Matte")
+
+
 # Runs the firmware-config commands with printer paths pointed at this
 # checkout, a temporary extended2.cfg and a stubbed Moonraker init script.
 def test_firmware_config(native):
@@ -324,6 +353,7 @@ def main():
     print(f"Spoolman {version} at {URL}, native tags {'supported' if native else 'not supported'}")
 
     asyncio.run(test_stores(native))
+    asyncio.run(test_variant())
     test_firmware_config(native)
 
     print(f"\n{_passes} passed, {_failures} failed")
