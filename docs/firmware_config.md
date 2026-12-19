@@ -223,8 +223,11 @@ See [RFID Reader Power](design/rfid.md#rfid-reader-power).
 #### [remote_access]
 
 **ssh** - Enable SSH remote access via dropbear
-- `true` - Enable SSH access
+- `true` - Enable SSH access (password and public key login)
+- `pubkey_only` - Enable SSH access, public key login only (password login disabled)
 - `false` (default) - SSH disabled
+
+See [SSH Access](ssh_access.md) for details on authorized keys and host keys.
 
 **vpn** - VPN provider for remote access (only one can be active)
 - `none` (default) - VPN disabled
@@ -275,7 +278,7 @@ rtsp: false
 rfid: snapmaker
 
 [remote_access]
-# Enable SSH access: true, false
+# Enable SSH access: true, pubkey_only, false
 ssh: false
 # VPN provider for remote access: none, tailscale
 # Must SSH and run "tailscale up" to complete login flow
