@@ -97,6 +97,9 @@ the `PurifierFanRouter`, the fan panels, and all purifier mode/delay-off
 behaviour are untouched, and `M106 P2` (cavity/aux fan) still works as
 before.
 
+`02-remove-exhaust-fan-m106-mapping-printer-v2.patch` does the same for
+`printer_v2.cfg`.
+
 ## Provenance
 
 This is the complete implementation from [justinh-rahb/u1-klipper PR #6](https://github.com/justinh-rahb/u1-klipper/pull/6), adapted to the Extended Firmware overlay layout and verified against the stock U1 1.6.0 root filesystem used by PAXX PR #663. It supersedes the incomplete/incorrectly laid-out implementation in PAXX PR #670.
