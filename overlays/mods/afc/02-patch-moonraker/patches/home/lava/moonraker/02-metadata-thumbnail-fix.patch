@@ -141,7 +141,7 @@
              info = regex_find_ints(r"(%D)", lines[0])
              data = "".join(lines[1:-1])
              if len(info) != 3:
-@@ -369,54 +416,84 @@
+@@ -369,56 +416,84 @@
                      f"MetadataError: Thumbnail Size Mismatch: "
                      f"detected {info[2]}, actual {len(data)}")
                  continue
@@ -149,22 +149,28 @@
 +            dest_ext = FMT_CONV_MAP.get(ext, ext)
 +            thumb_name = f"{thumb_base}-{info[0]}x{info[1]}.{dest_ext}"
              thumb_path = os.path.join(thumb_dir, thumb_name)
+-
+-            # The thumbnail file itself lives under the gcodes root's
+-            # .thumbs dir (thumb_dir above), so report its path relative
+-            # to the gcode file's own directory. Joining ".thumbs/<subdir>"
+-            # here makes Fluidd/Mainsail resolve it against the file's
+-            # directory and double the subdir (see #941): for
+-            # gcodes/tools/foo.gcode the old path resolved to
+-            # gcodes/tools/.thumbs/tools/foo-300x300.png, while the file
+-            # is at gcodes/.thumbs/tools/foo-300x300.png. relpath gives
+-            # ".thumbs/<name>" for root files (unchanged) and
+-            # "../.thumbs/tools/<name>" for subdir files.
+-            rel_thumb_path = os.path.relpath(thumb_path, file_dir)
 +            rel_thumb_path = rel_thumb_path_for(thumb_name)
  
--            # Calculate the thumbnail path relative to the gcode file's directory
--            if file_dir == root_dir:
--                rel_thumb_path = os.path.join(".thumbs", thumb_name)
+-            with _sync_open(thumb_path, "wb") as f:
+-                f.write(base64.b64decode(data.encode()))
 +            raw = base64.b64decode(data.encode())
 +            if dest_ext != ext:
 +                # Convert image (FMT_CONV_MAP only converts to png).
 +                with Image.open(io.BytesIO(raw)) as im:
 +                    _sync_save_png(im, thumb_path)
-             else:
--                rel_path_from_root = os.path.relpath(file_dir, root_dir)
--                rel_thumb_path = os.path.join(".thumbs", rel_path_from_root, thumb_name)
--
--            with _sync_open(thumb_path, "wb") as f:
--                f.write(base64.b64decode(data.encode()))
++            else:
 +                with _sync_open(thumb_path, "wb") as f:
 +                    f.write(raw)
 +            if (info[0], info[1]) in ((96, 96), (300, 300)):
@@ -195,15 +201,12 @@
              thumb_full_name = largest_match['relative_path'].split("/")[-1]
 -            thumb_path = os.path.join(thumb_dir, f"{thumb_full_name}")
 -
--            # Calculate the thumbnail path relative to the gcode file's directory
--            if file_dir == root_dir:
--                rel_path_medium = os.path.join(".thumbs", f"{thumb_base}-96x96.png")
--            else:
--                rel_path_from_root = os.path.relpath(file_dir, root_dir)
--                rel_path_medium = os.path.join(".thumbs", rel_path_from_root, f"{thumb_base}-96x96.png")
--
+-            # Same fix as above: the synthesized 96x96 is written under
+-            # the gcodes root's .thumbs dir, so report its path relative
+-            # to the gcode file's own directory (see #941).
 -            thumb_path_medium = os.path.join(
 -                thumb_dir, f"{thumb_base}-96x96.png")
+-            rel_path_medium = os.path.relpath(thumb_path_medium, file_dir)
 -            # read file
 +            largest_thumb_path = os.path.join(thumb_dir, thumb_full_name)
              try:
@@ -259,7 +262,7 @@
              except Exception as e:
                  logger.info(str(e))
          return parsed_matches
-@@ -573,14 +650,7 @@
+@@ -575,14 +650,7 @@
          return None
  
      def parse_filament_type(self) -> Optional[str]:
@@ -275,7 +278,7 @@
  
      def parse_filament_is_support(self) -> Optional[List[int]]:
          line = regex_find_string(
-@@ -716,6 +786,18 @@
+@@ -718,6 +786,18 @@
              return res
          return regex_find_int(r"; total filament change = (%D)", self.footer_data)
  

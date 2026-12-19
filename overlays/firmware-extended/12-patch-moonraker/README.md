@@ -64,10 +64,13 @@ filename order by `scripts/create_firmware.sh`
   overlaps 01's hunks or each other.
 - The optional `mods/afc` overlay carries its own thumbnail rewrite
   (`02-metadata-thumbnail-fix.patch`), which replaces the whole base
-  `parse_thumbnails` function. It was written against the stock
-  function, so enabling the AFC mod after patch 02 lands needs its
-  thumbnail patch rebased onto the new base. Patch 03 is unaffected:
-  the AFC rewrite does not touch `Cura.parse_thumbnails`.
+  `parse_thumbnails` function. Its hunks were rebased onto the base
+  function as changed by patch 02, so `mods/afc` still applies with
+  `patch -F 0` after 01, 02 and 03. The AFC rewrite keeps its own
+  `.thumbs` layout (a `.thumbs` directory next to each G-code file),
+  so patch 02's `relpath` change does not take effect there. Patch 03
+  is unaffected: the AFC rewrite does not touch
+  `Cura.parse_thumbnails`.
 - Both thumbnail fixes rely on standard URL dot-segment
   normalisation: the reported path for subdir files contains `..`,
   and the browser (for Fluidd/Mainsail) or the HTTP client
