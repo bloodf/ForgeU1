@@ -337,6 +337,11 @@ If an invalid configuration breaks Moonraker (printer won't connect to WiFi):
 On Windows with "Hide extensions for known file types" enabled, the file may be
 saved as `extended-recover.txt.txt`. Both names are recognised.
 
+**Important:** Both `extended-recover.txt` and `full-recover.txt` reset
+`[remote_access]` `ssh` to `false`. If onboarding cannot finish, SSH is locked
+out unless you also place `enable-ssh.txt` on the USB drive (see
+[Re-enabling SSH via USB](#re-enabling-ssh-via-usb)).
+
 ### Full Recovery
 
 If the extended reset above is not enough — for example a persisted change or
@@ -353,9 +358,29 @@ and `/oem/.debug`, then reboots so the overlay (`S01aoverlayfs`) and printer dat
    flags the extended configuration for reset, and reboots
 5. Remove the USB drive
 
-**Important:** Full recovery resets ALL extended configuration and clears
-persisted changes and printer data. Use it only when a normal
-`extended-recover.txt` reset does not resolve the issue.
+**Important:** Full recovery resets ALL extended configuration (including
+`[remote_access]` `ssh` back to `false`) and clears persisted changes and
+printer data. Use it only when a normal `extended-recover.txt` reset does not
+resolve the issue.
+
+### Re-enabling SSH via USB
+
+Both `extended-recover.txt` and `full-recover.txt` reset `[remote_access]` `ssh`
+in `extended2.cfg` to `false`, which locks out SSH if onboarding cannot finish.
+To enable SSH on boot without the touchscreen or web interface:
+
+1. Create an empty file named `enable-ssh.txt` on a FAT32 USB drive
+   (`enable-ssh.txt.txt` is also recognised on Windows with hidden file
+   extensions)
+2. Insert the USB drive into the printer
+3. Restart the printer
+4. During boot, `S49extended-config` sets `[remote_access]` `ssh` to `true` in
+   `extended2.cfg` and deletes the trigger file, then `S50dropbear` starts SSH
+5. Remove the USB drive
+
+You can place `enable-ssh.txt` alongside `extended-recover.txt` (or
+`full-recover.txt`) on the same USB drive to reset the configuration and keep
+SSH enabled after recovery.
 
 ### Custom Extensions Installed via SSH
 
