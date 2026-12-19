@@ -180,7 +180,7 @@ async function sendGcode(gcode) {
 // Text for a quoted G-code parameter. A quote or line break would end the value,
 // and Klipper cuts the command off at `#`, `*` or `;`, even inside quotes.
 function sanitizeGcodeStr(val) {
-    return String(val ?? '').replace(/["#*;\x00-\x1f\x7f]/g, '').trim();
+    return String(val ?? '').replace(/[\\"#*;\x00-\x1f\x7f]/g, '').trim();
 }
 
 function sanitizeFilamentType(val) {

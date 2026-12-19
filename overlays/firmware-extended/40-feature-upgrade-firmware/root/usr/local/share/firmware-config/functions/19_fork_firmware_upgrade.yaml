@@ -25,7 +25,7 @@ settings:
               - -xc
               - |
                 /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg components fork_upgrade none &&
-                rm -f /tmp/.fork-upgrade-pending.json
+                rm -f /run/fork-upgrade/pending.json
           stable:
             label: Stable Releases
             cmd:
@@ -33,7 +33,7 @@ settings:
               - -xc
               - |
                 /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg components fork_upgrade stable &&
-                rm -f /tmp/.fork-upgrade-pending.json
+                rm -f /run/fork-upgrade/pending.json
           rolling:
             label: Rolling Develop
             cmd:
@@ -41,7 +41,7 @@ settings:
               - -xc
               - |
                 /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg components fork_upgrade rolling &&
-                rm -f /tmp/.fork-upgrade-pending.json
+                rm -f /run/fork-upgrade/pending.json
         default: none
 
 quick_actions:
@@ -64,7 +64,7 @@ quick_actions:
       fork-firmware-upgrade-install:
         label: Install Fork Firmware Upgrade
         description: Download the checked fork firmware upgrade, verify its size and SHA256 checksum, and install it.
-        if_cmd: "[ -s /tmp/.fork-upgrade-pending.json ]"
+        if_cmd: "[ -s /run/fork-upgrade/pending.json ]"
         confirm: "Download and install the fork firmware upgrade now? The printer will reboot when finished."
         block_while_printing: true
         cmd:

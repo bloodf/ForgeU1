@@ -147,7 +147,7 @@ static void print_usage(const char *prog)
     printf("Options:\n");
     printf("  --retry <seconds>   Initial retry delay in seconds (default: 3)\n");
     printf("  --max-retry <sec>   Upper bound for the retry delay, which doubles on each\n");
-    printf("                      consecutive crash (default: 300, 0 disables the growth)\n");
+    printf("                      consecutive crash (default: 0, disabled)\n");
     printf("  --syslog            Enable syslog logging\n");
     printf("  --help              Show this help\n");
     printf("\n");
@@ -159,7 +159,7 @@ static void print_usage(const char *prog)
 int main(int argc, char *argv[])
 {
     int retry_seconds = 3;
-    int max_retry_seconds = 300;
+    int max_retry_seconds = 0;
     int retry_count = 0;
     int delay_seconds;
     int status;

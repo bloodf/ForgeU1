@@ -8,15 +8,17 @@ The extended firmware patches `fluidd.cfg` to add a hook system for `PRINT_START
 
 ## How It Works
 
-At the end of `PRINT_START`, and at the start of `PRINT_END` and `CANCEL_PRINT`, the macro iterates `printer.configfile.config` and calls every `gcode_macro` whose name matches the relevant prefix:
+At the end of `PRINT_START`, in `PRINT_END`, and in `CANCEL_PRINT`, the patched macro calls `RUN_PRINT_HOOKS` (provided by `klippy/extras/print_hooks.py`) when `print_hooks` is loaded. Each matching `gcode_macro` runs in isolation: a failing hook logs an error and emits a console message without aborting subsequent hooks, `TURN_OFF_HEATERS`, or `CANCEL_PRINT_BASE`.
 
 | Event | Hook prefix | Called |
 |---|---|---|
 | `PRINT_START` | `_PRINT_START_` | **after** the original |
 | `PRINT_END` | `_PRINT_END_` | **before** the original |
-| `CANCEL_PRINT` | `_CANCEL_PRINT_` | **before** the original |
+| `CANCEL_PRINT` | `_CANCEL_PRINT_` | **after** `CANCEL_PRINT_BASE`, `M400`, and `TURN_OFF_HEATERS` |
 
-`PRINT_END` and `CANCEL_PRINT` hooks run first so features can do cleanup (e.g. update spool state) before the printer parks and turns off heaters.
+`_PRINT_END_` runs before parking and turning off heaters so cleanup hooks can finish before shutdown. `_CANCEL_PRINT_` runs after `CANCEL_PRINT_BASE`, `M400`, and `TURN_OFF_HEATERS` so heaters are already off when cancel hooks execute.
+
+The feature can be enabled or disabled in Firmware Config under **Tweaks > Klipper Lifecycle Hooks** (`[print_hooks] enabled` in `extended/klipper/01_print_hooks.cfg`).
 
 ## Registering a Hook
 
@@ -40,7 +42,7 @@ No existing macro needs to be modified. Hooks are discovered at runtime from the
 
 ## Hook Ordering
 
-Hooks are called in the order Klipper processed the config sections, which follows the alphabetical file order within each included directory. If ordering between hooks matters, use a numeric prefix in the macro name (e.g. `_PRINT_END_10_SPOOLMAN`, `_PRINT_END_20_NOTIFY`).
+Hooks are discovered through `printer.lookup_objects('gcode_macro')` and executed sorted alphabetically by macro name. If ordering between hooks matters, use a numeric prefix in the macro name (e.g. `_PRINT_END_10_SPOOLMAN`, `_PRINT_END_20_NOTIFY`).
 
 ## Passing Parameters
 

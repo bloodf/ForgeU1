@@ -195,6 +195,11 @@ class ForkUpgradeTests(unittest.TestCase):
         good_bytes = blobs[asset_name]
 
         with tempfile.TemporaryDirectory() as tmp:
+            src_path = os.path.join(tmp, "FIRMWARE_SOURCE_URL")
+            pathlib.Path(src_path).write_text(
+                "https://github.com/bloodf/SnapmakerU1-Extended-Firmware\n",
+                encoding="utf-8",
+            )
             pending_path = os.path.join(tmp, "pending.json")
             bin_path = os.path.join(tmp, "userdata", "firmware_upgrade.bin")
             pending_meta = {
@@ -211,11 +216,34 @@ class ForkUpgradeTests(unittest.TestCase):
                 "size": len(good_bytes),
             }
 
+            # 0. Foreign GitHub repository URL must be refused before download.
+            foreign_meta = dict(
+                pending_meta,
+                download_url=(
+                    "https://github.com/attacker/other-repo/releases/download/"
+                    f"rolling/{asset_name}"
+                ),
+            )
+            pathlib.Path(pending_path).write_text(
+                json.dumps(foreign_meta), encoding="utf-8"
+            )
+            upgraded = []
+            with self.assertRaises(fu.UpgradeError) as ctx:
+                fu.install_upgrade(
+                    source_url_path=src_path,
+                    pending_path=pending_path,
+                    bin_path=bin_path,
+                    download_fn=lambda url, dest: upgraded.append(url) or 0,
+                    upgrade_fn=lambda path, out=None: upgraded.append(path) or 0,
+                    out=io.StringIO(),
+                )
+            self.assertIn("outside configured repository prefix", str(ctx.exception))
+            self.assertEqual(upgraded, [])
+
             # 1. Corrupt bytes (same size, wrong SHA256) must abort and remove .tmp.
             pathlib.Path(pending_path).write_text(
                 json.dumps(pending_meta), encoding="utf-8"
             )
-            upgraded = []
 
             def bad_download(url, dest):
                 bad = bytearray(good_bytes)
@@ -225,6 +253,7 @@ class ForkUpgradeTests(unittest.TestCase):
 
             with self.assertRaises(fu.UpgradeError) as ctx:
                 fu.install_upgrade(
+                    source_url_path=src_path,
                     pending_path=pending_path,
                     bin_path=bin_path,
                     download_fn=bad_download,
@@ -239,6 +268,7 @@ class ForkUpgradeTests(unittest.TestCase):
             # 2. Failed download before file creation must not raise FileNotFoundError.
             with self.assertRaises(fu.UpgradeError):
                 fu.install_upgrade(
+                    source_url_path=src_path,
                     pending_path=pending_path,
                     bin_path=bin_path,
                     download_fn=lambda url, dest: 22,
@@ -253,6 +283,7 @@ class ForkUpgradeTests(unittest.TestCase):
                 return 0
 
             rc = fu.install_upgrade(
+                source_url_path=src_path,
                 pending_path=pending_path,
                 bin_path=bin_path,
                 download_fn=good_download,

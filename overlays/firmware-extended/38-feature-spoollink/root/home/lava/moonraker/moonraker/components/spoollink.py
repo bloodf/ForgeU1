@@ -541,7 +541,7 @@ class SpoolLink:
                         "re-enable it via firmware-config and reboot")
             else:
                 # Klipper ends a command at `#`, `*` or `;`, and a value at `"`
-                reason = re.sub(r'[\x00-\x1f"#*;]+', " ", str(e)).strip()
+                reason = re.sub(r'[\x00-\x1f\\"#*;]+', " ", str(e)).strip()
                 hint = f"E{channel + 1} could not be updated in Klipper: {reason}"
             # Not awaited, as it waits for the G-code that is running
             self._fire(self.klippy_apis.run_gcode(

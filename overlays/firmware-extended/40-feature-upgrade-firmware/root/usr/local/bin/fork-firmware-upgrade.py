@@ -13,6 +13,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from urllib.parse import urlparse
 
 
@@ -20,7 +21,7 @@ SOURCE_URL_PATH = "/etc/FIRMWARE_SOURCE_URL"
 FULLVERSION_PATH = "/etc/FULLVERSION"
 BUILD_PROFILE_PATH = "/etc/BUILD_PROFILE"
 EXTENDED_CFG_PATH = "/home/lava/printer_data/config/extended/extended2.cfg"
-PENDING_JSON_PATH = "/tmp/.fork-upgrade-pending.json"
+PENDING_JSON_PATH = "/run/fork-upgrade/pending.json"
 UPGRADE_BIN_PATH = "/userdata/firmware_upgrade.bin"
 SYSTEM_UPGRADE_SCRIPT = "/home/lava/bin/systemUpgrade.sh"
 
@@ -251,10 +252,19 @@ def curl_fetch_json(url: str) -> dict:
 
 
 def write_json_atomic(path: str, payload: dict) -> None:
-    tmp_path = f"{path}.tmp"
-    with open(tmp_path, "w", encoding="utf-8") as f:
-        json.dump(payload, f, indent=2)
-    os.replace(tmp_path, path)
+    parent = os.path.dirname(os.path.abspath(path))
+    existed = os.path.isdir(parent)
+    os.makedirs(parent, mode=0o700, exist_ok=True)
+    if not existed or parent == "/run/fork-upgrade":
+        os.chmod(parent, 0o700)
+    fd, tmp_path = tempfile.mkstemp(prefix=".pending-", suffix=".tmp", dir=parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2)
+        os.replace(tmp_path, path)
+    except BaseException:
+        remove_quiet(tmp_path)
+        raise
 
 
 def check_upgrade(
@@ -399,12 +409,19 @@ def run_system_upgrade(bin_path: str, upgrade_script: str = SYSTEM_UPGRADE_SCRIP
 
 
 def install_upgrade(
+    source_url_path: str = SOURCE_URL_PATH,
     pending_path: str = PENDING_JSON_PATH,
     bin_path: str = UPGRADE_BIN_PATH,
     download_fn=curl_download_file,
     upgrade_fn=run_system_upgrade,
     out=sys.stdout,
 ) -> int:
+    source_url = read_text_file(source_url_path)
+    if not source_url:
+        raise UpgradeError(f"Missing firmware source URL in {source_url_path}.")
+    owner, repo = parse_github_repo_url(source_url)
+    expected_prefix = f"https://github.com/{owner}/{repo}/releases/download/"
+
     try:
         with open(pending_path, "r", encoding="utf-8") as f:
             pending = json.load(f)
@@ -420,6 +437,10 @@ def install_upgrade(
         str(pending.get("download_url") or ""),
         allowed_hosts=("github.com",),
     )
+    if not download_url.startswith(expected_prefix):
+        raise UpgradeError(
+            f"Refusing download URL outside configured repository prefix '{expected_prefix}'."
+        )
     expected_sha256 = str(pending.get("sha256") or "").strip().lower()
     if not SHA256_RE.match(expected_sha256):
         raise UpgradeError("Pending fork upgrade metadata has an invalid SHA256 digest.")
