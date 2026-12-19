@@ -7,6 +7,7 @@ NAME="wlan-powersave-disable"
 DAEMON="/usr/sbin/$NAME"
 PIDFILE="/run/$NAME.pid"
 IFACE="wlan0"
+EXTENDED_CFG="/home/lava/printer_data/config/extended/extended2.cfg"
 
 # predictable PATH for init environment
 PATH=/sbin:/bin:/usr/sbin:/usr/bin
@@ -14,6 +15,13 @@ export PATH
 
 case "$1" in
   start)
+    # `[network] wlan_powersave_disable` turns the daemon off. Without the
+    # config tool (profiles that do not ship it) the daemon always starts.
+    if [ -x /usr/local/bin/extended-config.py ] && \
+        [ "$(/usr/local/bin/extended-config.py get "$EXTENDED_CFG" network wlan_powersave_disable true 2>/dev/null)" = "false" ]; then
+      echo "$NAME is disabled in extended2.cfg, not starting."
+      exit 0
+    fi
     echo "Starting $NAME"
     start-stop-daemon -S -b -m -p "$PIDFILE" -x "$DAEMON" -- "$IFACE"
     ;;

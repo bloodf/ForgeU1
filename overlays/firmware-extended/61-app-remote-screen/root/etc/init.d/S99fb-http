@@ -33,9 +33,17 @@ start() {
     . /usr/local/sbin/limits-helper.sh
     limits_enter fb-http 48M
 
-    start-stop-daemon -S -b -m -p "$PIDFILE" -x /usr/bin/python3 -- \
-        "$DAEMON" --bind "$BIND" --port "$PORT" --fb "$FB_DEVICE" \
-        --touch "$TOUCH_DEVICE" --html-dir "$HTML_DIR"
+    if service_supervisor_enabled; then
+        start-stop-daemon -S -b -m -p "$PIDFILE" \
+            -x /usr/local/bin/fake-service -- \
+            --retry 5 --max-retry 300 --syslog \
+            /usr/bin/python3 "$DAEMON" --bind "$BIND" --port "$PORT" --fb "$FB_DEVICE" \
+            --touch "$TOUCH_DEVICE" --html-dir "$HTML_DIR"
+    else
+        start-stop-daemon -S -b -m -p "$PIDFILE" -x /usr/bin/python3 -- \
+            "$DAEMON" --bind "$BIND" --port "$PORT" --fb "$FB_DEVICE" \
+            --touch "$TOUCH_DEVICE" --html-dir "$HTML_DIR"
+    fi
     echo "OK"
 }
 
