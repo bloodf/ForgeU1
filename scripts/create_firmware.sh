@@ -18,6 +18,11 @@ set -eo pipefail
 IN_FIRMWARE="$(realpath "$1")"
 OUT_FIRMWARE="$(realpath -m "$3")"
 
+if [[ -e "$OUT_FIRMWARE" ]] && [[ -z "$OVERWRITE" ]]; then
+  echo "Error: Output file $OUT_FIRMWARE already exists."
+  exit 1
+fi
+
 export CREATE_FIRMWARE=1
 export ROOT_DIR="$(realpath "$(dirname "$0")/..")"
 export CACHE_DIR="$ROOT_DIR/tmp/cache"
@@ -99,12 +104,11 @@ for overlay; do
 
   if [[ -d "$overlay/root/" ]]; then
     echo ">> Copying custom files..."
-    # __pycache__ is gitignored, so running a component's tests in place leaves it
-    # here and the copy below would ship it, host Python version and all
-    while IFS= read -r cache; do
-      echo "[!] Removing stray Python cache: ${cache#"$overlay/root/"}"
-      rm -rf "$cache"
-    done < <(find "$overlay/root/" -type d -name "__pycache__")
+    # __pycache__, .omc, and .DS_Store are stray local artifacts; prune before copying
+    while IFS= read -r stray; do
+      echo "[!] Removing stray artifact: ${stray#"$overlay/root/"}"
+      rm -rf "$stray"
+    done < <(find "$overlay/root/" \( -type d \( -name "__pycache__" -o -name ".omc" \) -print -prune \) -o \( -type f -name ".DS_Store" -print \))
     cp -rv "$overlay/root/." "$ROOTFS_DIR/"
   fi
 
@@ -119,8 +123,8 @@ done
 if [[ -z "$CI" ]]; then
   echo ">> Saving chroot cache..."
   cp -a "$ROOTFS_DIR/cache/." "$CHROOT_CACHE/"
-  rm -rf "$ROOTFS_DIR/cache"
 fi
+rm -rf "$ROOTFS_DIR/cache"
 
 echo ">> Checking for non-ARM binaries in rootfs..."
 if FILES=$(find "$ROOTFS_DIR" -type f -exec file {} + | grep "ELF" | grep -v "ARM"); then

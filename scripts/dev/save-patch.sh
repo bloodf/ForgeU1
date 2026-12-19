@@ -3,7 +3,7 @@
 # SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
 # SPDX-FileCopyrightText: Copyright (c) 2025 @paxx12
 
-if [[ $# -ne 3 ]]; then
+if [[ $# -lt 3 ]]; then
   echo "Usage: $0 <overlay> <patch-name> <file-changed-paths>"
   echo "Example: $0 camera-native 02-disable-wlan-power-save /path/to/02-disable-wlan-power-save.patch"
   exit 1
@@ -27,11 +27,11 @@ PATCH_NAME="$2"
 shift 2
 
 if [[ ! -d "overlays/$OVERLAY_NAME/patches" ]]; then
-  mkdir "overlays/$OVERLAY_NAME/patches"
+  mkdir -p "overlays/$OVERLAY_NAME/patches"
 fi
 
-cd tmp/extracted
+cd "$EXTRACT_DIR"
 
 for patch_file; do
-  diff -uNr {rootfs.original,rootfs}/"$patch_file"
+  diff -uNr {rootfs.original,rootfs}/"$patch_file" || [[ $? -eq 1 ]]
 done > "../../overlays/$OVERLAY_NAME/patches/$PATCH_NAME.patch"

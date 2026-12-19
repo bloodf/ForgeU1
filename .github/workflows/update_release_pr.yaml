@@ -67,18 +67,35 @@ jobs:
 
           includedPrs.sort((a, b) => b.mergedAt - a.mergedAt);
 
-          const changelogSection = includedPrs.length > 0
-            ? [
-                '## 📋 Changelog',
-                '',
-                'This release includes the following pull requests:',
-                '',
-                ...includedPrs.map(pr =>
-                  `- #${pr.number}: ${pr.title} (@${pr.author})`
-                ),
-                ''
-              ].join('\n')
-            : '## 📋 Changelog\n\nNo pull requests found.\n';
+          let changelogSection;
+          if (includedPrs.length > 0) {
+            changelogSection = [
+              '## 📋 Changelog',
+              '',
+              'This release includes the following pull requests:',
+              '',
+              ...includedPrs.map(pr =>
+                `- #${pr.number}: ${pr.title} (@${pr.author})`
+              ),
+              ''
+            ].join('\n');
+          } else {
+            const headSha = context.payload.pull_request.head.sha;
+            let commits = execSync(`git log --first-parent origin/${baseBranch}..${headSha} --merges --format="- %s (%h)"`, { encoding: 'utf8' }).trim();
+            if (!commits) {
+              commits = execSync(`git log --first-parent origin/${baseBranch}..${headSha} --no-merges --format="- %s (%h)"`, { encoding: 'utf8' }).trim();
+            }
+            changelogSection = commits
+              ? [
+                  '## 📋 Changelog',
+                  '',
+                  'This release includes the following changes:',
+                  '',
+                  commits,
+                  ''
+                ].join('\n')
+              : '## 📋 Changelog\n\nNo pull requests found.\n';
+          }
 
           const currentBody = context.payload.pull_request.body || '';
           const changelogMarkerStart = '<!-- CHANGELOG_START -->';

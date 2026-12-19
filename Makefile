@@ -84,7 +84,7 @@ test: firmware/$(FIRMWARE_FILE)
 .PHONY: changelog
 changelog:
 	@echo "## Changes since last release\n"
-	@git log $$(git describe --tags --abbrev=0)..HEAD --pretty=format:"- %s (%h) by @%an"
+	@git log --first-parent $$(git describe --tags --abbrev=0 --match 'v[0-9]*')..HEAD --pretty=format:"- %s (%h) by %an"
 
 .PHONY: FORCE
 FORCE:
