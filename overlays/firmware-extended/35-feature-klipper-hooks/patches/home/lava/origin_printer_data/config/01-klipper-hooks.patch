@@ -4,30 +4,29 @@
      M84
      G92 E0
      M220 S100
-+    {% for section in printer.configfile.config if section.startswith("gcode_macro _PRINT_START_") %}
-+        { section[12:] }
-+    {% endfor %}
-
++    {% if 'print_hooks' in printer %}
++        RUN_PRINT_HOOKS PREFIX=_PRINT_START_
++    {% endif %}
+ 
  [gcode_macro PRINT_PRESTART_CHECK]
  gcode:
-@@ -215,6 +215,9 @@
-
+@@ -215,6 +218,9 @@
+ 
  [gcode_macro PRINT_END]
  gcode:
-+    {% for section in printer.configfile.config if section.startswith("gcode_macro _PRINT_END_") %}
-+        { section[12:] }
-+    {% endfor %}
++    {% if 'print_hooks' in printer %}
++        RUN_PRINT_HOOKS PREFIX=_PRINT_END_
++    {% endif %}
      ##### get user parameters or use default #####
      {% set client = printer['gcode_macro _CLIENT_VARIABLE'] | default({}) %}
      {% set retract = client.cancel_retract | default(5.0) | abs %}
-@@ -279,7 +279,10 @@
- description: Cancel the actual running print
- rename_existing: CANCEL_PRINT_BASE
- gcode:
-+    {% for section in printer.configfile.config if section.startswith("gcode_macro _CANCEL_PRINT_") %}
-+        { section[12:] }
-+    {% endfor %}
-     ##### get user parameters or use default #####
-     {% set client = printer['gcode_macro _CLIENT_VARIABLE'] | default({}) %}
-     {% set retract = client.cancel_retract | default(5.0) | abs %}
-     {% set move_z_max_heigh = client.move_z_max_heigh | default(270.5) | abs %}
+@@ -319,6 +325,9 @@
+     CANCEL_PRINT_BASE
+     M400
+     TURN_OFF_HEATERS
++    {% if 'print_hooks' in printer %}
++        RUN_PRINT_HOOKS PREFIX=_CANCEL_PRINT_
++    {% endif %}
+     SET_PURIFIER_MODE MODE=0
+     M107
+     M107 P2 S0
