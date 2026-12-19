@@ -83,7 +83,7 @@ jobs:
     - name: Set GIT_VERSION
       shell: bash
       run: |
-        nextVer=$(./scripts/next_version.sh paxx12 "develop-$(git describe --abbrev --always)")
+        nextVer=$(./scripts/next_version.sh bloodf "develop-$(git describe --abbrev --always)")
         echo "GIT_VERSION=${nextVer#v}" | tee -a $GITHUB_ENV
 
     - name: Download firmware

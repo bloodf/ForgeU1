@@ -3,6 +3,8 @@
 [![Latest Release](https://img.shields.io/github/v/release/paxx12/SnapmakerU1)](https://github.com/paxx12/SnapmakerU1/releases/latest)
 [![Pre-release](https://img.shields.io/github/v/release/paxx12/SnapmakerU1?include_prereleases&label=pre-release)](https://github.com/paxx12/SnapmakerU1/releases)
 
+> **Fork notice**: This repository (`https://github.com/bloodf/SnapmakerU1-Extended-Firmware`) is an unofficial fork of `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`. It is modified to package stock Snapmaker U1 `2.2.0.262` with curated open community pull requests. Report fork-specific issues to this repository, not upstream.
+
 This project builds custom firmware for the Snapmaker U1 3D printer,
 enabling debug features like SSH access and adding additional capabilities.
 

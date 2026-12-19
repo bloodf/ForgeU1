@@ -1,5 +1,7 @@
 ## Notice
 
+> **Fork notice**: This is a rolling build from the unofficial fork `https://github.com/bloodf/SnapmakerU1-Extended-Firmware`, modified from `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` for stock `2.2.0.262` with curated open pull requests. OTA updates are disabled in fork builds; install using USB Local Update. Report fork-specific issues to the fork repository, not upstream.
+
 > **This is a rolling `develop`-branch build**, overwritten automatically on
 > every push — not a tagged, curated release. It has not been through the
 > manual review a `stable`/`testing` release gets, and can change or regress

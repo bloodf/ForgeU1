@@ -57,7 +57,7 @@ jobs:
     - name: Set GIT_VERSION
       shell: bash
       run: |
-        nextVer=$(./scripts/next_version.sh paxx12)
+        nextVer=$(./scripts/next_version.sh bloodf)
         echo "GIT_VERSION=${nextVer#v}" | tee -a $GITHUB_ENV
 
     - name: Download firmware

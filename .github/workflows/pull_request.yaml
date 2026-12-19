@@ -84,7 +84,7 @@ jobs:
       shell: bash
       if: github.event_name == 'pull_request'
       run: |
-        nextVer=$(./scripts/next_version.sh paxx12 pr${{ github.event.pull_request.number }})
+        nextVer=$(./scripts/next_version.sh bloodf pr${{ github.event.pull_request.number }})
         echo "GIT_VERSION=${nextVer//v/}" | tee -a $GITHUB_ENV
         echo "SHA_VERSION=$(git describe --abbrev --always)" | tee -a $GITHUB_ENV
 
