@@ -25,6 +25,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import types
 import urllib.error
 import urllib.request
 
@@ -131,6 +132,9 @@ class Server:
     def register_remote_method(self, *args):
         pass
 
+    def register_endpoint(self, *args):
+        pass
+
     def register_event_handler(self, *args):
         pass
 
@@ -160,7 +164,10 @@ class ConfigHelper:
 
 
 def load_spoollink(**config):
-    spec = importlib.util.spec_from_file_location("spoollink", COMPONENT)
+    # The component imports `RequestType` from Moonraker's `common`
+    sys.modules["moonraker.common"] = types.SimpleNamespace(
+        RequestType=types.SimpleNamespace(POST="POST"))
+    spec = importlib.util.spec_from_file_location("moonraker.components.spoollink", COMPONENT)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.SpoolLink(ConfigHelper({"server": URL, **config}))

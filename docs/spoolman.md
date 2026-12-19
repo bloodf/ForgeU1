@@ -206,6 +206,31 @@ SET_SPOOL_ID LANE=E0 SPOOL_ID=5
 The macro is provided by the Spoolman integration itself, so it is
 available whenever Spoolman is enabled, with or without AFC-Lite.
 
+As G-code, it waits for commands that are still running, such as a filament
+load. The [assign endpoint](#assign-endpoint) does not.
+
+## Assign Endpoint
+
+`POST /server/spoollink/assign` (JSON-RPC `server.spoollink.assign`) does the
+same as `SET_SPOOL_ID` without G-code, so it also works while an extruder is
+loading. Filament Manager uses it.
+
+```bash
+curl -s http://<host>/server/spoollink/assign \
+  -H 'Content-Type: application/json' \
+  -d '{"channel": 0, "spool_id": 5}'
+```
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `channel` | — | Extruder channel index (`0`-`3`) |
+| `spool_id` | — | Spoolman spool ID; `0` clears the assignment and unlinks the card |
+| `card_uid` | `""` | RFID card UID as hex; when empty, the card on the channel is used |
+
+It answers with `channel`, `spool_id` and the `card_uid` used once the spool is
+applied, or with an error. Unlike `SET_SPOOL_ID SPOOL_ID=0`, clearing does not
+reset the extruder's flow calibration.
+
 ## Known Conflicts
 
 - **Leftover pre-SpoolLink Spoolman macros.** If Spoolman was previously
