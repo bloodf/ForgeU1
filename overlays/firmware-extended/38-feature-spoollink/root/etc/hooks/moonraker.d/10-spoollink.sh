@@ -23,6 +23,9 @@ if [ "$1" = start ]; then
     DUPLICATE_UID_GUARD=$(/usr/local/bin/extended-config.py get "$EXTENDED_CFG" spoolman duplicate_uid_guard true 2>/dev/null)
     EXTENDED_COLORS=$(/usr/local/bin/extended-config.py get "$EXTENDED_CFG" spoolman extended_colors true 2>/dev/null)
     LOG_SPOOL_DROPS=$(/usr/local/bin/extended-config.py get "$EXTENDED_CFG" spoolman log_spool_drops false 2>/dev/null)
+    CACHE_RECONCILE=$(/usr/local/bin/extended-config.py get "$EXTENDED_CFG" spoolman cache_reconcile true 2>/dev/null)
+    KEEP_TAG_SUBTYPE=$(/usr/local/bin/extended-config.py get "$EXTENDED_CFG" spoolman keep_tag_subtype true 2>/dev/null)
+    FLUIDD_ASSIGN=$(/usr/local/bin/extended-config.py get "$EXTENDED_CFG" spoolman fluidd_assign false 2>/dev/null)
 
     if [ -n "$SPOOLMAN_HOST" ]; then
         mkdir -p "$(dirname "$MOONRAKER_CFG")" "$CACHE_DIR"
@@ -45,6 +48,9 @@ printer_name: $PRINTER_NAME
 duplicate_uid_guard: ${DUPLICATE_UID_GUARD:-true}
 extended_colors: ${EXTENDED_COLORS:-true}
 log_spool_drops: ${LOG_SPOOL_DROPS:-false}
+cache_reconcile: ${CACHE_RECONCILE:-true}
+keep_tag_subtype: ${KEEP_TAG_SUBTYPE:-true}
+fluidd_assign: ${FLUIDD_ASSIGN:-false}
 EOF
         chown lava:lava "$MOONRAKER_CFG"
     else

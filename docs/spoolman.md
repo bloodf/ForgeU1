@@ -123,6 +123,15 @@ carries its time in the `Date` header, and SpoolLink uses that instead:
 - without a usable `Date` header in the responses (for example, behind a proxy
   that removes it), no entry expires and the cache stays as it is
 
+With **Spoolman Card Cache Cleanup** enabled (the default), SpoolLink also
+compares the cache with Spoolman each time Klipper becomes ready. Entries whose spool changed are
+rewritten. Entries of cards that no active spool carries any more are removed,
+for example after the spool was archived or the tag moved, so that such a card
+does not resolve to an old spool while Spoolman is unreachable. A card that is on
+several spools is left as it is. Nothing is changed when Spoolman cannot be read,
+or when it returns 1000 spools or more. The setting is `cache_reconcile` in the
+`[spoolman]` section of `extended2.cfg`.
+
 A card that was not scanned for 14 days is no longer in the cache. If Spoolman
 is unreachable when it is scanned the next time, it cannot be resolved offline.
 
@@ -137,6 +146,11 @@ The `variant` filament extra field sets the subtype. When it is empty, the
 subtype is `Basic` for Snapmaker filaments and empty for all other vendors.
 Enter `-` or `none` to leave the subtype empty for a Snapmaker filament too.
 
+With **Keep Tag Subtype** enabled (the default), an empty `variant` uses the
+subtype stored on the scanned tag, if it has one. `variant`, `-` and `none` still
+take precedence. The setting is `keep_tag_subtype` in the `[spoolman]` section of
+`extended2.cfg`.
+
 ### Colors
 
 The printer stores up to 5 colors. Further colors of a Spoolman filament are
@@ -150,7 +164,8 @@ values are applied:
   opaque (`0xFF`). The printer has one alpha value per filament, so a
   multi-color filament uses the alpha of its first color.
 - **Multi-color direction.** Spoolman's `multi_color_direction` sets
-  `MULTI_MODE`: `1` for `coaxial`, `2` for `longitudinal`, `0` when not set.
+  `MULTI_MODE`: `1` (gradient) for `coaxial`, `0` (segment) for `longitudinal`
+  or when not set.
 
 When disabled, `ALPHA` is `0xFF` and `MULTI_MODE` is `0`. The setting is
 `extended_colors` in the `[spoolman]` section of `extended2.cfg`.
@@ -168,6 +183,25 @@ is applied by Klipper and is not filtered.
 
 Disable it to assign one spool to several toolheads by the same tag. The setting
 is `duplicate_uid_guard` in the `[spoolman]` section of `extended2.cfg`.
+
+## Selecting a Spool in Fluidd
+
+Selecting a spool in the Spoolman panel of Fluidd or Mainsail sets Moonraker's
+active spool. By default, SpoolLink sets it back to the spool of the active
+toolhead.
+
+With **Assign Spool Selected in Fluidd** enabled (off by default), the selected
+spool is assigned to the active toolhead instead, the same as with
+`SET_SPOOL_ID`: the filament data is applied and the tag on that toolhead is
+linked to the spool.
+
+- A spool that is already on a toolhead is not assigned to another one
+- Clearing the active spool does not clear the toolhead. Use
+  `SET_SPOOL_ID SPOOL_ID=0` or Filament Manager
+- If the spool cannot be assigned, the active spool goes back to the one of the
+  toolhead, and the error is in `moonraker.log`
+
+The setting is `fluidd_assign` in the `[spoolman]` section of `extended2.cfg`.
 
 ## Location Mirroring
 
@@ -286,7 +320,7 @@ to resolve a Spoolman spool by UID, the reader must report the UID for every
 detected tag — even one it can't otherwise read — the same way
 [OpenRFID](design/rfid.md#enabling-openrfid) falls back to a UID-only report
 when a tag can't be parsed. A call without `info` keeps the card the slot already
-holds; to clear the slot, send an empty `info`, see
+holds. To clear the slot, send an empty `info` and `"clear": 1`, see
 [Set semantics](design/filament_detect.md#set-semantics).
 
 | Project | Author | SpoolLink support | Source | Support the author |
@@ -316,7 +350,9 @@ SET_SPOOL_ID LANE=E0 SPOOL_ID=5
 | `SPOOL_ID` | `0` | Spoolman spool ID; `0` clears the assignment and unlinks the channel's card from Spoolman, so the next scan does not reassign it |
 
 The macro is provided by the Spoolman integration itself, so it is
-available whenever Spoolman is enabled, with or without AFC-Lite.
+available whenever Spoolman is enabled, with or without AFC-Lite. It is left out
+when AFC-Klipper-Add-On is installed (`AFC_utils.py` in Klipper's `extras`),
+which has its own `SET_SPOOL_ID`.
 
 As G-code, it waits for commands that are still running, such as a filament
 load. The [assign endpoint](#assign-endpoint) does not.
@@ -359,6 +395,28 @@ Klipper restart, one line is written to `moonraker.log`:
 
 `ch` is the channel (`0`-`3`) and `spool_id` the spool it had. The other values
 are those at the time of the drop.
+
+## Troubleshooting
+
+### Live updates from Spoolman do not work in Fluidd
+
+Fluidd reports "Live updates from Spoolman aren't working", and Spoolman logs
+`Refused a websocket handshake from an untrusted origin`. The browser connects to
+Spoolman directly for these updates, and Spoolman refuses pages served from
+another address.
+
+Set `SPOOLMAN_CORS_ORIGIN` in Spoolman's environment to the address you open
+Fluidd or Mainsail with, including `http://`, and restart Spoolman. Separate
+several addresses with commas:
+
+```yaml
+environment:
+  - SPOOLMAN_CORS_ORIGIN=http://u1.local,http://192.168.1.50
+```
+
+`SPOOLMAN_CORS_ORIGIN=*` allows every address, which lets any website you visit
+read and change your Spoolman data. Use it only on a trusted network. See
+[#703](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware/issues/703).
 
 ## Known Conflicts
 
