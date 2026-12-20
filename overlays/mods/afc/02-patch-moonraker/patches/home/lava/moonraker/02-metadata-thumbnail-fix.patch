@@ -298,5 +298,5 @@
 +        return regex_find_string(r'; profile_version = (%S)', self.footer_data)
 +
      def parse_line_width(self) -> Optional[float]:
-         return regex_find_float(r";\sline_width\s=\s(%F)", self.footer_data)
- 
+         # Orca states line widths as a percentage of the nozzle diameter ("line_width = 105%").
+         # Reporting that as an absolute 105.0 mm is worse than reporting nothing: every consumer

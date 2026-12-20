@@ -3,16 +3,20 @@
 # SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
 # SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
 
-APP_DIR="/oem/apps/octoeverywhere"
+# The `OE_*` variables let the test point the daemon at a scratch tree. The
+# defaults are the real paths.
+APP_DIR="${OE_APP_DIR:-/oem/apps/octoeverywhere}"
 INSTALL_DIR="$APP_DIR/latest"
 DIR="$INSTALL_DIR"
 PIDFILE="/var/run/octoeverywhere.pid"
+EXTENDED_CONFIG="${OE_EXTENDED_CONFIG:-/usr/local/bin/extended-config.py}"
+MOONRAKER_SOCK="${OE_MOONRAKER_SOCK:-/oem/printer_data/comms/moonraker.sock}"
 # Each version carries its own venv. Installs from before that keep a single
 # venv beside the versioned directory.
 VENV="$INSTALL_DIR/venv"
 [[ -x "$VENV/bin/python3" ]] || VENV="$APP_DIR/venv"
 PYTHON="$VENV/bin/python3"
-STATE_DIR="/home/lava/printer_data/octoeverywhere-store"
+STATE_DIR="${OE_STATE_DIR:-/home/lava/printer_data/octoeverywhere-store}"
 
 if [[ ! -e "$PYTHON" ]]; then
     echo "Error: Python interpreter not found at $PYTHON"
@@ -29,10 +33,64 @@ if ! mkdir -p "$STATE_DIR" || [[ ! -d "$STATE_DIR" ]]; then
     exit 1
 fi
 
+# Ask Moonraker for its API key over the unix socket, which it always trusts,
+# so companion mode keeps working when Moonraker authentication is enabled.
+# Retries while Moonraker is still starting. Prints the key, or nothing when
+# Moonraker has none to give. Exits 1 when Moonraker stays unreachable. The
+# key is never written to the log.
+MOONRAKER_KEY_TIMEOUT="${OE_KEY_TIMEOUT:-60}"
+MOONRAKER_KEY_RETRY="${OE_KEY_RETRY:-2}"
+moonraker_api_key() {
+    "$PYTHON" -c '
+import json, socket, sys, time
+
+sock_path, timeout, delay = sys.argv[1], float(sys.argv[2]), float(sys.argv[3])
+request = json.dumps({"jsonrpc": "2.0", "method": "access.get_api_key", "id": 1})
+deadline = time.monotonic() + timeout
+attempt = 0
+while True:
+    attempt += 1
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+            sock.settimeout(10)
+            sock.connect(sock_path)
+            sock.sendall(request.encode() + b"\x03")
+            buf = b""
+            while True:
+                data = sock.recv(4096)
+                if not data:
+                    raise ConnectionError("Moonraker closed the connection")
+                buf += data
+                while b"\x03" in buf:
+                    msg, buf = buf.split(b"\x03", 1)
+                    resp = json.loads(msg)
+                    if resp.get("id") != 1:
+                        continue
+                    key = resp.get("result")
+                    if isinstance(key, str):
+                        print(key.strip())
+                    elif resp.get("error"):
+                        print("Moonraker returned no API key", file=sys.stderr)
+                    sys.exit(0)
+    except (OSError, ValueError) as e:
+        print("Moonraker API key not available (attempt %d): %s" % (attempt, e), file=sys.stderr)
+    if time.monotonic() + delay > deadline:
+        sys.exit(1)
+    time.sleep(delay)
+' "$MOONRAKER_SOCK" "$MOONRAKER_KEY_TIMEOUT" "$MOONRAKER_KEY_RETRY"
+}
+
+# JSON member for the API key, or nothing when there is no key. The key is
+# encoded by Python, so a quote or backslash in it cannot break the JSON.
+api_key_member() {
+    [[ -n "$1" ]] || return 0
+    printf '%s' "$1" | "$PYTHON" -c 'import json, sys; print("    \"MoonrakerApiKey\": " + json.dumps(sys.stdin.read()) + ",")'
+}
+
 config_json() {
     cat <<EOF
 {
-    "ConfigFolder": "/home/lava/printer_data/config",
+$API_KEY_MEMBER    "ConfigFolder": "/home/lava/printer_data/config",
     "LogFolder": "/home/lava/printer_data/logs",
     "LocalFileStoragePath": "/home/lava/printer_data/octoeverywhere-store",
     "ServiceName": "octoeverywhere",
@@ -45,15 +103,21 @@ EOF
 
 # Set a value in the companion section only when it differs, so a restart
 # loop does not rewrite the config file on every attempt.
-OE_CONF="/home/lava/printer_data/config/octoeverywhere.conf"
+OE_CONF="${OE_CONF:-/home/lava/printer_data/config/octoeverywhere.conf}"
 set_companion() {
-    [[ "$(/usr/local/bin/extended-config.py get "$OE_CONF" companion "$1" "" 2>/dev/null)" == "$2" ]] ||
-        /usr/local/bin/extended-config.py add "$OE_CONF" companion "$1" "$2"
+    [[ "$("$EXTENDED_CONFIG" get "$OE_CONF" companion "$1" "" 2>/dev/null)" == "$2" ]] ||
+        "$EXTENDED_CONFIG" add "$OE_CONF" companion "$1" "$2"
 }
 
 # Set address to Moonraker, as required by companion mode
 set_companion ip_or_hostname localhost
 set_companion port 7125
+
+if ! MOONRAKER_API_KEY=$(moonraker_api_key); then
+    echo "Warning: Moonraker API key not available, authentication will not work" >&2
+    MOONRAKER_API_KEY=""
+fi
+API_KEY_MEMBER=$(api_key_member "$MOONRAKER_API_KEY")
 
 # Tune malloc for embedded systems, so PY doesn't each so much memory.
 export MALLOC_TRIM_THRESHOLD_=65536

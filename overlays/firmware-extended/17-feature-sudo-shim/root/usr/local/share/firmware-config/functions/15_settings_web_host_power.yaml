@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+
+settings:
+  web:
+    items:
+      host_power_actions:
+        label: Host Reboot and Shutdown from Fluidd
+        description: Let Fluidd and Mainsail reboot or shut down the printer from the Host menu. Turning this off makes the `sudo` helper refuse the commands, so the buttons fail with an error.
+        get_cmd:
+          - /usr/local/bin/extended-config.py
+          - get
+          - /home/lava/printer_data/config/extended/extended2.cfg
+          - web
+          - host_power_actions
+          - "true"
+        options:
+          "true":
+            label: Enabled
+            cmd:
+              - bash
+              - -xec
+              - |
+                /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg web host_power_actions true
+                /etc/init.d/S50host-power-actions restart
+          "false":
+            label: Disabled
+            cmd:
+              - bash
+              - -xec
+              - |
+                /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg web host_power_actions false
+                /etc/init.d/S50host-power-actions restart
+        default: "true"
+      protect_active_print:
+        label: Block Reboot and Shutdown During a Print
+        description: Refuse a host reboot or shutdown request from Fluidd or Mainsail while a print is running or paused. Moonraker answers with an error. Does not affect Firmware Config reboot actions.
+        get_cmd:
+          - /usr/local/bin/extended-config.py
+          - get
+          - /home/lava/printer_data/config/extended/extended2.cfg
+          - web
+          - protect_active_print
+          - "true"
+        options:
+          "true":
+            label: Enabled
+            cmd:
+              - bash
+              - -xec
+              - |
+                /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg web protect_active_print true
+          "false":
+            label: Disabled
+            cmd:
+              - bash
+              - -xec
+              - |
+                /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg web protect_active_print false
+        default: "true"

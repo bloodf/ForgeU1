@@ -1,0 +1,51 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+
+# Create or remove the gate file that /usr/bin/sudo (sudo-shim) checks before it
+# runs reboot, poweroff or halt for Moonraker. `[web] host_power_actions` in
+# extended2.cfg turns the actions on (default) or off.
+
+EXTENDED_CFG="${EXTENDED_CFG:-/oem/printer_data/config/extended/extended2.cfg}"
+EXTENDED_CONFIG_PY="${EXTENDED_CONFIG_PY:-/usr/local/bin/extended-config.py}"
+GATE_FILE="${GATE_FILE:-/run/host-power-actions.enabled}"
+
+enable_gate()
+{
+	rm -f "$GATE_FILE"
+	(umask 022 && : > "$GATE_FILE") && chmod 0644 "$GATE_FILE"
+}
+
+apply_setting()
+{
+	VALUE=$("$EXTENDED_CONFIG_PY" get "$EXTENDED_CFG" web host_power_actions true)
+
+	case "$VALUE" in
+		false|False|FALSE|0|no|off)
+			echo "Host power actions disabled"
+			rm -f "$GATE_FILE"
+			;;
+		*)
+			echo "Host power actions enabled"
+			enable_gate
+			;;
+	esac
+}
+
+case "$1" in
+	start|restart|reload)
+		apply_setting
+		;;
+
+	stop)
+		rm -f "$GATE_FILE"
+		;;
+
+	*)
+		echo "Usage: $0 {start|stop|restart|reload}"
+		exit 1
+		;;
+esac
+
+exit $?

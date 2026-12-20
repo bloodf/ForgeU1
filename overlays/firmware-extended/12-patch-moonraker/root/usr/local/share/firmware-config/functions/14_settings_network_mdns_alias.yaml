@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+
+settings:
+  tweaks:
+    items:
+      mdns_hostname_alias:
+        label: mDNS Hostname Alias
+        description: Also advertise the printer hostname as an `_http._tcp` mDNS name, so `<hostname>.local` resolves next to the serial-number name. The hostname is the `mdns_hostname` option of the Moonraker `[zeroconf]` section, or the system hostname when unset. It is skipped when it is not a valid DNS label. Moonraker restarts when this changes.
+        get_cmd:
+          - /usr/local/bin/extended-config.py
+          - get
+          - /home/lava/printer_data/config/extended/extended2.cfg
+          - network
+          - mdns_hostname_alias
+          - "true"
+        options:
+          "true":
+            label: Enabled
+            cmd:
+              - bash
+              - -xec
+              - |
+                /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg network mdns_hostname_alias true
+                /etc/init.d/S61moonraker restart
+          "false":
+            label: Disabled
+            cmd:
+              - bash
+              - -xec
+              - |
+                /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg network mdns_hostname_alias false
+                /etc/init.d/S61moonraker restart
+        default: "true"

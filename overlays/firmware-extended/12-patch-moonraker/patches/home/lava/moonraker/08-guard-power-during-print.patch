@@ -1,0 +1,66 @@
+Subject: machine: refuse reboot and shutdown while a print is active
+
+`/machine/reboot` and `/machine/shutdown` now return 409 when Klippy
+reports `print_stats.state` as `printing` or `paused`. `[web]
+protect_active_print` in extended2.cfg turns the guard off (default
+true). When Klippy cannot be queried the request goes through.
+
+--- a/moonraker/components/machine.py
++++ b/moonraker/components/machine.py
+@@ -76,7 +76,22 @@
+     "User"
+ ]
+ USB_IDS_URL = "http://www.linux-usb.org/usb.ids"
++EXTENDED_CFG_PATH = "/oem/printer_data/config/extended/extended2.cfg"
++ACTIVE_PRINT_STATES = ("printing", "paused")
+ 
++
++def _protect_active_print_enabled(path: Optional[str] = None) -> bool:
++    """Read `[web] protect_active_print` (default true)."""
++    path = path or EXTENDED_CFG_PATH
++    try:
++        parser = configparser.ConfigParser(interpolation=None, strict=False)
++        parser.read(path, encoding="utf-8")
++        value = parser.get("web", "protect_active_print", fallback="true")
++    except (configparser.Error, OSError, UnicodeDecodeError):
++        logging.exception(f"machine: cannot read {path}, print guard on")
++        return True
++    return value.strip().lower() not in ("false", "0", "no", "off")
++
+ MACHINE_TYPE= "Snapmaker U1"
+ PRODUCT_INFO_PATH="config/snapmaker/product_info.json"
+ 
+@@ -402,6 +417,13 @@
+             raise self.server.error(
+                 f"Cannot {ep.split('/')[-1]} from within a "
+                 f"{virt_id} container")
++        if (
++            ep in ("/machine/shutdown", "/machine/reboot") and
++            _protect_active_print_enabled() and
++            await self._print_is_active()
++        ):
++            raise self.server.error(
++                "Cannot reboot or shut down while a print is active", 409)
+         if ep == "/machine/shutdown":
+             await self.sys_provider.shutdown()
+         elif ep == "/machine/reboot":
+@@ -410,6 +432,19 @@
+             raise self.server.error("Unsupported machine request")
+         return "ok"
+ 
++    async def _print_is_active(self) -> bool:
++        # An unreachable Klippy counts as no print: nothing to protect.
++        kapis = self.server.lookup_component("klippy_apis")
++        try:
++            result = await kapis.query_objects(
++                {"print_stats": ["state"]}, None)
++        except self.server.error:
++            return False
++        if not isinstance(result, dict):
++            return False
++        state = result.get("print_stats", {}).get("state", "")
++        return state in ACTIVE_PRINT_STATES
++
+     async def do_service_action(self,
+                                 action: str,
+                                 service_name: str
