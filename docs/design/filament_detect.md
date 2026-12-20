@@ -27,6 +27,7 @@ Writable fields:
 | `RGB_3` | `int` | Integer RGB value | Requires `COLOR_NUMS` >= 3 on read |
 | `RGB_4` | `int` | Integer RGB value | Requires `COLOR_NUMS` >= 4 on read |
 | `RGB_5` | `int` | Integer RGB value | Requires `COLOR_NUMS` >= 5 on read |
+| `MULTI_MODE` | `int` | `0` = segment, `1` = gradient | Multicolor display mode (Snapmaker values); reported as `filament_color_multi[channel].mode` |
 | `ALPHA` | `int` | Integer 0..255 | |
 | `HOTEND_MIN_TEMP` | `int` | Integer | |
 | `HOTEND_MAX_TEMP` | `int` | Integer | |
@@ -87,6 +88,7 @@ Request shape:
 |---|---|---|---|
 | `channel` | Yes | `int` | `0..3` |
 | `info` | No | `object` | See set semantics below |
+| `clear` | No | `int` or `bool` | `0` (default) or `1`. With `1` and no filament fields, also empties the slot in `print_task_config` |
 
 Response:
 
@@ -100,13 +102,24 @@ The endpoint has four modes determined by the filament fields present in `info`.
 | Mode | `info` content | `OFFICIAL` | Update path |
 |---|---|---|---|
 | Full update | One or more filament fields (± `CARD_UID`) | `true` | `_filament_info_update` called; `print_task_config` mirrored |
-| Tag present, no data | `CARD_UID` only | `false` | Direct assignment; if the slot was previously official, `_filament_info_update` is called to clear it |
-| Clear | Empty (`{}`) | `false` | Direct assignment; filament fields reset to `FILAMENT_INFO_STRUCT` defaults. If the slot was previously official, `_filament_info_update` is called to clear it |
-| No tag read | Missing | unchanged, or `false` | While the slot holds a non-zero `CARD_UID`, only `state` is set to idle and the record is kept. Otherwise the same as Clear |
+| Tag present, no data | `CARD_UID` only | `false` | Direct assignment; `print_task_config` unchanged |
+| No filament data | Empty (`{}`) | `false` | Direct assignment; filament fields reset to `FILAMENT_INFO_STRUCT` defaults; `print_task_config` unchanged |
+| No tag read | Missing | unchanged, or `false` | While the slot holds a non-zero `CARD_UID`, only `state` is set to idle and the record is kept. Otherwise the same as an empty `info` |
+
+`clear: 1` changes the last three modes: if the slot is official in
+`print_task_config`, `_filament_info_update` is called to empty it there too.
+Filament set by the user is not official and is never removed. With `clear: 1` and
+no `info`, the record is cleared even when it holds a `CARD_UID`.
+
+A reader that wants to empty a slot must send `clear: 1`:
+
+```json
+{"channel": 0, "info": {}, "clear": 1}
+```
 
 A reader that finds no tag leaves out `info`: one failed read does not remove a
 card that was read before. The record is cleared when the filament is removed,
-with `FILAMENT_DT_CLEAR`, or by a call with an empty `info`.
+with `FILAMENT_DT_CLEAR`, or by a call with an empty `info` or `clear: 1`.
 
 `CARD_UID` and `CARD_TYPE` are both popped before `has_params` is computed, so they never contribute to `OFFICIAL`. `CARD_TYPE` is populated automatically on hardware reads (`NTAG` via `filament_protocol_ndef`, `M1` via `filament_protocol`).
 
@@ -138,6 +151,11 @@ Exporters:
 | `parse_error_exporter` | `tag_parse_error` | `{"channel": N, "info": {"CARD_UID": [...]}}` | UID-only set; captures the hardware UID even when the tag payload cannot be decoded |
 | `not_present_exporter` | `tag_not_present` | `{"channel": N}` | No tag read; ends the detection, and keeps the card the slot already holds |
 | `success_exporter` | `tag_read` | `{"channel": N, "info": {...}}` | Full update with the filament data of the tag |
+
+`success_exporter` sends `MULTI_MODE` `1` when the processor reports
+`color_mode` `gradient`, and `0` otherwise. Patch `05-openspool-gradient-color-mode.patch`
+adds `color_mode` and the reading of `color_type` and `additional_color_hexes` to
+OpenRFID's OpenSpool processor. The other processors report `0`.
 
 ## OpenSpool U1 Extended Format Input
 
@@ -189,6 +207,7 @@ OpenSpool U1 Extended mapping profile:
 | `protocol` | `N/A` | `N/A` | parser validation only |
 | `version` | `N/A` | `N/A` | no endpoint field |
 | `additional_color_hexes` | `RGB_2`..`RGB_N` | `N/A` | mapped to `RGB_2`..`RGB_5`; `COLOR_NUMS` derived from total color count |
+| `color_type` | `MULTI_MODE` | `filament_color_multi[channel].mode` | OrcaSlicer values to Snapmaker values: `0` (gradient) becomes `1`; `1` or missing (default) becomes `0` |
 | `diameter` | `N/A` | `N/A` | no endpoint field |
 | `weight` | `N/A` | `N/A` | no endpoint field |
 
@@ -322,7 +341,10 @@ Repository overlays:
 - `overlays/firmware-extended/13-patch-rfid/patches/02-add-ndef-protocol.patch`
 - `overlays/firmware-extended/13-patch-rfid/patches/05-add-filament-detect-set-endpoint.patch`
 - `overlays/firmware-extended/13-patch-rfid/patches/09-add-card-event-time.patch`
+- `overlays/firmware-extended/13-patch-rfid/patches/11-clear-stale-spool-on-load.patch`
+- `overlays/firmware-extended/13-patch-rfid/patches/12-add-ntag-raw-tag-access.patch`
 - `overlays/firmware-extended/64-app-openrfid/patches/04-moonraker-socket-exporter.patch`
+- `overlays/firmware-extended/64-app-openrfid/patches/05-openspool-gradient-color-mode.patch`
 - `overlays/firmware-extended/64-app-openrfid/root/usr/local/share/openrfid/extended/`
 
 Klipper source code:
