@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+
+settings:
+  tweaks:
+    items:
+      gcode_arcs:
+        label: Arc Resolution
+        description: Sets the length of the line segments that Klipper splits G2 and G3 arc moves into. Only affects G-code sliced with arc fitting.
+        help_url: http://snapmakeru1-extended-firmware.pages.dev/tweaks#arc-resolution
+        block_while_printing: true
+        get_cmd:
+          - bash
+          - -c
+          - |
+            test -f /oem/printer_data/config/extended/klipper/gcode_arcs.cfg && echo "fine" || echo "stock"
+        options:
+          stock:
+            label: Stock (0.5 mm)
+            cmd:
+              - bash
+              - -xc
+              - |
+                rm -vf /oem/printer_data/config/extended/klipper/gcode_arcs.cfg &&
+                echo "Stock arc resolution restored. Restarting Klipper..." &&
+                /etc/init.d/S60klipper restart
+          fine:
+            label: Fine (0.1 mm)
+            confirm: "Use 0.1 mm arc segments? Klipper processes up to five times as many moves per arc, which uses more CPU."
+            cmd:
+              - bash
+              - -xc
+              - |
+                cp -v /usr/local/share/firmware-config/tweaks/klipper/gcode_arcs_fine.cfg /oem/printer_data/config/extended/klipper/gcode_arcs.cfg &&
+                echo "Fine arc resolution enabled. Restarting Klipper..." &&
+                /etc/init.d/S60klipper restart
+        default: stock
