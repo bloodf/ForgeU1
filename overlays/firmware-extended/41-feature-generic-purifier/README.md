@@ -100,6 +100,31 @@ before.
 `02-remove-exhaust-fan-m106-mapping-printer-v2.patch` does the same for
 `printer_v2.cfg`.
 
+## Exhaust fan controls (#851, #895)
+
+`patches/home/lava/klipper/02-purifier-exhaust-controls.patch` adds two
+options to `[purifier]`. The defaults keep the stock behaviour. Firmware Config
+sets them under Print Preferences.
+
+- `exhaust_manual_lock` (default `False`): a speed set by hand while a chamber
+  mode is active, including 0, stays until the mode returns to idle, the print
+  stops or `SET_PURIFIER EXHAUST_LOCK=0` runs. By hand means `SET_PURIFIER`,
+  `SET_FAN_SPEED` and the `control/purifier` and `control/generic_fan` webhooks.
+  A speed set in idle mode is not locked, so it can't carry over into the next
+  print. In cool chamber mode the fan no longer speeds up while locked, but the
+  high temperature alarm still pauses the print.
+- `exhaust_min_speed` (default `0.0`, range `0.0` to `1.0`): the speed kept in
+  the preheat and hot chamber modes, where stock turns the fan off.
+
+`patches/home/lava/origin_printer_data/config/03-purifier-startup-timeout.patch`
+and `03-purifier-startup-timeout-printer-v2.patch` set
+`power_det_startup_timeout: 3.0`, the default, so that it is easy to find and
+change (#989, by @Xoma163). They are here and not in `11-patch-klipper` because
+they need the `[purifier]` lines left by patch 01.
+
+`test/test_exhaust_controls.py` and `test/test_exhaust_fan_706.py` need stock
+files, so pass `--stock <dir>` with the directory that holds `rootfs.original`.
+
 ## Provenance
 
 This is the complete implementation from [justinh-rahb/u1-klipper PR #6](https://github.com/justinh-rahb/u1-klipper/pull/6), adapted to the Extended Firmware overlay layout and verified against the stock U1 1.6.0 root filesystem used by PAXX PR #663. It supersedes the incomplete/incorrectly laid-out implementation in PAXX PR #670.

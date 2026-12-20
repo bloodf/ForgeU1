@@ -1,0 +1,17 @@
+From: Xoma163 <35608430+Xoma163@users.noreply.github.com>
+Subject: [PATCH] printer_v2.cfg: Set power_det_startup_timeout
+
+Upstream pull request #989. The value equals the default in purifier.py.
+
+---
+--- a/printer_v2.cfg
++++ b/printer_v2.cfg
+@@ -315,6 +315,8 @@
+ power_enable_pin: PC10
+ power_det_pin: PA1
+ power_det_threshold: 0.88
++# Maximum startup detection wait in seconds (0 disables waiting).
++power_det_startup_timeout: 3.0
+ external_temp_sensor: cavity
+ 
+ [bed_mesh]
