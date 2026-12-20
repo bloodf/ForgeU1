@@ -1,0 +1,100 @@
+--- rootfs.original/home/lava/klipper/klippy/extras/filament_detect.py
++++ rootfs/home/lava/klipper/klippy/extras/filament_detect.py
+@@ -40,6 +40,9 @@
+         self._state = [FILAMENT_DT_STATE_IDLE for i in range(self._channel_nums)]
+         self._startup_detect_done = [False for i in range(self._channel_nums)]
+         self._startup_detect_deadline = 0.
++        # Set for a read requested by a load or at startup, until it completes
++        self._clear_if_empty = [False for i in range(self._channel_nums)]
++        self._clear_stale_enabled = self._component_enabled('rfid_clear_stale')
+         self._notify_data_update_cb = []
+ 
+         self.filament_feed_objects = None
+@@ -60,6 +63,17 @@
+         self.webhooks = self.printer.lookup_object('webhooks')
+         self.webhooks.register_endpoint("filament_detect/set", self._handle_filament_detect_set)
+ 
++    @staticmethod
++    def _component_enabled(key):
++        import configparser
++        config = configparser.RawConfigParser(strict=False)
++        try:
++            config.read("/oem/printer_data/config/extended/extended2.cfg", encoding="utf-8")
++            return config.get('components', key, fallback='false').strip().lower() == 'true'
++        except (configparser.Error, OSError, UnicodeDecodeError) as exc:
++            logging.warning("[filament_detect] failed to read %s: %s; using false", key, exc)
++            return False
++
+     def _load_rfid_reader_mapping(self):
+         self._reader_to_head = list(range(self._channel_nums))
+         self._head_to_reader = list(range(self._channel_nums))
+@@ -117,7 +131,7 @@
+                 continue
+             if filament_sensor.get_status(0)['filament_detected'] and filament_sensor.get_status(0)['enabled']:
+                 self._startup_detect_done[i] = True
+-                self.request_update_filament_info(i)
++                self.request_update_filament_info(i, clear_if_empty=True)
+         if eventtime < self._startup_detect_deadline:
+             return eventtime + FILAMENT_DT_STARTUP_DETECT_PERIOD
+         return self.reactor.NEVER
+@@ -130,7 +144,7 @@
+             pass
+         else:
+             if detect:
+-                self.request_update_filament_info(channel)
++                self.request_update_filament_info(channel, clear_if_empty=True)
+             else:
+                 self.request_clear_filament_info(channel)
+ 
+@@ -212,9 +226,27 @@
+                 if card_data and len(card_data) >= filament_protocol.M1_PROTO_UID_LEN:
+                     filament_info['CARD_UID'] = list(card_data[:filament_protocol.M1_PROTO_UID_LEN])
+ 
++            if self._is_stale_slot(channel, result, card_type):
++                logging.info("channel[%d] no tag on load or startup read, clearing stored spool", channel)
++                filament_info = dict(filament_protocol.FILAMENT_INFO_STRUCT)
++                is_clear = True
++
+         self._state[channel] = FILAMENT_DT_STATE_IDLE
+         self._filament_info_update(channel, filament_info, is_clear)
+ 
++    # True when a load or startup read found no tag at all, and the slot still
++    # holds the spool of an earlier tag or of SpoolLink. A tag that answered but
++    # could not be read keeps its type, and a filament set by the user is kept.
++    def _is_stale_slot(self, channel, result, card_type):
++        clear_if_empty = self._clear_if_empty[channel]
++        self._clear_if_empty[channel] = False
++        if (not clear_if_empty or result != fm175xx_reader.FM175XX_CARD_ACTIVATE_ERR
++                or card_type != fm175xx_reader.FM175XX_MIFARE_CARD_TYPE_UNKNOWN
++                or self.printer.is_shutdown()):
++            return False
++        ptc = self.printer.lookup_object('print_task_config', None)
++        return ptc is not None and ptc.print_task_config['filament_official'][channel]
++
+     def register_cb_2_update_filament_info(self, cb):
+         try:
+             if callable(cb):
+@@ -224,18 +256,22 @@
+         except Exception as e:
+             logging.error("Param[cb] is not a callable function")
+ 
+-    def request_update_filament_info(self, channel):
++    def request_update_filament_info(self, channel, clear_if_empty=False):
+         if channel < 0 or channel >= self._channel_nums:
+             return
+ 
+         self._state[channel] = FILAMENT_DT_STATE_DETECTING
+         if self._fm175xx_reader is not None:
++            # A later request must not disarm a load read that is still queued
++            if clear_if_empty and self._clear_stale_enabled:
++                self._clear_if_empty[channel] = True
+             self._fm175xx_reader.request_read_card_info(self._head_to_reader[channel])
+ 
+     def request_clear_filament_info(self, channel):
+         if channel < 0 or channel >= self._channel_nums:
+             return
+ 
++        self._clear_if_empty[channel] = False
+         if self._fm175xx_reader is not None:
+             self._state[channel] = FILAMENT_DT_STATE_DETECTING
+             self._fm175xx_reader.request_clear_card_info(self._head_to_reader[channel])

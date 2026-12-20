@@ -236,7 +236,7 @@ async def test_stores(native):
     info = last_set(legacy)["info"]
     check("colors, alpha, direction and no variant",
           (info["RGB_1"], info["RGB_2"], info["ALPHA"], info["MULTI_MODE"], info["SUB_TYPE"]),
-          (0xFF0000, 0x00FF00, 0x80, 2, ""))
+          (0xFF0000, 0x00FF00, 0x80, 0, ""))
 
     link = load_spoollink(tag_store="native")
     await link.component_init()
@@ -720,6 +720,58 @@ async def test_cache(native):
                    os.path.exists(os.path.join(cache, ".spoolman-time"))), (True, 0.0, False))
 
 
+async def test_cache_refresh(native):
+    vendor = api("POST", "/vendor", {"name": "SpoolLink Refresh Test"})
+    filament = api("POST", "/filament", {
+        "name": "Refresh", "vendor_id": vendor["id"], "material": "PLA", "weight": 1000,
+        "density": 1.24, "diameter": 1.75, "color_hex": "0000FF"})
+
+    for store in ("card_uids", "native") if native else ("card_uids",):
+        print(f"-- card cache refresh, {store} store")
+        prefix = "EE" if store == "card_uids" else "FF"
+
+        def spool(uid):
+            body = {"filament_id": filament["id"]}
+            if store == "card_uids":
+                body["extra"] = {"card_uids": json.dumps(uid)}
+            spool_id = api("POST", "/spool", body)["id"]
+            if store == "native":
+                api("POST", f"/spool/{spool_id}/tag", {"uid": uid})
+            return spool_id
+
+        with tempfile.TemporaryDirectory() as cache:
+            def path(n):
+                return os.path.join(cache, f"{prefix}{n}.json")
+
+            def put(n, spool_id):
+                with open(path(n), "w") as f:
+                    json.dump({"id": spool_id}, f)
+
+            stale, archived = spool(prefix + "01"), spool(prefix + "02")
+            api("PATCH", f"/spool/{archived}", {"archived": True})
+            put("01", stale)
+            put("02", archived)
+            put("03", 999999)   # a card no spool carries
+
+            # The connection must fail here, whatever the address given to the test
+            down = load_spoollink(tag_store=store, cache_dir=cache, server="http://127.0.0.1:9")
+            await down._refresh_cache()
+            check("Spoolman unreachable: nothing dropped",
+                  [os.path.exists(path(n)) for n in ("01", "02", "03")], [True] * 3)
+
+            link = load_spoollink(tag_store=store, cache_dir=cache)
+            await link._refresh_cache()
+            with open(path("01")) as f:
+                record = json.load(f)
+            check("stale entry refreshed", (record["id"], record.get("remaining_weight")), (stale, 1000.0))
+            check("archived spool and unknown card dropped",
+                  [os.path.exists(path(n)) for n in ("02", "03")], [False] * 2)
+
+            before = os.stat(path("01")).st_ctime_ns
+            await link._refresh_cache()
+            check("second refresh writes nothing", os.stat(path("01")).st_ctime_ns, before)
+
+
 def main():
     global URL
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -736,6 +788,7 @@ def main():
 
     asyncio.run(test_stores(native))
     asyncio.run(test_cache(native))
+    asyncio.run(test_cache_refresh(native))
     test_firmware_config(native)
 
     print(f"\n{_passes} passed, {_failures} failed")

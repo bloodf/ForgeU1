@@ -33,7 +33,7 @@ def check(label, got, want):
         print(f"FAIL {label}: {got!r} (want {want!r})")
 
 
-def exports(transport, detect, manufacturer):
+def exports(transport, detect, manufacturer, color_mode="segment"):
     """Renders what each exporter sends, by event."""
     config = configparser.ConfigParser(interpolation=None)
     for name in ("base", transport, f"{detect}_{transport}"):
@@ -48,7 +48,8 @@ def exports(transport, detect, manufacturer):
         "filament": {
             "manufacturer": manufacturer, "type": HOSTILE, "modifiers": [HOSTILE, "Silk"],
             "hotend_min_temp_c": 190.0, "hotend_max_temp_c": 220.0, "bed_temp_c": 60.0,
-            "alpha": 255, "rgb": 0x112233, "colors_rgba": [0x112233FF, 0x445566FF]}}
+            "alpha": 255, "rgb": 0x112233, "colors_rgba": [0x112233FF, 0x445566FF],
+            "color_mode": color_mode}}
     return {config[s]["event"]: json.loads(jinja2.Environment().from_string(config[s][key]).render(context))
             for s in sections}
 
@@ -63,8 +64,11 @@ def main():
         check(f"{detect}: tag read", sent["tag_read"], {"channel": 2, "info": {
             "VENDOR": vendor, "MAIN_TYPE": HOSTILE, "SUB_TYPE": subtype,
             "HOTEND_MIN_TEMP": 190, "HOTEND_MAX_TEMP": 220, "BED_TEMP": 60,
-            "ALPHA": 255, "RGB_1": 0x112233, "RGB_2": 0x445566,
+            "ALPHA": 255, "RGB_1": 0x112233, "RGB_2": 0x445566, "MULTI_MODE": 0,
             "CARD_UID": [4, 0xA1, 0xB2, 0xC3], "CARD_TYPE": "NTAG"}})
+        for transport in TEMPLATES:
+            info = exports(transport, detect, manufacturer, "gradient")["tag_read"]["info"]
+            check(f"{detect} {transport}: gradient", info["MULTI_MODE"], 1)
         check(f"{detect}: no tag", sent["tag_not_present"], {"channel": 2})
         check(f"{detect}: unreadable tag", sent["tag_parse_error"],
               {"channel": 2, "info": {"CARD_UID": [4, 0xA1, 0xB2, 0xC3], "CARD_TYPE": "NTAG"}})

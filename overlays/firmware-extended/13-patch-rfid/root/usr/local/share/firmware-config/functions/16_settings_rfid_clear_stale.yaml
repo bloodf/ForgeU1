@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+
+settings:
+  filament_detection:
+    items:
+      rfid_clear_stale:
+        label: Clear Spool Without Tag
+        description: Empty a slot that holds a spool from a tag or Spoolman when no tag is found on load or at startup. Needs Snapmaker detection.
+        help_url: https://snapmakeru1-extended-firmware.pages.dev/design/rfid.html#clearing-a-spool-without-a-tag
+        get_cmd:
+          - bash
+          - -c
+          - |
+            VALUE=$(/usr/local/bin/extended-config.py get /oem/printer_data/config/extended/extended2.cfg components rfid_clear_stale false 2>/dev/null)
+            if [ "$VALUE" = "true" ]; then echo "enabled"; else echo "disabled"; fi
+        options:
+          enabled:
+            label: Enabled
+            block_while_printing: true
+            confirm: A spool without a tag that was assigned through Spoolman is also removed at each Klipper start. Klipper restarts. Do not apply during a print.
+            cmd:
+              - bash
+              - -c
+              - |
+                /usr/local/bin/extended-config.py add /oem/printer_data/config/extended/extended2.cfg components rfid_clear_stale true || {
+                  echo "ERROR: Failed to save the setting."
+                  exit 1
+                }
+                echo "Setting saved. Restarting Klipper..."
+                /etc/init.d/S60klipper restart
+          disabled:
+            label: Disabled
+            block_while_printing: true
+            confirm: Klipper restarts. Do not apply during a print.
+            cmd:
+              - bash
+              - -c
+              - |
+                /usr/local/bin/extended-config.py add /oem/printer_data/config/extended/extended2.cfg components rfid_clear_stale false || {
+                  echo "ERROR: Failed to save the setting."
+                  exit 1
+                }
+                echo "Setting saved. Restarting Klipper..."
+                /etc/init.d/S60klipper restart
+        default: disabled

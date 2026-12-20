@@ -15,6 +15,7 @@ RFID_TYPE      = "PLA"
 RFID_SUBTYPE   = "Basic"
 RFID_COLOR     = "FF0000"
 RFID_CARD_UID  = [0xA1, 0xB2, 0xC3, 0xD4]
+RFID2_CARD_UID = [0x11, 0x22, 0x33, 0x44]
 
 USER_VENDOR  = "Overture"
 USER_TYPE    = "PETG"
@@ -212,8 +213,27 @@ def main():
     fd.cmd_set_rfid(host, 0, RFID_VENDOR, RFID_TYPE, RFID_SUBTYPE, RFID_COLOR)
     fd.cmd_not_present(host, 0)
     rfid, ptc = get_state(host)
-    expect("Without a known card, RFID state is cleared")
+    expect("Without a known card, RFID state is cleared and print_task_config kept")
     check_rfid(rfid, "NONE", "NONE", "NONE", False)
+    check_ptc(ptc,   RFID_VENDOR, RFID_TYPE, RFID_SUBTYPE, True, RFID_COLOR)
+
+    section("Step 9: set with CARD_UID only — verify an official slot keeps its filament")
+    for card_uid in (RFID_CARD_UID, RFID2_CARD_UID):
+        reset(host)
+        op(f"set-rfid channel=0  {RFID_VENDOR} {RFID_TYPE} {RFID_SUBTYPE}  CARD_UID={RFID_CARD_UID}")
+        fd.cmd_set_rfid(host, 0, RFID_VENDOR, RFID_TYPE, RFID_SUBTYPE, RFID_COLOR, card_uid=RFID_CARD_UID)
+        op(f"uid-only channel=0  CARD_UID={card_uid}")
+        fd.cmd_uid_only(host, 0, card_uid)
+        rfid, ptc = get_state(host)
+        expect("RFID state holds only the new CARD_UID, print_task_config unchanged")
+        check_rfid(rfid, "NONE", "NONE", "NONE", False, card_uid=card_uid)
+        check_ptc(ptc,   RFID_VENDOR, RFID_TYPE, RFID_SUBTYPE, True, RFID_COLOR)
+        op("clear-rfid channel=0")
+        fd.cmd_clear_rfid(host, 0)
+        rfid, ptc = get_state(host)
+        expect("An explicit clear still empties both")
+        check_rfid(rfid, "NONE", "NONE", "NONE", False)
+        check_ptc(ptc,   "NONE", "NONE", "NONE", False)
 
     print(f"\n{'OK' if _failures == 0 else 'FAILED'}  {_passes} passed, {_failures} failed")
     sys.exit(0 if _failures == 0 else 1)
