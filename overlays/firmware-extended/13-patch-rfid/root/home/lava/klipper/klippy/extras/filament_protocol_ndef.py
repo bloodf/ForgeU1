@@ -29,7 +29,7 @@ def xxd_dump(data, max_lines=16):
 
     return '\n'.join(lines)
 
-def ndef_parse(data_buf):
+def ndef_parse(data_buf, strict=True):
     if None == data_buf or isinstance(data_buf, (list, bytes, bytearray)) == False:
         return NDEF_PARAMETER_ERR, [], []
 
@@ -77,13 +77,13 @@ def ndef_parse(data_buf):
                 # NULL TLV, one byte
                 data_io.seek(-1, 1)
                 continue
-            if tag not in (0x01, 0x02, 0x03, 0xFD):
+            if strict and tag not in (0x01, 0x02, 0x03, 0xFD):
                 # Reserved TLV: not a Type 2 layout, or a torn page; the bytes
                 # after it are not read, as they can be stale data
                 break
 
             tlv_len = base_tlv[1]
-            if tag in (0x01, 0x02) and tlv_len != 3:
+            if strict and tag in (0x01, 0x02) and tlv_len != 3:
                 break
             if tlv_len == 0xFF:
                 ext_len = data_io.read(2)
@@ -92,7 +92,7 @@ def ndef_parse(data_buf):
                 tlv_len = (ext_len[0] << 8) | ext_len[1]
 
             if tag == 0x03:
-                if data_io.tell() + tlv_len > area_end:
+                if strict and data_io.tell() + tlv_len > area_end:
                     break
                 # Within the data area but past the data read, as for a long
                 # message on an NTAG216: only the complete records are used
@@ -259,8 +259,8 @@ def openspool_parse_payload(payload, card_uid=[]):
         logging.exception("OpenSpool payload parsing failed: %s", str(e))
         return filament_protocol.FILAMENT_PROTO_ERR, None
 
-def ndef_proto_data_parse(data_buf):
-    error, records, card_uid = ndef_parse(data_buf)
+def ndef_proto_data_parse(data_buf, strict=True):
+    error, records, card_uid = ndef_parse(data_buf, strict=strict)
 
     if error != NDEF_OK:
         logging.error(f"NDEF parse failed: NDEF parsing error (code: {error})")

@@ -4,9 +4,12 @@ Keep the stock serial-based `_snapmaker._tcp` service untouched and, when
 `[network] mdns_hostname_alias` in extended2.cfg is not false and
 `mdns_hostname` is a valid DNS label different from the instance name,
 register an extra `_http._tcp` service whose SRV target is
-`<mdns_hostname>.local.`. The alias is unregistered and re-registered
-together with the stock service on address and property changes and on
-close.
+`<name>.local.`. Skip the alias when `mdns_hostname` is the stock `U1`
+and `[network] hostname_mode` is `stock` to avoid collisions across
+multiple printers; in `auto` or `custom` mode, use the system hostname
+instead when `mdns_hostname` is `U1`. The alias is unregistered and
+re-registered together with the stock service on address and property
+changes and on close.
 
 --- a/moonraker/components/zeroconf.py
 +++ b/moonraker/components/zeroconf.py
@@ -18,7 +21,7 @@ close.
  import asyncio
  import logging
  import ipaddress
-@@ -43,7 +44,26 @@
+@@ -43,7 +44,38 @@
  # label characters, no leading hyphen, at most 63 bytes). Anything else
  # (empty, "--", control chars, ...) falls back to the instance UUID.
  _SN_LABEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,62}$")
@@ -41,6 +44,18 @@ close.
 +        logging.exception(f"zeroconf: cannot read {path}, alias stays enabled")
 +        return True
 +    return value.strip().lower() not in ("false", "0", "no", "off")
++
++
++def _hostname_mode(path: Optional[str] = None) -> str:
++    """Read `[network] hostname_mode` (default stock)."""
++    path = path or MDNS_ALIAS_CFG
++    try:
++        parser = configparser.ConfigParser(interpolation=None, strict=False)
++        parser.read(path, encoding="utf-8")
++        value = parser.get("network", "hostname_mode", fallback="stock")
++    except (configparser.Error, OSError, UnicodeDecodeError):
++        return "stock"
++    return value.strip().lower()
 +
  class AsyncRunner:
      def __init__(self, ip_version: IPVersion) -> None:
@@ -74,7 +89,7 @@ close.
          if self.ssdp_server is not None:
              addr = self.cfg_addr if not self.bound_all else machine.public_ip
              if not addr:
-@@ -201,7 +227,35 @@
+@@ -201,7 +238,43 @@
              self.ssdp_server.register_service(name, addr, hi["port"])
          self.server.register_event_handler("snapmaker:update_mdns_info", self._update_properties)
          self._sn_watcher_task = asyncio.create_task(self._sn_watcher_loop())
@@ -82,12 +97,20 @@ close.
 +    def _build_alias_info(self) -> Optional[AsyncServiceInfo]:
 +        """Extra `_http._tcp` service for `<mdns_hostname>.local`.
 +
-+        Returns None when disabled, when `mdns_hostname` is not a usable
-+        DNS label, or when it equals the stock instance name.
++        Returns None when disabled, when `mdns_hostname` is stock `U1` in
++        `stock` hostname mode, when it is not a usable DNS label, or when
++        it equals the stock instance name. In `auto`/`custom` mode, stock
++        `U1` falls back to the system hostname.
 +        """
-+        name = self.mdns_name
 +        if not _mdns_alias_enabled():
 +            return None
++        name = self.mdns_name
++        if name and name.lower() == "u1":
++            if _hostname_mode() == "stock":
++                return None
++            host = socket.gethostname().split(".")[0]
++            if host and _DNS_LABEL_RE.match(host) and host.lower() != "u1":
++                name = host
 +        if not name or not _DNS_LABEL_RE.match(name):
 +            return None
 +        if name.lower() == self._instance_name.lower():

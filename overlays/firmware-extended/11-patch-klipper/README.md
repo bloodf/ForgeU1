@@ -18,7 +18,7 @@
 12. extruder: when Flow Calibration is on, `SET_PRESSURE_ADVANCE` was ignored during a print for every toolhead. It is now ignored only for the toolheads that are being calibrated, so slicer pressure advance values work on the others (#745, by @nuclearmistake).
 13. flow_calibrator: resolve a line width given as a percentage of the nozzle diameter (from #824, by @LixNix). Works with `16_print_task_config_line_width_percent.patch` and the Moonraker metadata/klippy_apis patches in `12-patch-moonraker`.
 14. resonance_tester: with `debug: 1`, `TEST_RESONANCES` raised a `TypeError` and shut Klipper down. The "Input Shaper Graphs" setting turns `debug` on.
-15. flow_calibrator: pass `SUCCESS=1` or `SUCCESS=0` to `INNER_FLOW_CALIB_END_BASE_DISCARD`, which also runs when the result is out of range and the default value is used. Smart Flow Calibration needs the difference. The stock macro ignores the parameter.
+15. flow_calibrator: pass `SUCCESS=1` or `SUCCESS=0` to `INNER_FLOW_CALIB_END_BASE_DISCARD`, which also runs when the result is out of range and the default value is used. Smart Flow Calibration needs the difference; the stock macro ignores the parameter. Also expose `current_k` in `get_status` so Smart Flow Calibration does not skip an extruder without a saved value, and call `record_pl_print_pressure_advance` from `_apply_calibrate_k`.
 16. print_task_config: accept `LINE_WIDTH_PERCENT` from Moonraker and store `line_width_percent` in `print_task_config_2` so `flow_calibrator` can resolve percentage line widths (#824, by @LixNix).
 
 ## U1 fixes (offered to Snapmaker/u1-klipper, not merged there yet)

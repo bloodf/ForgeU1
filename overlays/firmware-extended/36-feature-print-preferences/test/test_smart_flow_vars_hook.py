@@ -6,13 +6,21 @@
 
 import os
 import pathlib
+import shutil
 import subprocess
 import tempfile
+import types
 import unittest
 
 HOOK = (pathlib.Path(__file__).resolve().parents[1]
         / "root/etc/hooks/klipper.d/20-smart-flow-vars.sh")
 SECTION = "[save_variables]\nfilename: /tmp/vars.cfg\n"
+KLIPPER_PATCH_DIR = (pathlib.Path(__file__).resolve().parents[2]
+                     / "11-patch-klipper/patches/home/lava/klipper")
+FLOW_REF = pathlib.Path(
+    "/tmp/u1-2.2.0-ref/klipper/klippy/extras/flow_calibrator.py")
+SMART_FLOW_CFG = (pathlib.Path(__file__).resolve().parents[1]
+                  / "root/usr/local/share/firmware-config/tweaks/klipper/smart_flow_calibration.cfg")
 
 
 class HookTest(unittest.TestCase):
@@ -72,6 +80,63 @@ class HookTest(unittest.TestCase):
         self.assertTrue(self.linked())
         self.write("printer.cfg", "[include extended/ace.cfg]\n")
         self.assertFalse(self.linked())
+
+
+class FlowCalibratorPatchTest(unittest.TestCase):
+    def test_cfg_requires_current_k_before_skipping(self):
+        text = SMART_FLOW_CFG.read_text(encoding="utf-8")
+        self.assertEqual(text.count("printer.flow_calibrator.current_k"), 2)
+        self.assertEqual(text.count("ns.skip = has_k and is_loaded"), 2)
+
+    def test_patch_applies_and_records_pl_pa_and_status(self):
+        if not FLOW_REF.is_file():
+            raise unittest.SkipTest(f"{FLOW_REF} missing")
+        with tempfile.TemporaryDirectory() as tmp:
+            dst = pathlib.Path(tmp) / "klippy/extras/flow_calibrator.py"
+            dst.parent.mkdir(parents=True)
+            shutil.copy(FLOW_REF, dst)
+            for name in ("13_flow_calibrator_line_width_percent.patch",
+                         "15_flow_calibrator_end_result.patch"):
+                subprocess.run(
+                    ["patch", "-F", "0", "--no-backup-if-mismatch", "-p1",
+                     "-d", tmp, "-i", str(KLIPPER_PATCH_DIR / name)],
+                    check=True, capture_output=True)
+            ns = {}
+            code = dst.read_text(encoding="utf-8")
+            compile(code, str(dst), "exec")
+            # Extract and exercise FlowCalibrator._apply_calibrate_k and get_status.
+            import ast
+            tree = ast.parse(code)
+            cls = next(n for n in tree.body
+                       if isinstance(n, ast.ClassDef) and n.name == "FlowCalibrator")
+            methods = [n for n in cls.body
+                       if isinstance(n, ast.FunctionDef)
+                       and n.name in ("_apply_calibrate_k", "get_status")]
+            wrapper = ast.Module(
+                body=[ast.ClassDef(name="FlowCalibrator", bases=[], keywords=[],
+                                   body=methods, decorator_list=[])],
+                type_ignores=[])
+            ast.fix_missing_locations(wrapper)
+            exec(compile(wrapper, str(dst), "exec"), ns)
+
+            recorded = []
+            estepper = types.SimpleNamespace(
+                name="extruder", pressure_advance=0.042,
+                pressure_advance_smooth_time=0.03)
+            extruder = types.SimpleNamespace(
+                get_name=lambda: "extruder", extruder_stepper=estepper)
+            vsd = types.SimpleNamespace(
+                record_pl_print_pressure_advance=lambda d: recorded.append(d))
+            fc = ns["FlowCalibrator"]()
+            fc._current_k = {"extruder": 0.042}
+            fc._set_pressure_advance = lambda e, k: None
+            fc._printer = types.SimpleNamespace(
+                lookup_object=lambda name, default=None:
+                {"extruder": extruder, "virtual_sdcard": vsd}.get(name, default))
+
+            self.assertEqual(fc.get_status(0.0), {"current_k": {"extruder": 0.042}})
+            fc._apply_calibrate_k(0)
+            self.assertEqual(recorded, [{"extruder": [0.042, 0.03]}])
 
 
 if __name__ == "__main__":

@@ -1,9 +1,14 @@
-Subject: [PATCH] flow_calibrator: Tell the end macro whether calibration succeeded
+Subject: [PATCH] flow_calibrator: report result, status, and power-loss PA
 
 INNER_FLOW_CALIB_END_BASE_DISCARD also runs when the result is out of
 range and the default pressure advance is used. Pass SUCCESS=1 or
 SUCCESS=0, so Smart Flow Calibration only records measured lanes. The
 stock macro ignores the parameter.
+
+Also expose `current_k` from `FlowCalibrator.get_status` so Smart Flow
+Calibration does not skip a lane that has no saved pressure advance
+value, and record pressure advance for power-loss resume in
+`_apply_calibrate_k`.
 
 ---
 diff --git a/klippy/extras/flow_calibrator.py b/klippy/extras/flow_calibrator.py
@@ -22,7 +27,22 @@ index b8ac785..0f7e81e 100644
  
      def _set_pressure_advance(self, extruder, k, st=None):
          estepper = extruder.extruder_stepper
-@@ -1169,7 +1170,7 @@ class FlowCalibrator(object):
+@@ -615,6 +616,14 @@ class FlowCalibrator(object):
+             return
+ 
+         self._set_pressure_advance(extruder, self._current_k[extruder.get_name()])
++        virtual_sdcard = self._printer.lookup_object('virtual_sdcard', None)
++        if virtual_sdcard is not None:
++            estepper = extruder.extruder_stepper
++            virtual_sdcard.record_pl_print_pressure_advance(
++                {estepper.name: [estepper.pressure_advance, estepper.pressure_advance_smooth_time]})
++
++    def get_status(self, eventtime):
++        return {'current_k': dict(self._current_k)}
+ 
+     def reset_calibrate_k(self, extruder_index):
+         self._reset_pressure_advance(extruder_index)
+@@ -1169,7 +1178,7 @@ class FlowCalibrator(object):
  
                      if print_stats and print_stats.state == 'printing':
                          self._calibrated_in_printing[extruder.get_name()] = True

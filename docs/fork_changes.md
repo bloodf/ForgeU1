@@ -166,6 +166,21 @@ Wave 6 merges six parallel tracks on top of `wave-5` (`dee93790`), plus a centra
 | Tweaks | `gcode_arcs` | Arc Resolution (`stock` / `fine`) | `stock` |
 | Tweaks | `shaper_graphs` | Input Shaper Graphs (`disabled` / `enabled`) | `disabled` |
 
+### Wave 6.1 polish and stock `2.2.0.262` verification
+
+- **`08-guard-power-during-print.patch`**: returns HTTP `409` on `/machine/reboot` and `/machine/shutdown` whenever `systemUpgrade.sh` or `rk_ota` appears in `/proc/*/cmdline`, regardless of Klippy reachability or `[web] protect_active_print`.
+- **`07-mdns-hostname-alias.patch`**: skips registering `U1.local` when `mdns_hostname` is `U1` and `[network] hostname_mode` is `stock` (avoiding collisions across multiple printers); in `auto` or `custom` mode, stock `U1` resolves to the system hostname instead. Custom `mdns_hostname` values continue to register in `stock` mode.
+- **Smart Flow Calibration (`15_flow_calibrator_end_result.patch`, `smart_flow_calibration.cfg`)**: exposes `current_k` from `FlowCalibrator.get_status`, requires `current_k` for the target extruder before skipping in `_SMART_FLOW_PREHEAT` and `_SMART_FLOW_CALIBRATE`, and calls `record_pl_print_pressure_advance` in `_apply_calibrate_k`.
+- **NDEF parsing (`filament_protocol_ndef.py`, `12-add-ntag-raw-tag-access.patch`)**: adds `strict=True` parameter (default `True` for `filament_tag_writer` and when `[components] rfid_tag_writer` is enabled); `filament_detect.py` passes `strict=self._rfid_tag_writer_enabled` so legacy/cloned tags (such as an NTAG213 CC size byte on an NTAG215 or a reserved TLV before the NDEF TLV) remain readable when the tag writer is disabled.
+- **Verified against pristine stock `2.2.0.262` rootfs (Docker, no printer)**:
+  - Stock `/etc/hostname` is `lava`, `/etc/hosts` is `127.0.1.1 lava`, `/etc/dhcpcd.conf:22` is `hostname U1`, `moonraker.conf:33` is `mdns_hostname: U1`, and `/run` is `drwxr-xr-x root:root` (`0755`).
+  - Stock `2.2.0.262` ships `matplotlib 3.8.2` (`/usr/lib/python3.11/site-packages/matplotlib`).
+  - Stock `systemUpgrade.sh` has 0 CR bytes, uses `/tmp/.system_upgrade.lock`, and reads `head_mcu_version` at line 530 before the skip check.
+  - `S49nginx_conf` protects all four stock `/webcam/`–`/webcam4/` locations and passes stock `2.2.0.262` `/usr/sbin/nginx -t`.
+  - `rsync 3.2.7` built by `rsync_install.sh` executes under pristine stock `2.2.0.262` `ld-linux-aarch64.so.1` and `lib64:/usr/lib64`, reports `openssl-crypto`, and passes `-a --checksum` sync (contents, symlink, `sha256sum`, rerun).
+  - All six `41-feature-generic-purifier` config patches apply with GNU `patch -F 0` to real stock `printer.cfg` and `printer_v2.cfg` (`[fan] aux_cool_fan_id: 2`, no `exhaust_fan_id`, `[purifier] power_det_startup_timeout: 3.0`); `test_exhaust_fan_706.py --stock` (30 checks) and `test_exhaust_controls.py --stock` (8 tests) pass.
+  - `10-spoollink.sh` AFC guard requires no change: `overlays/mods/afc/03-AFC-Klipper-Add-On/pre-scripts/01-clone-afc.sh` only clones into `/home/lava/AFC-Klipper-Add-On` and does not install `/home/lava/klipper/klippy/extras/AFC_utils.py` until AFC is enabled via `26_enable_afc.yaml`.
+
 ## Known `2.2.0` upstream issues
 
 - **HelixScreen connection loss (`#1012`, `#1021`)**: Open upstream issues report HelixScreen losing links (`disconnected`) or failing to connect and update on `2.2.0` rolling builds (`v2.2.0-paxx12-develop-f312e3a`, `v2.2.0-paxx12-develop-12cdc9c`). Wave 4 adds `03-fix-klippy-ready-state.patch` in `12-patch-moonraker` to fix the `notify_klippy_ready` / `_klippy_started` race that exposed `startup` during ready notifications; verify HelixScreen on a printer before enabling `gui: helixscreen`.
