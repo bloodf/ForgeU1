@@ -181,6 +181,30 @@ class MdnsAliasTest(unittest.TestCase):
         self.cfg.write_text("[network]\nmdns_hostname_alias = false\n")
         self.assertIsNone(self._reg()._build_alias_info())
 
+    def test_stock_u1_skipped_in_stock_mode(self):
+        self.assertIsNone(self._reg("U1")._build_alias_info())
+        self.cfg.write_text("[network]\nhostname_mode = stock\n")
+        self.assertIsNone(self._reg("U1")._build_alias_info())
+
+    def test_stock_u1_uses_system_hostname_in_auto_and_custom_modes(self):
+        orig = self.mod.socket.gethostname
+        self.mod.socket.gethostname = lambda: "workshop-u1.home.lan"
+        try:
+            for mode in ("auto", "custom"):
+                self.cfg.write_text(f"[network]\nhostname_mode = {mode}\n")
+                info = self._reg("U1")._build_alias_info()
+                self.assertIsNotNone(info, mode)
+                self.assertEqual(info.server, "workshop-u1.local.")
+                self.assertEqual(info.name, "workshop-u1._http._tcp.local.")
+        finally:
+            self.mod.socket.gethostname = orig
+
+    def test_custom_mdns_name_kept_in_stock_mode(self):
+        self.cfg.write_text("[network]\nhostname_mode = stock\n")
+        info = self._reg("mylab")._build_alias_info()
+        self.assertIsNotNone(info)
+        self.assertEqual(info.server, "mylab.local.")
+
     # -- lifecycle --------------------------------------------------------
     def test_update_service_reregisters_alias_with_new_addresses(self):
         reg = self._reg()

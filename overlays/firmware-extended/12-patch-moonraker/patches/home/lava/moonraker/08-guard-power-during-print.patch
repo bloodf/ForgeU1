@@ -1,19 +1,52 @@
-Subject: machine: refuse reboot and shutdown while a print is active
+Subject: machine: refuse reboot and shutdown during print or upgrade
 
-`/machine/reboot` and `/machine/shutdown` now return 409 when Klippy
-reports `print_stats.state` as `printing` or `paused`. `[web]
-protect_active_print` in extended2.cfg turns the guard off (default
-true). When Klippy cannot be queried the request goes through.
+`/machine/reboot` and `/machine/shutdown` now return 409 when a firmware
+upgrade (`systemUpgrade.sh` or `rk_ota`) is running, regardless of
+Klippy state or `[web] protect_active_print`. They also return 409 when
+Klippy reports `print_stats.state` as `printing` or `paused` and
+`[web] protect_active_print` in extended2.cfg is enabled (default true).
+When Klippy cannot be queried and no upgrade is running, the request goes
+through.
 
 --- a/moonraker/components/machine.py
 +++ b/moonraker/components/machine.py
-@@ -76,7 +76,22 @@
+@@ -76,7 +76,52 @@
      "User"
  ]
  USB_IDS_URL = "http://www.linux-usb.org/usb.ids"
 +EXTENDED_CFG_PATH = "/oem/printer_data/config/extended/extended2.cfg"
 +ACTIVE_PRINT_STATES = ("printing", "paused")
++PROC_ROOT = "/proc"
++UPGRADE_PROCS = (b"systemUpgrade.sh", b"rk_ota")
  
++
++def _firmware_upgrade_active(proc_root: Optional[str] = None) -> bool:
++    """Return True if a firmware upgrade process appears in `/proc`."""
++    root = proc_root or PROC_ROOT
++    try:
++        entries = os.listdir(root)
++    except OSError:
++        return False
++    for entry in entries:
++        if not entry.isdigit():
++            continue
++        try:
++            with open(os.path.join(root, entry, "cmdline"), "rb") as fh:
++                raw = fh.read()
++        except OSError:
++            continue
++        args = [arg for arg in raw.split(b"\x00") if arg]
++        if not args:
++            continue
++        exe = os.path.basename(args[0])
++        if exe in UPGRADE_PROCS:
++            return True
++        if exe in (b"sh", b"bash", b"ash"):
++            script = next((arg for arg in args[1:] if not arg.startswith(b"-")), b"")
++            if os.path.basename(script) in UPGRADE_PROCS:
++                return True
++    return False
++
 +
 +def _protect_active_print_enabled(path: Optional[str] = None) -> bool:
 +    """Read `[web] protect_active_print` (default true)."""
@@ -30,21 +63,25 @@ true). When Klippy cannot be queried the request goes through.
  MACHINE_TYPE= "Snapmaker U1"
  PRODUCT_INFO_PATH="config/snapmaker/product_info.json"
  
-@@ -402,6 +417,13 @@
+@@ -402,6 +447,17 @@
              raise self.server.error(
                  f"Cannot {ep.split('/')[-1]} from within a "
                  f"{virt_id} container")
-+        if (
-+            ep in ("/machine/shutdown", "/machine/reboot") and
-+            _protect_active_print_enabled() and
-+            await self._print_is_active()
-+        ):
-+            raise self.server.error(
-+                "Cannot reboot or shut down while a print is active", 409)
++        if ep in ("/machine/shutdown", "/machine/reboot"):
++            if _firmware_upgrade_active():
++                raise self.server.error(
++                    "Cannot reboot or shut down while a firmware upgrade "
++                    "is in progress", 409)
++            if (
++                _protect_active_print_enabled() and
++                await self._print_is_active()
++            ):
++                raise self.server.error(
++                    "Cannot reboot or shut down while a print is active", 409)
          if ep == "/machine/shutdown":
              await self.sys_provider.shutdown()
          elif ep == "/machine/reboot":
-@@ -410,6 +432,19 @@
+@@ -410,6 +466,19 @@
              raise self.server.error("Unsupported machine request")
          return "ok"
  

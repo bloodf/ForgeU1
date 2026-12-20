@@ -324,13 +324,24 @@
          self.__card_info_read_flag |= (1 << channel)
 --- rootfs.original/home/lava/klipper/klippy/extras/filament_detect.py
 +++ rootfs/home/lava/klipper/klippy/extras/filament_detect.py
-@@ -63,6 +63,9 @@
+@@ -63,6 +63,10 @@
          self.webhooks = self.printer.lookup_object('webhooks')
          self.webhooks.register_endpoint("filament_detect/set", self._handle_filament_detect_set)
  
-+        if self._component_enabled('rfid_tag_writer'):
++        self._rfid_tag_writer_enabled = self._component_enabled('rfid_tag_writer')
++        if self._rfid_tag_writer_enabled:
 +            self.printer.load_object(config, 'filament_tag_writer')
 +
      @staticmethod
      def _component_enabled(key):
          import configparser
+@@ -201,7 +205,8 @@
+                     logging.error("channel[%d] m1 parse err: %d", channel, error)
+             elif fm175xx_reader.FM175XX_MIFARE_CARD_TYPE_NTAG == card_type and fm175xx_reader.FM175XX_OK == result:
+                 logging.info("channel[%d] trying NDEF parsing....", channel)
+-                error, info = filament_protocol_ndef.ndef_proto_data_parse(card_data)
++                error, info = filament_protocol_ndef.ndef_proto_data_parse(
++                    card_data, strict=self._rfid_tag_writer_enabled)
+                 if (error == filament_protocol.FILAMENT_PROTO_OK):
+                     logging.info("channel[%d] NDEF parse ok....", channel)
+                     filament_info = info

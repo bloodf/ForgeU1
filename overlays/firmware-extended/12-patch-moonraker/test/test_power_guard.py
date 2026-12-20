@@ -9,6 +9,7 @@ Applies the patch to a scratch copy of the stock `machine.py` and drives
 `Machine._handle_machine_request` with a fake Klippy:
 
 - `printing` and `paused` reject reboot and shutdown with 409
+- `systemUpgrade.sh` and `rk_ota` in `/proc/<pid>/cmdline` reject reboot and shutdown with 409 even when Klippy is unreachable or `protect_active_print = false`
 - `standby`, `complete`, `cancelled` and `error` go through to the provider
 - `[web] protect_active_print = false` lets the request through
 - a missing or broken config keeps the guard on
@@ -140,9 +141,18 @@ class PowerGuardTest(unittest.TestCase):
         self._cfgdir = tempfile.TemporaryDirectory()
         self.cfg = pathlib.Path(self._cfgdir.name) / "extended2.cfg"
         self.mod.EXTENDED_CFG_PATH = str(self.cfg)
+        self._procdir = tempfile.TemporaryDirectory()
+        self.proc = pathlib.Path(self._procdir.name)
+        self.mod.PROC_ROOT = str(self.proc)
 
     def tearDown(self):
+        self._procdir.cleanup()
         self._cfgdir.cleanup()
+
+    def _write_proc(self, pid, cmdline_bytes):
+        d = self.proc / str(pid)
+        d.mkdir(exist_ok=True)
+        (d / "cmdline").write_bytes(cmdline_bytes)
 
     def _machine(self, kapis):
         m = object.__new__(self.mod.Machine)
@@ -209,6 +219,29 @@ class PowerGuardTest(unittest.TestCase):
         m = self._machine(kapis)
         asyncio.run(m._handle_machine_request(FakeRequest("/machine/reboot")))
         self.assertEqual(kapis.queries, 0)
+
+    def test_upgrade_process_rejects_even_without_klippy_or_guard(self):
+        self.cfg.write_text("[web]\nprotect_active_print = false\n")
+        cases = (
+            b"/home/lava/bin/systemUpgrade.sh\x00upgrade\x00",
+            b"/bin/bash\x00/home/lava/bin/systemUpgrade.sh\x00upgrade\x00",
+            b"/usr/bin/rk_ota\x00--misc=update\x00",
+        )
+        for cmdline in cases:
+            self._write_proc(1234, cmdline)
+            for ep in ("/machine/reboot", "/machine/shutdown"):
+                err, calls = self._call(state="standby", ep=ep, fail=True)
+                self.assertIsInstance(err, FakeServerError, (cmdline, ep))
+                self.assertEqual(err.status_code, 409)
+                self.assertIn("firmware upgrade", str(err))
+                self.assertEqual(calls, [])
+
+    def test_non_upgrade_proc_entries_let_request_through(self):
+        self._write_proc(100, b"/usr/bin/python3\x00/home/lava/moonraker.py\x00")
+        self._write_proc(101, b"/bin/grep\x00systemUpgrade.sh\x00")
+        (self.proc / "not-a-pid").mkdir()
+        ret, calls = self._call(state="standby", ep="/machine/reboot")
+        self.assertEqual((ret, calls), ("ok", ["reboot"]))
 
 
 if __name__ == "__main__":

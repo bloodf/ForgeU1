@@ -92,19 +92,26 @@ filename order by `scripts/create_firmware.sh`
 - `07-mdns-hostname-alias.patch` (#975)
   - Keeps the stock serial-based `_snapmaker._tcp` service and, next to
     it, registers an `_http._tcp` service whose SRV target is
-    `<mdns_hostname>.local.`, so the hostname resolves over mDNS. It is
-    skipped when `mdns_hostname` is not a valid DNS label or equals the
-    instance name. The alias is unregistered and registered again with
-    the stock service on address and property changes and on close.
+    `<name>.local.`, so the hostname resolves over mDNS. It is skipped
+    when `mdns_hostname` is not a valid DNS label, equals the instance
+    name, or is the stock `U1` while `[network] hostname_mode` is
+    `stock` (avoiding collisions across multiple printers). In `auto` or
+    `custom` mode, stock `U1` resolves to the system hostname instead.
+    The alias is unregistered and registered again with the stock
+    service on address and property changes and on close.
   - Setting: `[network] mdns_hostname_alias` in `extended2.cfg` (default
     `true`), changed from Firmware Config (`root/.../14_settings_network_mdns_alias.yaml`,
     restarts Moonraker).
   - Test: `test/test_mdns_alias.py`.
 - `08-guard-power-during-print.patch` (#783)
   - `/machine/reboot` and `/machine/shutdown` return 409 (`Cannot reboot
-    or shut down while a print is active`) while `print_stats.state` is
-    `printing` or `paused`. A Klippy that cannot be queried lets the
-    request through.
+    or shut down while a firmware upgrade is in progress`) whenever
+    `systemUpgrade.sh` or `rk_ota` appears in `/proc/*/cmdline`, even if
+    Klippy is stopped or `[web] protect_active_print` is off. They also
+    return 409 (`Cannot reboot or shut down while a print is active`)
+    while `print_stats.state` is `printing` or `paused`. A Klippy that
+    cannot be queried lets the request through when no upgrade is
+    running.
   - Setting: `[web] protect_active_print` in `extended2.cfg` (default
     `true`), changed from Firmware Config
     (`17-feature-sudo-shim/.../15_settings_web_host_power.yaml`).

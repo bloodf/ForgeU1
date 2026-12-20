@@ -33,6 +33,7 @@ except ImportError:
     filament_protocol.FILAMENT_PROTO_COLOR_NUMS_MAX = 5
     filament_protocol.FILAMENT_INFO_STRUCT = {}
     sys.modules['app.filament_protocol'] = app.filament_protocol = filament_protocol
+from app import filament_protocol_ndef
 from app import filament_tag_writer as w
 
 failures = 0
@@ -645,6 +646,23 @@ def test_parser_lengths():
     check("NDEF TLV ending at the CC area end parses", (got or {}).get('MAIN_TYPE'), 'PETG')
     got = w.parse_tag_image(head + tlv(body + [0])[:-1] + [0] * 20)
     check("NDEF TLV one byte past the CC area end, within the data: no record", got, None)
+    # Legacy/cloned tags when strict=False (rfid_tag_writer disabled):
+    # NTAG213 CC size byte (0x12 -> 144 bytes) on NTAG215 with payload past byte 144
+    head213_cc = list(Tag(UID, cc=[0xE1, 0x10, 0x12, 0x00]).mem[0:16])
+    long_rec = list(w.encode_ndef_tlv(w.build_openspool_payload(
+        dict(type='PETG', color_hex='123456', brand='B' * 60, subtype='S' * 60))))[2:-1]
+    legacy_img = head213_cc + tlv(long_rec) + [0] * max(0, 496 - len(tlv(long_rec)))
+    err_s, recs_s, _ = filament_protocol_ndef.ndef_parse(legacy_img, strict=True)
+    check("NTAG213 CC on NTAG215 with strict=True: no record", (err_s != 0 or not recs_s), True)
+    err_l, info_l = filament_protocol_ndef.ndef_proto_data_parse(legacy_img, strict=False)
+    check("NTAG213 CC on NTAG215 with strict=False: parses PETG",
+          (err_l, (info_l or {}).get('MAIN_TYPE')), (0, 'PETG'))
+    reserved_img = head + [0x42, 0x00] + tlv(rec) + [0] * (496 - 2 - len(tlv(rec)))
+    err_rs, info_rs = filament_protocol_ndef.ndef_proto_data_parse(reserved_img, strict=True)
+    check("reserved TLV 0x42 first with strict=True: no record", info_rs, None)
+    err_rl, info_rl = filament_protocol_ndef.ndef_proto_data_parse(reserved_img, strict=False)
+    check("reserved TLV 0x42 first with strict=False: parses PETG",
+          (err_rl, (info_rl or {}).get('MAIN_TYPE')), (0, 'PETG'))
     # NTAG216: a 525-byte message, of which the scan's 540-byte read holds
     # the first record, still reads as before the length check
     head216 = list(Tag(UID, 'NTAG216').mem[0:16])
