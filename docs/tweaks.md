@@ -266,7 +266,7 @@ Configure under **Settings → Print Preferences → Smart Flow Calibration** (`
 Adds optional manual-override locking and minimum airflow floor controls for the purifier exhaust fan during heat-retention chamber modes.
 
 **What it does:**
-- **Exhaust Fan Manual Lock**: while a chamber mode is active, a manual speed command on `exhaust_fan` (including `0%`) or via `control/purifier` holds until the mode returns to idle, the print stops, or you run `SET_PURIFIER EXHAUST_LOCK=0`. While locked, the fan does not speed up automatically if the chamber overheats, though the critical-temperature alarm still pauses the print
+- **Exhaust Fan Manual Lock**: while a chamber mode is active, a manual speed command on `exhaust_fan` (including `0%`) or via `control/purifier` holds until the mode returns to idle, the print stops, or you run `SET_PURIFIER EXHAUST_LOCK=0`. If the chamber reaches critical temperature, the fan still ramps to full speed and the critical-temperature alarm pauses the print
 - **Exhaust Fan Minimum Speed**: keeps the exhaust fan at `10%`, `20%`, or `30%` instead of `0%` in preheat and hot-chamber modes when manual lock is not active
 
 **Configuration:**

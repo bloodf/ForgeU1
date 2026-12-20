@@ -480,11 +480,14 @@ class SpoolLink:
             return
         target = spool_id or None
         # Moonraker sends no event when the spool is already the active one
-        if getattr(spoolman, "spool_id", None) != target:
+        pushed = getattr(spoolman, "spool_id", None) != target
+        if pushed:
             self._own_active_spools.append(target)
         try:
             spoolman.set_active_spool(target)
         except Exception:
+            if pushed and self._own_active_spools and self._own_active_spools[-1] == target:
+                self._own_active_spools.pop()
             self._active_spool_id = None
             raise
 

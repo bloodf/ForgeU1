@@ -84,17 +84,18 @@ index 1004669..cf91059 100644
  
          fault_detected = self._check_inner_fan_rpm_fault(eventtime)
          if fault_detected and not self.fan_fault_reported:
-@@ -567,7 +596,8 @@ class Purifier:
+@@ -567,7 +596,9 @@ class Purifier:
                      #   Falling: decrease by 10%, min at threshold
                      # Uses cool_check_last_adjust_temp for direction detection to avoid
                      # 1-second noise: compares current temp to temp at last adjustment
 -                    if self.dynamic_fan_control and eventtime > self.dynamic_fan_power_adjust_time:
-+                    if self.dynamic_fan_control and not self._exhaust_manual_override and \
-+                            eventtime > self.dynamic_fan_power_adjust_time:
++                    if self.dynamic_fan_control and eventtime > self.dynamic_fan_power_adjust_time and (
++                            not self._exhaust_manual_override or
++                            self.average_temperature >= self.critical_chamber_temp):
                          self.dynamic_fan_power_adjust_time = eventtime + self.dynamic_fan_power_adjust_interval
                          min_speed = self.exhaust_fan_speed_threshold
                          max_speed = exhaust_fan_max_power
-@@ -682,8 +712,7 @@ class Purifier:
+@@ -682,8 +713,7 @@ class Purifier:
          #                        f"\nInner Fan Speed: {inner_fan_speed}, Exhaust Fan Speed: {exhaust_fan_speed}, "
          #                        f"\nDesired Temp: {self.desired_chamber_temp}°C, Preheat Wait: {self.preheat_wait_enabled}, "
          #                        f"\nLast Check Temp: {self.preheat_check_last_temp}, Timeout: {self.preheat_check_timeout_time}")
@@ -104,7 +105,7 @@ index 1004669..cf91059 100644
  
          fault_detected = self._check_inner_fan_rpm_fault(eventtime)
          if fault_detected and not self.fan_fault_reported:
-@@ -819,6 +848,7 @@ class Purifier:
+@@ -819,6 +849,7 @@ class Purifier:
                      delay = self.config_info['exhaust_delay_time']
  
                  if speed is not None:
@@ -112,7 +113,7 @@ index 1004669..cf91059 100644
                      if speed > 0:
                          self.set_exhaust_fan_speed(speed / 100.0)
                      else:
-@@ -866,6 +896,11 @@ class Purifier:
+@@ -866,6 +897,11 @@ class Purifier:
      def cmd_SET_PURIFIER(self, gcmd):
          logging.info("[purifier] SET_PURIFIER %s", gcmd.get_raw_command_parameters())
  
@@ -124,7 +125,7 @@ index 1004669..cf91059 100644
          fan = gcmd.get('FAN')
          speed = gcmd.get_float('SPEED', None, minval=0)
          delay = gcmd.get_int('DELAY_OFF', None, minval=0)
-@@ -888,6 +923,7 @@ class Purifier:
+@@ -888,6 +924,7 @@ class Purifier:
                  delay = self.config_info['exhaust_delay_time']
  
              if speed is not None:
@@ -132,7 +133,7 @@ index 1004669..cf91059 100644
                  if speed > 0:
                      self.set_exhaust_fan_speed(speed)
                  else:
-@@ -960,6 +996,7 @@ class Purifier:
+@@ -960,6 +997,7 @@ class Purifier:
          inner_delay = gcmd.get_int('INNER_FAN_DELAY_OFF', safe_get_config_int('inner_delay_time', DEFAULT_INNER_FAN_DELAY_TIME))
  
          self._reset_chamber_mode()
@@ -140,7 +141,7 @@ index 1004669..cf91059 100644
          self.set_exhaust_fan_delay_turn_off(exhaust_delay)
          self.set_inner_fan_delay_turn_off(inner_delay)
          self.purifier_mode = MODE_IDLE
-@@ -978,7 +1015,7 @@ class Purifier:
+@@ -978,7 +1016,7 @@ class Purifier:
          self.desired_chamber_temp = desired_temp
          self.critical_chamber_temp = alarm_temp
          self.dynamic_fan_control = dynamic_fan_control
@@ -149,7 +150,7 @@ index 1004669..cf91059 100644
          self.set_inner_fan_speed(0)
          self.config_info['inner_delay_time'] = 0
          self.exhaust_fan_speed_threshold = fan_speed
-@@ -1000,7 +1037,7 @@ class Purifier:
+@@ -1000,7 +1038,7 @@ class Purifier:
          delay_off = gcmd.get_int('DELAY_OFF', None, minval=0)
          self._reset_chamber_mode()
          self.set_inner_fan_speed(fan_speed)
@@ -158,7 +159,7 @@ index 1004669..cf91059 100644
          self.config_info['exhaust_delay_time'] = 0
          self.desired_chamber_temp = desired_temp
          self.purifier_mode = MODE_PREHEAT_CHAMBER
-@@ -1021,7 +1058,7 @@ class Purifier:
+@@ -1021,7 +1059,7 @@ class Purifier:
          delay_off = gcmd.get_int('DELAY_OFF', None, minval=0)
          self._reset_chamber_mode()
          self.set_inner_fan_speed(fan_speed)

@@ -3,8 +3,8 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 @BorjaLL
 
 # Writes OpenSpool tags to NTAG215/216 through the built-in FM175xx reader.
-# Loaded by `fm175xx_reader` (13-patch-rfid patch 10). Tag access runs as a
-# raw job on the reader thread; see docs/design/rfid.md#writing-tags.
+# Loaded by `filament_detect.py` when `[components] rfid_tag_writer` is enabled.
+# Tag access runs as a raw job on the reader thread; see docs/design/rfid.md#writing-tags.
 
 import json
 import logging
@@ -442,6 +442,12 @@ class FilamentTagWriter:
         if not idle:
             raise gcmd.error("printer state is %r, tags are written only when no print is running" % (state,))
         channel = gcmd.get_int('CHANNEL', minval=0, maxval=3)
+        fd = self.printer.lookup_object('filament_detect', None)
+        head_to_reader = getattr(fd, '_head_to_reader', None)
+        if head_to_reader is not None and 0 <= channel < len(head_to_reader):
+            reader_ch = head_to_reader[channel]
+        else:
+            reader_ch = channel
         job = {'kind': kind, 'channel': channel, 'uid': uid, 'raw': None,
                'cancel': threading.Event(), 'timeout': timeout,
                'deadline': time.monotonic() + timeout, 'timed_out': False}
@@ -453,7 +459,7 @@ class FilamentTagWriter:
                        'progress': 0, 'total': total, 'message': ''}
         self.job = job
         try:
-            job['raw'] = self.reader.raw_job_submit(channel, run)
+            job['raw'] = self.reader.raw_job_submit(reader_ch, run)
         except (RuntimeError, ValueError) as e:
             self.job = None
             self.status.update({'state': 'failed', 'message': str(e)})

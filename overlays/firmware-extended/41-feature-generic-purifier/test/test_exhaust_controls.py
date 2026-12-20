@@ -150,12 +150,16 @@ class ExhaustTest(unittest.TestCase):
             self.tick()
             self.assertSpeed(0.7)
 
-    def test_lock_holds_zero_in_cool_mode_but_alarm_still_fires(self):
+    def test_lock_holds_zero_in_cool_mode_until_critical(self):
         self.build(exhaust_manual_lock="True")
         self.mode(MODULE.MODE_COOL_CHAMBER, FAN_SPEED=0.6)
         self.fan_command(0.0)
-        self.cool_until_critical()
+        self.printer.sensor.temp = 40.0
+        for _ in range(3):
+            self.tick(30.0)
         self.assertSpeed(0.0)
+        self.cool_until_critical()
+        self.assertSpeed(1.0)
         self.assertEqual(self.printer.alarms, ["0002-0533-0000-0001"])
         self.assertTrue(self.paused)
 

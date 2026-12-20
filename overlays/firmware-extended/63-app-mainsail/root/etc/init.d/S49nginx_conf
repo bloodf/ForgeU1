@@ -29,6 +29,7 @@ protect_webcam_locations()
 						indent = line[i]
 						sub(/[^ \t].*$/, "", indent)
 						print indent "    auth_request /webcam_auth_check;"
+						print indent "    proxy_set_header Cookie \"\";"
 					}
 				}
 			}

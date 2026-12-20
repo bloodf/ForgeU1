@@ -291,6 +291,10 @@ class DeviceHostnameTests(unittest.TestCase):
             f.write("home.lan extra.lan\n")
         self.assertEqual(self._run("fqdn").stdout.strip(), "lab-u1.home.lan")
 
+        with open(os.path.join(self.domain_dir, "wlan0"), "w", encoding="utf-8") as f:
+            f.write("..<img src=x onerror=alert(1)>..\n")
+        self.assertEqual(self._run("fqdn").stdout.strip(), "lab-u1.img")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

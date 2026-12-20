@@ -247,7 +247,8 @@ mode() {
 fqdn() {
   local domain
   # The DHCP domain option may list several domains: the first one is ours.
-  domain="$(cat "$DOMAIN_DIR"/* 2>/dev/null | awk 'NF { print $1; exit }')"
+  # Strip anything outside DNS label characters before showing it in HTML.
+  domain="$(cat "$DOMAIN_DIR"/* 2>/dev/null | awk 'NF { print $1; exit }' | tr -cd 'A-Za-z0-9.-' | sed -e 's/^\.*//' -e 's/\.*$//')"
   echo "$(hostname)${domain:+.$domain}"
 }
 

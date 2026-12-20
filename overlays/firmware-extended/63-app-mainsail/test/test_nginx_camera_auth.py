@@ -164,11 +164,13 @@ class NginxCameraAuthTest(unittest.TestCase):
                          ["/webcam/", "/webcam2/", "/webcam3/", "/webcam4/"])
         for loc, body in blocks.items():
             self.assertEqual(body.count(DIRECTIVE), 1, loc)
-        # Only the four directive lines were added.
+            self.assertEqual(body.count('proxy_set_header Cookie "";'), 1, loc)
+        # Only the four directive + cookie-strip line pairs were added.
         added = [l for l in protected.splitlines() if l not in source.splitlines()]
-        self.assertEqual([l.strip() for l in added], [DIRECTIVE] * 4)
+        self.assertEqual([l.strip() for l in added],
+                         [DIRECTIVE, 'proxy_set_header Cookie "";'] * 4)
         self.assertEqual(len(protected.splitlines()),
-                         len(source.splitlines()) + 4)
+                         len(source.splitlines()) + 8)
         # Non-webcam locations are untouched.
         self.assertEqual(protected.count(DIRECTIVE), 4)
         self.assertEqual((self.available / frontend).read_text(), source)

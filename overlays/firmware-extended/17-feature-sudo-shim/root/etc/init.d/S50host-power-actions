@@ -19,16 +19,20 @@ enable_gate()
 
 apply_setting()
 {
-	VALUE=$("$EXTENDED_CONFIG_PY" get "$EXTENDED_CFG" web host_power_actions true)
+	if ! VALUE=$("$EXTENDED_CONFIG_PY" get "$EXTENDED_CFG" web host_power_actions true); then
+		echo "WARNING: failed to read host_power_actions; disabling host power actions" >&2
+		rm -f "$GATE_FILE"
+		return 1
+	fi
 
 	case "$VALUE" in
-		false|False|FALSE|0|no|off)
-			echo "Host power actions disabled"
-			rm -f "$GATE_FILE"
-			;;
-		*)
+		true|True|TRUE|1|yes|on)
 			echo "Host power actions enabled"
 			enable_gate
+			;;
+		*)
+			echo "Host power actions disabled"
+			rm -f "$GATE_FILE"
 			;;
 	esac
 }

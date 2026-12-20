@@ -53,17 +53,26 @@
   // Fluidd keeps its Moonraker JWT in localStorage as `user-token-*`. Copy it to
   // the cookie while logged in, and clear the cookie when logged out.
   var lastToken = null;
+  function parseJwt(raw) {
+    var v = raw || '';
+    try { v = JSON.parse(v); } catch (e) { /* plain string */ }
+    return (typeof v === 'string' && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(v)) ? v : '';
+  }
+
   function syncAuthCookie() {
     var jwt = '';
-    try {
-      for (var i = 0; i < localStorage.length && !jwt; i++) {
-        var key = localStorage.key(i);
-        if (key.indexOf('user-token-') !== 0) continue;
-        var v = localStorage.getItem(key) || '';
-        try { v = JSON.parse(v); } catch (e) { /* plain string */ }
-        if (typeof v === 'string' && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(v)) jwt = v;
-      }
-    } catch (e) { return; }
+    if (thisPrinter()) {
+      try {
+        var hostKey = 'user-token-' + location.host.replace(/[^a-zA-Z0-9]/g, '_');
+        jwt = parseJwt(localStorage.getItem(hostKey));
+        for (var i = 0; i < localStorage.length && !jwt; i++) {
+          var key = localStorage.key(i);
+          if (key && key.indexOf('user-token-') === 0) {
+            jwt = parseJwt(localStorage.getItem(key));
+          }
+        }
+      } catch (e) { return; }
+    }
     if (jwt === lastToken) return;
     lastToken = jwt;
     document.cookie = 'moonraker_token=' + (jwt ? encodeURIComponent(jwt) : '') +
