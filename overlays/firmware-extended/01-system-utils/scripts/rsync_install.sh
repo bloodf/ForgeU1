@@ -87,14 +87,18 @@ if [[ -z "$ROOTFS_LIBCRYPTO" ]]; then
   echo "[!] Target rootfs libcrypto.so.3 not found under $ROOTFS_DIR -- refusing to install."
   exit 1
 fi
-for ver in $(readelf -V rsync | grep -oE "GLIBC_[0-9]+\.[0-9]+" | sort -Vu); do
-  if ! strings "$ROOTFS_LIBC" | grep -qx "$ver"; then
+# Capture version lists into variables first to avoid pipefail+SIGPIPE from grep -q.
+RSYNC_VERS="$(readelf -V --wide rsync)"
+LIBC_VERS="$(readelf -V --wide "$ROOTFS_LIBC" | grep -oE "GLIBC_[0-9]+\.[0-9]+" | sort -Vu)"
+LIBCRYPTO_VERS="$(readelf -V --wide "$ROOTFS_LIBCRYPTO" | grep -oE "OPENSSL_[0-9]+\.[0-9]+\.[0-9]+" | sort -Vu)"
+for ver in $(printf '%s\n' "$RSYNC_VERS" | grep -oE "GLIBC_[0-9]+\.[0-9]+" | sort -Vu); do
+  if ! grep -qx "$ver" <<< "$LIBC_VERS"; then
     echo "[!] Built rsync requires $ver, missing from $ROOTFS_LIBC -- refusing to install."
     exit 1
   fi
 done
-for ver in $(readelf -V rsync | grep -oE "OPENSSL_[0-9]+\.[0-9]+\.[0-9]+" | sort -Vu); do
-  if ! strings "$ROOTFS_LIBCRYPTO" | grep -qx "$ver"; then
+for ver in $(printf '%s\n' "$RSYNC_VERS" | grep -oE "OPENSSL_[0-9]+\.[0-9]+\.[0-9]+" | sort -Vu); do
+  if ! grep -qx "$ver" <<< "$LIBCRYPTO_VERS"; then
     echo "[!] Built rsync requires $ver, missing from $ROOTFS_LIBCRYPTO -- refusing to install."
     exit 1
   fi
