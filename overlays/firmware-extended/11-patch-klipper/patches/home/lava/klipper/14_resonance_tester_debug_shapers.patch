@@ -1,0 +1,20 @@
+Subject: [PATCH] resonance_tester: Accept a missing shaper list in debug mode
+
+With `debug: 1`, TEST_RESONANCES saves its data without a shaper list.
+save_calibration_data() then loops over None, and the TypeError shuts
+Klipper down.
+
+---
+diff --git a/klippy/extras/resonance_tester.py b/klippy/extras/resonance_tester.py
+index 02ecaee..dc46bfc 100644
+--- a/klippy/extras/resonance_tester.py
++++ b/klippy/extras/resonance_tester.py
+@@ -668,7 +668,7 @@ class ResonanceTester:
+                 all_shapers_log = os.path.join("/tmp", f"shaper_type_{axis.get_name()}_{name_suffix}.csv")
+             with open(all_shapers_log, 'w') as f:
+                 f.write("shaper_type,shaper_freq(Hz),max_accel(mm/s^2), score\n")
+-                for shaper in all_shapers:
++                for shaper in all_shapers or []:
+                     f.write(f"{shaper.name}, {shaper.freq:.1f}, {shaper.max_accel:.0f}, {shaper.score:.6f}\n")
+         return output
+ 
