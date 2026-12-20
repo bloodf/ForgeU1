@@ -53,7 +53,7 @@ class UsbEnableSshTests(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmpdir, ignore_errors=True)
 
-    def _run_init_script(self, config_cmd=None):
+    def _run_init_script(self, config_cmd=None, extra_path=None):
         with open(INIT_SCRIPT, "r", encoding="utf-8") as f:
             script = f.read()
 
@@ -78,6 +78,8 @@ class UsbEnableSshTests(unittest.TestCase):
 
         env = os.environ.copy()
         env["PYTHONDONTWRITEBYTECODE"] = "1"
+        if extra_path:
+            env["PATH"] = f"{extra_path}:{env.get('PATH', '')}"
         result = subprocess.run(
             ["bash", run_script, "start"],
             capture_output=True,
@@ -120,12 +122,36 @@ class UsbEnableSshTests(unittest.TestCase):
         trigger = os.path.join(self.udisk, "enable-ssh.txt")
         self._touch(trigger)
 
-        result = self._run_init_script()
+        fake_bin = os.path.join(self.tmpdir, "fake-bin")
+        os.makedirs(fake_bin)
+        fake_ip = os.path.join(fake_bin, "ip")
+        with open(fake_ip, "w", encoding="utf-8") as f:
+            f.write(
+                "#!/bin/sh\n"
+                'if [ "$4" = "eth0" ]; then\n'
+                '  echo "    inet 192.168.1.42/24 brd 192.168.1.255 scope global eth0"\n'
+                'elif [ "$4" = "wlan0" ]; then\n'
+                '  echo "    inet 10.0.0.15/24 brd 10.0.0.255 scope global wlan0"\n'
+                "fi\n"
+            )
+        os.chmod(fake_ip, 0o755)
+
+        result = self._run_init_script(extra_path=fake_bin)
 
         self.assertIn("Enabling SSH from USB trigger...", result.stdout)
         self.assertEqual(self._get_ssh_value(), "true")
         self.assertFalse(os.path.exists(trigger))
         self.assertTrue(os.path.exists(os.path.join(self.extended, "extended2.cfg.default")))
+
+        log_path = os.path.join(self.udisk, "enable-ssh-log.txt")
+        self.assertTrue(os.path.isfile(log_path))
+        with open(log_path, "r", encoding="utf-8") as f:
+            log_text = f.read()
+        self.assertIn("timestamp:", log_text)
+        self.assertIn("UTC", log_text)
+        self.assertIn("ssh_enable: ok (remote_access.ssh=true)", log_text)
+        self.assertIn("eth0: 192.168.1.42", log_text)
+        self.assertIn("wlan0: 10.0.0.15", log_text)
 
     def test_enable_ssh_double_extension(self):
         trigger = os.path.join(self.udisk, "enable-ssh.txt.txt")
@@ -237,6 +263,36 @@ class UsbEnableSshTests(unittest.TestCase):
         self.assertTrue(os.path.exists(trigger))
         self.assertIn("Warning: failed to enable SSH", result.stderr)
         self.assertEqual(self._get_ssh_value(), "false")
+
+        log_path = os.path.join(self.udisk, "enable-ssh-log.txt")
+        self.assertTrue(os.path.isfile(log_path))
+        with open(log_path, "r", encoding="utf-8") as f:
+            log_text = f.read()
+        self.assertIn("ssh_enable: failed", log_text)
+
+    def test_enable_ssh_log_replaces_symlink(self):
+        outside = os.path.join(self.tmpdir, "outside-target.txt")
+        with open(outside, "w", encoding="utf-8") as f:
+            f.write("original\n")
+        log_path = os.path.join(self.udisk, "enable-ssh-log.txt")
+        os.symlink(outside, log_path)
+        self._touch(os.path.join(self.udisk, "enable-ssh.txt"))
+
+        self._run_init_script()
+
+        self.assertFalse(os.path.islink(log_path))
+        with open(outside, "r", encoding="utf-8") as f:
+            self.assertEqual(f.read(), "original\n")
+
+    @unittest.skipIf(os.geteuid() == 0, "root can write to a read-only folder")
+    def test_read_only_udisk_enable_ssh_does_not_fail(self):
+        self._touch(os.path.join(self.udisk, "enable-ssh.txt"))
+        self._read_only_udisk()
+
+        self._run_init_script()
+
+        self.assertEqual(self._get_ssh_value(), "true")
+        self.assertFalse(os.path.exists(os.path.join(self.udisk, "enable-ssh-log.txt")))
 
 
 if __name__ == "__main__":

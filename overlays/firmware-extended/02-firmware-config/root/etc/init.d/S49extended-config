@@ -18,6 +18,14 @@ take_usb_trigger() {
     fi
 }
 
+iface_ipv4() {
+    if command -v ip >/dev/null 2>&1; then
+        ip -4 addr show "$1" 2>/dev/null | awk '/inet /{sub(/\/.*/, "", $2); out = (out ? out " " : "") $2} END {print (out ? out : "none")}'
+    else
+        echo "none"
+    fi
+}
+
 start() {
     # `.txt.txt` covers Windows users with "Hide extensions for known file types" enabled,
     # who type `extended-recover.txt`, `full-recover.txt` or `enable-ssh.txt` but get a
@@ -67,9 +75,22 @@ start() {
         echo "Enabling SSH from USB trigger..."
         if /usr/local/bin/extended-config.py add "$EXTENDED_DIR/extended2.cfg" remote_access ssh true; then
             rm -f /mnt/udisk/enable-ssh.txt /mnt/udisk/enable-ssh.txt.txt
+            SSH_RESULT="ok (remote_access.ssh=true)"
         else
             echo "Warning: failed to enable SSH in extended2.cfg; keeping USB trigger file." >&2
+            SSH_RESULT="failed (could not update extended2.cfg; trigger file kept)"
         fi
+        USB_SSH_LOG="/mnt/udisk/enable-ssh-log.txt"
+        rm -f "$USB_SSH_LOG" 2>/dev/null || true
+        if [ ! -e "$USB_SSH_LOG" ] && [ ! -L "$USB_SSH_LOG" ]; then
+            {
+                echo "timestamp: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+                echo "ssh_enable: $SSH_RESULT"
+                echo "eth0: $(iface_ipv4 eth0)"
+                echo "wlan0: $(iface_ipv4 wlan0)"
+            } > "$USB_SSH_LOG" 2>/dev/null || true
+        fi
+        sync
     fi
 
     # Remove invalid symlinks that may exist in the extended config directory

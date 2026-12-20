@@ -1,0 +1,50 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+# SPDX-FileCopyrightText: Copyright (c) 2026 @Alex Tacescu
+
+# Apply the configured hostname early in boot, then watch for changes when
+# hostname management is enabled (auto or custom mode).
+
+DAEMON="${DEVICE_HOSTNAME_DAEMON:-/usr/local/sbin/device-hostname}"
+PIDFILE="${DEVICE_HOSTNAME_PIDFILE:-/run/device-hostname.pid}"
+
+start_watcher() {
+  if [ "$("$DAEMON" mode)" = "stock" ]; then
+    return 0
+  fi
+  if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE" 2>/dev/null)" 2>/dev/null; then
+    return 0
+  fi
+  start-stop-daemon -S -b -m -p "$PIDFILE" -x "$DAEMON" -- watch
+}
+
+stop_watcher() {
+  start-stop-daemon -K -p "$PIDFILE" 2>/dev/null
+  rm -f "$PIDFILE"
+}
+
+case "$1" in
+  start)
+    printf "Setting hostname: "
+    "$DAEMON" apply >/dev/null
+    hostname
+    start_watcher
+    ;;
+  stop|stop-watcher)
+    stop_watcher
+    ;;
+  start-watcher)
+    start_watcher
+    ;;
+  restart)
+    stop_watcher
+    "$DAEMON" apply >/dev/null
+    start_watcher
+    ;;
+  *)
+    echo "Usage: $0 {start|stop|restart|start-watcher|stop-watcher}"
+    exit 1
+    ;;
+esac

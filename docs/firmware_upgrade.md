@@ -118,3 +118,27 @@ This updater runs from Firmware Config (`fork-firmware-upgrade.py`) and does not
 
 See [`overlays/firmware-extended/40-feature-upgrade-firmware`](https://github.com/paxx12/SnapmakerU1/tree/main/overlays/firmware-extended/40-feature-upgrade-firmware)
 for the implementation.
+
+## MCU Firmware
+
+Stock firmware flashes the main MCU and every print head MCU on each
+upgrade. When **Integrations → Skip Up-to-Date MCU Flash** is enabled
+(`[components] skip_current_mcu_flash: true` in `extended/extended2.cfg`),
+`systemUpgrade.sh` reads each MCU's running version first and skips any MCU
+that already runs the version in the upgrade file. This makes upgrades
+between builds of the same stock base faster while still flashing MCUs that
+differ or cannot be read.
+
+By default (`skip_current_mcu_flash: false`), `systemUpgrade.sh` flashes all
+MCUs identically to stock.
+
+```ini
+[components]
+skip_current_mcu_flash: false   # or: true
+```
+
+The upgrade is performed by the firmware being upgraded from, so enabling the
+option takes effect starting with the next firmware upgrade.
+
+See [`overlays/firmware-extended/45-feature-skip-current-mcu`](https://github.com/bloodf/SnapmakerU1-Extended-Firmware/tree/develop/overlays/firmware-extended/45-feature-skip-current-mcu)
+for the implementation.

@@ -35,11 +35,18 @@ settings:
               - -xc
               - |
                 /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg remote_access vpn none
+                /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg remote_access vpn_login_server ""
                 /etc/init.d/S99vpn stop
                 /usr/local/bin/extended-pkg tailscale clean
                 rm -rf /home/lava/printer_data/tailscale
           tailscale:
             label: Tailscale
+            inputs:
+              - name: LOGIN_SERVER
+                label: Custom Control Server URL (optional, for Headscale)
+                placeholder: https://headscale.example.com
+                regex: '^https?://[A-Za-z0-9._:/-]+$'
+                optional: true
             cmd:
               - bash
               - -xec
@@ -47,6 +54,11 @@ settings:
                 echo "WARNING: VPN is experimental. Higher resource usage may affect print quality."
                 /usr/local/bin/extended-pkg tailscale download
                 /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg remote_access vpn tailscale
+                /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg remote_access vpn_login_server "${LOGIN_SERVER:-}"
                 /etc/init.d/S99vpn restart
-                /usr/local/bin/tailscale up --timeout=60s
+                if [ -n "${LOGIN_SERVER:-}" ]; then
+                  /usr/local/bin/tailscale up --timeout=60s --login-server="$LOGIN_SERVER"
+                else
+                  /usr/local/bin/tailscale up --timeout=60s
+                fi
         default: none
