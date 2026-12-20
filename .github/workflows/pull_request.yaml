@@ -34,7 +34,10 @@ jobs:
         if ! python3 -c "import yaml" 2>/dev/null; then
           sudo apt-get update && sudo apt-get install -y python3-yaml
         fi
+        PYTHONDONTWRITEBYTECODE=1 python3 -B scripts/helpers/check_shebangs.py overlays/
         for t in \
+          scripts/tests/build_guard_test.py \
+          scripts/tests/cache_file_test.py \
           overlays/firmware-extended/13-patch-rfid/test/test_rfid_reader_mapping.py \
           overlays/firmware-extended/02-firmware-config/test/test_usb_enable_ssh.py \
           overlays/firmware-extended/02-firmware-config/test/test_extended_config.py \
@@ -42,15 +45,29 @@ jobs:
           overlays/firmware-extended/31-feature-afc-lite/test/test_afc_lite_full_mutual_exclusion_709.py \
           overlays/firmware-extended/38-feature-spoollink/test/spoollink_assign_test.py \
           overlays/firmware-extended/38-feature-spoollink/test/location_mirror_test.py \
+          overlays/firmware-extended/38-feature-spoollink/test/test_klipper_hook.py \
           overlays/firmware-extended/35-feature-klipper-hooks/test/test_print_hooks.py \
+          overlays/firmware-extended/36-feature-print-preferences/test/test_smart_flow_vars_hook.py \
           overlays/firmware-extended/01-system-utils/test/test_extended_pkg.py \
           overlays/firmware-extended/40-feature-upgrade-firmware/test/test_fork_upgrade.py \
-          overlays/firmware-extended/12-patch-moonraker/test/test_klippy_ready_state.py; do
+          overlays/firmware-extended/12-patch-moonraker/test/test_klippy_ready_state.py \
+          overlays/firmware-extended/12-patch-moonraker/test/test_line_width_percent.py \
+          overlays/firmware-extended/12-patch-moonraker/test/test_mdns_alias.py \
+          overlays/firmware-extended/12-patch-moonraker/test/test_power_guard.py \
+          overlays/firmware-extended/17-feature-sudo-shim/test/sudo_shim_test.py \
+          overlays/firmware-extended/65-app-cloud/test/test_octoeverywhered_auth.py \
+          overlays/firmware-extended/63-app-mainsail/test/test_nginx_camera_auth.py \
+          overlays/firmware-extended/44-feature-device-hostname/test/test_device_hostname.py \
+          overlays/firmware-extended/45-feature-skip-current-mcu/test/test_skip_mcu_config.py; do
           if [ -f "$t" ]; then
             echo "=== Running $t ==="
             PYTHONDONTWRITEBYTECODE=1 python3 -B "$t"
           fi
         done
+        if [ -f overlays/firmware-extended/13-patch-rfid/test/tag_writer_test.py ]; then
+          echo "=== Running overlays/firmware-extended/13-patch-rfid/test/tag_writer_test.py ==="
+          (cd overlays/firmware-extended/13-patch-rfid/test && PYTHONDONTWRITEBYTECODE=1 python3 -B tag_writer_test.py --full)
+        fi
 
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v3

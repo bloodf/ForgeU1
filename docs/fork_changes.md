@@ -117,7 +117,7 @@ Updated bundled applications and closed remaining non-blocking P2 review items o
 | `pandabreath-klipper` (`37-feature-chamber-heater`) | `2fc8c03b` | `28541550` | Updated `panda_breath.py` for `v1.0.3`/`v1.0.4` compatibility. |
 | `AFC-Klipper-Add-On` (`mods/afc`) | `9d18ca2b` | `790e74d4` | Docs-only PR `#992` (coding standards). |
 
-Note on `rsync`: `01-system-utils` remains at `3.2.7` because it is the newest prebuilt `centos-8-aarch64` binary published on `download.samba.org`; upgrading further requires cross-compiling `rsync`.
+Note on `rsync`: Wave 5 left `01-system-utils` at the prebuilt CentOS 8 `3.2.7` binary; Wave 6 replaces it with an OpenSSL 3 source build (`#970`, `#632`).
 
 Hardening and release workflow updates:
 - [`.github/workflows/pre_release.yaml`](../.github/workflows/pre_release.yaml): builds and attaches all three profiles from `.github/rolling-profiles.txt` (`extended`, `extended-afc`, `extended-multiace`), appends checksums for all `U1_*_upgrade.bin` files, enables `ccache`/`downloads` caching with per-run keys, and sets `allowUpdates: true` + `removeArtifacts: true` (keeping `updateOnlyUnreleased: true` and `draft: true`) so draft releases stay complete.
@@ -126,6 +126,45 @@ Hardening and release workflow updates:
 - `S99cloud`: kills the `ext/octoeverywhere` cgroup via `cgroup.kill` (falling back to `start-stop-daemon -s KILL`) and waits 1 s if OctoEverywhere stays alive after the 10 s `TERM` wait.
 - `01-check-ssh-config.patch`: refuses symlinked `$home/.ssh` directories before `chmod 700`.
 - `overlays/mods/paxx12/60-camera-ai-mpp/patches/02-extended2-cfg-comment.patch`: refreshed against the current `extended2.cfg`.
+
+Previously addressed upstream issues not listed separately in Wave 4/5 notes: `#981` (Firmware Config OOM mitigated via `#993` read pool, `64M` cgroup limit, and `fake-service`), `#883` (`02-subscription-cache-exclusions.patch` in `12-patch-moonraker`), `#835` (`#999` subtype codes and fallback), and `#792` (`02-per-slot-transmitter-drive.patch` and **RFID Reader Power (Slots 3 and 4)** toggle).
+
+## Wave 6 upstream grabs, fixes, and Firmware Config toggles
+
+Wave 6 merges six parallel tracks on top of `wave-5` (`dee93790`), plus a central integration commit adding `16_print_task_config_line_width_percent.patch` (`#824`), wiring the **Network** section in `05_settings.yaml`, and deduplicating `protect_active_print`:
+
+- **`wave6/rsync-build-guards-docs`**: carries `#970` (`#632`, builds `rsync 3.2.7` from source against OpenSSL 3 with distinct cache path `rsync-src-3.2.7.tar.gz` and `--with-included-popt --with-included-zlib`), carries `#801` (`.gitattributes`, `check_shebangs.py` CRLF guard, atomic `cache_file.sh` with GNU/BSD `sha256sum`, `check_build_environment.sh`, `upfile.c` reserved/trailing metadata preservation, and `overlays/mods/afc/docs/canbus.md` LF normalization; keeps `#891` `20-camera-selection.sh`), adds `jq` to `.github/dev/Dockerfile`, and updates `docs/monitoring.md` (`#1011` AllMyPrinters) and `docs/install.md` (`#926` recovery files, `#877` Wi-Fi Maximum Compatibility).
+- **`wave6/klipper-flow-purifier-tweaks`**: carries `#745` (`12_per_extruder_pa_lockout.patch`), `#824` (`13_flow_calibrator_line_width_percent.patch`, paired with `16_print_task_config_line_width_percent.patch` and Track 3's Moonraker patches), `#989` (`power_det_startup_timeout` config hunks in `41-feature-generic-purifier` for `printer.cfg` and `printer_v2.cfg`), `#851`/`#895` (`02-purifier-exhaust-controls.patch` with manual lock and heat-retention minimum speed toggles), `#708`/`#552` (optional Panda Breath cool-down wait and start G-code docs in `docs/panda_breath.md`), `#842`/`#766`/`#735`/`#913` Klipper tweaks (with `14_resonance_tester_debug_shapers.patch` fixing `TEST_RESONANCES` `TypeError` under `debug: 1`), and reworked `#906`/`#556` Smart Flow Calibration (`15_flow_calibrator_end_result.patch`, `20-smart-flow-vars.sh` guarding `[save_variables]` against active `multiACE`, `rename_existing` wrappers, `klipper_hooks`-independent checks, and `filament_spool_id` signature invalidation).
+- **`wave6/moonraker-auth-power-camera`**: carries `#824` Moonraker metadata/klippy_apis patches (`05`, `06`) and refreshes both `overlays/mods/afc/02-patch-moonraker` patches; adds `#975` (`07-mdns-hostname-alias.patch` advertising `<mdns_hostname>.local` as `_http._tcp`); adds `#783` (`17-feature-sudo-shim` from Desterly's hardened `03b4a132` with `lstat` root-owned `/run/host-power-actions.enabled` gate, `S50host-power-actions`, and `08-guard-power-during-print.patch` returning HTTP `409` while printing/paused); carries `#752` (removes OctoEverywhere vs. Web Authentication mutual exclusion and fetches API key over `moonraker.sock` with 60 s retry); adds `#653` opt-in camera auth (`protect_cameras`, `webcam-auth.conf`, `S49nginx_conf` injection, `topbar.js` `moonraker_token` cookie sync; RTSP `:8554`/`:8555` stays open).
+- **`wave6/spoollink-rfid-openrfid`**: fixes `#617` `SET_SPOOL_ID` collision on `extended-afc` by splitting `klipper_set_spool_id.cfg` and linking it only when `AFC_utils.py` is absent; ports `#999` `7923a589` (`#902` `_refresh_cache` with `resp.text` fix), `.strip()` on material/vendor (`#617`), `#366` `keep_tag_subtype`, `#617` `fluidd_assign`, and `#703` `SPOOLMAN_CORS_ORIGIN` docs; carries `#818` OpenSpool `color_type` gradient `MULTI_MODE` across all four OpenRFID templates (`05-openspool-gradient-color-mode.patch` reading `additional_color_hexes` too) and changes `spoollink.py` `MULTI_MODES["longitudinal"]` from `2` to `0`; adds `#762` `06-bambu-support-material-mapping.patch`; unifies `#999` `603dfcca` (explicit `clear` on official slots), `1b0c3855` (`clear_if_empty` stale-spool clearing gated by `rfid_clear_stale`), and `#1030` OpenSpool NTAG215/216 tag writer (`12-add-ntag-raw-tag-access.patch`, gated by `rfid_tag_writer`).
+- **`wave6/system-hostname-mcu-vpn`**: carries `#979` as `44-feature-device-hostname` (renamed from `43-` to avoid prefix clash with `43-feature-gui-i18n`, defaulting to `Stock (U1)` with no watcher running); carries `#1024` as `45-feature-skip-current-mcu` (gated in `systemUpgrade.sh` by pure `awk` on `[components] skip_current_mcu_flash`); adds `#517` optional Tailscale `--login-server` input (Headscale) in `16_settings_vpn.yaml`; adds `#1031`-style `/mnt/udisk/enable-ssh-log.txt` diagnostic logging in `S49extended-config` without unmounting the drive.
+- **`wave6/touchscreen-i18n-1007`**: carries `#1007`/`#917` as `43-feature-gui-i18n` (`pl-PL`, `it-IT`, `pt-PT`, stock `gui` untouched) with `block_while_printing: true` and literal `grep -Fq` mount matching in `35-gui-i18n.sh`.
+
+### New Wave 6 Firmware Config settings
+
+| Section | Key / ID | Control | Default |
+|---|---|---|---|
+| Web | `host_power_actions` | Host Reboot and Shutdown from Fluidd (`true` / `false`) | `true` |
+| Remote Access | `protect_cameras` | Protect Camera Streams (`true` / `false`) | `false` |
+| Remote Access | `vpn_login_server` | Optional Tailscale Control Server URL (`LOGIN_SERVER`) | — |
+| Network | `hostname_mode` / `hostname` | Hostname (`stock` / `auto` / `override`) | `stock` |
+| Network | `mdns_hostname_alias` | mDNS Hostname Alias (`true` / `false`) | `true` |
+| Filament Detection | `rfid_tag_writer` | RFID Tag Writer (`true` / `false`) | `false` |
+| Filament Detection | `rfid_clear_stale` | Clear Spool Without Tag (`true` / `false`) | `false` |
+| Snapmaker Components | `gui_language` | Touchscreen Language (`stock` / `pl-PL` / `it-IT` / `pt-PT`) | `stock` |
+| Integrations | `skip_current_mcu_flash` | Skip Up-to-Date MCU Flash (`true` / `false`) | `false` |
+| Integrations | `spoolman_cache_reconcile` | Spoolman Card Cache Cleanup (`true` / `false`) | `true` |
+| Integrations | `spoolman_keep_tag_subtype` | Keep Tag Subtype (`true` / `false`) | `true` |
+| Integrations | `spoolman_fluidd_assign` | Assign Spool Selected in Fluidd (`true` / `false`) | `false` |
+| Integrations | `panda_wait_cooldown` | Panda Breath Cool-Down Wait (`enabled` / `disabled`) | `enabled` |
+| Print Preferences | `smart_flow_calibration` | Smart Flow Calibration (`disabled` / `enabled`) | `disabled` |
+| Print Preferences | `exhaust_manual_lock` | Exhaust Fan Manual Lock (`disabled` / `enabled`) | `disabled` |
+| Print Preferences | `exhaust_min_speed` | Exhaust Fan Minimum Speed (`0` / `10` / `20` / `30`) | `0` |
+| Tweaks | `host_temperature_sensor` | Mainboard Temperature Sensor (`disabled` / `enabled`) | `disabled` |
+| Tweaks | `z_accel` | Z Acceleration (`stock` / `300` / `200` / `100`) | `stock` |
+| Tweaks | `idle_timeout` | Idle Timeout (`stock` / `600` / `1200` / `1800` / `3600`) | `stock` |
+| Tweaks | `gcode_arcs` | Arc Resolution (`stock` / `fine`) | `stock` |
+| Tweaks | `shaper_graphs` | Input Shaper Graphs (`disabled` / `enabled`) | `disabled` |
 
 ## Known `2.2.0` upstream issues
 

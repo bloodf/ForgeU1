@@ -1,7 +1,7 @@
 --- a/usr/local/share/firmware-config/extended/extended2.cfg
 +++ b/usr/local/share/firmware-config/extended/extended2.cfg
-@@ -19,7 +19,7 @@
- # config_restore: true
+@@ -23,7 +23,7 @@
+ # protect_cameras: false
  
  [camera]
 -# Internal (Case) camera options: paxx12, snapmaker, none

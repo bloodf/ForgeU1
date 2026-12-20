@@ -1,0 +1,38 @@
+From: LixNix <105106115+LixNix@users.noreply.github.com>
+Subject: print_task_config: accept LINE_WIDTH_PERCENT print parameter
+
+Accept LINE_WIDTH_PERCENT from Moonraker's SDCARD_PRINT_FILE_WITH_PARAMETERS
+and expose it as print_task_config_2['line_width_percent'] so flow_calibrator
+can resolve Orca percentage line widths against each extruder's nozzle
+diameter.
+
+Extracted from @LixNix's U1 multi-nozzle fix (#824); the nozzle-map check
+itself is already covered by 09_nozzle_diameter_per_tool.patch (#929).
+
+--- a/klippy/extras/print_task_config.py
++++ b/klippy/extras/print_task_config.py
+@@ -63,6 +63,7 @@
+ 
+ DEFAULT_PRINT_TASK_CONFIG_2 = {
+     'line_width': 0,
++    'line_width_percent': 0,
+     'layer_height': 0,
+     'outer_wall_speed': 0,
+     'outer_wall_speed_hf': 0,
+@@ -1117,6 +1118,7 @@
+         end_unload_filament = gcmd.get('END_UNLOAD_FILAMENT', None)
+ 
+         line_width = gcmd.get_float('LINE_WIDTH', None)
++        line_width_percent = gcmd.get_float('LINE_WIDTH_PERCENT', None)
+         layer_height = gcmd.get_float('LAYER_HEIGHT', None)
+         outer_wall_speed_list = gcmd.get('OUTER_WALL_SPEED_LIST', None)
+         outer_wall_accel_list = gcmd.get('OUTER_WALL_ACCELERATION_LIST', None)
+@@ -1236,6 +1238,8 @@
+             # gcode parameters
+             if line_width is not None:
+                 tmp_print_task_config_2['line_width'] = line_width
++            if line_width_percent is not None:
++                tmp_print_task_config_2['line_width_percent'] = line_width_percent
+             if layer_height is not None:
+                 tmp_print_task_config_2['layer_height'] = layer_height
+ 

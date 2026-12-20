@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
 
 settings:
-  tweaks:
+  network:
     items:
       mdns_hostname_alias:
         label: mDNS Hostname Alias
