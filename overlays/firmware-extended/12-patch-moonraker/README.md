@@ -80,6 +80,35 @@ filename order by `scripts/create_firmware.sh`
     false-damaged reparse and the `.thumbs/.thumbs/` double-prefix on
     `../.thumbs/<subdir>/<name>` paths while rejecting directory
     traversal entries. Covered by `test/test_metadata_thumbnails_941.py`.
+- `05-metadata-anchor-and-line-width-percent.patch` (#824, @LixNix)
+  - Anchors the list-parser footer regexes on `; `, so keys that merely
+    end in the same name (`support_nozzle_diameter`) no longer match.
+    Reports a percentage `line_width` (`105%`) as `line_width_percent`
+    and returns `None` for `line_width` instead of `105.0` mm.
+- `06-klippy-apis-line-width-percent.patch` (#824, @LixNix)
+  - `KlippyAPI._fill_metadata` forwards `LINE_WIDTH_PERCENT` to
+    `SDCARD_PRINT_FILE_WITH_PARAMETERS`.
+  - Test for 05 and 06: `test/test_line_width_percent.py`.
+- `07-mdns-hostname-alias.patch` (#975)
+  - Keeps the stock serial-based `_snapmaker._tcp` service and, next to
+    it, registers an `_http._tcp` service whose SRV target is
+    `<mdns_hostname>.local.`, so the hostname resolves over mDNS. It is
+    skipped when `mdns_hostname` is not a valid DNS label or equals the
+    instance name. The alias is unregistered and registered again with
+    the stock service on address and property changes and on close.
+  - Setting: `[network] mdns_hostname_alias` in `extended2.cfg` (default
+    `true`), changed from Firmware Config (`root/.../14_settings_network_mdns_alias.yaml`,
+    restarts Moonraker).
+  - Test: `test/test_mdns_alias.py`.
+- `08-guard-power-during-print.patch` (#783)
+  - `/machine/reboot` and `/machine/shutdown` return 409 (`Cannot reboot
+    or shut down while a print is active`) while `print_stats.state` is
+    `printing` or `paused`. A Klippy that cannot be queried lets the
+    request through.
+  - Setting: `[web] protect_active_print` in `extended2.cfg` (default
+    `true`), changed from Firmware Config
+    (`17-feature-sudo-shim/.../15_settings_web_host_power.yaml`).
+  - Test: `test/test_power_guard.py`.
 
 ## Compatibility notes
 
@@ -99,3 +128,8 @@ filename order by `scripts/create_firmware.sh`
   G-code file's directory, while Moonraker's `/server/files/thumbnails`
   endpoint resolves `relative_path` directly to a `gcodes`-relative
   `thumbnail_path` via patch 04.
+- Patches 05 and 06 change the context that `mods/afc`'s
+  `01-metadata-b8b28bc-5b92e52.patch` and `02-metadata-thumbnail-fix.patch`
+  rely on. Their trailing context around `parse_line_width` was refreshed
+  so the chain applies with `patch -F 0` for both `extended` and
+  `extended-afc`.
