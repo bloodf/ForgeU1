@@ -36,7 +36,7 @@ settings:
         default: "true"
       protect_active_print:
         label: Protect Active Prints
-        description: Refuse firmware upgrades, config restores, restarts and other changes that would stop a print while one is printing or paused.
+        description: Refuse firmware upgrades, config restores, Fluidd/Mainsail host reboot or shutdown requests, restarts and other changes that would stop a print while one is printing or paused.
         get_cmd:
           - /usr/local/bin/extended-config.py
           - get

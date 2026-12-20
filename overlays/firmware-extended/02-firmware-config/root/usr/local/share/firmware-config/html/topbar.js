@@ -5,6 +5,10 @@
 // A "Firmware Config" link in the top bar of Fluidd and Mainsail, injected by
 // nginx (firmware-config.conf) into every page. Placed before the app's menu, and
 // before the Ask AI button when that is there.
+//
+// It also mirrors the Fluidd login token into the `moonraker_token` cookie, so
+// nginx can check browser requests that cannot send an Authorization header,
+// such as the <img> of a camera stream (see webcam-auth.conf).
 (function () {
   if (window.__fwcfgTopbar) return;
   window.__fwcfgTopbar = true;
@@ -46,6 +50,36 @@
     return !hostOf(api) || hostOf(api) === location.hostname.toLowerCase();
   }
 
+  // Fluidd keeps its Moonraker JWT in localStorage as `user-token-*`. Copy it to
+  // the cookie while logged in, and clear the cookie when logged out.
+  var lastToken = null;
+  function parseJwt(raw) {
+    var v = raw || '';
+    try { v = JSON.parse(v); } catch (e) { /* plain string */ }
+    return (typeof v === 'string' && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(v)) ? v : '';
+  }
+
+  function syncAuthCookie() {
+    var jwt = '';
+    if (thisPrinter()) {
+      try {
+        var hostKey = 'user-token-' + location.host.replace(/[^a-zA-Z0-9]/g, '_');
+        jwt = parseJwt(localStorage.getItem(hostKey));
+        for (var i = 0; i < localStorage.length && !jwt; i++) {
+          var key = localStorage.key(i);
+          if (key && key.indexOf('user-token-') === 0) {
+            jwt = parseJwt(localStorage.getItem(key));
+          }
+        }
+      } catch (e) { return; }
+    }
+    if (jwt === lastToken) return;
+    lastToken = jwt;
+    document.cookie = 'moonraker_token=' + (jwt ? encodeURIComponent(jwt) : '') +
+      '; Path=/; SameSite=Strict' + (jwt ? '' : '; Max-Age=0') +
+      (location.protocol === 'https:' ? '; Secure' : '');
+  }
+
   function style() {
     var css = document.createElement('link');
     css.rel = 'stylesheet';
@@ -84,6 +118,9 @@
       requestAnimationFrame(function () { queued = false; mount(); });
     }).observe(document.body, { childList: true, subtree: true });
     mount();
+    syncAuthCookie();
+    window.addEventListener('storage', syncAuthCookie);
+    setInterval(syncAuthCookie, 10000);
   }
 
   if (document.body) start();

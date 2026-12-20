@@ -1,0 +1,267 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+# SPDX-FileCopyrightText: Copyright (c) 2026 @Alex Tacescu
+
+# Manage the system hostname according to extended2.cfg ([network] hostname_mode
+# and [network] hostname) so the DHCP server can register it in DNS.
+#
+# Usage: device-hostname <command> [args]
+#
+#   apply               Apply the configured hostname and renew DHCP if changed.
+#   watch               Re-apply when the printer name or extended2.cfg changes.
+#   set-mode <mode>     Set hostname_mode to "stock" or "auto" and apply it.
+#   set-custom [name]   Set a custom hostname; without a name, switch to "auto".
+#   mode                Print "stock", "auto", or "override" from /run cache.
+#   fqdn                Print the hostname with the DNS domain from DHCP.
+#   sanitize <name>     Print the RFC 1123 hostname label for <name>.
+
+set -u
+
+PATH="${DEVICE_HOSTNAME_BIN_DIR:+$DEVICE_HOSTNAME_BIN_DIR:}/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin"
+export PATH LC_ALL=C
+
+PRODUCT_INFO="${DEVICE_HOSTNAME_PRODUCT_INFO:-/oem/printer_data/config/snapmaker/product_info.json}"
+EXTENDED_CFG="${DEVICE_HOSTNAME_EXTENDED_CFG:-/oem/printer_data/config/extended/extended2.cfg}"
+EXTENDED_CONFIG_BIN="${DEVICE_HOSTNAME_EXTENDED_CONFIG_BIN:-/usr/local/bin/extended-config.py}"
+DOMAIN_DIR="${DEVICE_HOSTNAME_DOMAIN_DIR:-/run/dhcp-domain}"
+DHCP_IFACES="${DEVICE_HOSTNAME_DHCP_IFACES:-eth0 wlan0}"
+DHCPCD_PID_DIR="${DEVICE_HOSTNAME_DHCPCD_PID_DIR:-/var/run/dhcpcd}"
+ETC_HOSTNAME="${DEVICE_HOSTNAME_ETC_HOSTNAME:-/etc/hostname}"
+ETC_HOSTS="${DEVICE_HOSTNAME_ETC_HOSTS:-/etc/hosts}"
+INIT_SCRIPT="${DEVICE_HOSTNAME_INIT_SCRIPT:-/etc/init.d/S39device-hostname}"
+# Cached mode and custom hostname for `mode`: Firmware Config runs its commands
+# in a 48 MB memory cgroup, so `mode` must not start python3 to read extended2.cfg.
+MODE_CACHE="${DEVICE_HOSTNAME_MODE_CACHE:-/run/device-hostname.mode}"
+CUSTOM_CACHE="${DEVICE_HOSTNAME_CUSTOM_CACHE:-/run/device-hostname.custom}"
+HOSTNAME_RE='^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'
+
+log() {
+  logger -t device-hostname -- "$*" 2>/dev/null || true
+  echo "$*"
+}
+
+# Convert free text into an RFC 1123 hostname label: lowercase, apostrophes
+# dropped, anything else outside [a-z0-9-] becomes '-', repeated '-' collapsed,
+# no leading/trailing '-', at most 63 characters.
+sanitize() {
+  printf '%s' "$1" \
+    | tr 'A-Z' 'a-z' \
+    | tr -d "'\`" \
+    | tr -c 'a-z0-9-' '-' \
+    | tr -s '-' \
+    | sed -e 's/^-*//' -e 's/-*$//' \
+    | cut -c1-63 \
+    | sed -e 's/-*$//'
+}
+
+printer_name() {
+  python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("device_name") or "")' \
+    "$PRODUCT_INFO" 2>/dev/null
+}
+
+configured_mode() {
+  "$EXTENDED_CONFIG_BIN" get "$EXTENDED_CFG" network hostname_mode stock 2>/dev/null | tr 'A-Z' 'a-z'
+}
+
+custom_hostname() {
+  "$EXTENDED_CONFIG_BIN" get "$EXTENDED_CFG" network hostname "" 2>/dev/null | tr 'A-Z' 'a-z'
+}
+
+write_cache() {
+  local path="$1" value="$2" dir
+  dir="$(dirname "$path")"
+  mkdir -p "$dir" 2>/dev/null || true
+  # Concurrent callers use separate temp files before atomic rename.
+  if printf '%s\n' "$value" > "$path.$$" 2>/dev/null; then
+    mv -f "$path.$$" "$path" 2>/dev/null || rm -f "$path.$$"
+  else
+    rm -f "$path.$$" 2>/dev/null || true
+  fi
+}
+
+update_hosts() {
+  local new="$1" tmp
+  if [ ! -w "$ETC_HOSTS" ]; then
+    log "Skipping $ETC_HOSTS update (not writable)"
+    return 0
+  fi
+  tmp="$(mktemp 2>/dev/null || echo "/tmp/device-hostname.hosts.$$")"
+  if sed "s/^127\.0\.1\.1[[:space:]].*/127.0.1.1	$new/" "$ETC_HOSTS" > "$tmp" && cat "$tmp" > "$ETC_HOSTS"; then
+    rm -f "$tmp"
+  else
+    rm -f "$tmp"
+    log "Warning: could not update $ETC_HOSTS"
+  fi
+}
+
+start_watcher() {
+  if [ -x "$INIT_SCRIPT" ]; then
+    "$INIT_SCRIPT" start-watcher >/dev/null 2>&1 || true
+  fi
+}
+
+stop_watcher() {
+  if [ -x "$INIT_SCRIPT" ]; then
+    "$INIT_SCRIPT" stop-watcher >/dev/null 2>&1 || true
+  fi
+}
+
+apply() {
+  local cfg_mode custom effective_mode new cur iface
+  cfg_mode="$(configured_mode)"
+  custom="$(custom_hostname)"
+
+  case "$cfg_mode" in
+    custom|override)
+      if [[ "$custom" =~ $HOSTNAME_RE ]]; then
+        effective_mode="override"
+        new="$custom"
+      else
+        effective_mode="stock"
+        new="U1"
+      fi
+      ;;
+    auto)
+      effective_mode="auto"
+      new="$(sanitize "$(printer_name)")"
+      new="${new:-u1}"
+      ;;
+    *)
+      effective_mode="stock"
+      new="U1"
+      ;;
+  esac
+
+  write_cache "$MODE_CACHE" "$effective_mode"
+  if [[ "$effective_mode" == "override" ]]; then
+    write_cache "$CUSTOM_CACHE" "$custom"
+  else
+    write_cache "$CUSTOM_CACHE" ""
+  fi
+
+  cur="$(hostname)"
+  [[ "$new" == "$cur" ]] && return 0
+
+  log "Changing hostname from '$cur' to '$new'"
+  if [ -w "$ETC_HOSTNAME" ]; then
+    if ! printf '%s\n' "$new" > "$ETC_HOSTNAME"; then
+      log "Warning: could not write $ETC_HOSTNAME"
+    fi
+  else
+    log "Skipping $ETC_HOSTNAME update (not writable)"
+  fi
+
+  hostname "$new" || log "Warning: failed to set system hostname to '$new'"
+  update_hosts "$new"
+
+  for iface in $DHCP_IFACES; do
+    # Only signal a running dhcpcd: `dhcpcd -n` would otherwise start a new one.
+    if kill -0 "$(cat "$DHCPCD_PID_DIR/$iface.pid" 2>/dev/null)" 2>/dev/null; then
+      log "Renewing DHCP lease on $iface to register the new hostname"
+      dhcpcd -n "$iface" >/dev/null 2>&1 || log "Failed to renew DHCP lease on $iface"
+    fi
+  done
+}
+
+file_sig() {
+  stat -c '%y %s' "$@" 2>/dev/null || stat -f '%m %z' "$@" 2>/dev/null || true
+}
+
+watch() {
+  local sig last="" cur_mode
+  apply
+  cur_mode="$(mode)"
+  [[ "$cur_mode" == "stock" ]] && return 0
+
+  while :; do
+    cur_mode="$(mode)"
+    if [[ "$cur_mode" == "stock" ]]; then
+      return 0
+    elif [[ "$cur_mode" == "auto" ]]; then
+      sig="$(file_sig "$PRODUCT_INFO" "$EXTENDED_CFG")"
+    else
+      sig="$(file_sig "$EXTENDED_CFG")"
+    fi
+    if [[ "$sig" != "$last" ]]; then
+      apply
+      last="$sig"
+      [[ "$(mode)" == "stock" ]] && return 0
+    fi
+    sleep "${DEVICE_HOSTNAME_WATCH_INTERVAL:-5}"
+  done
+}
+
+set_mode() {
+  local target="${1:-}"
+  case "$target" in
+    stock|auto) ;;
+    *)
+      echo "Invalid hostname mode: $target (expected stock or auto)" >&2
+      return 1
+      ;;
+  esac
+  "$EXTENDED_CONFIG_BIN" add "$EXTENDED_CFG" network hostname_mode "$target" || return 1
+  apply
+  if [[ "$target" == "stock" ]]; then
+    stop_watcher
+  else
+    start_watcher
+  fi
+  echo "Hostname: $(hostname)"
+}
+
+set_custom() {
+  local raw="${1:-}" name
+  if [[ -z "$raw" ]]; then
+    "$EXTENDED_CONFIG_BIN" add "$EXTENDED_CFG" network hostname "" || return 1
+    set_mode auto
+    return $?
+  fi
+  name="$(printf '%s' "$raw" | tr 'A-Z' 'a-z')"
+  if [[ ! "$name" =~ $HOSTNAME_RE ]]; then
+    echo "Invalid hostname: $raw" >&2
+    return 1
+  fi
+  "$EXTENDED_CONFIG_BIN" add "$EXTENDED_CFG" network hostname "$name" || return 1
+  "$EXTENDED_CONFIG_BIN" add "$EXTENDED_CFG" network hostname_mode custom || return 1
+  apply
+  start_watcher
+  echo "Hostname: $(hostname)"
+}
+
+mode() {
+  local cached
+  cached="$(cat "$MODE_CACHE" 2>/dev/null)"
+  case "$cached" in
+    stock|auto|override)
+      echo "$cached"
+      ;;
+    *)
+      echo stock
+      ;;
+  esac
+}
+
+fqdn() {
+  local domain
+  # The DHCP domain option may list several domains: the first one is ours.
+  # Strip anything outside DNS label characters before showing it in HTML.
+  domain="$(cat "$DOMAIN_DIR"/* 2>/dev/null | awk 'NF { print $1; exit }' | tr -cd 'A-Za-z0-9.-' | sed -e 's/^\.*//' -e 's/\.*$//')"
+  echo "$(hostname)${domain:+.$domain}"
+}
+
+case "${1:-}" in
+  apply) apply ;;
+  watch) watch ;;
+  set-mode) set_mode "${2:-}" ;;
+  set-custom) set_custom "${2:-}" ;;
+  mode) mode ;;
+  fqdn) fqdn ;;
+  sanitize) sanitize "${2:-}"; echo ;;
+  *)
+    sed -n '/^# Usage:/,/^$/s/^# \{0,1\}//p' "$0" >&2
+    exit 1
+    ;;
+esac

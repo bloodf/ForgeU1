@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+
+settings:
+  print_preferences:
+    items:
+      exhaust_manual_lock:
+        label: Keep Manual Exhaust Fan Speed
+        description: Keeps the Top Cover exhaust fan at the speed you set by hand, including 0%, until the print ends. Without it, the chamber modes change the speed back.
+        help_url: http://snapmakeru1-extended-firmware.pages.dev/tweaks#exhaust-fan-controls
+        block_while_printing: true
+        get_cmd:
+          - bash
+          - -c
+          - |
+            test -f /oem/printer_data/config/extended/klipper/purifier_exhaust_manual_lock.cfg && echo "enabled" || echo "disabled"
+        options:
+          enabled:
+            label: Enabled
+            confirm: "Keep the exhaust fan at a manual speed? The fan no longer speeds up when the chamber gets too hot. The high chamber temperature alarm still pauses the print."
+            cmd:
+              - bash
+              - -xc
+              - |
+                cp -v /usr/local/share/firmware-config/tweaks/klipper/purifier_exhaust_manual_lock.cfg /oem/printer_data/config/extended/klipper/purifier_exhaust_manual_lock.cfg &&
+                echo "Manual exhaust fan speed lock enabled. Restarting Klipper..." &&
+                /etc/init.d/S60klipper restart
+          disabled:
+            label: Disabled
+            cmd:
+              - bash
+              - -xc
+              - |
+                rm -vf /oem/printer_data/config/extended/klipper/purifier_exhaust_manual_lock.cfg &&
+                echo "Manual exhaust fan speed lock disabled. Restarting Klipper..." &&
+                /etc/init.d/S60klipper restart
+        default: disabled
+      exhaust_min_speed:
+        label: Minimum Exhaust Fan Speed
+        description: Keeps the Top Cover exhaust fan running in the heat-retention modes used for materials such as ABS and ASA. The chamber loses more heat.
+        help_url: http://snapmakeru1-extended-firmware.pages.dev/tweaks#exhaust-fan-controls
+        block_while_printing: true
+        get_cmd:
+          - bash
+          - -c
+          - |
+            VALUE=$(sed -n 's/^exhaust_min_speed: *\([0-9.]*\).*/\1/p' /oem/printer_data/config/extended/klipper/purifier_exhaust_min.cfg 2>/dev/null)
+            case "$VALUE" in
+              0.1) echo "10" ;;
+              0.2) echo "20" ;;
+              0.3) echo "30" ;;
+              *) echo "0" ;;
+            esac
+        options:
+          "0":
+            label: Off (stock)
+            cmd:
+              - bash
+              - -xc
+              - |
+                rm -vf /oem/printer_data/config/extended/klipper/purifier_exhaust_min.cfg &&
+                echo "Stock exhaust fan behavior restored. Restarting Klipper..." &&
+                /etc/init.d/S60klipper restart
+          "10":
+            label: 10%
+            cmd:
+              - bash
+              - -xc
+              - |
+                cp -v /usr/local/share/firmware-config/tweaks/klipper/purifier_exhaust_min_10.cfg /oem/printer_data/config/extended/klipper/purifier_exhaust_min.cfg &&
+                echo "Minimum exhaust fan speed set to 10%. Restarting Klipper..." &&
+                /etc/init.d/S60klipper restart
+          "20":
+            label: 20%
+            cmd:
+              - bash
+              - -xc
+              - |
+                cp -v /usr/local/share/firmware-config/tweaks/klipper/purifier_exhaust_min_20.cfg /oem/printer_data/config/extended/klipper/purifier_exhaust_min.cfg &&
+                echo "Minimum exhaust fan speed set to 20%. Restarting Klipper..." &&
+                /etc/init.d/S60klipper restart
+          "30":
+            label: 30%
+            cmd:
+              - bash
+              - -xc
+              - |
+                cp -v /usr/local/share/firmware-config/tweaks/klipper/purifier_exhaust_min_30.cfg /oem/printer_data/config/extended/klipper/purifier_exhaust_min.cfg &&
+                echo "Minimum exhaust fan speed set to 30%. Restarting Klipper..." &&
+                /etc/init.d/S60klipper restart
+        default: "0"

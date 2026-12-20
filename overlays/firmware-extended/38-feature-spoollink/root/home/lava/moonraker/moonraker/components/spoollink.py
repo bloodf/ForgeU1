@@ -54,8 +54,9 @@ MAX_COLORS = 5
 # `variant` values that mean "no subtype". Spoolman's web form stores an
 # untouched field as an empty string, so an empty value cannot mean it.
 NO_VARIANT = ("-", "none")
-# Spoolman's `multi_color_direction` as Klipper's `MULTI_MODE`
-MULTI_MODES = {"coaxial": 1, "longitudinal": 2}
+# Spoolman's `multi_color_direction` as Klipper's `MULTI_MODE`: 0 = segment,
+# 1 = gradient
+MULTI_MODES = {"coaxial": 1, "longitudinal": 0}
 
 
 def _unquote(value: str) -> str:
@@ -75,13 +76,14 @@ def _parse_tag_uids(spool: dict) -> List[str]:
             if t.get("uid")]
 
 
-def _parse_variant(vendor: str, filament: dict) -> str:
+# `tag_subtype` is used when the Spoolman filament has no variant.
+def _parse_variant(vendor: str, filament: dict, tag_subtype: str = "") -> str:
     variant = _unquote(
         (filament.get("extra") or {}).get("variant") or "").strip()
     if variant.lower() in NO_VARIANT:
         return ""
-    if variant:
-        return variant
+    if variant or tag_subtype:
+        return variant or tag_subtype
     return "Basic" if vendor.lower() == "snapmaker" else ""
 
 
@@ -120,6 +122,12 @@ class SpoolLink:
             "extended_colors", True)
         self._log_spool_drops: bool = config.getboolean(
             "log_spool_drops", False)
+        self._cache_reconcile: bool = config.getboolean(
+            "cache_reconcile", True)
+        self._keep_tag_subtype: bool = config.getboolean(
+            "keep_tag_subtype", True)
+        self._fluidd_assign: bool = config.getboolean(
+            "fluidd_assign", False)
 
         self._channel_event_times: Dict[int, float] = {}
         # Last `filament_detect.info` of each channel
@@ -138,6 +146,8 @@ class SpoolLink:
         # spool lost in a Klipper restart is logged as a drop too
         self._last_spool_ids: List[int] = []
         self._active_spool_id: Optional[int] = None
+        # Active spools set here, whose event has not arrived yet
+        self._own_active_spools: List[Optional[int]] = []
         self._klippy_ready: bool = False
         self._spoolman_connected: bool = False
         self._recovering: bool = False
@@ -186,6 +196,8 @@ class SpoolLink:
         }, self._handle_status_update, {})
         self._handle_status_update(status, 0.)
         self._fire(self._probe_spoolman_time())
+        if self._cache_reconcile:
+            self._fire(self._refresh_cache())
 
     def _handle_klippy_disconnect(self) -> None:
         logging.info("[spoollink] Klippy disconnected")
@@ -215,6 +227,10 @@ class SpoolLink:
         # The UID ends up in cache file names and Spoolman URLs
         if card_uid and not re.fullmatch(r"(?:[0-9A-F]{2})+", card_uid):
             raise self.server.error("Invalid card_uid, must be hex bytes")
+        return await self._assign_spool(channel, spool_id, card_uid)
+
+    async def _assign_spool(self, channel: int, spool_id: int,
+                            card_uid: str = "") -> Dict[str, Any]:
         if not card_uid.strip("0"):
             card_uid = await self._query_card_uid(channel)
 
@@ -297,10 +313,32 @@ class SpoolLink:
 
     def _handle_active_spool_set(self, payload: Dict[str, Any]) -> None:
         spool_id = payload.get("spool_id")
+        own = spool_id in self._own_active_spools
+        if own:
+            self._own_active_spools.remove(spool_id)
         if spool_id != self._active_spool_id:
             self._active_spool_id = spool_id
             logging.info("[spoollink] active spool received: spool_id=%s", spool_id)
-            self._fire(self._sync_active_spool())
+            # A spool that a toolhead already holds is only synced: it was set by
+            # a tool change, or would end up on two toolheads
+            if (self._fluidd_assign and not own and spool_id
+                    and self._klippy_ready
+                    and spool_id not in self._ptc_spool_ids):
+                channel = self._extruder_to_channel(self._toolhead_extruder)
+                self._fire(self._assign_active_spool(channel, spool_id))
+            else:
+                self._fire(self._sync_active_spool())
+
+    async def _assign_active_spool(self, channel: int, spool_id: int) -> None:
+        logging.info("[spoollink] ch%d: assigning the selected active spool %s",
+                     channel, spool_id)
+        try:
+            await self._assign_spool(channel, spool_id)
+        except Exception as e:
+            logging.error("[spoollink] ch%d: assigning the selected active "
+                          "spool %s failed: %s", channel, spool_id, e)
+            # Back to the spool the toolhead has
+            await self._sync_active_spool()
 
     def _handle_status_update(self, status: Dict[str, Any], eventtime: float) -> None:
         th = status.get("toolhead")
@@ -347,6 +385,13 @@ class SpoolLink:
     def _channel_sku(self, ch: int) -> int:
         sku = self._channel_info.get(ch, {}).get("SKU")
         return sku if isinstance(sku, int) else 0
+
+    def _tag_subtype(self, ch: int, uid_hex: str) -> str:
+        """The subtype stored on the channel's tag, if `uid_hex` is that tag."""
+        if not self._keep_tag_subtype or uid_hex.upper() != self._channel_uid(ch):
+            return ""
+        subtype = str(self._channel_info.get(ch, {}).get("SUB_TYPE") or "").strip()
+        return "" if subtype.upper() == "NONE" else subtype
 
     def _track_channel_info(self, ch: int, info: Any) -> None:
         if not isinstance(info, dict):
@@ -433,9 +478,16 @@ class SpoolLink:
         spoolman = self.server.lookup_component("spoolman", None)
         if spoolman is None:
             return
+        target = spool_id or None
+        # Moonraker sends no event when the spool is already the active one
+        pushed = getattr(spoolman, "spool_id", None) != target
+        if pushed:
+            self._own_active_spools.append(target)
         try:
-            spoolman.set_active_spool(spool_id or None)
+            spoolman.set_active_spool(target)
         except Exception:
+            if pushed and self._own_active_spools and self._own_active_spools[-1] == target:
+                self._own_active_spools.pop()
             self._active_spool_id = None
             raise
 
@@ -750,6 +802,74 @@ class SpoolLink:
                 logging.warning("[spoollink] cache expiry failed for %s: %s", uid, e)
         logging.info("[spoollink] cache expiry: %d dropped, %d kept (ttl %d days)",
                      dropped, kept, CACHE_TTL_DAYS)
+
+    # Brings the cache in line with Spoolman: rewrites the entries whose spool
+    # changed, and drops the cards that no active spool carries any more (spool
+    # archived or deleted, tag moved), so a stale card cannot resolve to the wrong
+    # spool while Spoolman is away. Nothing is touched when it cannot be read.
+    async def _refresh_cache(self) -> None:
+        if not self._cache_dir or not os.path.isdir(self._cache_dir):
+            return
+
+        async def _fetch_spools() -> list:
+            resp = await self.http_client.get(
+                f"{self._spoolman_url}/api/v1/spool?limit=1000",
+                enable_cache=False)
+            if resp.status_code != 200:
+                raise RuntimeError(f"HTTP {resp.status_code}: {resp.text}")
+            self._note_spoolman_time(resp)
+            return resp.json()
+
+        def _entries() -> Dict[str, int]:
+            return {e.name: e.stat().st_ctime_ns
+                    for e in os.scandir(self._cache_dir)
+                    if re.fullmatch(r"[0-9A-F]+\.json", e.name) and e.is_file()}
+
+        try:
+            if self._tag_api:
+                await self._check_tag_api()
+                if not self._tag_api_supported:
+                    return
+            before = _entries()
+            spools = await self._retry(_fetch_spools)
+            after = _entries()
+        except Exception as e:
+            logging.error("[spoollink] cache refresh skipped: %s", e)
+            return
+        if len(spools) >= 1000:
+            logging.warning("[spoollink] cache refresh skipped: spool list may be "
+                            "truncated")
+            return
+        holders: Dict[str, List[dict]] = {}
+        for spool in spools:
+            for uid in self._card_uids(spool):
+                holders.setdefault(uid, []).append(spool)
+        refreshed = dropped = 0
+        for name in sorted(after):
+            # Written by a scan during the request, so newer than `spools`
+            if after[name] != before.get(name):
+                continue
+            uid = name[:-len(".json")]
+            found = holders.get(uid, [])
+            if not found:
+                logging.info("[spoollink] cache: no active spool carries card %s, "
+                             "dropping it", uid)
+                self._delete_cache(uid)
+                dropped += 1
+            elif len(found) > 1:
+                logging.warning("[spoollink] cache: card %s is on several spools, "
+                                "leaving it", uid)
+            else:
+                try:
+                    with open(os.path.join(self._cache_dir, name)) as f:
+                        current = json.load(f)
+                except (OSError, ValueError):
+                    current = None
+                if current != found[0]:
+                    self._save_cache(uid, found[0])
+                    refreshed += 1
+        logging.info("[spoollink] cache refresh: %d refreshed, %d dropped",
+                     refreshed, dropped)
 
     # -- Spoolman REST ------------------------------------------------------
 
@@ -1066,12 +1186,13 @@ class SpoolLink:
                            cached: bool = False) -> Optional[str]:
         spool_id = spool.get("id", 0)
         filament = spool.get("filament", {})
-        material = filament.get("material", "PLA")
-        vendor = (filament.get("vendor") or {}).get("name", "Generic")
-        variant = _parse_variant(vendor, filament)
+        material = (filament.get("material") or "").strip() or "PLA"
+        vendor = ((filament.get("vendor") or {}).get("name") or "").strip() or "Generic"
+        variant = _parse_variant(
+            vendor, filament, self._tag_subtype(channel, uid_hex))
 
         if (self._force_generic_vendor
-                and vendor.strip().lower() != "snapmaker"):
+                and vendor.lower() != "snapmaker"):
             vendor = "Generic"
             variant = ""
 

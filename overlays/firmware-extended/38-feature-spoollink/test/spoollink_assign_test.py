@@ -17,6 +17,7 @@ import importlib.util
 import json
 import os
 import sys
+import tempfile
 import types
 
 import spoolman_test
@@ -280,7 +281,7 @@ async def test_filament():
     check("one color", color(await info({"color_hex": "ff8000"})), ([0xFF8000], 0xFF, 0))
     rgba = await info({"color_hex": "FF800040"})
     check("alpha is last", (color(rgba), rgba["ARGB_COLOR"]), (([0xFF8000], 0x40, 0), 0x40FF8000))
-    for direction, mode in (("coaxial", 1), ("longitudinal", 2), (None, 0)):
+    for direction, mode in (("coaxial", 1), ("longitudinal", 0), (None, 0)):
         check(f"direction {direction}", color(await info(
             {"multi_color_hexes": "FF000080,00FF00", "multi_color_direction": direction})),
             ([0xFF0000, 0xFF00], 0x80, mode))
@@ -293,6 +294,180 @@ async def test_filament():
                               ('" - "', ""), ('"Silk"', "Silk")):
             filament = {"vendor": {"name": vendor}, "extra": {"variant": variant}}
             check(f"{vendor} variant {variant}", (await info(filament))["SUB_TYPE"], want)
+
+
+    print("-- whitespace")
+    padded = await info({"material": " PETG ", "vendor": {"name": " Snapmaker "}})
+    check("material and vendor stripped", (padded["MAIN_TYPE"], padded["VENDOR"], padded["SUB_TYPE"]),
+          ("PETG", "Snapmaker", "Basic"))
+    empty = await info({"material": " ", "vendor": {"name": None}})
+    check("blank material and vendor", (empty["MAIN_TYPE"], empty["VENDOR"]), ("PLA", "Generic"))
+
+    print("-- tag subtype")
+
+    async def subtype(tag, vendor="Other", variant=None, card_uid="AA01", **config):
+        link = load({5: "AA01"}, **config)
+        link.http_client.spools[5]["filament"]["vendor"] = {"name": vendor}
+        link.http_client.spools[5]["extra"]["card_uids"] = json.dumps("AA01,BB01")
+        if variant is not None:
+            link.http_client.spools[5]["filament"]["extra"] = {"variant": variant}
+        link._channel_info[0] = {**card("AA01", 1), "SUB_TYPE": tag}
+        await link._resolve_spool(0, card_uid=card_uid)
+        return link.klippy_apis.sets[-1][1]["info"]["SUB_TYPE"]
+
+    for args, want in ((("Silk",), "Silk"), (("Silk", "Snapmaker"), "Silk"), (("Silk", "Other", '""'), "Silk"),
+                       (("Silk", "Other", '"Matte"'), "Matte"), (("Silk", "Other", '"-"'), ""),
+                       (("Silk", "Snapmaker", '"none"'), ""), (("NONE",), ""), (("",), ""),
+                       (("NONE", "Snapmaker"), "Basic")):
+        check(f"tag, vendor, variant {args}", await subtype(*args), want)
+    check("other card than the one on the channel", await subtype("Silk", card_uid="BB01"), "")
+    check("setting off", await subtype("Silk", keep_tag_subtype=False), "")
+    check("force generic vendor", await subtype("Silk", force_generic_vendor=True), "")
+
+
+class ActiveSpool:
+    """Moonraker's `spoolman` component: the event arrives after the call."""
+
+    def __init__(self, link):
+        self.link, self.spool_id, self.events = link, None, []
+
+    def set_active_spool(self, spool_id):
+        if spool_id != self.spool_id:
+            self.spool_id = spool_id
+            self.events.append(spool_id)
+
+    async def deliver(self):
+        """Delivers events until none are left, and Klipper's reply to each assign."""
+        applied_before = -1
+        while self.events or applied_before != len(self.link.klippy_apis.sets):
+            applied_before = len(self.link.klippy_apis.sets)
+            for spool_id in [self.events.pop(0) for _ in list(self.events)]:
+                self.link._handle_active_spool_set({"spool_id": spool_id})
+            await asyncio.sleep(0.01)
+            ids = list(self.link._ptc_spool_ids)
+            for channel, spool_id in applied(self.link):
+                ids[channel] = spool_id
+            self.link._handle_status_update({"print_task_config": {"filament_spool_id": ids}}, 0.)
+            await asyncio.sleep(0.01)
+
+
+async def test_fluidd_assign():
+    print("-- spool selected in Fluidd")
+
+    async def start(ids, extruder="extruder1", **config):
+        link = load({5: "", 6: "", 7: ""}, [card("", 0), card("AA01", 1)], **config)
+        active = link.server.components["spoolman"] = ActiveSpool(link)
+        link._klippy_ready = True
+        link._handle_status_update({"toolhead": {"extruder": extruder},
+                                    "print_task_config": {"filament_spool_id": ids}}, 0.)
+        await asyncio.sleep(0.01)
+        await active.deliver()
+        return link, active
+
+    async def select(active, spool_id):
+        active.set_active_spool(spool_id)
+        await active.deliver()
+
+    link, active = await start([5, 6, 0, 0])
+    await select(active, 7)
+    check("off by default: back to the toolhead's spool", (applied(link), active.spool_id), ([], 6))
+
+    link, active = await start([5, 6, 0, 0], fluidd_assign=True)
+    check("own sync is not assigned", (applied(link), active.spool_id), ([], 6))
+    await select(active, 7)
+    check("assigned to the active toolhead, once", (applied(link), active.spool_id), ([(1, 7)], 7))
+    check("tag linked", link.http_client.uids()[7], "AA01")
+    link.klippy_apis.sets.clear()
+    await select(active, 5)
+    check("spool of another toolhead not assigned", (applied(link), active.spool_id), ([], 7))
+    await select(active, None)
+    check("clearing does not unload", (applied(link), active.spool_id), ([], 7))
+    await select(active, 99)
+    check("unknown spool: back to the toolhead's spool", (applied(link), active.spool_id), ([], 7))
+
+    link, active = await start([0, 5, 0, 0], fluidd_assign=True)
+    # Two own changes before the event of the first arrives
+    for ids in ([0, 6, 0, 0], [0, 0, 0, 0]):
+        link._handle_status_update({"print_task_config": {"filament_spool_id": ids}}, 0.)
+        await asyncio.sleep(0.01)
+    await active.deliver()
+    check("late event of an own change is not assigned", (applied(link), active.spool_id), ([], None))
+    check("no own change left pending", link._own_active_spools, [])
+
+
+async def test_refresh_cache():
+    print("-- card cache refresh")
+    with tempfile.TemporaryDirectory() as cache:
+        path = lambda name: os.path.join(cache, name)
+
+        def put(name, data):
+            with open(path(name), "w") as f:
+                json.dump(data, f)
+
+        def entries():
+            found = {}
+            for name in sorted(os.listdir(cache)):
+                if name.endswith(".json"):
+                    with open(path(name)) as f:
+                        found[name[:-5]] = json.load(f)["id"]
+            return found
+
+        def fill():
+            for uid, spool_id in (("AA01", 9), ("AA02", 6), ("AA03", 8), ("AA04", 5)):
+                put(f"{uid}.json", {"id": spool_id})
+            put("notes.json", {"id": 0})
+
+        spools = {5: "AA01,AA04", 6: "AA02", 7: "AA04"}
+        link = load(spools, cache_dir=cache)
+        fill()
+        await link._refresh_cache()
+        check("moved card updated, unknown card dropped, others kept", entries(),
+              {"AA01": 5, "AA02": 6, "AA04": 5, "notes": 0})
+        before = os.stat(path("AA01.json")).st_mtime_ns
+        await link._refresh_cache()
+        check("unchanged entry not written", os.stat(path("AA01.json")).st_mtime_ns, before)
+
+        async def failing(url, enable_cache=True):
+            return Response(500, b"database locked")
+        fill()
+        want, get = entries(), link.http_client.get
+        link.http_client.get = failing
+        with spoolman_test.LogCapture() as records:
+            await link._refresh_cache()
+        check("Spoolman error: nothing touched", entries(), want)
+        check("error text logged", any("database locked" in r.getMessage() for r in records), True)
+
+        async def scanned_meanwhile(url, enable_cache=True):
+            put("AA03.json", {"id": 10})
+            return await get(url)
+        link.http_client.get = scanned_meanwhile
+        await link._refresh_cache()
+        check("entry written by a scan meanwhile is kept", entries().get("AA03"), 10)
+
+        link = load(spools, cache_dir=cache, tag_store="native")
+        fill()
+
+        async def no_version(url, enable_cache=True):
+            return Response(500, b"") if url.endswith("/info") else await get(url)
+        link.http_client.get = no_version
+        await link._refresh_cache()
+        check("native tags not confirmed: nothing touched", entries(), want)
+
+    async def started(**config):
+        link = load({}, **config)
+        calls = []
+
+        async def subscribe(*args):
+            return {}
+
+        async def refresh():
+            calls.append(1)
+        link.klippy_apis.subscribe_objects, link._refresh_cache = subscribe, refresh
+        await link._handle_klippy_ready()
+        await asyncio.sleep(0)
+        return len(calls)
+    check("runs when Klipper is ready", await started(), 1)
+    check("setting off", await started(cache_reconcile=False), 0)
 
 
 async def test_drops():
@@ -422,7 +597,8 @@ def test_klipper_clear():
 
 
 def main():
-    for test in (test_endpoint, test_scans, test_filament, test_drops, test_startup):
+    for test in (test_endpoint, test_scans, test_filament, test_fluidd_assign, test_refresh_cache,
+                 test_drops, test_startup):
         asyncio.run(test())
     test_klipper_clear()
     print(f"\n{spoolman_test._passes} passed, {spoolman_test._failures} failed")

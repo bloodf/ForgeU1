@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+
+settings:
+  tweaks:
+    items:
+      idle_timeout:
+        label: Idle Timeout
+        description: Sets how long the printer stays idle before Klipper turns off the heaters and motors. Paused prints are not affected.
+        help_url: http://snapmakeru1-extended-firmware.pages.dev/tweaks#idle-timeout
+        block_while_printing: true
+        get_cmd:
+          - bash
+          - -c
+          - |
+            VALUE=$(sed -n 's/^timeout: *\([0-9.]*\).*/\1/p' /oem/printer_data/config/extended/klipper/idle_timeout.cfg 2>/dev/null)
+            case "$VALUE" in
+              600) echo "600" ;;
+              1200) echo "1200" ;;
+              1800) echo "1800" ;;
+              3600) echo "3600" ;;
+              *) echo "stock" ;;
+            esac
+        options:
+          stock:
+            label: Stock (5 minutes)
+            cmd:
+              - bash
+              - -xc
+              - |
+                rm -vf /oem/printer_data/config/extended/klipper/idle_timeout.cfg &&
+                echo "Stock idle timeout restored. Restarting Klipper..." &&
+                /etc/init.d/S60klipper restart
+          "600":
+            label: 10 minutes
+            confirm: "Set the idle timeout to 10 minutes? Heaters you leave on stay on for that long."
+            cmd:
+              - bash
+              - -xc
+              - |
+                cp -v /usr/local/share/firmware-config/tweaks/klipper/idle_timeout_600.cfg /oem/printer_data/config/extended/klipper/idle_timeout.cfg &&
+                echo "Idle timeout set to 10 minutes. Restarting Klipper..." &&
+                /etc/init.d/S60klipper restart
+          "1200":
+            label: 20 minutes
+            confirm: "Set the idle timeout to 20 minutes? Heaters you leave on stay on for that long."
+            cmd:
+              - bash
+              - -xc
+              - |
+                cp -v /usr/local/share/firmware-config/tweaks/klipper/idle_timeout_1200.cfg /oem/printer_data/config/extended/klipper/idle_timeout.cfg &&
+                echo "Idle timeout set to 20 minutes. Restarting Klipper..." &&
+                /etc/init.d/S60klipper restart
+          "1800":
+            label: 30 minutes
+            confirm: "Set the idle timeout to 30 minutes? Heaters you leave on stay on for that long."
+            cmd:
+              - bash
+              - -xc
+              - |
+                cp -v /usr/local/share/firmware-config/tweaks/klipper/idle_timeout_1800.cfg /oem/printer_data/config/extended/klipper/idle_timeout.cfg &&
+                echo "Idle timeout set to 30 minutes. Restarting Klipper..." &&
+                /etc/init.d/S60klipper restart
+          "3600":
+            label: 60 minutes
+            confirm: "Set the idle timeout to 60 minutes? Heaters you leave on stay on for that long."
+            cmd:
+              - bash
+              - -xc
+              - |
+                cp -v /usr/local/share/firmware-config/tweaks/klipper/idle_timeout_3600.cfg /oem/printer_data/config/extended/klipper/idle_timeout.cfg &&
+                echo "Idle timeout set to 60 minutes. Restarting Klipper..." &&
+                /etc/init.d/S60klipper restart
+        default: stock

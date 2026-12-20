@@ -296,6 +296,32 @@ standard G-code commands to control it:
 In your slicer, set the chamber temperature for the filament profile as usual —
 `M141`/`M191` commands in start G-code are handled automatically.
 
+### Heating the bed and chamber together
+
+To use the bed while the chamber heats up, start the bed first in your machine start
+G-code, then set the chamber target with `M141`, which does not wait:
+
+```gcode
+M140 S{bed_temperature_initial_layer_single}
+M141 S{overall_chamber_temperature}
+```
+
+`overall_chamber_temperature` is the OrcaSlicer placeholder for the chamber
+temperature. `M191` waits, so nothing after it runs until the chamber is hot. If your
+G-code has an `M191` before these lines, the slicer added it: turn off the chamber
+temperature control option in the filament profile, or the bed stays off until the
+chamber is hot.
+
+### Waiting for cool-down
+
+If the chamber is hotter than the target when a print starts, `M191` waits until it has
+cooled down. To start right away, set **Integrations → Panda Breath Cool-Down Wait** to
+**Disabled** in Firmware Config. The setting is shown when Panda Breath is enabled.
+Waiting for the chamber to heat up does not change.
+
+Materials such as PLA can soften and clog in a hot chamber, so leave the wait on if you
+print them after a heated print.
+
 ### Native Commands
 
 Additional commands are available for direct device control:

@@ -3,24 +3,87 @@
 # SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
 # SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
 
-EXTENDED_CFG="/home/lava/printer_data/config/extended/extended2.cfg"
-SITES_ENABLED="/etc/nginx/sites-enabled"
-SITES_AVAILABLE="/etc/nginx/sites-available"
+# These variables can be set from the environment so the test can run
+# this script on a scratch tree. The defaults are the real paths.
+EXTENDED_CFG="${EXTENDED_CFG:-/home/lava/printer_data/config/extended/extended2.cfg}"
+EXTENDED_CONFIG_PY="${EXTENDED_CONFIG_PY:-/usr/local/bin/extended-config.py}"
+SITES_ENABLED="${SITES_ENABLED:-/etc/nginx/sites-enabled}"
+SITES_AVAILABLE="${SITES_AVAILABLE:-/etc/nginx/sites-available}"
+ACTIVE_SITE="${ACTIVE_SITE:-/run/nginx-site-active.conf}"
+
+# Copy a site file to stdout and add `auth_request /webcam_auth_check;` to every
+# `location /webcam[0-9]*/ {` block that does not have one yet.
+protect_webcam_locations()
+{
+	awk '
+		{ line[NR] = $0 }
+		END {
+			for (i = 1; i <= NR; i++) {
+				print line[i]
+				if (line[i] ~ /^[ \t]*location[ \t]+\/webcam[0-9]*\/[ \t]*\{/) {
+					has_auth = 0
+					for (j = i + 1; j <= NR && line[j] !~ /^[ \t]*\}/; j++)
+						if (line[j] ~ /auth_request[ \t]/)
+							has_auth = 1
+					if (!has_auth) {
+						indent = line[i]
+						sub(/[^ \t].*$/, "", indent)
+						print indent "    auth_request /webcam_auth_check;"
+						print indent "    proxy_set_header Cookie \"\";"
+					}
+				}
+			}
+		}
+	' "$1"
+}
+
+# Write the protected copy of the site file to $ACTIVE_SITE. Fails, and leaves
+# no file behind, when the site has no webcam location to protect.
+write_protected_site()
+{
+	SITE_FILE="$1"
+	rm -f "$ACTIVE_SITE.tmp"
+	protect_webcam_locations "$SITE_FILE" > "$ACTIVE_SITE.tmp" || { rm -f "$ACTIVE_SITE.tmp"; return 1; }
+	if ! grep -q 'auth_request /webcam_auth_check;' "$ACTIVE_SITE.tmp"; then
+		rm -f "$ACTIVE_SITE.tmp"
+		return 1
+	fi
+	mv -f "$ACTIVE_SITE.tmp" "$ACTIVE_SITE"
+}
 
 configure_nginx_site()
 {
 	rm -f "$SITES_ENABLED/fluidd"
 	rm -f "$SITES_ENABLED/mainsail"
 
-	WEB_FRONTEND=$(/usr/local/bin/extended-config.py get "$EXTENDED_CFG" web frontend fluidd)
+	WEB_FRONTEND=$("$EXTENDED_CONFIG_PY" get "$EXTENDED_CFG" web frontend fluidd)
+	PROTECT_CAMERAS=$("$EXTENDED_CONFIG_PY" get "$EXTENDED_CFG" web protect_cameras false)
 
 	if [ "$WEB_FRONTEND" = "mainsail" ]; then
 		echo "Enabling Mainsail web interface"
-		ln -sf "$SITES_AVAILABLE/mainsail" "$SITES_ENABLED/"
 	else
+		WEB_FRONTEND="fluidd"
 		echo "Enabling Fluidd web interface"
-		ln -sf "$SITES_AVAILABLE/fluidd" "$SITES_ENABLED/"
 	fi
+
+	SITE="$SITES_AVAILABLE/$WEB_FRONTEND"
+
+	case "$PROTECT_CAMERAS" in
+		true|True|TRUE|1|yes|on)
+			if write_protected_site "$SITE"; then
+				echo "Requiring Moonraker authentication for /webcam/ to /webcam4/"
+				SITE="$ACTIVE_SITE"
+			else
+				rm -f "$ACTIVE_SITE"
+				echo "WARNING: protect_cameras is on, but $WEB_FRONTEND has no /webcam/ location: cameras stay open" >&2
+			fi
+			;;
+		*)
+			rm -f "$ACTIVE_SITE"
+			;;
+	esac
+
+	ln -sf "$SITE" "$SITES_ENABLED/$WEB_FRONTEND"
 }
 
 case "$1" in

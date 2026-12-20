@@ -27,12 +27,6 @@ settings:
                   echo "Please switch to Fluidd first."
                   exit 1
                 fi
-                CLOUD=$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg remote_access cloud none)
-                if [ "$CLOUD" = "octoeverywhere" ]; then
-                  echo "ERROR: OctoEverywhere companion mode is incompatible with authentication."
-                  echo "Disable OctoEverywhere first to enable authentication."
-                  exit 1
-                fi
                 URL="http://127.0.0.1:7125"
                 echo "Deleting existing admin user..."
                 /usr/local/bin/curl -s -X DELETE "$URL/access/user" -H "Content-Type: application/json" -d '{"username": "admin"}' > /dev/null 2>&1
@@ -77,3 +71,33 @@ settings:
                 echo "Authentication disabled. Restarting Moonraker..." &&
                 /etc/init.d/S61moonraker restart
         default: disabled
+      protect_cameras:
+        label: Require Login for Camera Streams
+        description: Make /webcam/ to /webcam4/ require a Moonraker login when Web Authentication is enabled. Works with Fluidd, which passes its login to the camera requests as a cookie. Mainsail has no login, so its cameras would stop working. Camera streams on the RTSP ports (8554 and 8555) do not go through the web server and stay open to everyone on the network. Third-party tools that read /webcam/ must send a Moonraker token.
+        get_cmd:
+          - /usr/local/bin/extended-config.py
+          - get
+          - /home/lava/printer_data/config/extended/extended2.cfg
+          - web
+          - protect_cameras
+          - "false"
+        options:
+          "true":
+            label: Enabled
+            cmd:
+              - bash
+              - -xec
+              - |
+                /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg web protect_cameras true
+                /etc/init.d/S49nginx_conf restart
+                /etc/init.d/S50nginx reload || /etc/init.d/S50nginx restart
+          "false":
+            label: Disabled
+            cmd:
+              - bash
+              - -xec
+              - |
+                /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg web protect_cameras false
+                /etc/init.d/S49nginx_conf restart
+                /etc/init.d/S50nginx reload || /etc/init.d/S50nginx restart
+        default: "false"

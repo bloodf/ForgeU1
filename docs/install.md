@@ -55,4 +55,9 @@ If you need to revert to the original Snapmaker firmware:
 - **File not found**: Make sure the `.bin` file is in the root directory of the USB drive
 - **Printer won't boot**: Try reverting to stock firmware
 - **Klipper failed to start** (Extended only): Open Firmware Config at `http://IP/firmware-config`, go to `Recovery` and select `Reset Extended to Defaults`. This will reset all extended settings and reboot the printer.
+- **Locked out of the web UI or stuck in setup** (Extended only): Place an empty trigger file on a FAT32 USB drive and restart the printer (see [Recovery & Reset](firmware_config.md#recovery--reset) in [Firmware Configuration](firmware_config.md)):
+  - `extended-recover.txt` — resets the extended configuration to defaults
+  - `full-recover.txt` — also clears `/oem/.printer_data` and `/oem/.debug` and reboots when `extended-recover.txt` is not enough
+  - `enable-ssh.txt` — re-enables `[remote_access]` `ssh` on boot (can be combined with `extended-recover.txt` or `full-recover.txt`)
+- **Web interface or Wi-Fi connection issues**: In the stock printer Wi-Fi settings on the touchscreen, enable **Enable Maximum Compatibility** and reconnect
 - For additional help, open an issue on the [GitHub repository](https://github.com/paxx12/SnapmakerU1/issues)

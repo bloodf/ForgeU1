@@ -79,13 +79,20 @@ def cmd_set_rfid(host, channel, vendor, ftype, subtype, color, card_uid=None):
 
 
 def cmd_clear_rfid(host, channel):
-    result = post(host, "filament_detect/set", {"channel": channel, "info": {}})
+    # Only `clear` empties print_task_config of an official slot
+    result = post(host, "filament_detect/set", {"channel": channel, "info": {}, "clear": True})
     print(json.dumps(result, indent=2))
 
 
 def cmd_not_present(host, channel):
     """What OpenRFID sends when it reads no tag: `info` is left out."""
     result = post(host, "filament_detect/set", {"channel": channel})
+    print(json.dumps(result, indent=2))
+
+
+def cmd_uid_only(host, channel, card_uid):
+    """What OpenRFID sends for a tag it cannot decode."""
+    result = post(host, "filament_detect/set", {"channel": channel, "info": {"CARD_UID": card_uid}})
     print(json.dumps(result, indent=2))
 
 
@@ -123,6 +130,10 @@ def main():
     p_clear = sub.add_parser("clear-rfid")
     p_clear.add_argument("channel", type=int)
 
+    p_uid = sub.add_parser("uid-only")
+    p_uid.add_argument("channel", type=int)
+    p_uid.add_argument("card_uid", type=bytes.fromhex)
+
     args = parser.parse_args()
 
     if args.command == "get":
@@ -133,6 +144,8 @@ def main():
         cmd_set_user(args.host, args.channel, args.vendor, args.type, args.subtype, args.color)
     elif args.command == "clear-rfid":
         cmd_clear_rfid(args.host, args.channel)
+    elif args.command == "uid-only":
+        cmd_uid_only(args.host, args.channel, list(args.card_uid))
 
 
 if __name__ == "__main__":

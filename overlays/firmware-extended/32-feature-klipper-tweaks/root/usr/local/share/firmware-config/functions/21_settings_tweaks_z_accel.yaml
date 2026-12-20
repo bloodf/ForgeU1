@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+
+settings:
+  tweaks:
+    items:
+      z_accel:
+        label: Z Acceleration
+        description: Lowers the Z axis acceleration limit to make Z-hops quieter. Prints with many Z-hops take longer.
+        help_url: http://snapmakeru1-extended-firmware.pages.dev/tweaks#z-acceleration
+        block_while_printing: true
+        get_cmd:
+          - bash
+          - -c
+          - |
+            VALUE=$(sed -n 's/^max_z_accel: *\([0-9.]*\).*/\1/p' /oem/printer_data/config/extended/klipper/z_accel.cfg 2>/dev/null)
+            case "$VALUE" in
+              300) echo "300" ;;
+              200) echo "200" ;;
+              100) echo "100" ;;
+              *) echo "stock" ;;
+            esac
+        options:
+          stock:
+            label: Stock (500 mm/s²)
+            cmd:
+              - bash
+              - -xc
+              - |
+                rm -vf /oem/printer_data/config/extended/klipper/z_accel.cfg &&
+                echo "Stock Z acceleration restored. Restarting Klipper..." &&
+                /etc/init.d/S60klipper restart
+          "300":
+            label: 300 mm/s²
+            cmd:
+              - bash
+              - -xc
+              - |
+                cp -v /usr/local/share/firmware-config/tweaks/klipper/z_accel_300.cfg /oem/printer_data/config/extended/klipper/z_accel.cfg &&
+                echo "Z acceleration limit set to 300 mm/s². Restarting Klipper..." &&
+                /etc/init.d/S60klipper restart
+          "200":
+            label: 200 mm/s²
+            cmd:
+              - bash
+              - -xc
+              - |
+                cp -v /usr/local/share/firmware-config/tweaks/klipper/z_accel_200.cfg /oem/printer_data/config/extended/klipper/z_accel.cfg &&
+                echo "Z acceleration limit set to 200 mm/s². Restarting Klipper..." &&
+                /etc/init.d/S60klipper restart
+          "100":
+            label: 100 mm/s²
+            cmd:
+              - bash
+              - -xc
+              - |
+                cp -v /usr/local/share/firmware-config/tweaks/klipper/z_accel_100.cfg /oem/printer_data/config/extended/klipper/z_accel.cfg &&
+                echo "Z acceleration limit set to 100 mm/s². Restarting Klipper..." &&
+                /etc/init.d/S60klipper restart
+        default: stock

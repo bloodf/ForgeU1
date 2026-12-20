@@ -247,6 +247,64 @@ Enables object processing in Moonraker's file manager to support adaptive mesh f
 **Configuration:**
 This feature can **only** be configured via Firmware Configuration web interface. Manual configuration is not supported.
 
+## Smart Flow Calibration
+
+Skips pre-print flow calibration for toolheads whose loaded filament has not been unloaded, removed, edited, or reassigned since their last successful flow calibration.
+
+**What it does:**
+- Tracks lane state and filament signature (including `filament_spool_id` when defined on `print_task_config`, so SpoolLink direct assignments invalidate the lane)
+- Runs lane validation from both `_PRINT_START_SMART_FLOW` and inside the calibration/preheat wrappers so it works even when Klipper Lifecycle Hooks are disabled
+- Only records a lane as valid when flow calibration succeeds (`SUCCESS=1` from `flow_calibrator.py`), preventing fallback defaults from being cached
+- Uses a separate `smart_flow_save_variables.cfg` symlink managed by `klipper.d/20-smart-flow-vars.sh`, which skips adding `[save_variables]` when another active config (for example `multiACE`) already defines one
+- Provides `SMART_FLOW_RESET` and `SMART_FLOW_MARK_VALID` macros, each accepting an optional `EXTRUDER=0..3` parameter
+
+**Configuration:**
+Configure under **Settings → Print Preferences → Smart Flow Calibration** (`disabled` by default). Blocked while a print is active.
+
+## Exhaust Fan Controls
+
+Adds optional manual-override locking and minimum airflow floor controls for the purifier exhaust fan during heat-retention chamber modes.
+
+**What it does:**
+- **Exhaust Fan Manual Lock**: while a chamber mode is active, a manual speed command on `exhaust_fan` (including `0%`) or via `control/purifier` holds until the mode returns to idle, the print stops, or you run `SET_PURIFIER EXHAUST_LOCK=0`. If the chamber reaches critical temperature, the fan still ramps to full speed and the critical-temperature alarm pauses the print
+- **Exhaust Fan Minimum Speed**: keeps the exhaust fan at `10%`, `20%`, or `30%` instead of `0%` in preheat and hot-chamber modes when manual lock is not active
+
+**Configuration:**
+Configure under **Settings → Print Preferences → Exhaust Fan Manual Lock** and **Exhaust Fan Minimum Speed** (`disabled` and `0%` by default). Blocked while a print is active.
+
+## Mainboard Temperature Sensor
+
+Adds a `[temperature_sensor Mainboard]` entry using Klipper's `temperature_host` sensor to display the main processor temperature on the dashboard.
+
+- Limits: `0` to `100` °C (Klipper shuts down above `100` °C)
+- Configure under **Settings → Tweaks → Mainboard Temperature Sensor** (`disabled` by default). Blocked while a print is active.
+
+## Z Acceleration
+
+Overrides `[printer] max_z_accel` from stock `500` mm/s² to `300`, `200`, or `100` mm/s² for quieter Z-hops.
+
+- Configure under **Settings → Tweaks → Z Acceleration** (`stock` by default). Blocked while a print is active.
+
+## Idle Timeout
+
+Overrides `[idle_timeout] timeout` from stock `5` minutes (`300` s) to `10`, `20`, `30`, or `60` minutes (`600`, `1200`, `1800`, or `3600` s).
+
+- Configure under **Settings → Tweaks → Idle Timeout** (`stock` by default). Blocked while a print is active.
+
+## Arc Resolution
+
+Overrides `[gcode_arcs] resolution` from stock `0.5` mm to `0.1` mm for finer arc segmentation (uses slightly more host CPU on dense arc moves).
+
+- Configure under **Settings → Tweaks → Arc Resolution** (`stock` by default). Blocked while a print is active.
+
+## Input Shaper Graphs
+
+Enables `[resonance_tester] debug: 1` so `SHAPER_CALIBRATE` and `TEST_RESONANCES` write shaper CSV summaries, plus PNG graphs if `matplotlib` is installed in Python.
+
+- Enabling the toggle probes `python3` for `matplotlib` and reports whether PNG output is available
+- Includes Klipper patch `14_resonance_tester_debug_shapers.patch` so `debug: 1` no longer triggers a `TypeError` shutdown during `TEST_RESONANCES`
+- Configure under **Settings → Tweaks → Input Shaper Graphs** (`disabled` by default). Blocked while a print is active.
+
 ## How to Configure
 
 1. Open the printer's web interface (Fluidd or Mainsail)
@@ -263,6 +321,9 @@ Changes take effect immediately after Klipper restarts (no reboot required).
 These tweaks work by adding, updating, or removing configuration files in `/oem/printer_data/config/extended/`:
 - `klipper/01_print_hooks.cfg` - Klipper lifecycle hooks enable/disable setting (`[print_hooks]`)
 - `klipper/pbo_safe_pause.cfg` - Print-by-Object Safe Pause override symlink (`[gcode_macro _PBO_SAFE_PAUSE_CONFIG]`, absent for the 2 mm default)
+- `klipper/smart_flow_calibration.cfg` and `klipper/smart_flow_save_variables.cfg` - Smart Flow Calibration macros and guarded `[save_variables]` symlink
+- `klipper/purifier_exhaust_manual_lock.cfg` and `klipper/purifier_exhaust_min_*.cfg` - Exhaust fan lock and minimum speed overrides
+- `klipper/host_temperature_sensor.cfg`, `klipper/z_accel_*.cfg`, `klipper/idle_timeout_*.cfg`, `klipper/gcode_arcs_fine.cfg`, `klipper/shaper_graphs.cfg` - Optional Klipper tweaks
 - `klipper/tmc_autotune.cfg` - TMC AutoTune SpreadCycle parameters
 - `klipper/tmc_current.cfg` - Reduced current settings
 - `klipper/10_max_speed.cfg` - Max Speed motion limits and tool change speeds (either tier installs to this one file)

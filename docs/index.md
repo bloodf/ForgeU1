@@ -48,12 +48,14 @@ Heavily expanded firmware with extensive features and customization:
 - [Firmware Configuration](firmware_config.md) - Customize firmware behavior via web interface or config file
 - [Fluidd or Mainsail](firmware_config.md#web) (selectable) - Choose your preferred web interface
 - [Firmware Upgrade Channels](firmware_upgrade.md) - Redirect or disable the stock firmware-update check
+- [Printer Hostname](hostname.md) - Set the DHCP and local DNS hostname from the printer name or a custom value
 
 **Camera & Media:**
 
 - [Camera Support](camera_support.md) - Hardware-accelerated camera stack with WebRTC streaming for internal and USB cameras
 - [Remote Screen](remote_screen.md) - View and control printer screen remotely via web browser
 - [HelixScreen Touchscreen GUI](helixscreen.md) - Replace the stock touchscreen interface with the third-party HelixScreen Klipper UI
+- [Touchscreen Translations](touchscreen_translations.md) - Show the stock touchscreen UI in Polish, Italian or Portuguese
 - Timelapse Support - Record print timelapses with automatic cleanup
 - [Timelapse Recovery Tool](https://github.com/horzadome/snapmaker-u1-timelapse-recovery) - Recover unplayable timelapse videos
 

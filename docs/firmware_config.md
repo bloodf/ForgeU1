@@ -64,15 +64,18 @@ Toggle settings directly from the web interface:
 | USB Camera | Enabled, Disabled | Enable USB camera support |
 | USB Camera Resolution | 1080p30, 1080p25, 1080p5, 720p30, 720p25, 720p5, 360p30, 360p25, 360p5 | Resolution and framerate for the USB camera (paxx12 service only) |
 | Remote Screen | Enabled, Disabled | Enable remote screen access |
-| Protect Active Prints | Enabled, Disabled | Refuse changes that would stop an active print ([details](#protect-active-prints)) |
+| Protect Active Prints | Enabled, Disabled | Refuse Firmware Config changes and Fluidd/Mainsail host reboot/shutdown requests that would stop an active print ([details](#protect-active-prints)) |
 | Extended Config Restore | Enabled, Disabled | Show the backup and restore section ([details](#backup-and-restore)) |
+| Host Reboot and Shutdown from Fluidd | Enabled, Disabled | Allow Fluidd and Mainsail Host reboot/shutdown buttons via the allowlisted `sudo` helper |
+| Protect Camera Streams | Enabled, Disabled | Require Moonraker login for `/webcam/` through `/webcam4/` (Fluidd only; RTSP `:8554`/`:8555` bypasses nginx) |
 | Klipper Metrics Exporter | Enabled, Disabled | Enable Prometheus metrics |
-| VPN Provider | None, Tailscale | Enable VPN remote access (Experimental) |
-| Cloud | None, OctoEverywhere | Enable Cloud-based remote access (Experimental) |
-| Snapmaker Components | Filament Detection, Heated Bed Type, Filament Feeders, Touchscreen GUI (Experimental) | Select built-in Snapmaker hardware and UI components |
-| Integrations | Firmware Upgrade, AFC Lite via Fluidd/Mainsail, Spoolman Integration, Spoolman Tag Storage, PandaBreath / DragonBreath Chamber Heater | Optional accessory and service integrations |
-| Print Preferences | Force Bed Mesh Calibration, Object Processing for Adaptive Mesh, Force Timelapse | Print behavior preferences |
-| Tweaks | Max Speed, TMC AutoTune, TMC Reduced Current, RFID Reader Power (Slots 3 and 4) | Experimental Klipper tweaks ([tweaks](tweaks.md)) |
+| VPN Provider | None, Tailscale | Enable VPN remote access (Experimental), with optional custom control server URL (Headscale) |
+| Cloud | None, OctoEverywhere | Enable Cloud-based remote access (Experimental); works alongside Web Authentication |
+| Network | Hostname, mDNS Hostname Alias | Configure DHCP/system hostname ([hostname](hostname.md)) and `<mdns_hostname>.local` advertisement |
+| Snapmaker Components | Filament Detection, RFID Tag Writer, Clear Spool Without Tag, Heated Bed Type, Filament Feeders, Touchscreen GUI (Experimental), Touchscreen Language | Select built-in Snapmaker hardware and UI components ([translations](touchscreen_translations.md)) |
+| Integrations | Firmware Upgrade, Skip Up-to-Date MCU Flash, AFC Lite via Fluidd/Mainsail, Spoolman Integration, Spoolman Tag Storage, Spoolman Card Cache Cleanup, Keep Tag Subtype, Assign Spool Selected in Fluidd, PandaBreath / DragonBreath Chamber Heater (plus cool-down wait toggle) | Optional accessory and service integrations |
+| Print Preferences | Force Bed Mesh Calibration, Object Processing for Adaptive Mesh, Force Timelapse, Print-by-Object Safe Pause, Smart Flow Calibration, Exhaust Fan Manual Lock, Exhaust Fan Minimum Speed | Print behavior preferences ([tweaks](tweaks.md)) |
+| Tweaks | Max Speed, TMC AutoTune, TMC Reduced Current, RFID Reader Power (Slots 3 and 4), Mainboard Temperature Sensor, Z Acceleration, Idle Timeout, Arc Resolution, Input Shaper Graphs, Klipper Lifecycle Hooks, Disable Wi-Fi Power Save | Experimental Klipper tweaks ([tweaks](tweaks.md)) |
 | Troubleshooting | Faulty Toolhead Bypass | Temporary toolhead thermistor bypass so the remaining toolheads can still be used ([faulty_toolhead](faulty_toolhead.md)) |
 
 ![Firmware Config settings](screenshots/firmware-config-settings.png)
@@ -85,11 +88,12 @@ has started runs to the end, even if you close the page.
 
 ### Protect Active Prints
 
-While a print is printing or paused, Firmware Config refuses:
+While a print is printing or paused, Firmware Config and Moonraker refuse:
 
 - Firmware upgrades, from a URL or a file
 - Restoring an extended config backup
 - **Restart Klipper** and **Reboot System**
+- Fluidd and Mainsail Host reboot and shutdown requests (Moonraker returns HTTP `409`)
 - **Reset Extended to Defaults**, **Reset Extended to Backup Firmware** and **Switch to Backup Firmware**
 - Other settings and actions marked with `block_while_printing: true` in their YAML file
 
@@ -232,6 +236,14 @@ Note: Remote screen requires additional Moonraker configuration. See [Remote Scr
 - `true` (default) - See [Backup and Restore](#backup-and-restore)
 - `false` - Hide the section and refuse restore uploads
 
+**host_power_actions** - Allow Fluidd and Mainsail Host reboot and shutdown actions
+- `true` (default) - Create `/run/host-power-actions.enabled` so `/usr/bin/sudo` permits allowlisted `reboot`, `poweroff`, and `halt`
+- `false` - Remove the gate file so the helper refuses host power commands
+
+**protect_cameras** - Require Moonraker login for `/webcam/` through `/webcam4/`
+- `true` - Enforce `auth_request /webcam_auth_check;` on webcam locations in the active nginx site (Fluidd only; RTSP on `:8554` and `:8555` bypasses nginx)
+- `false` (default) - Keep webcam HTTP endpoints accessible without login
+
 #### [camera]
 
 **internal** - Internal camera service selection (only one can be active)
@@ -266,6 +278,22 @@ Note: Remote screen requires additional Moonraker configuration. See [Remote Scr
 
 See [Alternative Filament Detection](design/rfid.md#enabling-openrfid) for setup instructions.
 
+**rfid_tag_writer** - Enable OpenSpool NTAG215/216 tag writer commands (`FILAMENT_TAG_PEEK`, `FILAMENT_TAG_WRITE`, `FILAMENT_TAG_CANCEL`)
+- `true` - Load `filament_tag_writer` in Klipper
+- `false` (default) - Keep the tag writer disabled
+
+**rfid_clear_stale** - Clear stored spool info when no tag answers on load or Klipper start
+- `true` - Treat `FM175XX_CARD_ACTIVATE_ERR` on load/boot as a clear (manual edits are still kept)
+- `false` (default) - Keep the previously stored spool info
+
+**skip_current_mcu_flash** - Skip flashing MCUs already running the target firmware version during `upgrade_all`
+- `true` - Skip main and toolhead MCU flashes when `get_mcu_version` matches `MCU_DESC` (see [Firmware Upgrade Channels](firmware_upgrade.md))
+- `false` (default) - Flash all MCUs like stock firmware
+
+**gui_language** - Language of the stock touchscreen UI
+- `stock` (default) - Languages of the stock firmware
+- `pl-PL`, `it-IT`, `pt-PT` - Bundled translation shown in place of English, see [Touchscreen Translations](touchscreen_translations.md)
+
 #### [rfid_power]
 
 **slot34** - RFID reader power of slots 3 and 4
@@ -287,13 +315,32 @@ See [SSH Access](ssh_access.md) for details on authorized keys and host keys.
 - `none` (default) - VPN disabled
 - `tailscale` - Connect to your Tailnet via [Tailscale](https://tailscale.com)
 
+**vpn_login_server** - Optional custom Tailscale control server URL (for example Headscale), passed as `--login-server` to `tailscale up`
+
 See [VPN Remote Access](vpn.md) for setup instructions.
 
 **cloud**
 - `none` (default) - No cloud providers enabled.
-- `octoeverywhere` - [OctoEverywhere.com](https://octoeverywhere.com) remote access
+- `octoeverywhere` - [OctoEverywhere.com](https://octoeverywhere.com) remote access (reads Moonraker's API key over `moonraker.sock` when Web Authentication is enabled)
 
 See the [3D Printing Clouds](cloud.md) for setup instructions.
+
+#### [network]
+
+**wlan_powersave_disable** - Turn off Wi-Fi power saving
+- `true` (default) - Disable Wi-Fi power save
+- `false` - Keep stock Wi-Fi power save behavior
+
+**hostname_mode** - DHCP and system hostname mode (see [Printer Hostname](hostname.md))
+- `stock` (default) - Keep stock hostname `U1` and do not run the rename watcher
+- `auto` - Sync hostname from the printer name
+- `custom` - Use `[network] hostname`
+
+**hostname** - Custom RFC 1123 hostname (1–63 characters) used when `hostname_mode` is `custom`
+
+**mdns_hostname_alias** - Also advertise `<mdns_hostname>.local` as an `_http._tcp` mDNS service alongside the serial-number mDNS record
+- `true` (default) - Advertise the alias when valid and different from the serial-number name
+- `false` - Advertise only the stock serial-number record
 
 #### [runtime]
 
@@ -309,6 +356,10 @@ See the [3D Printing Clouds](cloud.md) for setup instructions.
 - Not set (default) - Klipper exporter disabled
 
 See [Monitoring](monitoring.md) for integration with Grafana, Home Assistant, or DataDog.
+
+#### [spoolman]
+
+Managed by Firmware Config under **Settings → Integrations**. Optional keys include `duplicate_uid_guard`, `extended_colors`, `log_spool_drops`, `cache_reconcile`, `keep_tag_subtype`, and `fluidd_assign`. See [Spoolman Integration](spoolman.md) for details.
 
 ### Example Configuration
 
@@ -453,7 +504,9 @@ To enable SSH on boot without the touchscreen or web interface:
 2. Insert the USB drive into the printer
 3. Restart the printer
 4. During boot, `S49extended-config` sets `[remote_access]` `ssh` to `true` in
-   `extended2.cfg` and deletes the trigger file, then `S50dropbear` starts SSH
+   `extended2.cfg`, writes `/mnt/udisk/enable-ssh-log.txt` with the result and
+   current IPv4 addresses, and deletes the trigger file only if the update
+   succeeds; then `S50dropbear` starts SSH
 5. Remove the USB drive
 
 You can place `enable-ssh.txt` alongside `extended-recover.txt` (or

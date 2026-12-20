@@ -1,0 +1,161 @@
+Subject: zeroconf: also register mdns_hostname as an _http._tcp alias
+
+Keep the stock serial-based `_snapmaker._tcp` service untouched and, when
+`[network] mdns_hostname_alias` in extended2.cfg is not false and
+`mdns_hostname` is a valid DNS label different from the instance name,
+register an extra `_http._tcp` service whose SRV target is
+`<mdns_hostname>.local.`. The alias is unregistered and re-registered
+together with the stock service on address and property changes and on
+close.
+
+--- a/moonraker/components/zeroconf.py
++++ b/moonraker/components/zeroconf.py
+@@ -6,6 +6,7 @@
+ from __future__ import annotations
+ import re
+ import socket
++import configparser
+ import asyncio
+ import logging
+ import ipaddress
+@@ -43,7 +44,26 @@
+ # label characters, no leading hyphen, at most 63 bytes). Anything else
+ # (empty, "--", control chars, ...) falls back to the instance UUID.
+ _SN_LABEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,62}$")
++# Optional extra `_http._tcp` registration under the user-chosen
++# `mdns_hostname`, so `<mdns_hostname>.local` resolves to the printer
++# next to the stock serial-based name.
++ZC_HTTP_SERVICE_TYPE = "_http._tcp.local."
++MDNS_ALIAS_CFG = "/oem/printer_data/config/extended/extended2.cfg"
++_DNS_LABEL_RE = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
+ 
++
++def _mdns_alias_enabled(path: Optional[str] = None) -> bool:
++    """Read `[network] mdns_hostname_alias` (default true)."""
++    path = path or MDNS_ALIAS_CFG
++    try:
++        parser = configparser.ConfigParser(interpolation=None, strict=False)
++        parser.read(path, encoding="utf-8")
++        value = parser.get("network", "mdns_hostname_alias", fallback="true")
++    except (configparser.Error, OSError, UnicodeDecodeError):
++        logging.exception(f"zeroconf: cannot read {path}, alias stays enabled")
++        return True
++    return value.strip().lower() not in ("false", "0", "no", "off")
++
+ class AsyncRunner:
+     def __init__(self, ip_version: IPVersion) -> None:
+         self.ip_version = ip_version
+@@ -93,6 +113,9 @@
+         self._sn_path: Optional[pathlib.Path] = None
+         self._sn_watcher_task: Optional[asyncio.Task] = None
+         self._last_invalid_sn: Optional[str] = None
++        self._instance_name: str = ""
++        self._http_port: int = 0
++        self.alias_info: Optional[AsyncServiceInfo] = None
+         if self.bound_all:
+             self.server.register_event_handler(
+                 "machine:net_state_changed", self._update_service)
+@@ -128,6 +151,8 @@
+         else:
+             instance_name = sn
+         hi = self.server.get_host_info()
++        self._instance_name = instance_name
++        self._http_port = hi["port"]
+         device_name = machine.get_device_name()
+         host = self.mdns_name
+         if client_mgr is None:
+@@ -189,7 +214,8 @@
+             properties=self.zc_service_props,
+             server=self.server_name,
+         )
+-        await self.runner.register_services([self.service_info])
++        self.alias_info = self._build_alias_info()
++        await self.runner.register_services(self._all_infos())
+         if self.ssdp_server is not None:
+             addr = self.cfg_addr if not self.bound_all else machine.public_ip
+             if not addr:
+@@ -201,7 +227,35 @@
+             self.ssdp_server.register_service(name, addr, hi["port"])
+         self.server.register_event_handler("snapmaker:update_mdns_info", self._update_properties)
+         self._sn_watcher_task = asyncio.create_task(self._sn_watcher_loop())
++
++    def _build_alias_info(self) -> Optional[AsyncServiceInfo]:
++        """Extra `_http._tcp` service for `<mdns_hostname>.local`.
++
++        Returns None when disabled, when `mdns_hostname` is not a usable
++        DNS label, or when it equals the stock instance name.
++        """
++        name = self.mdns_name
++        if not _mdns_alias_enabled():
++            return None
++        if not name or not _DNS_LABEL_RE.match(name):
++            return None
++        if name.lower() == self._instance_name.lower():
++            return None
++        return AsyncServiceInfo(
++            ZC_HTTP_SERVICE_TYPE,
++            f"{name}.{ZC_HTTP_SERVICE_TYPE}",
++            addresses=self.addresses,
++            port=self._http_port,
++            properties={},
++            server=f"{name}.local.",
++        )
+ 
++    def _all_infos(self) -> List[AsyncServiceInfo]:
++        infos = [self.service_info]
++        if self.alias_info is not None:
++            infos.append(self.alias_info)
++        return infos
++
+     async def _sn_watcher_loop(self) -> None:
+         while True:
+             try:
+@@ -259,7 +313,7 @@
+             # (python-zeroconf caches the encoding), and skipping unregister
+             # leaves phantom instances broadcasting stale properties.
+             try:
+-                await self.runner.unregister_services([self.service_info])
++                await self.runner.unregister_services(self._all_infos())
+             except Exception:
+                 logging.exception("zeroconf: failed to unregister old service")
+             self.service_info = AsyncServiceInfo(
+@@ -270,8 +324,9 @@
+                 properties=self.zc_service_props,
+                 server=self.server_name,
+             )
++            self.alias_info = self._build_alias_info()
+             try:
+-                await self.runner.register_services([self.service_info])
++                await self.runner.register_services(self._all_infos())
+             except Exception:
+                 logging.exception("zeroconf: failed to register new service")
+ 
+@@ -284,7 +339,7 @@
+                 pass
+             self._sn_watcher_task = None
+         async with self.lock:
+-            await self.runner.unregister_services([self.service_info])
++            await self.runner.unregister_services(self._all_infos())
+         if self.ssdp_server is not None:
+             await self.ssdp_server.stop()
+ 
+@@ -297,7 +352,7 @@
+                 return
+             logging.info("zeroconf: addresses changed, updating service")
+             try:
+-                await self.runner.unregister_services([self.service_info])
++                await self.runner.unregister_services(self._all_infos())
+             except Exception:
+                 logging.exception("zeroconf: failed to unregister old service")
+             self.addresses = addresses
+@@ -315,8 +370,9 @@
+                 properties=self.zc_service_props,
+                 server=self.server_name,
+             )
++            self.alias_info = self._build_alias_info()
+             try:
+-                await self.runner.register_services([self.service_info])
++                await self.runner.register_services(self._all_infos())
+             except Exception:
+                 logging.exception("zeroconf: failed to register service with new addresses")
+ 

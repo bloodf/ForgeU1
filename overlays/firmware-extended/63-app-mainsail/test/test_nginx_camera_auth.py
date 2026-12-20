@@ -1,0 +1,272 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+
+"""Isolated tests for camera authentication in `S49nginx_conf`.
+
+Runs the real init script on a scratch tree (paths come from the
+environment) with a mock `fluidd` site and the real `mainsail` site:
+
+- `protect_cameras` off or unset: `sites-enabled/<frontend>` links straight
+  to `sites-available/<frontend>` and no active copy exists
+- on: the link points to the active copy, every `/webcam/` to `/webcam4/`
+  location has `auth_request /webcam_auth_check;`, and nothing else changes
+- the stock site file is never modified
+- running again, or starting from a site that already has the directive,
+  does not add a second one
+- turning it off again removes the active copy
+- a site without webcam locations stays unprotected, with a warning
+- `webcam-auth.conf` has the internal check location and no `map`
+
+Run: PYTHONDONTWRITEBYTECODE=1 python3 -B test_nginx_camera_auth.py
+"""
+
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+OVERLAY_DIR = pathlib.Path(__file__).resolve().parents[1]
+INIT = OVERLAY_DIR / "root" / "etc" / "init.d" / "S49nginx_conf"
+MAINSAIL = OVERLAY_DIR / "root" / "etc" / "nginx" / "sites-available" / "mainsail"
+WEBCAM_AUTH = (OVERLAY_DIR / "root" / "etc" / "nginx" / "fluidd.d"
+               / "webcam-auth.conf")
+CONFIG_PY = (OVERLAY_DIR.parent / "02-firmware-config" / "root" / "usr"
+             / "local" / "bin" / "extended-config.py")
+
+DIRECTIVE = "auth_request /webcam_auth_check;"
+
+FLUIDD = """\
+server {
+    listen 80 default_server;
+    root /home/lava/fluidd;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    location /webcam/ {
+        proxy_buffering off;
+        proxy_pass http://mjpgstreamer1/;
+    }
+
+    location /webcam2/ {
+        proxy_buffering off;
+        proxy_pass http://mjpgstreamer2/;
+    }
+
+    location /webcam3/ {
+        proxy_buffering off;
+        proxy_pass http://mjpgstreamer3/;
+    }
+
+    location /webcam4/ {
+        proxy_buffering off;
+        proxy_pass http://mjpgstreamer4/;
+    }
+
+    location /webcamera-docs/ {
+        root /srv;
+    }
+
+    include /etc/nginx/fluidd.d/*.conf;
+}
+"""
+
+NO_WEBCAM = """\
+server {
+    listen 80 default_server;
+    location / {
+        try_files $uri /index.html;
+    }
+}
+"""
+
+
+def webcam_blocks(text):
+    """Map each `/webcam[0-9]*/` location to its block body."""
+    blocks = {}
+    for m in re.finditer(
+            r"location\s+(/webcam[0-9]*/)\s*\{(.*?)\n\s*\}", text, re.S):
+        blocks[m.group(1)] = m.group(2)
+    return blocks
+
+
+class NginxCameraAuthTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="ngx"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.available = self.tmp / "sites-available"
+        self.enabled = self.tmp / "sites-enabled"
+        self.available.mkdir()
+        self.enabled.mkdir()
+        (self.available / "fluidd").write_text(FLUIDD)
+        shutil.copy(MAINSAIL, self.available / "mainsail")
+        self.cfg = self.tmp / "extended2.cfg"
+        self.active = self.tmp / "nginx-site-active.conf"
+        self.env = dict(
+            os.environ,
+            EXTENDED_CFG=str(self.cfg),
+            EXTENDED_CONFIG_PY=str(CONFIG_PY),
+            SITES_AVAILABLE=str(self.available),
+            SITES_ENABLED=str(self.enabled),
+            ACTIVE_SITE=str(self.active),
+        )
+
+    def _config(self, frontend=None, protect=None):
+        lines = ["[web]"]
+        if frontend is not None:
+            lines.append(f"frontend = {frontend}")
+        if protect is not None:
+            lines.append(f"protect_cameras = {protect}")
+        self.cfg.write_text("\n".join(lines) + "\n")
+
+    def _run(self, action="restart"):
+        proc = subprocess.run(["sh", str(INIT), action], env=self.env,
+                              capture_output=True, text=True, timeout=30)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return proc
+
+    def _link(self, name):
+        path = self.enabled / name
+        self.assertTrue(path.is_symlink(), f"{path} is not a symlink")
+        return pathlib.Path(os.readlink(path))
+
+    # -- protection off ---------------------------------------------------
+    def test_default_is_direct_link(self):
+        self.cfg.write_text("[web]\nfrontend = mainsail\n")
+        self._run()
+        self.assertEqual(self._link("mainsail"), self.available / "mainsail")
+        self.assertFalse(self.active.exists())
+
+    def test_off_is_direct_link_for_fluidd(self):
+        self._config(protect="false")
+        self._run("start")
+        self.assertEqual(self._link("fluidd"), self.available / "fluidd")
+        self.assertFalse((self.enabled / "mainsail").exists())
+        self.assertFalse(self.active.exists())
+
+    def test_missing_config_defaults_to_fluidd_unprotected(self):
+        self._run()
+        self.assertEqual(self._link("fluidd"), self.available / "fluidd")
+
+    # -- protection on ----------------------------------------------------
+    def _check_protected(self, frontend):
+        source = (self.available / frontend).read_text()
+        self.assertEqual(self._link(frontend), self.active)
+        protected = self.active.read_text()
+        blocks = webcam_blocks(protected)
+        self.assertEqual(sorted(blocks),
+                         ["/webcam/", "/webcam2/", "/webcam3/", "/webcam4/"])
+        for loc, body in blocks.items():
+            self.assertEqual(body.count(DIRECTIVE), 1, loc)
+            self.assertEqual(body.count('proxy_set_header Cookie "";'), 1, loc)
+        # Only the four directive + cookie-strip line pairs were added.
+        added = [l for l in protected.splitlines() if l not in source.splitlines()]
+        self.assertEqual([l.strip() for l in added],
+                         [DIRECTIVE, 'proxy_set_header Cookie "";'] * 4)
+        self.assertEqual(len(protected.splitlines()),
+                         len(source.splitlines()) + 8)
+        # Non-webcam locations are untouched.
+        self.assertEqual(protected.count(DIRECTIVE), 4)
+        self.assertEqual((self.available / frontend).read_text(), source)
+
+    def test_on_protects_mock_fluidd(self):
+        self._config(protect="true")
+        self._run()
+        self._check_protected("fluidd")
+        docs = re.search(r"location /webcamera-docs/ \{(.*?)\}",
+                         self.active.read_text(), re.S).group(1)
+        self.assertNotIn("auth_request", docs)
+
+    def test_on_protects_real_mainsail(self):
+        self._config(frontend="mainsail", protect="true")
+        self._run()
+        self._check_protected("mainsail")
+
+    def test_directive_is_inside_the_block_before_proxy_pass(self):
+        self._config(protect="true")
+        self._run()
+        text = self.active.read_text()
+        for n in ("", "2", "3", "4"):
+            i = text.index(f"location /webcam{n}/ {{")
+            j = text.index("proxy_pass", i)
+            self.assertIn(DIRECTIVE, text[i:j])
+
+    def test_second_run_is_idempotent(self):
+        self._config(protect="true")
+        self._run()
+        first = self.active.read_text()
+        self._run("reload")
+        self.assertEqual(self.active.read_text(), first)
+        self.assertEqual(first.count(DIRECTIVE), 4)
+
+    def test_site_that_already_has_the_directive_gets_no_second_one(self):
+        site = FLUIDD.replace(
+            "location /webcam2/ {\n",
+            f"location /webcam2/ {{\n        {DIRECTIVE}\n")
+        (self.available / "fluidd").write_text(site)
+        self._config(protect="true")
+        self._run()
+        blocks = webcam_blocks(self.active.read_text())
+        for loc, body in blocks.items():
+            self.assertEqual(body.count(DIRECTIVE), 1, loc)
+
+    def test_turning_off_removes_active_copy_and_relinks(self):
+        self._config(protect="true")
+        self._run()
+        self.assertTrue(self.active.exists())
+        self._config(protect="false")
+        self._run()
+        self.assertFalse(self.active.exists())
+        self.assertEqual(self._link("fluidd"), self.available / "fluidd")
+
+    def test_switching_frontend_keeps_only_one_link(self):
+        self._config(frontend="fluidd", protect="true")
+        self._run()
+        self._config(frontend="mainsail", protect="true")
+        self._run()
+        self.assertFalse((self.enabled / "fluidd").exists())
+        self.assertEqual(self._link("mainsail"), self.active)
+        self.assertIn("mainsail-error.log", self.active.read_text())
+
+    def test_site_without_webcam_location_stays_unprotected(self):
+        (self.available / "fluidd").write_text(NO_WEBCAM)
+        self._config(protect="true")
+        proc = self._run()
+        self.assertEqual(self._link("fluidd"), self.available / "fluidd")
+        self.assertFalse(self.active.exists())
+        self.assertFalse(pathlib.Path(str(self.active) + ".tmp").exists())
+        self.assertIn("WARNING", proc.stderr)
+
+    # -- webcam-auth.conf -------------------------------------------------
+    def test_webcam_auth_conf_shape(self):
+        text = WEBCAM_AUTH.read_text()
+        code = "\n".join(l for l in text.splitlines()
+                         if not l.lstrip().startswith("#"))
+        self.assertIn("location = /webcam_auth_check {", code)
+        self.assertIn("internal;", code)
+        self.assertNotRegex(code, r"(?m)^\s*map\s")
+        self.assertIn("proxy_pass http://apiserver/access/user$is_args$args;",
+                      code)
+        self.assertIn("proxy_pass_request_body off;", code)
+        self.assertIn('proxy_set_header Content-Length "";', code)
+        self.assertIn("proxy_set_header X-Original-URI $request_uri;", code)
+        self.assertIn("proxy_set_header X-Real-IP $remote_addr;", code)
+        self.assertIn("proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;",
+                      code)
+        self.assertIn('set $webcam_cookie_auth "Bearer $cookie_moonraker_token";',
+                      code)
+        self.assertIn("proxy_set_header Authorization $webcam_auth;", code)
+        # Inside `if`, only `set`.
+        for body in re.findall(r"if \([^)]*\) \{(.*?)\}", code, re.S):
+            for stmt in filter(None, (s.strip() for s in body.split(";"))):
+                self.assertTrue(stmt.startswith("set "), stmt)
+
+
+if __name__ == "__main__":
+    unittest.main()

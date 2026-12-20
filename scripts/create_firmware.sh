@@ -126,6 +126,9 @@ if [[ -z "$CI" ]]; then
 fi
 rm -rf "$ROOTFS_DIR/cache"
 
+echo ">> Checking runtime shebang line endings..."
+python3 "$ROOT_DIR/scripts/helpers/check_shebangs.py" "$ROOTFS_DIR"
+
 echo ">> Checking for non-ARM binaries in rootfs..."
 if FILES=$(find "$ROOTFS_DIR" -type f -exec file {} + | grep "ELF" | grep -v "ARM"); then
   echo "!! Error: Found non-ARM binaries in the rootfs:"

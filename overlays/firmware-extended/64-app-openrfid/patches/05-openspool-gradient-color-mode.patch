@@ -1,0 +1,62 @@
+--- rootfs.original/usr/local/share/openrfid/filament/generic.py
++++ rootfs/usr/local/share/openrfid/filament/generic.py
+@@ -26,7 +26,8 @@
+                  drying_temp_c: float,
+                  drying_time_hours: float,
+                  manufacturing_date: str, # ISO 8601 date string
+-                 td: float = 0.0 # Transmission Distance in mm for HueForge/OrcaSlicer-FullSpectrum
++                 td: float = 0.0, # Transmission Distance in mm for HueForge/OrcaSlicer-FullSpectrum
++                 color_mode: str = "segment" # How several colors run: "segment" or "gradient"
+                  ):
+         self.source_processor = source_processor
+         self.unique_id = unique_id
+@@ -43,6 +44,7 @@
+         self.drying_time_hours = drying_time_hours
+         self.manufacturing_date = manufacturing_date
+         self.td = td
++        self.color_mode = color_mode
+ 
+         if "CF" in self.modifiers:
+             self.type += "-CF"
+@@ -102,7 +104,8 @@
+             "drying_temp_c": self.drying_temp_c,
+             "drying_time_hours": self.drying_time_hours,
+             "manufacturing_date": self.manufacturing_date,
+-            "td": self.td
++            "td": self.td,
++            "color_mode": self.color_mode
+         }
+     
+     @staticmethod
+--- rootfs.original/usr/local/share/openrfid/tag/openspool/processor.py
++++ rootfs/usr/local/share/openrfid/tag/openspool/processor.py
+@@ -46,6 +46,10 @@
+             color_hex = self.__parse_color_hex(data.get('color_hex', 'FFFFFF'))
+             alpha = max(0x00, min(0xFF, int(data.get('alpha', 'FF'), 16)))
+             color_argb = (alpha << 24) | color_hex
++            colors = [color_argb] + [(alpha << 24) | self.__parse_color_hex(c)
++                                     for c in (data.get('additional_color_hexes') or [])[:4]]
++            # OrcaSlicer's filament_colour_type: 0 = gradient, 1 = default
++            color_mode = "gradient" if str(data.get('color_type', '')).strip() == '0' else "segment"
+ 
+             try:
+                 diameter_mm = float(data.get('diameter', 1.75))
+@@ -80,7 +84,7 @@
+                 manufacturer=brand,
+                 type=main_type,
+                 modifiers=[subtype] if subtype else [],
+-                colors=[color_argb],
++                colors=colors,
+                 diameter_mm=diameter_mm,
+                 weight_grams=weight_grams,
+                 hotend_min_temp_c=min_temp,
+@@ -88,7 +92,8 @@
+                 bed_temp_c=bed_temp_c,
+                 drying_temp_c=drying_temp_c,
+                 drying_time_hours=drying_time_hours,
+-                manufacturing_date="0001-01-01"
++                manufacturing_date="0001-01-01",
++                color_mode=color_mode
+             )
+         except json.JSONDecodeError as e:
+             self.logger.exception("OpenSpool payload parsing failed: Invalid JSON: %s", str(e))
