@@ -1,0 +1,101 @@
+--- a/home/lava/bin/systemUpgrade.sh
++++ b/home/lava/bin/systemUpgrade.sh
+@@ -488,18 +488,53 @@
+ 			main_mcu_firmware_path="${UPGRADE_UNPACK_TMP_DIR}/at32f403a.bin"
+ 			;;
+ 	esac
++	# Check [components] skip_current_mcu_flash in extended2.cfg (default false)
++	skip_current_mcu_flash="false"
++	if [ -r /oem/printer_data/config/extended/extended2.cfg ] ; then
++		skip_current_mcu_flash=$(awk '
++			{ sub(/\r$/, "") }
++			/^[ \t]*\[/ {
++				sub(/[ \t]*[#;].*$/, "")
++				in_section = ($0 ~ /^[ \t]*\[[ \t]*components[ \t]*\][ \t]*$/)
++				next
++			}
++			in_section && !/^[ \t]*[#;]/ && tolower($0) ~ /^[ \t]*skip_current_mcu_flash[ \t]*[=:]/ {
++				val = $0
++				sub(/^[^=:]*[=:][ \t]*/, "", val)
++				sub(/[ \t]*([#;].*)?$/, "", val)
++				val = tolower(val)
++				res = (val == "true" || val == "1" || val == "yes" || val == "on") ? "true" : "false"
++			}
++			END { print (res != "" ? res : "false") }
++		' /oem/printer_data/config/extended/extended2.cfg 2>/dev/null)
++	fi
++	# Read the running version first when skip is enabled, so an up-to-date main MCU is not flashed again
++	if [ x"$skip_current_mcu_flash" == x"true" ] ; then
++		for ii in $(seq 1 6) ; do
++			main_mcu_version=$(get_mcu_version mcu0)
++			if [ x"$main_mcu_version" == x"unknown" ] ; then
++				sleep 1
++			else
++				break
++			fi
++		done
++	fi
+ 	for i in $(seq 1 $retry_max) ; do
+-		upgrade_main_mcu "${main_mcu_firmware_path}"
+-		sleep 1
+-		# Retry max 6 times
+-		for ii in $(seq 1 6) ; do
+-			main_mcu_version=$(get_mcu_version mcu0)
+-			if [ x"$main_mcu_version" == x"unknown" ] ; then
+-				sleep 1
+-			else
+-				break
+-			fi
+-		done
++		if [ x"$skip_current_mcu_flash" == x"true" ] && [ x"$mcu_version_new" == x"$main_mcu_version" ] ; then
++			log_info "Main MCU already at version $main_mcu_version, skip upgrade."
++		else
++			upgrade_main_mcu "${main_mcu_firmware_path}"
++			sleep 1
++			# Retry max 6 times
++			for ii in $(seq 1 6) ; do
++				main_mcu_version=$(get_mcu_version mcu0)
++				if [ x"$main_mcu_version" == x"unknown" ] ; then
++					sleep 1
++				else
++					break
++				fi
++			done
++		fi
+ 		if [ x"$mcu_version_new" == x"$main_mcu_version" ] ; then
+ 			have_failure="No"
+ 			# Add the successful MCU
+@@ -554,17 +589,22 @@
+ 				esac
+ 				break
+ 			fi
+-			upgrade_head_mcu $head ${UPGRADE_UNPACK_TMP_DIR}/at32f415.bin
+-			sleep 2
+-			# Retry max 6 times
+-			for ii in $(seq 1 6) ; do
+-				head_mcu_version=$(get_mcu_version $head)
+-				if [ x"$head_mcu_version" == x"unknown" ] ; then
+-					sleep 1
+-				else
+-					break
+-				fi
+-			done
++			# Do not flash a print head MCU that is already up to date when skip is enabled
++			if [ x"$skip_current_mcu_flash" == x"true" ] && [ x"$mcu_version_new" == x"$head_mcu_version" ] ; then
++				log_info "Print head $head already at version $head_mcu_version, skip upgrade."
++			else
++				upgrade_head_mcu $head ${UPGRADE_UNPACK_TMP_DIR}/at32f415.bin
++				sleep 2
++				# Retry max 6 times
++				for ii in $(seq 1 6) ; do
++					head_mcu_version=$(get_mcu_version $head)
++					if [ x"$head_mcu_version" == x"unknown" ] ; then
++						sleep 1
++					else
++						break
++					fi
++				done
++			fi
+ 			if [ x"$mcu_version_new" == x"$head_mcu_version" ] ; then
+ 				have_failure="No"
+ 				# Add this successful MCU
