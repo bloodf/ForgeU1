@@ -1,0 +1,51 @@
+--- rootfs.original/usr/local/share/openrfid/tag/bambu/processor.py
++++ rootfs/usr/local/share/openrfid/tag/bambu/processor.py
+@@ -5,6 +5,7 @@
+ from cryptography.hazmat.primitives import hashes
+ from tag.tag_types import TagType
+ from . import constants as Constants
++import re
+ import struct
+ import tag.binary as binary
+ 
+@@ -94,6 +95,11 @@
+ 
+         filament_modifier = detailed_type[len(filament_type):].strip() if detailed_type.startswith(filament_type) else detailed_type
+         
++        base_type = filament_type
++        modifiers = [filament_modifier] if len(filament_modifier) > 0 and filament_modifier != filament_type else []
++        if filament_type.lower() == "support":
++            base_type, modifiers = self._support_material(detailed_type)
++
+         self.logger.debug("Found Bambu Lab filament tag:")
+         self.logger.debug(" Filament Type: %s", filament_type)
+         self.logger.debug(" Detailed Type: %s", detailed_type)
+@@ -118,8 +124,8 @@
+             source_processor=self.name,
+             unique_id=GenericFilament.generate_unique_id("Bambu Lab", filament_type, detailed_type, argb_color, production_datetime),
+             manufacturer="Bambu",
+-            type=filament_type,
+-            modifiers=[filament_modifier] if len(filament_modifier) > 0 and filament_modifier != filament_type else [],
++            type=base_type,
++            modifiers=modifiers,
+             colors=colors,
+             diameter_mm=diameter_mm,
+             weight_grams=weight_grams,
+@@ -131,6 +137,17 @@
+             manufacturing_date=manufacturing_date
+         )
+ 
++    @staticmethod
++    def _support_material(detailed_type : str) -> tuple[str, list[str]]:
++        """Base material and modifiers of a tag with the type "Support", which is not
++        a valid material, from its detailed type ("Support W", "Support for ABS")."""
++        words = re.findall(r"[A-Za-z0-9]+", detailed_type)
++        materials = {"PETG": "PETG", "ABS": "ABS", "PA": "PA", "NYLON": "PA", "PLA": "PLA", "PET": None}
++        found = [materials[w.upper()] for w in words if w.upper() in materials]
++        base_type = next((m for m in ("PETG", "ABS", "PA") if m in found), "PLA")
++        return base_type, ["Support"] + [
++            w for w in words if w.upper() not in materials and w.upper() not in ("SUPPORT", "FOR")]
++
+     def __hkdf_create_key(self, uid : bytes) -> TagAuthentication:
+         hkdf = HKDF(
+             algorithm=hashes.SHA256(),
