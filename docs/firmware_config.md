@@ -20,6 +20,14 @@ in a new tab. Fluidd shows it when the selected Moonraker connection uses the
 same hostname as this page, regardless of port, and hides it when another
 hostname is selected.
 
+The interface is organized into four tabs (**Overview**, **Settings**,
+**Actions**, and **Upgrade & backup**) with a global live search bar (`/` to
+focus, `Esc` to clear), category filters, a **Modified** toggle showing settings
+that differ from their defaults, `Idle only` markers on controls blocked during
+prints, and an `Auto` / `Dark` / `Light` theme toggle. Two-option settings use
+inline toggle controls; settings with three or more options use dropdowns. All
+assets load locally with no external fonts or scripts.
+
 | Fluidd | Mainsail |
 | --- | --- |
 | ![Firmware Config in the Fluidd top bar](screenshots/firmware-config-topbar.png) | ![Firmware Config in the Mainsail top bar](screenshots/firmware-config-topbar-mainsail.png) |

@@ -172,7 +172,8 @@ class ReadPoolTest(ServerTestCase):
         status = self.get("/api/status")
         self.assertEqual(list(status), ["yes"])
         self.assertEqual([i["value"] for i in status["yes"]["items"]], ["x", None])
-        self.assertEqual([(i["id"], i["current"]) for i in self.get("/api/settings")["g"]["items"]], [("yes", "v")])
+        self.assertEqual([(i["id"], i["current"], i["default"]) for i in self.get("/api/settings")["g"]["items"]],
+                         [("yes", "v", "def")])
         self.assertEqual([i["id"] for i in self.get("/api/actions")["g"]["items"]], ["yes", "always"])
         self.assertFalse(os.path.exists(ran))
 

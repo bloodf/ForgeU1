@@ -609,6 +609,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                         "description": config.get("description"),
                         "help_url": config.get("help_url"),
                         "current": current_value,
+                        "default": config.get("default"),
                         "hidden": config.get("hidden", False),
                         "block_while_printing": config.get("block_while_printing", False),
                         "options": options_data

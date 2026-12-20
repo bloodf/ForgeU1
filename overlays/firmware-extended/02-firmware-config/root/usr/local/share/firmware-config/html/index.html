@@ -3,1046 +3,285 @@
 <!-- SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware -->
 <!-- SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12 -->
 
-<html>
+<html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Firmware Config</title>
-    <meta name="theme-color" content="#1a1a1a">
-    <style>
-        :root { --bg: #1a1a1a; --card: #2d2d2d; --item: #3d3d3d; --hover: #4d4d4d; --accent: #4fc3f7; --text: #e0e0e0; --muted: #888; --success: #81c784; --error: #e57373; --warning: #ff9800; }
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding: 20px; }
-        a { color: var(--accent); text-decoration: none; }
-        a:hover { text-decoration: underline; }
-        .container { max-width: 900px; margin: 0 auto; }
-        h1 { color: var(--accent); margin-bottom: 20px; font-size: 24px; display: flex; justify-content: space-between; align-items: center; }
-        .card { background: var(--card); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
-        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-        .card-title { font-weight: 600; color: #fff; }
-        .btn { border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600; min-height: 34px; }
-        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-        .btn-primary { background: var(--accent); color: #000; }
-        .btn-primary:hover:not(:disabled) { background: #29b6f6; }
-        .btn-danger { background: var(--error); color: #000; }
-        .btn-danger:hover:not(:disabled) { background: #ef5350; }
-        .btn-secondary { background: #555; color: #fff; }
-        .btn-secondary:hover:not(:disabled) { background: #666; }
-        .btn-warning { background: var(--warning); color: #000; }
-        .btn-warning:hover:not(:disabled) { background: #ffa726; }
-        .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-        .group-section { margin-bottom: 16px; }
-        .group-section:last-child { margin-bottom: 0; }
-        .group-title { font-size: 12px; color: var(--muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
-        .info-item { background: var(--item); padding: 12px; border-radius: 6px; }
-        .info-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
-        .info-value { font-family: monospace; font-size: 14px; word-break: break-all; }
-        .row { display: flex; justify-content: space-between; align-items: center; padding: 12px; background: var(--item); border-radius: 6px; margin-bottom: 8px; cursor: pointer; transition: background 0.2s; }
-        .row:hover { background: var(--hover); }
-        .row-label-wrap { flex: 1; }
-        .row-label { color: #fff; font-size: 14px; font-weight: 500; }
-        .row-desc { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
-        .row-help { font-size: 12px; color: var(--accent); margin-left: 6px; vertical-align: middle; }
-        .row-help:hover { text-decoration: none; opacity: 0.8; }
-        .row select { align-self: flex-start; background: var(--card); border: 1px solid #555; border-radius: 6px; padding: 8px 12px; color: var(--text); font-size: 13px; cursor: pointer; min-width: 150px; max-width: 150px; }
-        .row select:focus { outline: none; border-color: var(--accent); }
-        .holder-map { background: var(--item); border-radius: 6px; padding: 16px; margin-bottom: 8px; }
-        .holder-map h3 { margin: 0 0 4px; font-size: 15px; }
-        .holder-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 14px 0; }
-        .holder-tile { min-width: 0; text-align: left; padding: 10px 12px; color: var(--text); background: var(--card); border: 1px solid transparent; border-radius: 6px; cursor: pointer; }
-        .holder-tile:hover { border-color: var(--muted); }
-        .holder-tile[aria-pressed="true"] { border-color: var(--accent); }
-        .holder-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-        .holder-tile strong { display: block; margin-top: 4px; font-size: 14px; }
-        .holder-footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
-        .holder-preview { margin-right: auto; min-height: 1.5em; }
-        .links-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
-        .link-item { background: var(--item); padding: 12px 16px; border-radius: 6px; text-decoration: none; display: flex; align-items: center; gap: 10px; transition: background 0.2s; }
-        .link-item:hover { background: var(--hover); }
-        .link-icon { font-size: 20px; }
-        .link-text { color: #fff; font-size: 14px; font-weight: 500; }
-        .input-row { display: flex; gap: 12px; margin-bottom: 12px; }
-        .input { flex: 1; background: var(--item); border: 1px solid #555; border-radius: 6px; padding: 12px; color: var(--text); font-size: 14px; font-family: monospace; }
-        .input:focus { outline: none; border-color: var(--accent); }
-        .separator { text-align: center; color: #666; margin: 8px 0 16px; font-size: 12px; font-weight: 600; position: relative; }
-        .separator::before, .separator::after { content: ''; position: absolute; top: 50%; width: 40%; height: 1px; background: #444; }
-        .separator::before { left: 0; }
-        .separator::after { right: 0; }
-        .file-drop.dragover .input { border-color: var(--success); background: var(--item); }
-        .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid #555; border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: middle; }
-        @keyframes spin { to { transform: rotate(360deg); } }
-        .loading { color: var(--muted); font-size: 13px; padding: 12px; text-align: center; }
-        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; align-items: center; justify-content: center; }
-        .modal-overlay.visible { display: flex; }
-        .modal { background: var(--card); border-radius: 12px; padding: 24px; width: 720px; max-width: 90vw; max-height: 80vh; display: flex; flex-direction: column; overflow-y: auto; }
-        .modal-title { color: #fff; font-size: 18px; font-weight: 600; margin-bottom: 16px; }
-        .modal-message { color: var(--text); margin-bottom: 20px; }
-        .modal-status { color: var(--muted); font-size: 12px; margin-bottom: 12px; }
-        .modal-status.success { color: var(--success); }
-        .modal-status.error { color: var(--error); }
-        .modal-log { background: #0d0d0d; border-radius: 6px; padding: 12px; font-family: monospace; font-size: 12px; white-space: pre-wrap; word-wrap: break-word; height: 300px; overflow-y: auto; margin-bottom: 16px; display: none; }
-        .modal-log.visible { display: block; }
-        .modal-buttons { display: flex; gap: 12px; justify-content: flex-end; }
-        .modal-buttons .btn { padding: 10px 20px; font-size: 14px; }
-        .progress-bar { height: 4px; background: var(--item); border-radius: 2px; margin-bottom: 12px; overflow: hidden; display: none; }
-        .progress-bar.visible { display: block; }
-        .progress-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.3s; }
-        .progress-fill.indeterminate { width: 30%; animation: indeterminate 1.5s infinite linear; }
-        @keyframes indeterminate { 0% { transform: translateX(-100%); } 100% { transform: translateX(400%); } }
-        .progress-info { display: none; color: #aaa; font-size: 12px; margin-bottom: 12px; justify-content: space-between; }
-        .progress-info.visible { display: flex; }
-        .notice { display: none; background: var(--warning); color: #000; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; font-size: 14px; }
-        .notice.visible { display: block; }
-        .notice a { color: #000; font-weight: 600; }
-    </style>
+    <meta name="theme-color" content="#111317">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2338bdf8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12'/%3E%3C/svg%3E">
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem('fwcfg-theme') || 'auto';
+                var light = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+                document.documentElement.dataset.theme = t === 'auto' ? (light ? 'light' : 'dark') : t;
+            } catch (e) {
+                document.documentElement.dataset.theme = 'dark';
+            }
+        })();
+    </script>
+    <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-    <div class="container">
-        <h1>Firmware Config <button class="btn btn-primary" onclick="refreshAll()">&#x21bb; Refresh</button></h1>
-
-        <div id="service-notice" class="notice">
-            Service unavailable. Ensure <strong>Advanced Mode</strong> is enabled, then restart the printer. <a href="https://github.com/paxx12/SnapmakerU1-Extended-Firmware/blob/main/docs/firmware_config.md" target="_blank">View docs</a>
-        </div>
-
-        <div id="service-error" class="notice">
-            Service unavailable. <a href="javascript:refreshAll()">Refresh to reload</a>
-        </div>
-
-        <div id="auth-notice" class="notice">
-            Authentication required. Please <a href="/">log in to Fluidd</a> first, then return to this page.
-        </div>
-
-        <div id="hidden-notice" class="notice" style="background:var(--accent);color:#000">
-            Hidden options are visible.
-        </div>
-
-        <div id="main-content">
-        <div class="card">
-            <div class="card-header"><span class="card-title">Status</span></div>
-            <div id="status-container" class="info-grid"><div class="loading"><span class="spinner"></span> Loading...</div></div>
-        </div>
-
-        <div class="card" id="quick-actions-card" style="display:none">
-            <div class="card-header"><span class="card-title">Quick Actions</span></div>
-            <div id="quick-actions-container"><div class="loading"><span class="spinner"></span> Loading...</div></div>
-        </div>
-
-        <div class="card">
-            <div class="card-header"><span class="card-title">Quick Links</span></div>
-            <div id="links-container" class="links-grid"><div class="loading"><span class="spinner"></span> Loading...</div></div>
-        </div>
-
-        <div class="card">
-            <div class="card-header"><span class="card-title">Settings</span></div>
-            <div id="settings-container"><div class="loading"><span class="spinner"></span> Loading...</div></div>
-        </div>
-
-        <div class="card">
-            <div class="card-header"><span class="card-title">Actions</span></div>
-            <div id="actions-container"><div class="loading"><span class="spinner"></span> Loading...</div></div>
-        </div>
-
-        <div class="card" id="config-backup-card" style="display:none">
-            <div class="card-header"><span class="card-title">Extended Config Backup &amp; Restore</span></div>
-            <div class="row" onclick="runAction('export-extended-config')">
-                <div class="row-label-wrap">
-                    <span class="row-label">Backup</span>
-                    <span class="row-desc">Download the extended configuration as a .tar.gz file.</span>
+    <header class="app-header">
+        <div class="header-inner">
+            <div class="brand">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path>
+                    </svg>
+                </span>
+                <div class="brand-text">
+                    <h1 class="brand-title">Firmware Config</h1>
+                    <span class="printer-meta" id="printer-meta"></span>
                 </div>
-                <button class="btn btn-primary" style="pointer-events:none">Export</button>
             </div>
-            <div class="input-row" style="margin-top:12px;margin-bottom:0">
-                <input type="file" id="restore-input" accept=".gz,.tgz" onchange="handleRestoreFile(this)" style="display:none">
-                <input type="text" class="input" id="restore-display" aria-label="Backup file to restore" placeholder="Click to select a backup file" readonly onclick="$('restore-input').click()">
-                <button class="btn btn-warning" id="restore-btn" disabled onclick="restoreConfig()">Restore</button>
+
+            <div class="search-wrap" id="search-wrap" role="search">
+                <span class="search-icon" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                </span>
+                <label class="sr-only" for="search-input">Search settings and actions</label>
+                <input type="search" id="search-input" class="search-input" placeholder="Search settings and actions…" autocomplete="off" spellcheck="false">
+                <span class="search-kbd" aria-hidden="true">/</span>
+                <button type="button" id="search-clear" class="search-clear" aria-label="Clear search">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+
+            <div class="header-actions">
+                <a class="btn btn-ghost btn-icon" href="/" title="Back to web interface">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                    <span class="header-btn-label">Web UI</span>
+                </a>
+                <button type="button" class="btn btn-ghost btn-icon" id="theme-btn" title="Theme: Auto" aria-label="Theme: Auto">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"></path></svg>
+                    <span class="header-btn-label theme-label">Auto</span>
+                </button>
+                <button type="button" class="btn btn-primary" id="refresh-btn">
+                    <span class="refresh-icon" aria-hidden="true" style="display:inline-flex">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><polyline points="21 3 21 9 15 9"></polyline></svg>
+                    </span>
+                    <span class="header-btn-label">Refresh</span>
+                </button>
             </div>
         </div>
 
-        <div class="card" id="upgrade-card">
-            <div class="card-header"><span class="card-title">Firmware Upgrade</span></div>
-            <div class="input-row">
-                <input type="text" class="input" id="url-input" placeholder="Enter firmware URL" oninput="validateURL()">
-                <button class="btn btn-primary" id="download-btn" disabled onclick="downloadUpgrade()">Download & Upgrade</button>
+        <nav class="tabs-bar" aria-label="Sections">
+            <div class="tabs-inner" role="tablist">
+                <button type="button" class="tab-btn" role="tab" data-tab="overview" aria-controls="panel-overview" aria-selected="true">Overview</button>
+                <button type="button" class="tab-btn" role="tab" data-tab="settings" aria-controls="panel-settings" aria-selected="false">Settings <span class="tab-count" id="count-settings"></span></button>
+                <button type="button" class="tab-btn" role="tab" data-tab="actions" aria-controls="panel-actions" aria-selected="false">Actions <span class="tab-count" id="count-actions"></span></button>
+                <button type="button" class="tab-btn" role="tab" data-tab="upgrade" aria-controls="panel-upgrade" aria-selected="false">Upgrade &amp; backup</button>
             </div>
-            <div class="separator">OR</div>
-            <div class="input-row file-drop" id="file-drop">
-                <input type="file" id="file-input" onchange="handleFile(this)" style="display:none">
-                <input type="text" class="input" id="file-display" placeholder="Click to select or drag & drop file" readonly onclick="$('file-input').click()">
-                <button class="btn btn-warning" id="upload-btn" disabled onclick="uploadUpgrade()">Upload & Upgrade</button>
+        </nav>
+    </header>
+
+    <main class="shell main">
+        <div class="notices">
+            <div id="service-notice" class="notice notice-error" role="alert">
+                <span class="notice-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg></span>
+                <span>Service unavailable. Enable <strong>Advanced Mode</strong> on the touchscreen, then restart the printer. <a href="https://github.com/bloodf/SnapmakerU1-Extended-Firmware/blob/main/docs/firmware_config.md" target="_blank" rel="noopener">View docs</a></span>
+            </div>
+
+            <div id="service-error" class="notice notice-error" role="alert">
+                <span class="notice-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg></span>
+                <span>Service returned an error. Use Refresh to retry.</span>
+            </div>
+
+            <div id="auth-notice" class="notice" role="alert">
+                <span class="notice-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></span>
+                <span>Authentication required. <a href="/">Log in to Fluidd</a> first, then return to this page.</span>
+            </div>
+
+            <div id="hidden-notice" class="notice notice-info" role="status">
+                <span class="notice-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></span>
+                <span>Hidden options are visible.</span>
             </div>
         </div>
-        </div>
-    </div>
+
+        <!-- Global Search Results -->
+        <section id="search-panel" class="tab-panel" aria-label="Search results">
+            <div id="search-results"></div>
+        </section>
+
+        <!-- Overview Tab -->
+        <section id="panel-overview" class="tab-panel active" role="tabpanel">
+            <div id="quick-actions-card" class="quick-banner" style="display:none">
+                <div class="quick-banner-head">
+                    <span class="card-title">Updates &amp; quick actions</span>
+                </div>
+                <div id="quick-actions-container"></div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Quick links</span>
+                </div>
+                <div id="links-container" class="links-grid">
+                    <div class="skeleton-block"></div>
+                    <div class="skeleton-block"></div>
+                    <div class="skeleton-block"></div>
+                </div>
+            </div>
+
+            <div class="section-heading">
+                <h2>System status</h2>
+            </div>
+            <div id="status-container" class="status-grid">
+                <div class="status-card"><div class="skeleton-line" style="width:45%;margin-bottom:14px"></div><div class="skeleton-line" style="margin-bottom:8px"></div><div class="skeleton-line" style="width:82%"></div></div>
+                <div class="status-card"><div class="skeleton-line" style="width:50%;margin-bottom:14px"></div><div class="skeleton-line" style="margin-bottom:8px"></div><div class="skeleton-line" style="width:76%"></div></div>
+                <div class="status-card"><div class="skeleton-line" style="width:40%;margin-bottom:14px"></div><div class="skeleton-line" style="margin-bottom:8px"></div><div class="skeleton-line" style="width:88%"></div></div>
+            </div>
+        </section>
+
+        <!-- Settings Tab -->
+        <section id="panel-settings" class="tab-panel" role="tabpanel">
+            <div class="filter-bar" id="settings-filter-bar" style="display:none">
+                <button type="button" class="pill modified-toggle" id="modified-toggle" aria-pressed="false">
+                    <span>Modified</span>
+                    <span class="pill-count" id="modified-count">0</span>
+                </button>
+                <div class="pill-strip" id="settings-categories" role="group" aria-label="Filter settings by category"></div>
+            </div>
+            <div id="settings-container">
+                <div class="card"><div class="skeleton-line" style="width:30%;margin-bottom:14px"></div><div class="skeleton-line" style="margin-bottom:10px"></div><div class="skeleton-line" style="width:75%"></div></div>
+            </div>
+        </section>
+
+        <!-- Actions Tab -->
+        <section id="panel-actions" class="tab-panel" role="tabpanel">
+            <div id="actions-container">
+                <div class="card"><div class="skeleton-line" style="width:28%;margin-bottom:14px"></div><div class="skeleton-line" style="margin-bottom:10px"></div><div class="skeleton-line" style="width:70%"></div></div>
+            </div>
+        </section>
+
+        <!-- Upgrade & Backup Tab -->
+        <section id="panel-upgrade" class="tab-panel" role="tabpanel">
+            <div id="upgrade-quick-actions-card" class="quick-banner" style="display:none">
+                <div class="quick-banner-head">
+                    <span class="card-title">Update channels &amp; component upgrades</span>
+                </div>
+                <div id="upgrade-quick-actions-container"></div>
+            </div>
+
+            <div class="card" id="upgrade-card">
+                <div class="card-header">
+                    <div>
+                        <h2 class="card-title">Firmware upgrade</h2>
+                        <p class="card-subtitle">Install a Snapmaker U1 firmware image from a local file or direct URL. Do not power off the printer while flashing.</p>
+                    </div>
+                </div>
+                <div class="dropzone" id="file-drop" role="button" tabindex="0" aria-label="Select or drop a firmware .bin file">
+                    <input type="file" id="file-input" accept=".bin" style="display:none">
+                    <div class="dropzone-info">
+                        <span class="dropzone-icon" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                        </span>
+                        <div class="dropzone-text">
+                            <div class="dropzone-title" id="file-display">Drop a firmware .bin file here or click to browse</div>
+                            <div class="dropzone-hint" id="file-hint">USB upgrade image (.bin)</div>
+                        </div>
+                    </div>
+                    <div class="dropzone-actions">
+                        <button type="button" class="btn btn-ghost btn-sm" id="file-clear" style="display:none">Clear</button>
+                        <button type="button" class="btn btn-warning" id="upload-btn" disabled>Upload &amp; upgrade</button>
+                    </div>
+                </div>
+
+                <div class="or-divider">or install from URL</div>
+
+                <div class="input-row">
+                    <label class="sr-only" for="url-input">Firmware URL</label>
+                    <input type="url" class="input" id="url-input" placeholder="https://example.com/U1_extended_upgrade.bin" autocomplete="off">
+                    <button type="button" class="btn btn-primary" id="download-btn" disabled>Download &amp; upgrade</button>
+                </div>
+            </div>
+
+            <div class="card" id="config-backup-card" style="display:none">
+                <div class="card-header">
+                    <div>
+                        <h2 class="card-title">Extended config backup &amp; restore</h2>
+                        <p class="card-subtitle">Back up or replace the <code>extended</code> configuration directory. Backups contain passwords and tokens; keep them private.</p>
+                    </div>
+                </div>
+                <div class="row" style="padding:12px 0 16px;border-bottom:1px solid var(--border);margin-bottom:16px">
+                    <div class="row-main">
+                        <span class="row-label">Export configuration backup</span>
+                        <span class="row-desc">Download the current <code>extended</code> directory as a <code>.tar.gz</code> archive.</span>
+                    </div>
+                    <div class="row-control">
+                        <button type="button" class="btn btn-tonal" data-run-action="export-extended-config">Export backup</button>
+                    </div>
+                </div>
+                <div class="dropzone" id="restore-drop" role="button" tabindex="0" aria-label="Select or drop a backup .tar.gz file">
+                    <input type="file" id="restore-input" accept=".gz,.tgz" style="display:none">
+                    <div class="dropzone-info">
+                        <span class="dropzone-icon" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                        </span>
+                        <div class="dropzone-text">
+                            <div class="dropzone-title" id="restore-display">Drop a backup .tar.gz file here or click to browse</div>
+                            <div class="dropzone-hint" id="restore-hint">Up to 10 MB, created by Export</div>
+                        </div>
+                    </div>
+                    <div class="dropzone-actions">
+                        <button type="button" class="btn btn-ghost btn-sm" id="restore-clear" style="display:none">Clear</button>
+                        <button type="button" class="btn btn-warning" id="restore-btn" disabled>Restore</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
 
     <!-- Confirmation Modal -->
-    <div class="modal-overlay" id="confirm-modal">
-        <div class="modal">
-            <div class="modal-title" id="confirm-title"></div>
-            <div id="confirm-help-link" style="display:none;margin-top:-10px;margin-bottom:16px;font-size:13px;"></div>
-            <div class="modal-message" id="confirm-message" style="white-space:pre-wrap"></div>
-            <div id="confirm-input-wrap" style="display:none;"></div>
+    <div class="modal-overlay" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+        <div class="modal modal-sm">
+            <div class="modal-head">
+                <h2 class="modal-title" id="confirm-title"></h2>
+            </div>
+            <div class="modal-help" id="confirm-help-link"></div>
+            <div class="modal-message" id="confirm-message"></div>
+            <div class="modal-inputs" id="confirm-input-wrap"></div>
             <div class="modal-buttons">
-                <button class="btn btn-secondary" onclick="hideConfirmModal()">Cancel</button>
-                <button class="btn btn-danger" id="confirm-btn">Confirm</button>
+                <button type="button" class="btn btn-secondary" id="confirm-cancel-btn">Cancel</button>
+                <button type="button" class="btn btn-primary" id="confirm-btn">Confirm</button>
             </div>
         </div>
     </div>
 
-    <!-- Action/Progress Modal -->
-    <div class="modal-overlay" id="action-modal">
+    <!-- Action / Progress Modal -->
+    <div class="modal-overlay" id="action-modal" role="dialog" aria-modal="true" aria-labelledby="action-title">
         <div class="modal">
-            <div class="modal-title" id="action-title"></div>
+            <div class="modal-head">
+                <h2 class="modal-title" id="action-title"></h2>
+                <span class="modal-status-pill" id="action-status-badge">Running</span>
+            </div>
             <div class="modal-message" id="action-message"></div>
-            <div class="progress-bar" id="action-progress"><div class="progress-fill" id="action-progress-fill"></div></div>
-            <div class="progress-info" id="action-progress-info"><span id="action-progress-text"></span><span id="action-speed"></span></div>
-            <pre class="modal-log" id="action-log"></pre>
+            <div class="inline-error" id="action-error-banner" role="alert"></div>
+            <div class="progress-wrap" id="action-progress">
+                <div class="progress-bar"><div class="progress-fill" id="action-progress-fill"></div></div>
+                <div class="progress-info"><span id="action-progress-text"></span><span id="action-speed"></span></div>
+            </div>
+            <div class="log-wrap" id="action-log-wrap">
+                <div class="log-toolbar">
+                    <span>Output log</span>
+                    <button type="button" class="btn btn-ghost btn-sm" id="action-copy-log-btn">Copy log</button>
+                </div>
+                <pre class="modal-log" id="action-log"></pre>
+            </div>
             <div class="modal-buttons">
-                <button class="btn btn-primary" id="action-download-btn" style="display:none" onclick="downloadFile()">Download File</button>
-                <button class="btn btn-secondary" id="action-close-btn" disabled onclick="hideActionModal()">Close</button>
+                <button type="button" class="btn btn-primary" id="action-download-btn" style="display:none">Download file</button>
+                <button type="button" class="btn btn-secondary" id="action-close-btn" disabled>Close</button>
             </div>
         </div>
     </div>
 
-    <script>
-        // Helper function to get element by ID
-        const $ = id => document.getElementById(id);
-
-        // Auth functions for Moonraker/Fluidd token
-        function getJWT() {
-            const instanceKey = `user-token-${window.location.host.replace(/[^a-zA-Z0-9]/g, '_')}`;
-            let token = localStorage.getItem(instanceKey);
-            if (token) return token;
-            for (let i = 0; i < localStorage.length; i++) {
-                const key = localStorage.key(i);
-                if (key && key.startsWith('user-token-')) {
-                    token = localStorage.getItem(key);
-                    if (token) return token;
-                }
-            }
-            return null;
-        }
-
-        function getAuthHeaders() {
-            const jwt = getJWT();
-            return jwt ? { 'Authorization': `Bearer ${jwt}` } : {};
-        }
-
-        // Global state
-        let selectedFile = null;
-        let actionsData = [];
-        let activeRefresh;
-        let currentAction = '';
-        const showHidden = new URLSearchParams(window.location.search).has('hidden') || window.location.hash.includes('hidden');
-
-        function showServiceNotice() {
-            $('service-notice').classList.add('visible');
-        }
-
-        function showServiceError() {
-            $('service-error').classList.add('visible');
-        }
-
-        function showAuthNotice() {
-            $('auth-notice').classList.add('visible');
-        }
-
-        function hideNotices() {
-            $('service-notice').classList.remove('visible');
-            $('service-error').classList.remove('visible');
-            $('auth-notice').classList.remove('visible');
-        }
-
-        async function apiFetch(url, options = {}) {
-            options.headers = { ...getAuthHeaders(), ...options.headers };
-            const resp = await fetch(url, options);
-            hideNotices();
-            if (resp.status === 401) {
-                showAuthNotice();
-                throw new Error('Authentication required');
-            }
-            if (!resp.ok && resp.headers.get('content-type')?.startsWith('text/plain')) {
-                // The service explains the refusal.
-                throw new Error((await resp.text()).trim().replace(/^ERROR: /, ''));
-            }
-            if (resp.status === 502) {
-                showServiceNotice();
-                throw new Error('Service unavailable');
-            } else if (resp.status >= 500 && resp.status < 600) {
-                showServiceError();
-                throw new Error(`Service unavailable (HTTP ${resp.status})`);
-            } else if (!resp.ok) {
-                throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
-            }
-            return resp;
-        }
-
-        // ========================================
-        // Data Loading Functions
-        // ========================================
-
-        async function loadStatus(signal) {
-            const container = $('status-container');
-            try {
-                const status = await (await apiFetch('api/status', { signal })).json();
-                if (signal !== activeRefresh.signal) return;
-
-                container.innerHTML = Object.entries(status)
-                    .filter(([_, section]) => !section.hidden || showHidden)
-                    .map(([key, section]) => {
-                    const itemsHtml = section.items.map(item =>
-                        `<div><strong>${item.label}:</strong> ${item.value || 'N/A'}</div>`
-                    ).join('');
-                    return `<div class="info-item">
-                        <div class="info-label">${section.title}</div>
-                        <div class="info-value" style="font-size:13px;line-height:1.6">${itemsHtml}</div>
-                    </div>`;
-                }).join('');
-            } catch (e) {
-                if (signal !== activeRefresh.signal) return;
-                container.innerHTML = `<div class="loading" style="color:var(--error)">Error: ${e.message}</div>`;
-            }
-        }
-
-        async function loadLinks(signal) {
-            const container = $('links-container');
-            try {
-                const links = await (await apiFetch('api/links', { signal })).json();
-                if (signal !== activeRefresh.signal) return;
-
-                container.innerHTML = links.map(link =>
-                    `<a class="link-item" href="${link.url}" target="_blank">
-                        <span class="link-icon">${link.icon}</span>
-                        <span class="link-text">${link.label}</span>
-                    </a>`
-                ).join('');
-            } catch (e) {
-                if (signal !== activeRefresh.signal) return;
-                container.innerHTML = `<div class="loading" style="color:var(--error)">Error: ${e.message}</div>`;
-            }
-        }
-
-        async function loadActions(signal, containerId, apiPath, cardId) {
-            const container = $(containerId);
-            const card = cardId ? $(cardId) : null;
-            container.innerHTML = '<div class="loading">Loading actions…</div>';
-            try {
-                const grouped = await (await apiFetch(apiPath, { signal })).json();
-                if (signal !== activeRefresh.signal) return;
-
-                if (card) {
-                    if (Object.keys(grouped).length === 0) {
-                        card.style.display = 'none';
-                        return;
-                    }
-                    card.style.display = 'block';
-                }
-
-                const groupActions = Object.values(grouped).flatMap(g => g.items);
-                actionsData.push(...groupActions);
-                container.innerHTML = Object.values(grouped).map(group =>
-                    `<div class="group-section">
-                        <div class="group-title">${group.label}</div>
-                        ${group.items.filter(action => !action.hidden || showHidden).map(action =>
-                            `<div class="row" onclick="runAction('${action.id}')">
-                                <div class="row-label-wrap">
-                                    <span class="row-label">${action.label}${action.help_url ? `<a class="row-help" href="${action.help_url}" target="_blank" onclick="event.stopPropagation()">↗</a>` : ''}</span>
-                                    ${action.description ? `<span class="row-desc">${action.description}</span>` : ''}
-                                </div>
-                                <button class="btn btn-primary" style="pointer-events:none">Run</button>
-                            </div>`
-                        ).join('')}
-                    </div>`
-                ).join('');
-            } catch (e) {
-                if (signal !== activeRefresh.signal) return;
-                if (card) card.style.display = 'block';
-                container.innerHTML = `<div class="loading" style="color:var(--error)">Error: ${e.message}</div>`;
-            }
-        }
-
-        const holders = [
-            { id: 'top_left', label: 'Holder 1 · Upper left' },
-            { id: 'bottom_left', label: 'Holder 2 · Lower left' },
-            { id: 'top_right', label: 'Holder 3 · Upper right' },
-            { id: 'bottom_right', label: 'Holder 4 · Lower right' }
-        ];
-
-        function renderHolderMap(current) {
-            if (!/^[0-3](,[0-3]){3}$/.test(current) || new Set(current.split(',')).size !== 4) {
-                return '<div class="holder-map">Could not read the RFID holder mapping. Reload to try again.</div>';
-            }
-            const heads = current.split(',').map(Number);
-            return `<section class="holder-map" data-holder-map aria-labelledby="holder-map-title">
-                <h3 id="holder-map-title">RFID holder mapping</h3>
-                <p class="row-desc">Spool holder positions are shown from the front (touchscreen side). Select two holders to swap their toolheads.</p>
-                <div class="holder-grid">
-                    ${[0, 2, 1, 3].map(index => `<button class="holder-tile" type="button" data-holder="${index}" aria-pressed="false">
-                        <span class="row-desc">${holders[index].label}</span>
-                        <strong>Toolhead ${heads[index] + 1}</strong>
-                    </button>`).join('')}
-                </div>
-                <div class="holder-footer">
-                    <span class="row-desc holder-preview" aria-live="polite"></span>
-                    <button class="btn btn-secondary" type="button" data-clear-swap disabled>Clear</button>
-                    <button class="btn btn-primary" type="button" data-apply-swap disabled>Apply swap</button>
-                </div>
-            </section>`;
-        }
-
-        function setupHolderMap(container, setting) {
-            const panel = container.querySelector('[data-holder-map]');
-            if (!panel) return;
-            const heads = setting.current.split(',').map(Number);
-            const tiles = [...panel.querySelectorAll('[data-holder]')];
-            const preview = panel.querySelector('.holder-preview');
-            const clear = panel.querySelector('[data-clear-swap]');
-            const apply = panel.querySelector('[data-apply-swap]');
-            let selected = [];
-
-            function updateSelection() {
-                for (const tile of tiles) {
-                    tile.setAttribute('aria-pressed', selected.includes(Number(tile.dataset.holder)));
-                }
-                const [first, second] = selected;
-                const ready = selected.length === 2;
-                clear.disabled = selected.length === 0;
-                apply.disabled = !ready;
-                preview.textContent = ready
-                    ? `Holder ${first + 1} → Toolhead ${heads[second] + 1} · Holder ${second + 1} → Toolhead ${heads[first] + 1}`
-                    : selected.length ? 'Select one more holder.' : '';
-            }
-
-            for (const tile of tiles) {
-                tile.onclick = () => {
-                    const index = Number(tile.dataset.holder);
-                    if (selected.includes(index)) {
-                        selected = selected.filter(holder => holder !== index);
-                    } else if (selected.length === 2) {
-                        selected = [index];
-                    } else {
-                        selected.push(index);
-                    }
-                    updateSelection();
-                };
-            }
-            clear.onclick = () => {
-                selected = [];
-                updateSelection();
-            };
-            apply.onclick = () => {
-                const option = [...selected].sort((a, b) => a - b).map(index => holders[index].id).join('_');
-                if (!Object.hasOwn(setting.options, option)) return;
-                showConfirmModal('Apply holder swap', `${preview.textContent}\n\nKlipper restarts when you apply the swap. Apply only when the printer is idle.`,
-                    () => {
-                        // Repeating the same swap would undo it. Wait for a fresh map.
-                        if (apply.disabled) return;
-                        for (const button of [...tiles, clear, apply]) button.disabled = true;
-                        preview.textContent = 'Refresh settings to see the saved assignments.';
-                        doUpdateSetting(setting.id, option);
-                    });
-            };
-        }
-
-        async function loadSettings() {
-            const { signal } = activeRefresh;
-            const container = $('settings-container');
-            const card = container.closest('.card');
-            try {
-                const grouped = await (await apiFetch('api/settings', { signal, cache: 'no-store' })).json();
-                if (signal !== activeRefresh.signal) return false;
-                const groups = Object.entries(grouped);
-                const restoreSetting = grouped.web?.items.find(setting => setting.id === 'config_restore');
-                $('config-backup-card').style.display = restoreSetting?.current === 'true' ? 'block' : 'none';
-
-                if (groups.length === 0) {
-                    card.style.display = 'none';
-                    return true;
-                }
-
-                card.style.display = 'block';
-                container.innerHTML = groups.map(([_, group]) =>
-                    `<div class="group-section">
-                        <div class="group-title">${group.label}</div>
-                        ${group.items.filter(setting => !setting.hidden || showHidden).map(setting => {
-                            if (setting.id === 'rfid_holder_mapping') return renderHolderMap(setting.current);
-                            const options = Object.entries(setting.options)
-                                .filter(([optKey, optVal]) => !optVal.hidden || optKey === setting.current || showHidden)
-                                .map(([optKey, optVal]) => {
-                                return `<option value="${optKey}" data-label="${encodeURIComponent(optVal.label)}" data-confirm="${encodeURIComponent(optVal.confirm || '')}" data-inputs="${encodeURIComponent(JSON.stringify(optVal.inputs || null))}"${optKey === setting.current ? ' selected' : ''}>${optVal.label}</option>`;
-                            }).join('');
-                            return `<div class="row"${setting.help_url ? ` onclick="if(!event.target.closest('select'))window.open('${setting.help_url}','_blank')"` : ''}>
-                                <div class="row-label-wrap">
-                                    <span class="row-label">${setting.label}${setting.help_url ? `<a class="row-help" href="${setting.help_url}" target="_blank" onclick="event.stopPropagation()">↗</a>` : ''}</span>
-                                    ${setting.description ? `<span class="row-desc">${setting.description}</span>` : ''}
-                                </div>
-                                <select data-prev-value="${setting.current}" data-help-url="${setting.help_url || ''}" onchange="updateSetting('${setting.id}', this)">${options}</select>
-                            </div>`;
-                        }).join('')}
-                    </div>`
-                ).join('');
-                const holderMapping = grouped.filament_detection?.items.find(setting => setting.id === 'rfid_holder_mapping');
-                if (holderMapping) setupHolderMap(container, holderMapping);
-            } catch (e) {
-                if (signal === activeRefresh.signal) {
-                    card.style.display = 'block';
-                    const error = document.createElement('div');
-                    error.className = 'loading';
-                    error.style.color = 'var(--error)';
-                    error.textContent = `Error: ${e.message}`;
-                    container.replaceChildren(error);
-                }
-                return false;
-            }
-            return true;
-        }
-
-        // ========================================
-        // URL & File Handling
-        // ========================================
-
-        function validateURL() {
-            const url = $('url-input').value.trim();
-            try {
-                const isValid = url && ['http:', 'https:'].includes(new URL(url).protocol);
-                $('download-btn').disabled = !isValid;
-            } catch {
-                $('download-btn').disabled = true;
-            }
-        }
-
-        function handleFile(input) {
-            if (input.files[0]) {
-                selectedFile = input.files[0];
-                $('file-display').value = `${selectedFile.name} (${formatSize(selectedFile.size)})`;
-                $('upload-btn').disabled = false;
-            }
-        }
-
-        function formatSize(bytes) {
-            if (bytes < 1024) return bytes + ' B';
-            if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
-            return (bytes / 1048576).toFixed(1) + ' MB';
-        }
-
-        // File drag & drop
-        const fileDrop = $('file-drop');
-        fileDrop.ondragover = (e) => {
-            e.preventDefault();
-            fileDrop.classList.add('dragover');
-        };
-        fileDrop.ondragleave = () => {
-            fileDrop.classList.remove('dragover');
-        };
-        fileDrop.ondrop = (e) => {
-            e.preventDefault();
-            fileDrop.classList.remove('dragover');
-            if (e.dataTransfer.files[0]) {
-                selectedFile = e.dataTransfer.files[0];
-                $('file-display').value = `${selectedFile.name} (${formatSize(selectedFile.size)})`;
-                $('upload-btn').disabled = false;
-            }
-        };
-
-        // ========================================
-        // Modal Functions
-        // ========================================
-
-        let confirmOnCancel = null;
-
-        function renderConfirmInputs(inputs) {
-            const wrap = $('confirm-input-wrap');
-            if (!inputs || !inputs.length) {
-                wrap.style.display = 'none';
-                wrap.innerHTML = '';
-                return;
-            }
-            wrap.innerHTML = inputs.map(inp =>
-                `<div style="margin-top:12px;">
-                    <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">${inp.label || inp.name}</label>
-                    <input type="text" class="input" style="width:100%" id="cfi-${inp.name}" name="${inp.name}"
-                        placeholder="${inp.placeholder || ''}"
-                        data-regex="${inp.regex || ''}"
-                        data-optional="${inp.optional ? 'true' : 'false'}"
-                        oninput="validateConfirmInputs()">
-                    <div id="cfe-${inp.name}" style="font-size:11px;color:var(--error);margin-top:3px;min-height:14px;"></div>
-                </div>`
-            ).join('');
-            wrap.style.display = 'block';
-        }
-
-        function validateConfirmInputs() {
-            const wrap = $('confirm-input-wrap');
-            if (!wrap || wrap.style.display === 'none') { $('confirm-btn').disabled = false; return; }
-            let valid = true;
-            wrap.querySelectorAll('input[name]').forEach(field => {
-                const errEl = $('cfe-' + field.name);
-                const val = field.value.trim();
-                const rx = field.dataset.regex;
-                if (!val) {
-                    if (field.dataset.optional !== 'true') valid = false;
-                    if (errEl) errEl.textContent = '';
-                } else if (rx && !new RegExp(`^(?:${rx})$`).test(val)) {
-                    valid = false;
-                    if (errEl) errEl.textContent = 'Invalid format';
-                } else {
-                    if (errEl) errEl.textContent = '';
-                }
-            });
-            $('confirm-btn').disabled = !valid;
-        }
-
-        function getConfirmInputValues() {
-            const wrap = $('confirm-input-wrap');
-            const values = {};
-            if (wrap && wrap.style.display !== 'none') {
-                wrap.querySelectorAll('input[name]').forEach(f => { values[f.name] = f.value.trim(); });
-            }
-            return values;
-        }
-
-        function showConfirmModal(title, message, onConfirm, onCancel, inputs, helpUrl) {
-            $('confirm-title').textContent = title;
-            $('confirm-message').textContent = message;
-            const helpLinkEl = $('confirm-help-link');
-            if (helpUrl) {
-                helpLinkEl.innerHTML = `<a href="${helpUrl}" target="_blank">View documentation</a>`;
-                helpLinkEl.style.display = 'block';
-            } else {
-                helpLinkEl.style.display = 'none';
-            }
-            renderConfirmInputs(inputs);
-            validateConfirmInputs();
-            $('confirm-btn').onclick = () => {
-                const inputValues = getConfirmInputValues();
-                hideConfirmModal();
-                onConfirm(inputValues);
-            };
-            confirmOnCancel = onCancel || null;
-            $('confirm-modal').classList.add('visible');
-            const first = $('confirm-input-wrap').querySelector('input');
-            if (first) first.focus();
-        }
-
-        function hideConfirmModal() {
-            $('confirm-modal').classList.remove('visible');
-            if (confirmOnCancel) {
-                confirmOnCancel();
-                confirmOnCancel = null;
-            }
-        }
-
-        function showActionModal(title, message) {
-            $('action-title').textContent = title;
-            $('action-message').textContent = message;
-            $('action-message').style.color = '';
-            $('action-log').textContent = '';
-            $('action-log').classList.remove('visible');
-            $('action-progress').classList.remove('visible');
-            $('action-progress-fill').style.width = '0%';
-            $('action-progress-fill').classList.remove('indeterminate');
-            $('action-progress-info').classList.remove('visible');
-            $('action-download-btn').style.display = 'none';
-            $('action-close-btn').disabled = true;
-            $('action-modal').classList.add('visible');
-        }
-
-        function hideActionModal() {
-            $('action-modal').classList.remove('visible');
-        }
-
-        function enableCloseButton() {
-            $('action-close-btn').disabled = false;
-        }
-
-        function appendLog(text) {
-            const el = $('action-log');
-            el.textContent += text;
-            el.scrollTop = el.scrollHeight;
-        }
-
-        function setMessage(text, color) {
-            $('action-message').textContent = text;
-            $('action-message').style.color = color || '';
-        }
-
-        // ========================================
-        // Upgrade Functions
-        // ========================================
-
-        function downloadUpgrade() {
-            const url = $('url-input').value.trim();
-            if (!url) return;
-
-            showConfirmModal(
-                'Confirm Download & Upgrade',
-                'Download and upgrade from URL? System may reboot.',
-                () => doDownloadUpgrade(url)
-            );
-        }
-
-        async function doDownloadUpgrade(url) {
-            const btn = $('download-btn');
-            btn.disabled = true;
-            btn.textContent = 'Processing...';
-
-            showActionModal('Download & Upgrade', 'Downloading and upgrading...');
-            $('action-log').classList.add('visible');
-
-            try {
-                const resp = await apiFetch('api/upgrade/url', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ url })
-                });
-                await streamResponse(resp);
-            } catch (e) {
-                appendLog(`\nERROR: ${e.message}`);
-                setMessage('Failed', 'var(--error)');
-            } finally {
-                enableCloseButton();
-                btn.disabled = false;
-                btn.textContent = 'Download & Upgrade';
-            }
-        }
-
-        function uploadUpgrade() {
-            if (!selectedFile) return;
-
-            showConfirmModal(
-                'Confirm Upgrade',
-                'Upload and upgrade? System may reboot.',
-                doUploadUpgrade
-            );
-        }
-
-        async function doUploadUpgrade() {
-            if (!selectedFile) return;
-
-            const btn = $('upload-btn');
-            btn.disabled = true;
-            btn.textContent = 'Uploading...';
-
-            showActionModal('Upgrade', 'Uploading...');
-            $('action-log').classList.add('visible');
-            $('action-progress').classList.add('visible');
-            $('action-progress-info').classList.add('visible');
-
-            const formData = new FormData();
-            formData.append('file', selectedFile);
-
-            const xhr = new XMLHttpRequest();
-            let lastIdx = 0;
-            const startTime = performance.now();
-
-            xhr.open('POST', 'api/upgrade/upload');
-            const jwt = getJWT();
-            if (jwt) xhr.setRequestHeader('Authorization', `Bearer ${jwt}`);
-
-            xhr.upload.onprogress = (e) => {
-                if (e.lengthComputable) {
-                    const pct = (e.loaded / e.total) * 100;
-                    $('action-progress-fill').classList.remove('indeterminate');
-                    $('action-progress-fill').style.width = pct.toFixed(1) + '%';
-                    $('action-progress-text').textContent = `${pct.toFixed(1)}% (${formatSize(e.loaded)} / ${formatSize(e.total)})`;
-                } else {
-                    $('action-progress-fill').classList.add('indeterminate');
-                    $('action-progress-text').textContent = 'Uploading...';
-                }
-
-                const elapsed = (performance.now() - startTime) / 1000;
-                if (elapsed > 0) {
-                    const speedMbps = ((e.loaded * 8 / 1e6) / elapsed).toFixed(2);
-                    $('action-speed').textContent = speedMbps + ' Mbit/s';
-                }
-            };
-
-            xhr.upload.onload = () => {
-                setMessage('Installing firmware...');
-                btn.textContent = 'Upgrading...';
-                $('action-progress').classList.remove('visible');
-                $('action-progress-info').classList.remove('visible');
-            };
-
-            xhr.onprogress = () => {
-                const newText = xhr.responseText.substring(lastIdx);
-                if (newText) {
-                    appendLog(newText);
-                    lastIdx = xhr.responseText.length;
-                }
-            };
-
-            xhr.onload = () => {
-                const newText = xhr.responseText.substring(lastIdx);
-                if (newText) appendLog(newText);
-
-                const lastLine = (xhr.responseText.trim().split('\n').pop() || '');
-                if (lastLine.startsWith('SUCCESS:')) {
-                    setMessage('Success - System will reboot', 'var(--success)');
-                } else if (lastLine.startsWith('ERROR:')) {
-                    setMessage('Upgrade failed', 'var(--error)');
-                } else {
-                    setMessage('Completed');
-                }
-
-                enableCloseButton();
-                btn.disabled = false;
-                btn.textContent = 'Upload & Upgrade';
-            };
-
-            xhr.onerror = () => {
-                appendLog('\nERROR: Upload failed\n');
-                setMessage('Upload failed', 'var(--error)');
-                enableCloseButton();
-                btn.disabled = false;
-                btn.textContent = 'Upload & Upgrade';
-            };
-
-            xhr.send(formData);
-        }
-
-        // ========================================
-        // Config Restore Functions
-        // ========================================
-
-        function handleRestoreFile(input) {
-            const file = input.files[0];
-            $('restore-display').value = file ? `${file.name} (${formatSize(file.size)})` : '';
-            $('restore-btn').disabled = !file;
-        }
-
-        function restoreConfig() {
-            const file = $('restore-input').files[0];
-            if (!file) return;
-
-            showConfirmModal(
-                'Restore Extended Config',
-                `Replace the extended configuration with "${file.name}"? The current configuration is kept as extended.backup.N. Reboot the printer afterwards to apply it.`,
-                () => doRestoreConfig(file)
-            );
-        }
-
-        async function doRestoreConfig(file) {
-            showActionModal('Restore Extended Config', 'Restoring...');
-            $('action-log').classList.add('visible');
-
-            const formData = new FormData();
-            formData.append('file', file);
-            try {
-                const resp = await apiFetch('api/config/restore', { method: 'POST', body: formData });
-                await streamResponse(resp);
-                refreshAll();
-            } catch (e) {
-                appendLog(`\nERROR: ${e.message}`);
-                setMessage('Failed', 'var(--error)');
-                enableCloseButton();
-            }
-        }
-
-        // ========================================
-        // Action Functions
-        // ========================================
-
-        function runAction(id) {
-            const actionConfig = actionsData.find(a => a.id === id);
-            if (!actionConfig) return;
-            currentAction = id;
-            const title = actionConfig.label || id;
-
-            if (actionConfig.confirm) {
-                const message = typeof actionConfig.confirm === 'string'
-                    ? actionConfig.confirm
-                    : `Are you sure you want to run "${title}"?`;
-                showConfirmModal(title, message, () => doRunAction(id, title));
-            } else {
-                doRunAction(id, title);
-            }
-        }
-
-        function doRunAction(id, title) {
-            showActionModal(title, 'Executing...');
-            $('action-log').classList.add('visible');
-            execAction(id);
-        }
-
-        async function execAction(id) {
-            try {
-                const resp = await apiFetch(`api/action/${id}`, { method: 'POST' });
-                await streamResponse(resp, id);
-                refreshAll();
-            } catch (e) {
-                appendLog(`\nERROR: ${e.message}`);
-                setMessage('Failed', 'var(--error)');
-                enableCloseButton();
-            }
-        }
-
-        async function streamResponse(resp, actionId = null, onSuccess = null) {
-            const reader = resp.body.getReader();
-            const decoder = new TextDecoder();
-            let fullLog = '';
-
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-
-                const text = decoder.decode(value, { stream: true });
-                fullLog += text;
-                appendLog(text);
-            }
-
-            // Parse last line for SUCCESS/ERROR status
-            const lastLine = fullLog.trim().split('\n').pop() || '';
-            const isSuccess = lastLine.startsWith('SUCCESS:');
-            const isFailed = lastLine.startsWith('ERROR:');
-
-            if (isSuccess && onSuccess) {
-                await onSuccess();
-            } else if (isSuccess) {
-                setMessage('Completed successfully', 'var(--success)');
-            } else if (isFailed) {
-                setMessage('Failed', 'var(--error)');
-            } else if (onSuccess) {
-                setMessage('Could not confirm the save', 'var(--error)');
-            } else {
-                setMessage('Completed');
-            }
-
-            enableCloseButton();
-
-            // Show download button if action has downloadable file
-            if (actionId) {
-                const actionConfig = actionsData.find(a => a.id === actionId);
-                if (actionConfig?.download_file && isSuccess) {
-                    $('action-download-btn').style.display = 'inline-block';
-                }
-            }
-            return isSuccess;
-        }
-
-        // ========================================
-        // Settings Functions
-        // ========================================
-
-        function updateSetting(key, selectEl) {
-            const value = selectEl.value;
-            const prevValue = selectEl.dataset.prevValue || value;
-            const selectedOption = selectEl.selectedOptions[0];
-            const optLabel = decodeURIComponent(selectedOption.dataset.label || value);
-            const confirmMsg = decodeURIComponent(selectedOption.dataset.confirm || '');
-            const inputs = JSON.parse(decodeURIComponent(selectedOption.dataset.inputs || 'null'));
-            const labelEl = selectEl.parentElement.querySelector('.row-label');
-            const label = Array.from(labelEl.childNodes).filter(n => n.nodeType === Node.TEXT_NODE).map(n => n.textContent).join('').trim();
-            const helpUrl = selectEl.dataset.helpUrl || '';
-
-            const message = confirmMsg || `Change ${label} to "${optLabel}"?`;
-            const warning = '⚠️ Warning: Changing settings will restart services and may interrupt printing.';
-
-            showConfirmModal(
-                `Update ${label}`,
-                `${message}\n\n${warning}`,
-                (inputValues) => { selectEl.dataset.prevValue = value; doUpdateSetting(key, value, inputValues); },
-                () => { selectEl.value = prevValue; },
-                inputs,
-                helpUrl
-            );
-        }
-
-        async function doUpdateSetting(key, value, inputValues) {
-            showActionModal('Updating Setting', 'Applying changes...');
-            $('action-log').classList.add('visible');
-
-            try {
-                const opts = { method: 'POST' };
-                if (inputValues && Object.keys(inputValues).length > 0) {
-                    opts.headers = { 'Content-Type': 'application/json' };
-                    opts.body = JSON.stringify(inputValues);
-                }
-                const resp = await apiFetch(`api/settings/${key}/${value}`, opts);
-                const saved = await streamResponse(resp, null, refreshSavedSettings);
-                if (!saved) refreshAll();
-            } catch (e) {
-                appendLog(`\nERROR: ${e.message}`);
-                setMessage('Could not confirm the save', 'var(--error)');
-                enableCloseButton();
-                refreshAll();
-            }
-        }
-
-        async function refreshSavedSettings() {
-            setMessage('Refreshing settings…');
-            if (await refreshAll()) {
-                setMessage('Completed successfully', 'var(--success)');
-            } else {
-                setMessage('Saved. Could not refresh settings. Close this dialog and use Refresh to reload.', 'var(--warning)');
-            }
-        }
-
-        // ========================================
-        // File Download Function
-        // ========================================
-
-        async function downloadFile() {
-            if (!currentAction) return;
-
-            try {
-                const resp = await apiFetch(`api/action/${currentAction}/download`, { method: 'POST' });
-                if (!resp.ok) throw new Error(resp.statusText);
-
-                const blob = await resp.blob();
-                const contentDisposition = resp.headers.get('content-disposition');
-
-                let filename = 'download.bin';
-                if (contentDisposition) {
-                    const match = contentDisposition.match(/filename="?([^"]+)"?/);
-                    if (match) filename = match[1];
-                }
-
-                const a = document.createElement('a');
-                a.href = URL.createObjectURL(blob);
-                a.download = filename;
-                a.click();
-                URL.revokeObjectURL(a.href);
-            } catch (e) {
-                alert('Download failed: ' + e.message);
-            }
-        }
-
-        // ========================================
-        // Refresh All
-        // ========================================
-
-        function refreshAll() {
-            activeRefresh?.abort();
-            const refresh = new AbortController();
-            activeRefresh = refresh;
-            const { signal } = refresh;
-            const timeout = setTimeout(() => refresh.abort(), 30000);
-            const btn = document.querySelector('h1 .btn');
-            btn.innerHTML = '<span class="spinner"></span> Refresh';
-            btn.disabled = true;
-            actionsData = [];
-            const settings = loadSettings();
-            Promise.allSettled([
-                settings,
-                loadStatus(signal),
-                loadLinks(signal),
-                loadActions(signal, 'quick-actions-container', 'api/quick-actions', 'quick-actions-card'),
-                loadActions(signal, 'actions-container', 'api/actions')
-            ]).then(() => {
-                clearTimeout(timeout);
-                if (refresh !== activeRefresh) return;
-                btn.innerHTML = '&#x21bb; Refresh';
-                btn.disabled = false;
-            });
-            return settings;
-        }
-
-        // ========================================
-        // Initialize
-        // ========================================
-
-        if (showHidden) $('hidden-notice').classList.add('visible');
-        refreshAll();
-    </script>
+    <script src="./app.js"></script>
 </body>
 </html>
