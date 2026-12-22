@@ -1,0 +1,320 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/bloodf/SnapmakerU1-Extended-Firmware
+
+"""Persistent Moonraker print scheduler stored on `/oem`."""
+
+from __future__ import annotations
+
+import asyncio
+import datetime
+import json
+import os
+import time
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
+
+from ..common import RequestType
+
+if TYPE_CHECKING:
+    from ..common import WebRequest
+    from ..confighelper import ConfigHelper
+    from .klippy_apis import KlippyAPI as APIComp
+
+DEFAULT_STORE_PATH = "/oem/printer_data/config/extended/print_schedule.json"
+MAX_OVERDUE_SECONDS = 300.0
+MAX_PREHEAT_LEAD_SECONDS = 7200.0
+ACTIVE_PRINT_STATES = ("printing", "paused")
+
+
+def _parse_start_at(value: Any) -> float:
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value)
+    if isinstance(value, str):
+        text = value.strip()
+        try:
+            return float(text)
+        except ValueError:
+            pass
+        if text.endswith("Z"):
+            text = text[:-1] + "+00:00"
+        dt = datetime.datetime.fromisoformat(text)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=datetime.timezone.utc)
+        return dt.timestamp()
+    raise ValueError("start_at must be a UTC epoch timestamp or ISO-8601 string")
+
+
+def _atomic_write_json(path: Path, data: Dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(data, indent=2, sort_keys=True), encoding="utf-8")
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, path)
+
+
+class PrintSchedule:
+    def __init__(self, config: ConfigHelper) -> None:
+        self.server = config.get_server()
+        self.eventloop = self.server.get_event_loop()
+        self.klippy_apis: APIComp = self.server.lookup_component("klippy_apis")
+        self.store_path = Path(config.get("store_path", DEFAULT_STORE_PATH))
+        self.job: Optional[Dict[str, Any]] = self._load()
+        self._start_handle: Any = None
+        self._preheat_handle: Any = None
+        self._last_error: str = ""
+        self._state: str = "scheduled" if self.job else "idle"
+
+        self.server.register_endpoint(
+            "/server/print_schedule/set", RequestType.POST, self._handle_set
+        )
+        self.server.register_endpoint(
+            "/server/print_schedule/status", RequestType.GET, self._handle_status
+        )
+        self.server.register_endpoint(
+            "/server/print_schedule/cancel", RequestType.POST, self._handle_cancel
+        )
+        self.server.register_notification("print_schedule:changed")
+        self.server.register_event_handler("server:klippy_ready", self._handle_klippy_ready)
+
+    def _load(self) -> Optional[Dict[str, Any]]:
+        if not self.store_path.exists():
+            return None
+        try:
+            data = json.loads(self.store_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return None
+        if isinstance(data, dict) and data.get("filename") and data.get("start_at"):
+            return data
+        return None
+
+    def _save(self) -> None:
+        if self.job is None:
+            try:
+                self.store_path.unlink()
+            except FileNotFoundError:
+                pass
+            return
+        _atomic_write_json(self.store_path, self.job)
+
+    def _cancel_timers(self) -> None:
+        for attr in ("_preheat_handle", "_start_handle"):
+            hdl = getattr(self, attr)
+            if hdl is not None:
+                try:
+                    hdl.cancel()
+                except Exception:
+                    pass
+                setattr(self, attr, None)
+
+    def _notify(self) -> None:
+        try:
+            self.server.send_event("print_schedule:changed", self._status_payload())
+        except Exception:
+            pass
+
+    def _status_payload(self) -> Dict[str, Any]:
+        now = time.time()
+        if self.job is None:
+            return {
+                "scheduled": False,
+                "state": self._state,
+                "filename": None,
+                "start_at": None,
+                "remaining_s": 0.0,
+                "preheat_lead_s": 0.0,
+                "preheat_bed_temp": None,
+                "preheat_chamber_temp": None,
+                "extruder_map": None,
+                "preferences": {},
+                "error": self._last_error,
+            }
+        start_at = float(self.job["start_at"])
+        return {
+            "scheduled": True,
+            "state": self._state,
+            "filename": self.job["filename"],
+            "start_at": start_at,
+            "remaining_s": round(max(0.0, start_at - now), 1),
+            "preheat_lead_s": float(self.job.get("preheat_lead_s", 0.0)),
+            "preheat_bed_temp": self.job.get("preheat_bed_temp"),
+            "preheat_chamber_temp": self.job.get("preheat_chamber_temp"),
+            "extruder_map": self.job.get("extruder_map"),
+            "preferences": self.job.get("preferences") or {},
+            "preheat_started": bool(self.job.get("preheat_started", False)),
+            "error": self._last_error,
+        }
+
+    def _arm(self) -> None:
+        self._cancel_timers()
+        if self.job is None:
+            return
+        now = time.time()
+        start_at = float(self.job["start_at"])
+        lead = float(self.job.get("preheat_lead_s", 0.0))
+        if now - start_at > MAX_OVERDUE_SECONDS:
+            self._state = "missed_schedule_window"
+            self._last_error = "Scheduled time passed while printer was offline"
+            self.job = None
+            self._save()
+            self._notify()
+            return
+        self._state = "scheduled"
+        delay = max(0.1, start_at - now)
+        if lead > 0 and not self.job.get("preheat_started"):
+            preheat_at = start_at - lead
+            preheat_delay = max(0.1, preheat_at - now)
+            self._preheat_handle = self.eventloop.delay_callback(
+                preheat_delay, self._run_preheat
+            )
+        self._start_handle = self.eventloop.delay_callback(delay, self._run_start)
+
+    async def _handle_klippy_ready(self) -> None:
+        if self.job is not None:
+            self._arm()
+
+    async def _get_print_state(self) -> str:
+        try:
+            data = await self.klippy_apis.query_objects({"print_stats": ["state"]})
+            return str(((data or {}).get("print_stats") or {}).get("state", "unknown"))
+        except Exception:
+            return "unknown"
+
+    async def _run_preheat(self) -> None:
+        self._preheat_handle = None
+        if self.job is None:
+            return
+        state = await self._get_print_state()
+        if state in ACTIVE_PRINT_STATES:
+            self._last_error = f"Skipped preheat: printer busy ({state})"
+            self._notify()
+            return
+        scripts: List[str] = []
+        bed = self.job.get("preheat_bed_temp")
+        chamber = self.job.get("preheat_chamber_temp")
+        if bed is not None:
+            scripts.append(f"M140 S{float(bed):.1f}")
+        if chamber is not None:
+            scripts.append(f"M141 S{float(chamber):.1f}")
+        if scripts:
+            try:
+                await self.klippy_apis.run_gcode("\n".join(scripts))
+                self.job["preheat_started"] = True
+                self._state = "preheating"
+                self._save()
+            except Exception as exc:
+                self._last_error = f"Preheat failed: {exc}"
+        self._notify()
+
+    async def _run_start(self) -> None:
+        self._start_handle = None
+        if self.job is None:
+            return
+        job = self.job
+        state = await self._get_print_state()
+        if state in ACTIVE_PRINT_STATES:
+            self._state = "printer_busy"
+            self._last_error = f"Scheduled print refused: printer is {state}"
+            self.job = None
+            self._save()
+            self._notify()
+            return
+        try:
+            cmds: List[str] = []
+            emap = job.get("extruder_map")
+            if isinstance(emap, list) and len(emap) == 4:
+                cmds.append(
+                    "SET_PRINT_TASK_CONFIG "
+                    + " ".join(f"EXTRUDER_MAP_{i}={int(v)}" for i, v in enumerate(emap))
+                )
+            prefs = job.get("preferences")
+            if isinstance(prefs, dict) and prefs:
+                pairs = " ".join(
+                    f"{str(k).upper()}={int(bool(v)) if isinstance(v, bool) else v}"
+                    for k, v in prefs.items()
+                )
+                cmds.append(f"SET_PRINT_PREFERENCES {pairs}")
+            if cmds:
+                await self.klippy_apis.run_gcode("\n".join(cmds))
+            await self.klippy_apis.start_print(job["filename"])
+            self._state = "started"
+            self._last_error = ""
+        except Exception as exc:
+            self._state = "failed"
+            self._last_error = str(exc)
+        finally:
+            self.job = None
+            self._save()
+            self._notify()
+
+    async def _handle_set(self, web_request: WebRequest) -> Dict[str, Any]:
+        filename = web_request.get_str("filename").strip()
+        if not filename or filename.startswith("/") or ".." in filename.split("/"):
+            raise self.server.error("Invalid filename", 400)
+        try:
+            start_at = _parse_start_at(web_request.get("start_at"))
+        except ValueError as exc:
+            raise self.server.error(str(exc), 400)
+        now = time.time()
+        if start_at <= now:
+            raise self.server.error("start_at must be in the future", 400)
+        lead_raw = web_request.get("preheat_lead_s", 0)
+        try:
+            preheat_lead_s = float(lead_raw)
+        except (TypeError, ValueError):
+            raise self.server.error("preheat_lead_s must be a number", 400)
+        if not 0.0 <= preheat_lead_s <= MAX_PREHEAT_LEAD_SECONDS:
+            raise self.server.error(
+                f"preheat_lead_s must be between 0 and {int(MAX_PREHEAT_LEAD_SECONDS)}", 400
+            )
+        bed_raw = web_request.get("preheat_bed_temp", None)
+        chamber_raw = web_request.get("preheat_chamber_temp", None)
+        bed_temp = float(bed_raw) if bed_raw is not None else None
+        chamber_temp = float(chamber_raw) if chamber_raw is not None else None
+        if bed_temp is not None and not 0.0 <= bed_temp <= 120.0:
+            raise self.server.error("preheat_bed_temp must be 0 to 120", 400)
+        if chamber_temp is not None and not 0.0 <= chamber_temp <= 75.0:
+            raise self.server.error("preheat_chamber_temp must be 0 to 75", 400)
+        extruder_map = web_request.get("extruder_map", None)
+        if extruder_map is not None:
+            if not isinstance(extruder_map, list) or len(extruder_map) != 4:
+                raise self.server.error("extruder_map must be a list of 4 integers", 400)
+            extruder_map = [int(v) for v in extruder_map]
+        preferences = web_request.get("preferences", None)
+        if preferences is not None and not isinstance(preferences, dict):
+            raise self.server.error("preferences must be an object", 400)
+
+        self.job = {
+            "filename": filename,
+            "start_at": start_at,
+            "preheat_lead_s": preheat_lead_s,
+            "preheat_bed_temp": bed_temp,
+            "preheat_chamber_temp": chamber_temp,
+            "extruder_map": extruder_map,
+            "preferences": dict(preferences or {}),
+            "preheat_started": False,
+            "created_at": now,
+        }
+        self._last_error = ""
+        self._save()
+        self._arm()
+        self._notify()
+        return self._status_payload()
+
+    async def _handle_status(self, web_request: WebRequest) -> Dict[str, Any]:
+        return self._status_payload()
+
+    async def _handle_cancel(self, web_request: WebRequest) -> Dict[str, Any]:
+        self._cancel_timers()
+        self.job = None
+        self._state = "cancelled"
+        self._last_error = ""
+        self._save()
+        self._notify()
+        return self._status_payload()
+
+    def close(self) -> None:
+        self._cancel_timers()
+
+
+def load_component(config: ConfigHelper) -> PrintSchedule:
+    return PrintSchedule(config)

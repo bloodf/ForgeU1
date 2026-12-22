@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/bloodf/SnapmakerU1-Extended-Firmware
+
+settings:
+  tweaks:
+    items:
+      adaptive_pa_coil:
+        label: Adaptive PA Coil Calibration Macro
+        block_while_printing: true
+        description: Add the `APA_COIL_RUN_ALL` macro wrapping stock `FLOW_MEASURE_K` for sensor-driven pressure advance sweeps.
+        get_cmd:
+          - bash
+          - -c
+          - test -e /oem/printer_data/config/extended/klipper/adaptive_pa_coil.cfg && echo "enabled" || echo "disabled"
+        options:
+          enabled:
+            label: Enabled
+            cmd:
+              - bash
+              - -xc
+              - |
+                ln -sf /usr/local/share/firmware-config/tweaks/klipper/adaptive_pa_coil.cfg /oem/printer_data/config/extended/klipper/adaptive_pa_coil.cfg &&
+                /etc/init.d/S60klipper restart
+          disabled:
+            label: Disabled
+            cmd:
+              - bash
+              - -xc
+              - |
+                rm -f /oem/printer_data/config/extended/klipper/adaptive_pa_coil.cfg &&
+                /etc/init.d/S60klipper restart
+        default: disabled

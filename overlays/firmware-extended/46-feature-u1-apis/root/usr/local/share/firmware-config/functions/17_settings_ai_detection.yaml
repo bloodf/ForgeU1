@@ -1,0 +1,146 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/bloodf/SnapmakerU1-Extended-Firmware
+
+settings:
+  ai_detection:
+    label: AI Defect Detection
+    items:
+      ai_defect_detection:
+        label: AI Defect Detection (Master)
+        description: Enable or disable onboard AI print defect detection regardless of the active touchscreen app (Snapmaker or HelixScreen).
+        get_cmd:
+          - bash
+          - -c
+          - |
+            /usr/bin/python3 -c 'import json; d=json.load(open("/home/lava/printer_data/config/persistent/defect_detection.json")); print("enabled" if d.get("main_enable", True) else "disabled")' 2>/dev/null || echo "enabled"
+        options:
+          enabled:
+            label: Enabled
+            cmd:
+              - /usr/local/bin/curl
+              - -fsS
+              - -X
+              - POST
+              - http://127.0.0.1:7125/server/ai_detection/config
+              - -H
+              - "Content-Type: application/json"
+              - -d
+              - '{"main_enable": 1}'
+          disabled:
+            label: Disabled
+            cmd:
+              - /usr/local/bin/curl
+              - -fsS
+              - -X
+              - POST
+              - http://127.0.0.1:7125/server/ai_detection/config
+              - -H
+              - "Content-Type: application/json"
+              - -d
+              - '{"main_enable": 0}'
+        default: enabled
+
+      ai_noodle_detection:
+        label: Spaghetti Detection
+        description: Monitor active prints for spaghetti/noodle failures using the built-in AI camera pipeline.
+        get_cmd:
+          - bash
+          - -c
+          - |
+            /usr/bin/python3 -c 'import json; d=json.load(open("/home/lava/printer_data/config/persistent/defect_detection.json")); print("enabled" if d.get("noodle", {}).get("enable", True) else "disabled")' 2>/dev/null || echo "enabled"
+        options:
+          enabled:
+            label: Enabled
+            cmd:
+              - /usr/local/bin/curl
+              - -fsS
+              - -X
+              - POST
+              - http://127.0.0.1:7125/server/ai_detection/config
+              - -H
+              - "Content-Type: application/json"
+              - -d
+              - '{"noodle_enable": 1}'
+          disabled:
+            label: Disabled
+            cmd:
+              - /usr/local/bin/curl
+              - -fsS
+              - -X
+              - POST
+              - http://127.0.0.1:7125/server/ai_detection/config
+              - -H
+              - "Content-Type: application/json"
+              - -d
+              - '{"noodle_enable": 0}'
+        default: enabled
+
+      ai_clean_bed_detection:
+        label: Build Plate Foreign-Object Check
+        description: Check the build plate for leftover prints before starting a job.
+        get_cmd:
+          - bash
+          - -c
+          - |
+            /usr/bin/python3 -c 'import json; d=json.load(open("/home/lava/printer_data/config/persistent/defect_detection.json")); print("enabled" if d.get("clean_bed", {}).get("enable", True) else "disabled")' 2>/dev/null || echo "enabled"
+        options:
+          enabled:
+            label: Enabled
+            cmd:
+              - /usr/local/bin/curl
+              - -fsS
+              - -X
+              - POST
+              - http://127.0.0.1:7125/server/ai_detection/config
+              - -H
+              - "Content-Type: application/json"
+              - -d
+              - '{"clean_bed_enable": 1}'
+          disabled:
+            label: Disabled
+            cmd:
+              - /usr/local/bin/curl
+              - -fsS
+              - -X
+              - POST
+              - http://127.0.0.1:7125/server/ai_detection/config
+              - -H
+              - "Content-Type: application/json"
+              - -d
+              - '{"clean_bed_enable": 0}'
+        default: enabled
+
+      ai_wraphead_detection:
+        label: Nozzle Clumping Detection
+        description: Periodically inspect the toolhead for filament clumping/blobbing during prints.
+        get_cmd:
+          - bash
+          - -c
+          - |
+            /usr/bin/python3 -c 'import json; d=json.load(open("/home/lava/printer_data/config/persistent/defect_detection.json")); print("enabled" if d.get("wraphead", {}).get("enable", False) else "disabled")' 2>/dev/null || echo "disabled"
+        options:
+          enabled:
+            label: Enabled
+            cmd:
+              - /usr/local/bin/curl
+              - -fsS
+              - -X
+              - POST
+              - http://127.0.0.1:7125/server/ai_detection/config
+              - -H
+              - "Content-Type: application/json"
+              - -d
+              - '{"wraphead_enable": 1}'
+          disabled:
+            label: Disabled
+            cmd:
+              - /usr/local/bin/curl
+              - -fsS
+              - -X
+              - POST
+              - http://127.0.0.1:7125/server/ai_detection/config
+              - -H
+              - "Content-Type: application/json"
+              - -d
+              - '{"wraphead_enable": 0}'
+        default: disabled
