@@ -186,7 +186,7 @@ async def scan(link, *info, spool_ids=None):
 def applied(link):
     """(channel, spool ID) of each applied spool, in order."""
     return [(p["channel"], p["info"]["SPOOL_ID"]) for _, p in link.klippy_apis.sets
-            if "info" in p]
+            if p.get("info")]
 
 
 async def test_scans():
@@ -470,6 +470,107 @@ async def test_refresh_cache():
     check("setting off", await started(cache_reconcile=False), 0)
 
 
+async def test_no_tag_read():
+    print("-- read with no tag")
+
+    async def setup(**config):
+        link = load({5: "CC01", 6: ""}, **config)
+        active = []
+        link.server.components["spoolman"] = type(
+            "Spoolman", (), {"set_active_spool": lambda self, spool_id: active.append(spool_id)})()
+        return link, active
+
+    link, active = await setup()
+    clock = [0.]
+    ptc = [0, 0, 0, 0]
+
+    async def settle():
+        for _ in range(3):
+            tasks = [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
+            if not tasks:
+                break
+            await asyncio.gather(*tasks)
+
+    async def read(ch, uid=None, card_type="", target=None, state=None):
+        l = target or link
+        ids = ptc if state is None else state
+        clock[0] += 1.
+        info = {"CARD_UID": uid or 0, "CARD_TYPE": card_type,
+                "OFFICIAL": False, "CARD_EVENT_TIME": clock[0]}
+        infos = [{"CARD_EVENT_TIME": 0}] * 4
+        infos[ch] = info
+        before = len(l.klippy_apis.sets)
+        l._handle_status_update({"filament_detect": {"info": infos}}, 0.)
+        await settle()
+        sets = [p for _, p in l.klippy_apis.sets[before:]]
+        for p in sets:
+            if p["status"] == "ok":
+                ids[p["channel"]] = (p.get("info") or {}).get("SPOOL_ID", 0)
+            elif p["status"] == "clear":
+                ids[p["channel"]] = 0
+        l._handle_status_update({"print_task_config": {"filament_spool_id": list(ids)}}, 0.)
+        await settle()
+        return sets
+
+    def cleared(sets, ch):
+        return [s.get("info") == {} and "cleared" in s["message"] for s in sets
+                if s["channel"] == ch]
+
+    link._handle_status_update({"print_task_config": {"filament_spool_id": list(ptc)}}, 0.)
+    await settle()
+    active.clear()  # the first sync sets no active spool
+    sets = await read(0, [0xCC, 0x01], "NTAG")
+    check("card read loads its spool", [s["info"]["SPOOL_ID"] for s in sets], [5])
+    sets = await read(0)
+    check("no tag after a card: spool cleared", (cleared(sets, 0), ptc[0]), ([True], 0))
+    check("active spool on extruder 0 set, then cleared", active, [5, None])
+    check("no tag again: nothing more to clear", await read(0), [])
+
+    await link._resolve_spool(1, spool_id=6)
+    ptc[1] = 6
+    link._handle_status_update({"print_task_config": {"filament_spool_id": list(ptc)}}, 0.)
+    check("no tag after SET_SPOOL_ID on an empty channel: spool kept",
+          (await read(1), ptc[1]), ([], 6))
+
+    await read(0, [0xCC, 0x01], "NTAG")
+    check("tag answered, no UID read: spool kept",
+          (await read(0, card_type="NTAG"), ptc[0]), ([], 5))
+    sets = await read(0)
+    check("then no tag: cleared", cleared(sets, 0), [True])
+
+    await read(2, [0xCC, 0x01], "M1")
+    ptc[2] = 6
+    link._handle_status_update({"print_task_config": {"filament_spool_id": list(ptc)}}, 0.)
+    check("spool changed elsewhere since the card: kept", (await read(2), ptc[2]), ([], 6))
+
+    await read(3, [0xCC, 0x01], "NTAG")
+    link._handle_klippy_disconnect()
+    link._handle_status_update({"print_task_config": {"filament_spool_id": list(ptc)}}, 0.)
+    check("first read after a Klipper restart: kept", (await read(3), ptc[3]), ([], 5))
+
+    await read(3, [0xCC, 0x01], "NTAG")
+    await link._resolve_spool(3, spool_id=6, card_uid="CC01")
+    ptc[3] = 6
+    link._handle_status_update({"print_task_config": {"filament_spool_id": list(ptc)}}, 0.)
+    sets = await read(3)
+    check("SET_SPOOL_ID with the card on the channel, then no tag: cleared",
+          (cleared(sets, 3), ptc[3]), ([True], 0))
+
+    # Direct assign clear drops _card_spools for that channel
+    await read(0, [0xCC, 0x01], "NTAG")
+    await assign(link, channel=0, spool_id=0)
+    check("direct clear removes card spool tracking", 0 in link._card_spools, False)
+
+    # clear_missing_card=False disables clearing
+    off_link, _ = await setup(clear_missing_card=False)
+    off_ptc = [0, 0, 0, 0]
+    off_link._handle_status_update({"print_task_config": {"filament_spool_id": list(off_ptc)}}, 0.)
+    await settle()
+    await read(0, [0xCC, 0x01], "NTAG", target=off_link, state=off_ptc)
+    check("clear_missing_card=False keeps card-loaded spool",
+          (await read(0, target=off_link, state=off_ptc), off_ptc[0]), ([], 5))
+
+
 async def test_drops():
     print("-- spool drops")
 
@@ -598,7 +699,7 @@ def test_klipper_clear():
 
 def main():
     for test in (test_endpoint, test_scans, test_filament, test_fluidd_assign, test_refresh_cache,
-                 test_drops, test_startup):
+                 test_no_tag_read, test_drops, test_startup):
         asyncio.run(test())
     test_klipper_clear()
     print(f"\n{spoolman_test._passes} passed, {spoolman_test._failures} failed")

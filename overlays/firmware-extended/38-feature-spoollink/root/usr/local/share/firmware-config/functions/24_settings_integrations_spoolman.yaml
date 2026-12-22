@@ -433,3 +433,40 @@ settings:
                 echo "Setting saved. Restarting Moonraker..."
                 /etc/init.d/S61moonraker restart
         default: disabled
+      spoolman_clear_missing_card:
+        label: Clear Spool When Tag Missing
+        description: Clear a card-loaded Spoolman spool when a later read of that channel finds no tag. Keeps manually assigned spools and unreadable tags. Moonraker restarts.
+        help_url: http://snapmakeru1-extended-firmware.pages.dev/spoolman#what-it-provides
+        if_cmd: test -n "$(/usr/local/bin/extended-config.py get /oem/printer_data/config/extended/extended2.cfg spoolman host '' 2>/dev/null)"
+        get_cmd:
+          - bash
+          - -c
+          - |
+            VALUE=$(/usr/local/bin/extended-config.py get /oem/printer_data/config/extended/extended2.cfg spoolman clear_missing_card true 2>/dev/null)
+            if [ "$VALUE" = "true" ]; then echo "enabled"; else echo "disabled"; fi
+        options:
+          enabled:
+            label: Enabled
+            cmd:
+              - bash
+              - -c
+              - |
+                /usr/local/bin/extended-config.py add /oem/printer_data/config/extended/extended2.cfg spoolman clear_missing_card true || {
+                  echo "ERROR: Failed to save the setting."
+                  exit 1
+                }
+                echo "Setting saved. Restarting Moonraker..."
+                /etc/init.d/S61moonraker restart
+          disabled:
+            label: Disabled
+            cmd:
+              - bash
+              - -c
+              - |
+                /usr/local/bin/extended-config.py add /oem/printer_data/config/extended/extended2.cfg spoolman clear_missing_card false || {
+                  echo "ERROR: Failed to save the setting."
+                  exit 1
+                }
+                echo "Setting saved. Restarting Moonraker..."
+                /etc/init.d/S61moonraker restart
+        default: enabled
