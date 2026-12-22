@@ -67,6 +67,13 @@ vi /home/lava/printer_data/config/extended/moonraker/04_remote_screen.cfg
 - Check if physical printer screen responds
 - Restart service: `ssh lava@<printer-ip>` then `sudo /etc/init.d/S99fb-http restart`
 
+## View-only mode
+
+Toggle **Remote Screen Mode** in [firmware-config](firmware_config.md) under **Web** to switch between `Control (Touch Enabled)` and `View Only (Touch Blocked)`. The setting persists in `[web] remote_screen_view_only` in `extended2.cfg` and controls `/run/remote-screen-view-only`:
+
+- `GET /screen/mode` returns `{"view_only":true}` or `{"view_only":false}` (authenticated).
+- In view-only mode, `/screen/touch` returns `403` while `/screen/snapshot` and `/screen/stream` continue serving frames.
+
 ## Technical Details
 
 The remote screen uses a lightweight Python HTTP server (`fb-http-server.py`) that captures framebuffer snapshots and processes touch input, served through nginx. For implementation details, see [overlay README](../overlays/firmware-extended/61-app-remote-screen/README.md).

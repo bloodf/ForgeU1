@@ -98,6 +98,13 @@ Wave 4 integrates six parallel tracks on top of `develop` (`c3b01c94`):
 | Tweaks | `wlan_powersave_disable` | Disable Wi-Fi Power Save (`true` / `false`) | `true` |
 | Monitoring & Debugging | `service_supervisor` | Service Auto-Restart Supervisor (`true` / `false`) | `true` |
 | Monitoring & Debugging | `memory_status` | Extended Memory Status Panel (`true` / `false`) | `true` |
+
+## Wave 7 `u1control` contracts, AI screen independence, and modular APIs
+
+See [U1 Extended APIs and Contracts](u1_apis.md) for exact request/response schemas and Klipper status objects. All Wave 7 additions stay inside `04-modular-updates` paths (`U1_layer_*.tar.gz`).
+
+- **C1–C4 and F1**: `X-Api-Key`/JWT/cookie/oneshot nginx `auth_request` against `GET /server/info`, complete `block_while_printing: true` across Klipper-restarting/rebooting settings and actions, extended `purifier.get_status()` (`exhaust_manual_lock`, `exhaust_manual_override`, `exhaust_min_speed`), `GET /server/spoollink/status`, and `GET /firmware-config/api/capabilities`.
+- **F2–F10**: Structured RFID API (`/server/rfid/*` with NTAG213 read-only peek decoding), persistent print scheduler (`/server/print_schedule/*`), calibration summary & artifact API (`/server/calibration/*` plus opt-in `phase_stepping_unlocked` and `adaptive_pa_coil`), health telemetry (`/server/u1_health` and `u1_health:alert`), normalized camera controls (`/webcam/api/controls`, `/webcam2/api/controls`, consistent `03_usb_camera.cfg` sync), `CHAMBER_SOAK`, `u1_pause_at_layer`, `U1_QUIET_MODE`, `u1_toolchange_stats`, clean-room `GET /server/print_preflight`, and screen-independent AI defect detection (`/server/ai_detection/*` + `25-ai-detection-guard.sh` + `17_defect_detection_webhooks_reply.patch`).
 | Status | `memory` | Memory & Cgroups panel (`ext/*`, `oom_kill`, `memory.peak`) | — |
 | Troubleshooting (Action) | `collect-extended-diag` | Collect Extended Diagnostics (redacted tarball) | — |
 

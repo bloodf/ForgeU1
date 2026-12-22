@@ -44,6 +44,17 @@ jobs:
           overlays/firmware-extended/02-firmware-config/test/test_firmware_config.py \
           overlays/firmware-extended/02-firmware-config/test/test_docs_bundle.py \
           overlays/firmware-extended/02-firmware-config/test/test_web_theme.py \
+          overlays/firmware-extended/02-firmware-config/test/test_nginx_auth_contracts.py \
+          overlays/firmware-extended/13-patch-rfid/test/test_rfid_api.py \
+          overlays/firmware-extended/60-app-camera/test/test_camera_controls.py \
+          overlays/firmware-extended/46-feature-u1-apis/test/test_print_schedule.py \
+          overlays/firmware-extended/46-feature-u1-apis/test/test_calibration_api.py \
+          overlays/firmware-extended/46-feature-u1-apis/test/test_u1_health.py \
+          overlays/firmware-extended/46-feature-u1-apis/test/test_ai_detection.py \
+          overlays/firmware-extended/46-feature-u1-apis/test/test_print_preflight.py \
+          overlays/firmware-extended/46-feature-u1-apis/test/test_night_mode.py \
+          overlays/firmware-extended/46-feature-u1-apis/test/test_klipper_extras.py \
+          overlays/firmware-extended/46-feature-u1-apis/test/test_hooks.py \
           overlays/firmware-extended/31-feature-afc-lite/test/test_afc_lite_full_mutual_exclusion_709.py \
           overlays/firmware-extended/38-feature-spoollink/test/spoollink_assign_test.py \
           overlays/firmware-extended/38-feature-spoollink/test/location_mirror_test.py \

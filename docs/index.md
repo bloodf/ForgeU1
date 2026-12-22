@@ -46,6 +46,7 @@ Heavily expanded firmware with extensive features and customization:
 **Web & Configuration:**
 
 - [Firmware Configuration](firmware_config.md) - Customize firmware behavior via web interface or config file
+- [U1 Extended APIs and Contracts](u1_apis.md) - Capabilities handshake, RFID/camera/health/AI APIs, print scheduler, heat-soak, quiet mode, and preflight checks
 - [Fluidd or Mainsail](firmware_config.md#web) (selectable) - Choose your preferred web interface
 - [Firmware Upgrade Channels](firmware_upgrade.md) - Redirect or disable the stock firmware-update check
 - [Printer Hostname](hostname.md) - Set the DHCP and local DNS hostname from the printer name or a custom value

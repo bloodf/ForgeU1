@@ -80,6 +80,10 @@ The directory is moved aside by `extended-recover`, and removed by
 `full-recover`, along with the rest of the extended configuration — see
 [Data Persistence](data_persistence.md).
 
+## AI defect detection
+
+Onboard AI defect detection (`defect_detection.py` and the `lmd` camera backend) stays active when `gui: helixscreen` is selected. Because HelixScreen does not expose the stock AI settings menu, toggle master detection, spaghetti detection, build-plate checks, and nozzle clumping detection in Firmware Config (**AI Defect Detection**) or via `/server/ai_detection/status` and `/server/ai_detection/config` (see [U1 Extended APIs and Contracts](u1_apis.md)).
+
 ## Known limitations
 
 - **The camera must not be set to Disabled.** `lmd` is not started at all in that

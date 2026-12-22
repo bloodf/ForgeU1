@@ -83,6 +83,7 @@ TAXONOMY = {
         "development",
         "mods",
         "fork_changes",
+        "u1_apis",
         "design/printer_versions",
         "design/service_hooks",
         "design/third_party",
