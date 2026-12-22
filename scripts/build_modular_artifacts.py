@@ -135,6 +135,7 @@ def cmd_snapshot(rootfs: str, output: str) -> int:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(snapshot, f, sort_keys=True, indent=2)
+        os.chmod(tmp_path, 0o644)
         os.replace(tmp_path, output)
     except BaseException:
         try:
@@ -240,6 +241,7 @@ def cmd_package(rootfs: str, snapshot_path: str, output: str) -> int:
 
             for rel_path in sorted(entries):
                 _add_path(tar, entries[rel_path], rel_path)
+        os.chmod(tmp_path, 0o644)
         os.replace(tmp_path, output)
     except BaseException:
         try:

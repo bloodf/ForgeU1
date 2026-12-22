@@ -101,6 +101,7 @@ def main(argv=None) -> int:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(manifest, f, sort_keys=True, indent=2)
             f.write("\n")
+        os.chmod(tmp_path, 0o644)
         os.replace(tmp_path, args.output)
     except BaseException:
         try:

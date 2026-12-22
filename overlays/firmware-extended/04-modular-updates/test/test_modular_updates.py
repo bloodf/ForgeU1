@@ -147,6 +147,7 @@ class ModularArtifactsBuildTests(unittest.TestCase):
             (init_dir / "S49extended-config").write_text("#!/bin/sh\n")
 
             self.assertEqual(bm.cmd_package(str(root), str(snap), str(out_tar)), 0)
+            self.assertEqual(os.stat(out_tar).st_mode & 0o777, 0o644)
             with tarfile.open(out_tar, "r:gz") as tar:
                 names = {m.name for m in tar.getmembers()}
                 self.assertIn("manifest.json", names)
