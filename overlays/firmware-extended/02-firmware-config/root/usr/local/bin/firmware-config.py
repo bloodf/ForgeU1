@@ -714,6 +714,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             })
         payload = {
             "api_version": 1,
+            "brand": "ForgeU1",
             "fork": "bloodf",
             "codename": "bloodf",
             "version": _read_text(FULLVERSION_PATH, "unknown"),

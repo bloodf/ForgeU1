@@ -7,7 +7,7 @@ title: Firmware Configuration
 
 > **Note for users upgrading to v1.1.0:** The configuration file has been renamed from `extended.cfg` to `extended2.cfg`. During the first boot after upgrading a new `extended2.cfg` will be created with default settings. You will need to migrate your custom settings from `extended.cfg` to `extended2.cfg` manually or use `http://IP/firmware-config`
 
-The extended firmware provides two ways to configure firmware behavior:
+You can configure ForgeU1 in two ways.
 
 1. **Firmware Config Web Interface** - A web-based tool for managing settings, firmware upgrades, and troubleshooting
 2. **extended2.cfg** - A configuration file for customizing firmware behavior
@@ -369,7 +369,7 @@ See the [3D Printing Clouds](cloud.md) for setup instructions.
 
 #### [runtime]
 
-**service_supervisor** - Restart services of the extended firmware when they crash
+**service_supervisor** - Restart ForgeU1 services when they crash
 - `true` (default) - Run Firmware Config and other supported services under `fake-service`
 - `false` - Start them directly
 
@@ -553,7 +553,7 @@ to restore the printer. If something breaks, try recovery in this order:
 1. `extended-recover.txt` — resets the extended configuration only
 2. `full-recover.txt` — also clears persisted changes, printer data and the debug
    flag, then reboots
-3. Reflash stock or extended firmware (see [Installation Guide](install.md)) if
+3. Reflash stock firmware or ForgeU1 (see [Installation Guide](install.md)) if
    neither recovery method fixes the problem
 
 ## Related Documentation

@@ -110,7 +110,11 @@ DOC_ALIASES = {
     ("camera_support", "moonraker-camera-configuration"): ("camera_support", "configuration"),
 }
 
-PAGES_HOSTS = frozenset({"snapmakeru1-extended-firmware.pages.dev"})
+PAGES_HOSTS = frozenset({
+    "forgeu1.vercel.app",
+    "forgeu1.dev",
+    "snapmakeru1-extended-firmware.pages.dev",
+})
 GITHUB_DOC_PREFIXES = (
     "/bloodf/SnapmakerU1-Extended-Firmware/blob/develop/docs/",
     "/bloodf/SnapmakerU1-Extended-Firmware/blob/main/docs/",

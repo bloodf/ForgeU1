@@ -4,7 +4,7 @@ title: Installation Guide
 
 # Installation Guide
 
-This guide covers installing custom firmware on your Snapmaker U1 3D printer.
+Install ForgeU1 on your Snapmaker U1 from a USB drive.
 
 > **Warning**: While installing custom firmware does not automatically void the product warranty, any damage caused by or attributable to the installation or use of custom firmware is not covered under warranty. Use at your own risk. See [Snapmaker Terms of Use](https://www.snapmaker.com/terms-of-use) for details.
 >
@@ -44,9 +44,9 @@ After installation, the printer will automatically reboot.
 
 ## Updating Existing Installations
 
-Fork builds embed `https://github.com/bloodf/SnapmakerU1-Extended-Firmware` in `/etc/FIRMWARE_SOURCE_URL` and block upstream Snapmaker and `paxx12` OTA checks. To update from Firmware Config:
+ForgeU1 builds embed `https://github.com/bloodf/SnapmakerU1-Extended-Firmware` in `/etc/FIRMWARE_SOURCE_URL` and block upstream Snapmaker and `paxx12` OTA checks. To update from Firmware Config:
 
-1. Open `http://<printer-ip>/firmware-config/` and go to **Overview** or **Upgrade & backup**.
+1. Open `http://<printer-ip>/firmware-config/` and go to **Overview** or **Updates & backup**.
 2. Click **Check for Firmware Upgrade** (uses `auto` by default: `stable` on release builds, `rolling` on rolling builds).
 3. If an update is listed for your build profile, click **Install Firmware Upgrade**. The updater verifies the repository prefix, file size, and SHA256 before flashing.
 

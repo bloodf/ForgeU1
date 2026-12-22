@@ -1,19 +1,20 @@
 ---
-title: U1 Extended APIs and Contracts
+title: ForgeU1 APIs and contracts
 ---
 
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 # U1 extended APIs and contracts
 
-Wave 7 adds additive, backward-compatible HTTP, WebSocket, Klipper status, and G-code contracts used by `u1control` and other Moonraker clients. All Wave 7 files sit inside `04-modular-updates` paths and ship in `U1_layer_<profile>_<version>.tar.gz` without reflashing the base `.bin` on printers running `f374c821` or newer.
+ForgeU1 provides backward-compatible HTTP, WebSocket, Klipper status, and G-code contracts for `u1control` and other Moonraker clients. All Wave 7 files sit inside `04-modular-updates` paths and ship in `U1_layer_<profile>_<version>.tar.gz` without reflashing the base `.bin` on printers running `f374c821` or newer.
 
 ## Capabilities handshake
 
 `GET /firmware-config/api/capabilities` returns versioned discovery metadata in one request:
 
 - `api_version`: `1`
-- `fork`, `codename`: `"bloodf"`
+- `"brand": "ForgeU1"` identifies the firmware.
+- `"fork": "bloodf"` and `"codename": "bloodf"` stay unchanged for compatibility with `u1control`.
 - `version`, `base_version`, `active_layer`, `profile`, `source_url`
 - `auth_mode`: `"none"` or `"force_logins"`
 - `screen_gui`: `"snapmaker"` or `"helixscreen"`

@@ -6,7 +6,7 @@ title: Split Modular Firmware Updates
 
 # Split modular firmware updates
 
-`bloodf/SnapmakerU1-Extended-Firmware` splits firmware updates into three layers so you can flash a Base `.bin` once and update extended features or bundled apps separately from the fork's GitHub Releases.
+ForgeU1 splits updates into three layers. After flashing the base `.bin`, you can update extended features and bundled apps separately from [ForgeU1 releases](https://github.com/bloodf/SnapmakerU1-Extended-Firmware/releases).
 
 ## Layers
 
@@ -20,7 +20,7 @@ Core boot, SSH (`S50dropbear`), `S49extended-config`, `S49modular-layer`, `exten
 
 ## How it works
 
-1. In Firmware Config (**Overview** or **Upgrade & backup**), click **Check for Modular Update** (uses `[components] fork_upgrade`, default `auto`).
+1. In Firmware Config (**Overview** or **Updates & backup**), click **Check for Modular Update** (uses `[components] fork_upgrade`, default `auto`).
    - If the release includes `U1_apps_manifest_<version>.json`, `extended-module` verifies its repository URL prefix, byte size, and SHA256 digest, validates each entry's HTTPS hostname against the base package definition, and writes data-only overrides to `/oem/modules/extended-pkg/<name>.override`.
    - If the release includes `U1_layer_<profile>_<version>.tar.gz` matching `/etc/BUILD_PROFILE` and a newer version, `extended-module` writes `/run/modular-upgrade/pending-layer.json`.
 2. Click **Install Modular Extended Layer** to download, verify size and SHA256, safely extract into `/oem/modules/extended/layer-<version>`, verify `manifest.json` (`profile` and `base_version`), atomically update `active`/`previous` symlinks, and reboot.

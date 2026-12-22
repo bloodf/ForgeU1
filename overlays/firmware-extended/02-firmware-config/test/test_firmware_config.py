@@ -559,6 +559,7 @@ class CapabilitiesAndBlockTest(ServerTestCase):
 
         caps = self.get("/api/capabilities")
         self.assertEqual(caps["api_version"], 1)
+        self.assertEqual(caps["brand"], "ForgeU1")
         self.assertEqual(caps["fork"], "bloodf")
         self.assertEqual(caps["codename"], "bloodf")
         self.assertEqual(caps["version"], "2.2.0-bloodf-develop-test")
