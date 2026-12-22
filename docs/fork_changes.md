@@ -181,6 +181,17 @@ Wave 6 merges six parallel tracks on top of `wave-5` (`dee93790`), plus a centra
   - All six `41-feature-generic-purifier` config patches apply with GNU `patch -F 0` to real stock `printer.cfg` and `printer_v2.cfg` (`[fan] aux_cool_fan_id: 2`, no `exhaust_fan_id`, `[purifier] power_det_startup_timeout: 3.0`); `test_exhaust_fan_706.py --stock` (30 checks) and `test_exhaust_controls.py --stock` (8 tests) pass.
   - `10-spoollink.sh` AFC guard requires no change: `overlays/mods/afc/03-AFC-Klipper-Add-On/pre-scripts/01-clone-afc.sh` only clones into `/home/lava/AFC-Klipper-Add-On` and does not install `/home/lava/klipper/klippy/extras/AFC_utils.py` until AFC is enabled via `26_enable_afc.yaml`.
 
+## Upstream sync (`5f58921a`) and bundled app updates
+
+- **Merged `upstream/develop` (`5f58921a`)**: aligns the fork merge base with upstream `Update HelixScreen to v1.1.4 (#1035)`.
+- **HelixScreen `1.1.5`**: bumps `69-app-helixscreen` `PKG_VERSION` to `1.1.5` (`PKG_SHA256` `f1e07762ee6d4a176c18ec7fe4f940faa666fd3e4c7ccb424de4addb2562ca98`).
+- **Mainsail `v2.20.0` (`#1039`)**: cherry-picks `1f26f66b` in `63-app-mainsail/scripts/01-install-mainsail.sh` (`SHA256` `d221290d60ccc4dc7e9de95588c853d9488f5c4534d688e628c4ee41ee1247db`); `sw.js` retains one `denylist:[` and one `url:"index.html",revision:"..."` match for `02-sw-extended-pages.sh`.
+- **RFID tag writer console reporting (`#1030`)**: cherry-picks `01f49801` so `FILAMENT_TAG_PEEK` reports no tag and read/timeout failures in the console instead of raising machine exceptions on the U1 screen, and `FILAMENT_TAG_WRITE` waits up to `30 s` for tag checks before printing `writing tag`.
+- **NTAG213 read support (`#1033`)**: ports `13-read-ntag213.patch` rebased onto `12-add-ntag-raw-tag-access.patch` so `fm175xx_reader.py` stops cleanly at page 45 for NTAG213 tags and zero-pads the rest unless the capability container advertises NTAG215 or NTAG216. Updates `docs/design/rfid.md` and `13-patch-rfid/README.md`.
+- **SpoolLink missing-tag clearing (`#1034`)**: ports `_card_spools` tracking and no-tag clearing to `38-feature-spoollink` `spoollink.py`, serialized on `_channel_lock`, gated by `[spoolman] clear_missing_card` (default `true`) with **Clear Spool When Tag Missing** in Firmware Config (`24_settings_integrations_spoolman.yaml`), `10-spoollink.sh`, `extended2.cfg`, docs, and unit tests in `spoollink_assign_test.py`.
+- **Flash recovery documentation (`#1037`)**: cherry-picks `37437566` adding `## Flash Recovery` to `docs/install.md`.
+- **SSH host key hardening (`30-feature-ssh`)**: updates `01-check-ssh-config.patch` to refuse symlinked `$DROPBEAR_ED25519_KEY` during migration, generation, and launch, and to enforce `chown root:root` and `chmod 600` on existing host keys.
+
 ## Known `2.2.0` upstream issues
 
 - **HelixScreen connection loss (`#1012`, `#1021`)**: Open upstream issues report HelixScreen losing links (`disconnected`) or failing to connect and update on `2.2.0` rolling builds (`v2.2.0-paxx12-develop-f312e3a`, `v2.2.0-paxx12-develop-12cdc9c`). Wave 4 adds `03-fix-klippy-ready-state.patch` in `12-patch-moonraker` to fix the `notify_klippy_ready` / `_klippy_started` race that exposed `startup` during ready notifications; verify HelixScreen on a printer before enabling `gui: helixscreen`.
