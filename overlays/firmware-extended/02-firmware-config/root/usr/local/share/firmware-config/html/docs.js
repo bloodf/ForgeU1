@@ -11,7 +11,11 @@
 
   const GITHUB_DOCS_BASE = 'https://github.com/bloodf/SnapmakerU1-Extended-Firmware/blob/develop/docs/';
   const GITHUB_REPO_BASE = 'https://github.com/bloodf/SnapmakerU1-Extended-Firmware/blob/develop/';
-  const PAGES_HOSTS = new Set(['snapmakeru1-extended-firmware.pages.dev']);
+  const PAGES_HOSTS = new Set([
+    'snapmakeru1-extended-firmware.pages.dev',
+    'forgeu1.vercel.app',
+    'forgeu1.dev',
+  ]);
   const GITHUB_DOC_PREFIXES = [
     '/bloodf/SnapmakerU1-Extended-Firmware/blob/develop/docs/',
     '/bloodf/SnapmakerU1-Extended-Firmware/blob/main/docs/',
