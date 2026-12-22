@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @bloodf
+
+"""Manage the active Snapmaker U1 web theme CSS published to nginx."""
+
+import fcntl
+import os
+import subprocess
+import sys
+import tempfile
+
+CFG = os.environ.get("WEB_THEME_CFG", "/home/lava/printer_data/config/extended/extended2.cfg")
+CONFIG_PY = os.environ.get("WEB_THEME_EXTENDED_CONFIG_PY", "/usr/local/bin/extended-config.py")
+SOURCE_CSS = os.environ.get("WEB_THEME_SOURCE", "/usr/local/share/firmware-config/html/theme/u1.css")
+ACTIVE_CSS = os.environ.get("WEB_THEME_ACTIVE", "/run/u1-web-theme.css")
+LOCK_PATH = os.environ.get("WEB_THEME_LOCK", "/run/u1-web-theme.lock")
+
+DEFAULT_MODE = "u1-dark"
+MODES = {
+    "u1-dark": "dark",
+    "u1-light": "light",
+    "stock": None,
+}
+
+
+def read_mode() -> str:
+    try:
+        res = subprocess.run(
+            [CONFIG_PY, "get", CFG, "web", "theme", DEFAULT_MODE],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        raw = (res.stdout or "").strip().lower()
+    except (OSError, subprocess.SubprocessError):
+        return DEFAULT_MODE
+    return raw if raw in MODES else DEFAULT_MODE
+
+
+def render_css(mode: str) -> bytes:
+    request = MODES[mode]
+    if request is None:
+        return b"/* stock */\n"
+    with open(SOURCE_CSS, "rb") as f:
+        body = f.read()
+    header = f":root {{ --u1-request: {request}; }}\n".encode("utf-8")
+    return header + body
+
+
+def write_active(css_bytes: bytes) -> None:
+    parent = os.path.dirname(os.path.abspath(ACTIVE_CSS))
+    os.makedirs(parent, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(prefix=".u1-web-theme-", suffix=".css", dir=parent)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(css_bytes)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp_path, 0o644)
+        os.replace(tmp_path, ACTIVE_CSS)
+    except BaseException:
+        try:
+            os.remove(tmp_path)
+        except FileNotFoundError:
+            pass
+        raise
+
+
+def persist_mode(mode: str) -> None:
+    res = subprocess.run(
+        [CONFIG_PY, "add", CFG, "web", "theme", mode],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    if res.returncode != 0:
+        msg = (res.stderr or res.stdout or "extended-config.py failed").strip()
+        raise RuntimeError(msg)
+
+
+def with_lock(fn):
+    parent = os.path.dirname(os.path.abspath(LOCK_PATH))
+    os.makedirs(parent, exist_ok=True)
+    with open(LOCK_PATH, "a+", encoding="utf-8") as lock_f:
+        fcntl.flock(lock_f, fcntl.LOCK_EX)
+        return fn()
+
+
+def main(argv=None) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)
+    if not args:
+        print("Usage: web-theme {get|sync|set <u1-dark|u1-light|stock>}", file=sys.stderr)
+        return 2
+
+    cmd = args[0]
+    if cmd == "get" and len(args) == 1:
+        print(read_mode())
+        return 0
+
+    if cmd == "sync" and len(args) == 1:
+        def do_sync():
+            mode = read_mode()
+            write_active(render_css(mode))
+            print(f"Published web theme: {mode}")
+            return 0
+        return with_lock(do_sync)
+
+    if cmd == "set" and len(args) == 2:
+        mode = args[1].strip().lower()
+        if mode not in MODES:
+            print(f"ERROR: Invalid theme '{args[1]}'. Expected one of: {', '.join(MODES)}", file=sys.stderr)
+            return 2
+
+        def do_set():
+            prev = read_mode()
+            css_bytes = render_css(mode)
+            persist_mode(mode)
+            try:
+                write_active(css_bytes)
+            except BaseException:
+                # Best effort rollback so config and live CSS do not diverge.
+                try:
+                    persist_mode(prev)
+                except Exception:
+                    pass
+                raise
+            print(f"Web theme set to {mode}. Reload Fluidd or Mainsail to apply.")
+            return 0
+
+        try:
+            return with_lock(do_set)
+        except Exception as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
+
+    print("Usage: web-theme {get|sync|set <u1-dark|u1-light|stock>}", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

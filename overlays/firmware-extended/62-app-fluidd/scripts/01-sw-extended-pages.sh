@@ -25,9 +25,12 @@ else
   exit 1
 fi
 
+# Verify the exact Fluidd manifest suffix used by nginx sub_filter occurs once.
+[[ "$(grep -o -F '<link rel="manifest" href="./manifest.webmanifest"></head>' "$ROOTFS_DIR/home/lava/fluidd/index.html" | wc -l)" -eq 1 ]] || { echo "ERROR: Fluidd manifest suffix not found once in index.html"; exit 1; }
+
 # A new revision for each firmware build: the service worker keeps serving its
 # cached index.html until the revision changes, so browsers fetch it again after
 # an upgrade, with what nginx injects into it.
 [[ "$(grep -o -E '"revision":"[0-9a-f]+","url":"index\.html"' "$SW" | wc -l)" -eq 1 ]] || { echo "ERROR: index.html revision not found once in $SW"; exit 1; }
-REV="$({ git -C "$ROOT_DIR" rev-parse HEAD; cat "$ROOTFS_DIR/home/lava/fluidd/index.html"; } | md5sum | cut -d' ' -f1)"
+REV="$({ git -C "$ROOT_DIR" rev-parse HEAD; cat "$ROOTFS_DIR/home/lava/fluidd/index.html" "$ROOTFS_DIR/etc/nginx/fluidd.d/firmware-config.conf" "$ROOTFS_DIR/usr/local/share/firmware-config/html/topbar.js"; } | md5sum | cut -d' ' -f1)"
 sed -i -E 's#"revision":"[0-9a-f]+"(,"url":"index\.html")#"revision":"'"$REV"'"\1#' "$SW"
