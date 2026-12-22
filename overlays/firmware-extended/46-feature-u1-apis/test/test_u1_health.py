@@ -50,7 +50,8 @@ class FakeLoop:
 class FakeApis:
     async def query_objects(self, _objs):
         return {
-            "temperature_sensor mcu_temp": {"temperature": 42.3},
+            "temperature_sensor Mainboard": {"temperature": 42.3},
+            "temperature_sensor cavity": {"temperature": 31.8},
             "tmc2240 stepper_x": {"temperature": 55.1},
             "u1_toolchange_stats": {"total_switches": 120, "total_park_errors": 2, "tools": {}},
         }
@@ -143,6 +144,8 @@ class U1HealthTest(unittest.TestCase):
             self.assertEqual(res["emmc"]["life_time_a_pct"], "10%")
             self.assertEqual(res["memory"]["cgroups"]["octoeverywhere"]["oom_kills"], 1)
             self.assertEqual(res["thermal"]["cpu_c"], 82.5)
+            self.assertEqual(res["thermal"]["mainboard_c"], 42.3)
+            self.assertEqual(res["thermal"]["cavity_c"], 31.8)
             self.assertEqual(res["thermal"]["tmc2240"]["stepper_x"], 55.1)
             self.assertEqual(res["modular_layer"]["active"], "2.2.0-w7")
             self.assertTrue(res["modular_layer"]["pending_confirmation"])

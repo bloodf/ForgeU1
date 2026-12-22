@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from .klippy_apis import KlippyAPI as APIComp
 
 DEFAULT_EXTENDED_CFG = "/oem/printer_data/config/extended/extended2.cfg"
-DEFAULT_DEFECT_JSON = "/home/lava/printer_data/config/persistent/defect_detection.json"
+DEFAULT_DEFECT_JSON = "/home/lava/printer_data/config/snapmaker/defect_detection.json"
 DEFAULT_LMD_PID = "/var/run/lmd.pid"
 VALID_SENS = ("low", "high")
 VALID_WRAP_SENS = ("low", "medium", "high")
@@ -34,13 +34,27 @@ def _read_ext_value(path: str, section: str, key: str, default: str) -> str:
     return cfg.get(section, key, fallback=default).strip().lower()
 
 
-def _pid_alive(pid_file: str) -> bool:
+def _pid_alive(pid_file: str, proc_root: str = "/proc") -> bool:
     try:
         pid = int(Path(pid_file).read_text(encoding="utf-8").strip())
         os.kill(pid, 0)
         return True
     except (OSError, ValueError):
+        pass
+    try:
+        entries = os.listdir(proc_root)
+    except OSError:
         return False
+    for entry in entries:
+        if not entry.isdigit():
+            continue
+        try:
+            comm = Path(proc_root, entry, "comm").read_text(encoding="utf-8").strip()
+            if comm == "lmd":
+                return True
+        except OSError:
+            continue
+    return False
 
 
 class AiDetection:
@@ -50,6 +64,7 @@ class AiDetection:
         self.extended_cfg = config.get("extended_cfg", DEFAULT_EXTENDED_CFG)
         self.defect_json = config.get("defect_json", DEFAULT_DEFECT_JSON)
         self.lmd_pid_file = config.get("lmd_pid_file", DEFAULT_LMD_PID)
+        self.proc_root = config.get("proc_root", "/proc")
 
         self.server.register_endpoint(
             "/server/ai_detection/status", RequestType.GET, self._handle_status
@@ -73,7 +88,7 @@ class AiDetection:
     async def _handle_status(self, web_request: WebRequest) -> Dict[str, Any]:
         camera_internal = _read_ext_value(self.extended_cfg, "camera", "internal", "paxx12")
         screen_gui = _read_ext_value(self.extended_cfg, "components", "gui", "snapmaker")
-        lmd_running = _pid_alive(self.lmd_pid_file)
+        lmd_running = _pid_alive(self.lmd_pid_file, self.proc_root)
         mqtt_ready = False
         is_detected = False
         cfg_data: Dict[str, Any] = {}

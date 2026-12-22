@@ -24,6 +24,20 @@ DEFAULT_STORE_PATH = "/oem/printer_data/config/extended/print_schedule.json"
 MAX_OVERDUE_SECONDS = 300.0
 MAX_PREHEAT_LEAD_SECONDS = 7200.0
 ACTIVE_PRINT_STATES = ("printing", "paused")
+PREFERENCE_KEY_MAP = {
+    "bed_leveling": "BED_LEVEL",
+    "auto_bed_leveling": "BED_LEVEL",
+    "bed_level": "BED_LEVEL",
+    "flow_calibrate": "FLOW_CALIBRATE",
+    "shaper_calibrate": "SHAPER_CALIBRATE",
+    "time_lapse_camera": "TIME_LAPSE_CAMERA",
+    "auto_replenish_filament": "AUTO_REPLENISH_FILAMENT",
+    "replenish_ignore_color": "REPLENISH_IGNORE_COLOR",
+    "filament_entangle_detect": "FILAMENT_ENTANGLE_DETECT",
+    "filament_entangle_sen": "FILAMENT_ENTANGLE_SEN",
+    "end_led_turn_off": "END_LED_TURN_OFF",
+    "end_unload_filament": "END_UNLOAD_FILAMENT",
+}
 
 
 def _parse_start_at(value: Any) -> float:
@@ -222,14 +236,15 @@ class PrintSchedule:
             cmds: List[str] = []
             emap = job.get("extruder_map")
             if isinstance(emap, list) and len(emap) == 4:
-                cmds.append(
-                    "SET_PRINT_TASK_CONFIG "
-                    + " ".join(f"EXTRUDER_MAP_{i}={int(v)}" for i, v in enumerate(emap))
-                )
+                for i, v in enumerate(emap):
+                    cmds.append(
+                        f"SET_PRINT_EXTRUDER_MAP CONFIG_EXTRUDER={i} MAP_EXTRUDER={int(v)}"
+                    )
             prefs = job.get("preferences")
             if isinstance(prefs, dict) and prefs:
                 pairs = " ".join(
-                    f"{str(k).upper()}={int(bool(v)) if isinstance(v, bool) else v}"
+                    f"{PREFERENCE_KEY_MAP.get(str(k).lower(), str(k).upper())}="
+                    f"{int(bool(v)) if isinstance(v, bool) else v}"
                     for k, v in prefs.items()
                 )
                 cmds.append(f"SET_PRINT_PREFERENCES {pairs}")

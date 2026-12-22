@@ -19,6 +19,13 @@ PORT=8092
 BIND=127.0.0.1
 
 start() {
+    VIEW_ONLY=$(/usr/local/bin/extended-config.py get "$EXTENDED_CFG" web remote_screen_view_only false)
+    if [ "$VIEW_ONLY" = "true" ]; then
+        printf '{"view_only":true}' > /run/remote-screen-view-only
+    else
+        rm -f /run/remote-screen-view-only
+    fi
+
     if [ "$REMOTE_SCREEN_ENABLED" != "true" ]; then
         echo "remote-screen is disabled in extended2.cfg, not starting."
         return

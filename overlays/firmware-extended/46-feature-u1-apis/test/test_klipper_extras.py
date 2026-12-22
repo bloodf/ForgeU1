@@ -131,9 +131,11 @@ class KlipperExtrasTest(unittest.TestCase):
         soak.cmd_CHAMBER_SOAK(FakeGcmd(TARGET=45.0, HOLD=60.0, BED_TEMP=100.0))
         self.assertTrue(soak.get_status()["active"])
         self.assertEqual(soak.get_status()["stage"], "heating")
+        self.assertIn("SET_PURIFIER_MODE MODE=2 FAN_SPEED=0.50 DESIRE_TEMP=45.0", printer.gcode.scripts)
         sensor.temp = 45.2
         soak._poll(20.0)
         self.assertEqual(soak.get_status()["stage"], "holding")
+        self.assertIn("SET_PURIFIER_MODE MODE=3 FAN_SPEED=0.50 DESIRE_TEMP=45.0", printer.gcode.scripts)
         soak._poll(85.0)
         self.assertFalse(soak.get_status()["active"])
         self.assertEqual(soak.get_status()["stage"], "complete")
@@ -141,6 +143,7 @@ class KlipperExtrasTest(unittest.TestCase):
         soak.cmd_CHAMBER_SOAK(FakeGcmd(TARGET=50.0, HOLD=120.0))
         soak.cmd_CHAMBER_SOAK_CANCEL(FakeGcmd())
         self.assertEqual(soak.get_status()["stage"], "cancelled")
+        self.assertEqual(printer.gcode.scripts[-1], "SET_PURIFIER_MODE MODE=0")
 
     def test_pause_at_layer_bridge(self):
         mod = load_extra("u1_pause_at_layer")
@@ -215,12 +218,27 @@ class KlipperExtrasTest(unittest.TestCase):
         class Rec:
             data = {"extruder3": {"switch_count": 50, "retry_count": 3, "error_count": 2, "fan_error_count": 0}}
 
-        printer = FakePrinter({"extruder_switch_recorder": Rec()})
+        class Ext:
+            def __init__(self, name):
+                self._name = name
+
+            def get_name(self):
+                return self._name
+
+        class Toolhead:
+            active = Ext("extruder")
+
+            def get_extruder(self):
+                return self.active
+
+        th = Toolhead()
+        printer = FakePrinter({"extruder_switch_recorder": Rec(), "toolhead": th})
         stats = mod.load_config(FakeConfig(printer))
         printer.reactor.now = 10.0
-        printer.handlers["extruder:activated"]("extruder")
+        printer.handlers["extruder:activate_extruder"]()
         printer.reactor.now = 14.5
-        printer.handlers["extruder:activated"]("extruder3")
+        th.active = Ext("extruder3")
+        printer.handlers["extruder:activate_extruder"]()
         printer.handlers["print_stats:update_exception_info"](523, 3, 1, "park error", 2)
         st = stats.get_status()
         self.assertEqual(st["tools"]["extruder3"]["switches"], 50)

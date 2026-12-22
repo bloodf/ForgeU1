@@ -76,10 +76,10 @@ class U1ChamberSoak:
                     "SET_HEATER_TEMPERATURE HEATER=%s TARGET=0" % (
                         self.heater_name.split()[-1],))
         if self.printer.lookup_object('purifier', None) is not None:
-            if purifier_mode == 2:
+            if purifier_mode in (2, 3):
                 self.gcode.run_script_from_command(
-                    "SET_PURIFIER_MODE MODE=2 FAN_SPEED=%.2f DESIRED_TEMP=%.1f" % (
-                        inner_fan, self.target_temp))
+                    "SET_PURIFIER_MODE MODE=%d FAN_SPEED=%.2f DESIRE_TEMP=%.1f" % (
+                        purifier_mode, inner_fan, self.target_temp))
             else:
                 self.gcode.run_script_from_command("SET_PURIFIER_MODE MODE=0")
 
@@ -148,6 +148,10 @@ class U1ChamberSoak:
         if self.stage == 'heating' and temp is not None and temp >= (self.target_temp - 0.5):
             self.stage = 'holding'
             self._hold_start_time = eventtime
+            try:
+                self._apply_outputs(self.bed_temp, self.heater_temp, 3, self.inner_fan)
+            except Exception as exc:
+                logging.warning("[u1_chamber_soak] holding output error: %s", exc)
         if self.stage == 'holding' and self._hold_start_time is not None:
             held = max(0.0, eventtime - self._hold_start_time)
             self.hold_remaining_s = max(0.0, self.hold_duration_s - held)

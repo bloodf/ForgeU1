@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/bloodf/SnapmakerU1-Extended-Firmware
+
+"""Read/update onboard AI defect detection config without logging auth credentials."""
+
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+
+DEFAULT_DEFECT_JSON = "/home/lava/printer_data/config/snapmaker/defect_detection.json"
+DEFAULT_MOONRAKER_URL = "http://127.0.0.1:7125/server/ai_detection/config"
+
+DEFAULTS = {
+    "main_enable": True,
+    "noodle": True,
+    "clean_bed": True,
+    "wraphead": False,
+}
+
+
+def cmd_get(key):
+    if key not in DEFAULTS:
+        print(f"Unknown key: {key}", file=sys.stderr)
+        return 2
+    path = os.environ.get("U1_DEFECT_JSON", DEFAULT_DEFECT_JSON)
+    default = DEFAULTS[key]
+    value = default
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict):
+            if key == "main_enable":
+                value = bool(data.get("main_enable", default))
+            else:
+                section = data.get(key)
+                if isinstance(section, dict):
+                    value = bool(section.get("enable", default))
+    except (OSError, ValueError):
+        value = default
+    print("enabled" if value else "disabled")
+    return 0
+
+
+def cmd_set(field, raw_value):
+    try:
+        val = int(raw_value)
+    except ValueError:
+        print(f"Invalid integer value: {raw_value}", file=sys.stderr)
+        return 2
+    url = os.environ.get("U1_MOONRAKER_URL", DEFAULT_MOONRAKER_URL)
+    headers = {"Content-Type": "application/json"}
+    auth_header = os.environ.get("MOONRAKER_AUTH_HEADER", "").strip()
+    api_key = os.environ.get("MOONRAKER_API_KEY", "").strip()
+    if auth_header:
+        headers["Authorization"] = auth_header
+    if api_key:
+        headers["X-Api-Key"] = api_key
+    body = json.dumps({field: val}).encode("utf-8")
+    req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            status = resp.status
+    except urllib.error.HTTPError as exc:
+        print(f"Failed to update {field}: HTTP {exc.code}", file=sys.stderr)
+        return 1
+    except urllib.error.URLError as exc:
+        print(f"Failed to update {field}: {exc.reason}", file=sys.stderr)
+        return 1
+    print(f"Updated {field}={val} (HTTP {status})")
+    return 0
+
+
+def main(argv):
+    if len(argv) == 3 and argv[1] == "get":
+        return cmd_get(argv[2])
+    if len(argv) == 4 and argv[1] == "set":
+        return cmd_set(argv[2], argv[3])
+    print("Usage: ai-detection-ctl get <key> | set <field> <int>", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

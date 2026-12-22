@@ -52,13 +52,16 @@ def simulate_moonraker_auth(headers, query_token=None, cookie_token=None, api_ke
 
 
 class NginxAuthContractsTest(unittest.TestCase):
-    def assert_valid_auth_block(self, path, header, cookie_var, auth_var):
+    def assert_valid_auth_block(self, path, header, cookie_var, auth_var, token_var):
         code = strip_comments(path.read_text(encoding="utf-8"))
         self.assertNotRegex(code, r"(?m)^\s*map\s")
         body = extract_location(code, header)
         self.assertIn("internal;", body)
         self.assertIn("proxy_method GET;", body)
-        self.assertIn("proxy_pass http://apiserver/server/info$is_args$args;", body)
+        self.assertIn(f'set ${token_var} "";', body)
+        self.assertIn('if ($request_uri ~ "[?&](token=[^&]+)")', body)
+        self.assertIn(f'set ${token_var} "?$1";', body)
+        self.assertIn(f"proxy_pass http://apiserver/server/info${token_var};", body)
         self.assertNotIn("/access/user", body)
         self.assertIn("proxy_pass_request_body off;", body)
         self.assertIn('proxy_set_header Content-Length "";', body)
@@ -73,7 +76,8 @@ class NginxAuthContractsTest(unittest.TestCase):
 
     def test_firmware_config_auth_check_and_api_proxy(self):
         self.assert_valid_auth_block(
-            FW_CONF, "location = /firmware-config/auth_check {", "fwcfg_cookie_auth", "fwcfg_auth"
+            FW_CONF, "location = /firmware-config/auth_check {",
+            "fwcfg_cookie_auth", "fwcfg_auth", "fwcfg_token_arg"
         )
         code = strip_comments(FW_CONF.read_text(encoding="utf-8"))
         api_body = extract_location(code, "location /firmware-config/api/ {")
@@ -83,12 +87,14 @@ class NginxAuthContractsTest(unittest.TestCase):
 
     def test_remote_screen_auth_check(self):
         self.assert_valid_auth_block(
-            AUTH_CHECK, "location = /auth_check {", "auth_check_cookie", "auth_check_header"
+            AUTH_CHECK, "location = /auth_check {",
+            "auth_check_cookie", "auth_check_header", "auth_check_token_arg"
         )
 
     def test_webcam_auth_check(self):
         self.assert_valid_auth_block(
-            WEBCAM_AUTH, "location = /webcam_auth_check {", "webcam_cookie_auth", "webcam_auth"
+            WEBCAM_AUTH, "location = /webcam_auth_check {",
+            "webcam_cookie_auth", "webcam_auth", "webcam_token_arg"
         )
 
     def test_authorization_cfg_enables_api_key(self):

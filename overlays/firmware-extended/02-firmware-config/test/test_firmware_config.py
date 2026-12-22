@@ -369,6 +369,28 @@ class RequestGuardTest(ServerTestCase):
         self.serve(actions=action(["true"], block_while_printing=True))
         self.assert_refused(409, "print is active", "/api/action/run", headers={"Authorization": "Bearer token"})
 
+    def test_update_setting_forwards_auth_headers_and_cookie_fallback(self):
+        out = self.path("auth_env")
+        options = {"on": {"label": "On", "cmd": [
+            "sh", "-c",
+            f'printf "%s|%s" "${{MOONRAKER_AUTH_HEADER:-}}" "${{MOONRAKER_API_KEY:-}}" > {out}',
+        ]}}
+        self.serve(settings={"g": {"items": {"k": setting(["true"], options=options)}}})
+
+        self.assertIn("SUCCESS:", self.post(
+            "/api/settings/k/on",
+            headers={"Authorization": "Bearer hdr-tok", "X-Api-Key": "api-123"},
+        ))
+        with open(out, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "Bearer hdr-tok|api-123")
+
+        self.assertIn("SUCCESS:", self.post(
+            "/api/settings/k/on",
+            headers={"Cookie": "other=1; moonraker_token=ck-tok"},
+        ))
+        with open(out, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "Bearer ck-tok|")
+
     def test_commands_leave_the_cgroup_of_the_service(self):
         actions_cgroup = self.path("ext/actions")
         fc.ACTIONS_CGROUP = actions_cgroup
@@ -544,20 +566,25 @@ class CapabilitiesAndBlockTest(ServerTestCase):
         self.assertIsNone(caps["active_layer"])
         self.assertEqual(caps["auth_mode"], "none")
         self.assertEqual(caps["screen_gui"], "snapmaker")
+        self.assertFalse(caps["remote_screen_view_only"])
         self.assertTrue(caps["block_while_printing_complete"])
         self.assertEqual([c["id"] for c in caps["cameras"]], ["internal"])
         self.assertIn("spoollink_status", caps["endpoints"])
+        self.assertEqual(caps["endpoints"]["night_mode_status"], "/server/night_mode/status")
+        self.assertEqual(caps["endpoints"]["print_preflight_reprint"], "/server/print_preflight/reprint")
+        self.assertEqual(caps["endpoints"]["remote_screen_mode"], "/screen/mode")
 
         with open(auth, "w", encoding="utf-8") as f:
             f.write("[authorization]\nforce_logins: true\n")
         os.symlink("layer-2.2.0-bloodf-wave7", active)
         with open(self.cfg, "w", encoding="utf-8") as f:
-            f.write("[camera]\ninternal: paxx12\nusb: paxx12\n[components]\ngui: helixscreen\n")
+            f.write("[camera]\ninternal: paxx12\nusb: paxx12\n[components]\ngui: helixscreen\n[web]\nremote_screen_view_only: true\n")
 
         caps2 = self.get("/api/capabilities")
         self.assertEqual(caps2["auth_mode"], "force_logins")
         self.assertEqual(caps2["active_layer"], "2.2.0-bloodf-wave7")
         self.assertEqual(caps2["screen_gui"], "helixscreen")
+        self.assertTrue(caps2["remote_screen_view_only"])
         self.assertEqual([c["id"] for c in caps2["cameras"]], ["internal", "usb"])
         self.assertEqual(caps2["cameras"][1]["controls_api"], "/webcam2/api/controls")
 

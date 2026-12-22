@@ -133,6 +133,7 @@ class Server:
 
 class Common:
     class RequestType:
+        GET = "GET"
         POST = "POST"
 
 

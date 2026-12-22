@@ -173,6 +173,10 @@ class PrintScheduleTest(unittest.TestCase):
 
             asyncio.run(sched2._run_start())
             self.assertEqual(apis.started, ["benchy.gcode"])
+            self.assertIn("SET_PRINT_EXTRUDER_MAP CONFIG_EXTRUDER=0 MAP_EXTRUDER=0", apis.gcodes[1])
+            self.assertIn("SET_PRINT_EXTRUDER_MAP CONFIG_EXTRUDER=3 MAP_EXTRUDER=3", apis.gcodes[1])
+            self.assertIn("SET_PRINT_PREFERENCES BED_LEVEL=1", apis.gcodes[1])
+            self.assertNotIn("SET_PRINT_TASK_CONFIG", apis.gcodes[1])
             self.assertFalse(os.path.exists(store))
             self.assertEqual(sched2._state, "started")
 

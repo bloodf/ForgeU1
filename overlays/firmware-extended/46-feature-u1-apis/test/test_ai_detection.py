@@ -152,6 +152,72 @@ class AiDetectionTest(unittest.TestCase):
                 asyncio.run(server.endpoints["/server/ai_detection/trigger"](FakeRequest({"type": "bed"})))
             self.assertEqual(caught.exception.status_code, 409)
 
+    def test_pid_alive_proc_comm_fallback_and_ctl_auth_forwarding(self):
+        import subprocess
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        import threading
+
+        with tempfile.TemporaryDirectory() as tmp:
+            proc_root = os.path.join(tmp, "proc")
+            os.makedirs(os.path.join(proc_root, "4242"))
+            with open(os.path.join(proc_root, "4242", "comm"), "w", encoding="utf-8") as f:
+                f.write("lmd\n")
+            self.assertTrue(ai_mod._pid_alive(os.path.join(tmp, "missing.pid"), proc_root))
+            with open(os.path.join(proc_root, "4242", "comm"), "w", encoding="utf-8") as f:
+                f.write("other\n")
+            self.assertFalse(ai_mod._pid_alive(os.path.join(tmp, "missing.pid"), proc_root))
+
+            defect_json = os.path.join(tmp, "defect_detection.json")
+            with open(defect_json, "w", encoding="utf-8") as f:
+                json.dump({"main_enable": False, "wraphead": {"enable": True}}, f)
+            ctl = pathlib.Path(__file__).resolve().parents[1] / "root/usr/local/share/firmware-config/bin/ai-detection-ctl"
+            self.assertEqual(
+                subprocess.check_output([sys.executable, str(ctl), "get", "main_enable"],
+                                        env={**os.environ, "U1_DEFECT_JSON": defect_json}, text=True).strip(),
+                "disabled",
+            )
+            self.assertEqual(
+                subprocess.check_output([sys.executable, str(ctl), "get", "wraphead"],
+                                        env={**os.environ, "U1_DEFECT_JSON": defect_json}, text=True).strip(),
+                "enabled",
+            )
+
+            seen = {}
+
+            class Handler(BaseHTTPRequestHandler):
+                def do_POST(self):
+                    length = int(self.headers.get("Content-Length", "0"))
+                    seen["auth"] = self.headers.get("Authorization")
+                    seen["api_key"] = self.headers.get("X-Api-Key")
+                    seen["body"] = json.loads(self.rfile.read(length).decode("utf-8"))
+                    self.send_response(200)
+                    self.end_headers()
+                    self.wfile.write(b'{"state":"success"}')
+
+                def log_message(self, *_args):
+                    pass
+
+            httpd = HTTPServer(("127.0.0.1", 0), Handler)
+            t = threading.Thread(target=httpd.serve_forever, daemon=True)
+            t.start()
+            try:
+                env = {
+                    **os.environ,
+                    "U1_MOONRAKER_URL": f"http://127.0.0.1:{httpd.server_address[1]}/server/ai_detection/config",
+                    "MOONRAKER_AUTH_HEADER": "Bearer secret-jwt",
+                    "MOONRAKER_API_KEY": "secret-key",
+                }
+                res = subprocess.run([sys.executable, str(ctl), "set", "main_enable", "1"],
+                                     env=env, capture_output=True, text=True, check=True)
+                self.assertNotIn("secret-jwt", res.stdout + res.stderr)
+                self.assertNotIn("secret-key", res.stdout + res.stderr)
+                self.assertEqual(seen["auth"], "Bearer secret-jwt")
+                self.assertEqual(seen["api_key"], "secret-key")
+                self.assertEqual(seen["body"], {"main_enable": 1})
+            finally:
+                httpd.shutdown()
+                httpd.server_close()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

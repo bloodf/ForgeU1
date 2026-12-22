@@ -252,7 +252,9 @@ class NginxCameraAuthTest(unittest.TestCase):
         self.assertIn("internal;", code)
         self.assertNotRegex(code, r"(?m)^\s*map\s")
         self.assertIn("proxy_method GET;", code)
-        self.assertIn("proxy_pass http://apiserver/server/info$is_args$args;",
+        self.assertIn('set $webcam_token_arg "";', code)
+        self.assertIn('if ($request_uri ~ "[?&](token=[^&]+)")', code)
+        self.assertIn("proxy_pass http://apiserver/server/info$webcam_token_arg;",
                       code)
         self.assertIn("proxy_pass_request_body off;", code)
         self.assertIn('proxy_set_header Content-Length "";', code)

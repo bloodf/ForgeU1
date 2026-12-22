@@ -26,7 +26,7 @@ class U1ToolchangeStats:
         self.printer.register_event_handler(
             'print_stats:update_exception_info', self._on_exception)
         self.printer.register_event_handler(
-            'extruder:activated', self._on_extruder_activated)
+            'extruder:activate_extruder', self._on_extruder_activated)
 
     def _tool_name(self, index):
         try:
@@ -45,7 +45,15 @@ class U1ToolchangeStats:
         if 'park' in text or 'pick' in text or int(module_id or 0) == 523:
             self.per_tool[name]['park_errors'] += 1
 
-    def _on_extruder_activated(self, extruder_name):
+    def _on_extruder_activated(self, extruder_name=None):
+        if extruder_name is None:
+            toolhead = self.printer.lookup_object('toolhead', None)
+            if toolhead is None or not hasattr(toolhead, 'get_extruder'):
+                return
+            ext = toolhead.get_extruder()
+            if ext is None or not hasattr(ext, 'get_name'):
+                return
+            extruder_name = ext.get_name()
         now = self.reactor.monotonic()
         entry = self.per_tool.get(extruder_name)
         if entry is None:

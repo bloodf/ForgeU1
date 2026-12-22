@@ -135,9 +135,48 @@ class CalibrationApiTest(unittest.TestCase):
             ))
             self.assertIn("mzv,52.0", csv_art["content"])
 
-            for bad in ("../etc/passwd", "ignored_secret.txt", "a/b.png"):
+            for bad in ("../etc/passwd", "ignored_secret.txt", "a/b.png", "random_screenshot.png"):
                 with self.assertRaises(FakeError):
                     asyncio.run(server.endpoints["/server/calibration/artifact"](FakeRequest({"name": bad})))
+
+    def test_flow_config_json_fallback_and_prefix_rejection(self):
+        import json
+
+        class NoFlowApis:
+            async def query_objects(self, _objs):
+                return {
+                    "save_variables": {"variables": {}},
+                    "extruder": {"pressure_advance": 0.031},
+                    "extruder1": {"pressure_advance": 0.044},
+                    "configfile": {"settings": {"input_shaper": {}}},
+                    "phase_stepping_calibrate": {},
+                }
+
+        with tempfile.TemporaryDirectory() as tmp:
+            art_dir = os.path.join(tmp, "artifacts")
+            os.makedirs(art_dir)
+            with open(os.path.join(art_dir, "private_photo.png"), "wb") as f:
+                f.write(b"\x89PNG")
+            flow_json = os.path.join(tmp, "flow_calibrator.json")
+            with open(flow_json, "w", encoding="utf-8") as f:
+                json.dump({"factor": {"extruder": 0.051, "extruder1": 0.062}}, f)
+
+            server = FakeServer()
+            server.apis = NoFlowApis()
+            cal_mod.load_component(FakeConfig(server, {
+                "artifact_dirs": art_dir,
+                "flow_config_path": flow_json,
+            }))
+
+            summary = asyncio.run(server.endpoints["/server/calibration/summary"](FakeRequest()))
+            self.assertEqual(summary["smart_flow"]["current_k"], {"extruder": 0.051, "extruder1": 0.062})
+            with self.assertRaises(FakeError) as caught:
+                asyncio.run(server.endpoints["/server/calibration/artifact"](FakeRequest({"name": "private_photo.png"})))
+            self.assertEqual(caught.exception.status_code, 404)
+
+            os.unlink(flow_json)
+            summary2 = asyncio.run(server.endpoints["/server/calibration/summary"](FakeRequest()))
+            self.assertEqual(summary2["smart_flow"]["current_k"], {"extruder": 0.031, "extruder1": 0.044})
 
 
 if __name__ == "__main__":

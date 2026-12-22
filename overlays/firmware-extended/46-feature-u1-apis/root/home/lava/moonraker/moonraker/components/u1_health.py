@@ -201,24 +201,25 @@ class U1Health:
         thermal: Dict[str, Any] = {
             "cpu_c": cpu_c,
             "mainboard_c": None,
+            "cavity_c": None,
             "tmc2240": {},
         }
         toolchanger: Dict[str, Any] = {}
 
         try:
             data = await self.klippy_apis.query_objects({
-                "temperature_sensor host_temp": ["temperature"],
-                "temperature_sensor mcu_temp": ["temperature"],
+                "temperature_sensor Mainboard": ["temperature"],
+                "temperature_sensor cavity": ["temperature"],
                 "tmc2240 stepper_x": ["temperature"],
                 "tmc2240 stepper_y": ["temperature"],
                 "u1_toolchange_stats": None,
             }) or {}
-            host_t = (data.get("temperature_sensor host_temp") or {}).get("temperature")
-            mcu_t = (data.get("temperature_sensor mcu_temp") or {}).get("temperature")
-            if host_t is not None and thermal["cpu_c"] is None:
-                thermal["cpu_c"] = round(float(host_t), 1)
-            if mcu_t is not None:
-                thermal["mainboard_c"] = round(float(mcu_t), 1)
+            mb_t = (data.get("temperature_sensor Mainboard") or {}).get("temperature")
+            cav_t = (data.get("temperature_sensor cavity") or {}).get("temperature")
+            if mb_t is not None:
+                thermal["mainboard_c"] = round(float(mb_t), 1)
+            if cav_t is not None:
+                thermal["cavity_c"] = round(float(cav_t), 1)
             for key in ("tmc2240 stepper_x", "tmc2240 stepper_y"):
                 val = (data.get(key) or {}).get("temperature")
                 if val is not None:

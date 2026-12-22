@@ -682,6 +682,9 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
         internal_driver = _read_extended_value("camera", "internal", "paxx12").lower()
         usb_driver = _read_extended_value("camera", "usb", "none").lower()
         screen_gui = _read_extended_value("components", "gui", "snapmaker").lower()
+        remote_screen_view_only = (
+            _read_extended_value("web", "remote_screen_view_only", "false").lower() == "true"
+        )
         internal_enabled = internal_driver in ("paxx12", "snapmaker", "paxx12-ai")
         internal_paxx = internal_driver in ("paxx12", "paxx12-ai")
         cameras = [
@@ -723,6 +726,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             ),
             "auth_mode": "force_logins" if os.path.exists(AUTH_CFG_PATH) else "none",
             "screen_gui": screen_gui,
+            "remote_screen_view_only": remote_screen_view_only,
             "block_while_printing_complete": True,
             "features": [
                 "modular_updates",
@@ -740,8 +744,11 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                 "chamber_soak",
                 "pause_at_layer",
                 "quiet_mode",
+                "night_mode_schedule",
                 "ai_detection",
                 "print_preflight",
+                "quick_reprint",
+                "remote_screen_view_only",
             ],
             "endpoints": {
                 "spoollink_status": "/server/spoollink/status",
@@ -752,6 +759,12 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                 "u1_health": "/server/u1_health",
                 "ai_detection": "/server/ai_detection/status",
                 "print_preflight": "/server/print_preflight",
+                "print_preflight_last_job": "/server/print_preflight/last_job",
+                "print_preflight_reprint": "/server/print_preflight/reprint",
+                "night_mode_status": "/server/night_mode/status",
+                "night_mode_config": "/server/night_mode/config",
+                "night_mode_toggle": "/server/night_mode/toggle",
+                "remote_screen_mode": "/screen/mode",
                 "camera_controls": "/server/camera_controls",
             },
             "cameras": cameras,
@@ -961,6 +974,18 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                 return
 
             cmd_env = {**os.environ, **valid_inputs}
+            auth_header = self.headers.get("Authorization", "").strip()
+            if not auth_header:
+                for part in self.headers.get("Cookie", "").split(";"):
+                    name, sep, cookie_val = part.partition("=")
+                    if sep and name.strip() == "moonraker_token" and cookie_val.strip():
+                        auth_header = f"Bearer {cookie_val.strip()}"
+                        break
+            api_key = self.headers.get("X-Api-Key", "").strip()
+            if auth_header:
+                cmd_env["MOONRAKER_AUTH_HEADER"] = auth_header
+            if api_key:
+                cmd_env["MOONRAKER_API_KEY"] = api_key
 
             log(f"Updating setting {setting_key} to {value}")
 

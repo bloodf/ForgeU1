@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import base64
+import json
 import mimetypes
 import os
 import re
@@ -32,6 +33,7 @@ DEFAULT_ARTIFACT_DIRS = (
     "/oem/printer_data/logs",
 )
 DEFAULT_KLIPPER_EXTENDED_DIR = "/oem/printer_data/config/extended/klipper"
+DEFAULT_FLOW_CONFIG_PATH = "/home/lava/printer_data/config/snapmaker/flow_calibrator.json"
 MAX_ARTIFACT_BYTES = 8 * 1024 * 1024
 
 
@@ -46,6 +48,9 @@ class CalibrationApi:
             self.artifact_dirs = DEFAULT_ARTIFACT_DIRS
         self.klipper_ext_dir = Path(
             config.get("klipper_extended_dir", DEFAULT_KLIPPER_EXTENDED_DIR)
+        )
+        self.flow_config_path = Path(
+            config.get("flow_config_path", DEFAULT_FLOW_CONFIG_PATH)
         )
         self.server.register_endpoint(
             "/server/calibration/summary", RequestType.GET, self._handle_summary
@@ -89,7 +94,7 @@ class CalibrationApi:
         return sorted(found.values(), key=lambda x: x["mtime"], reverse=True)
 
     def _resolve_artifact(self, name: str) -> Optional[Tuple[str, str]]:
-        if not ARTIFACT_NAME_RE.match(name):
+        if not ARTIFACT_NAME_RE.match(name) or not name.startswith(ARTIFACT_PREFIXES):
             return None
         for directory in self.artifact_dirs:
             if not os.path.isdir(directory):
@@ -105,12 +110,25 @@ class CalibrationApi:
                 return candidate, mime
         return None
 
+    def _read_flow_config_k(self) -> Dict[str, Any]:
+        try:
+            data = json.loads(self.flow_config_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and isinstance(data.get("factor"), dict):
+                return dict(data["factor"])
+        except (OSError, json.JSONDecodeError):
+            pass
+        return {}
+
     async def _handle_summary(self, web_request: WebRequest) -> Dict[str, Any]:
         status: Dict[str, Any] = {}
         try:
             status = await self.klippy_apis.query_objects({
                 "save_variables": None,
                 "flow_calibrator": None,
+                "extruder": ["pressure_advance"],
+                "extruder1": ["pressure_advance"],
+                "extruder2": ["pressure_advance"],
+                "extruder3": ["pressure_advance"],
                 "configfile": ["settings"],
                 "phase_stepping_calibrate": None,
                 "gcode_macro RESULTAT_PHASE_STEPPING": None,
@@ -125,8 +143,17 @@ class CalibrationApi:
         shaper = settings.get("input_shaper") or {}
         ps_cal = status.get("phase_stepping_calibrate") or {}
 
+        current_k: Dict[str, Any] = dict(flow_obj.get("current_k") or {})
+        if not current_k:
+            current_k = self._read_flow_config_k()
+        if not current_k:
+            for ext_name in ("extruder", "extruder1", "extruder2", "extruder3"):
+                pa = (status.get(ext_name) or {}).get("pressure_advance")
+                if pa is not None:
+                    current_k[ext_name] = pa
+
         smart_flow: Dict[str, Any] = {
-            "current_k": dict(flow_obj.get("current_k") or {}),
+            "current_k": current_k,
             "lanes": {},
         }
         for i in range(4):

@@ -7,7 +7,7 @@
 if [ "${1:-}" = "start" ]; then
     _u1_ai_cfg="${U1_EXTENDED_CFG:-/oem/printer_data/config/extended/extended2.cfg}"
     _u1_ai_helper="${U1_EXTENDED_CONFIG_BIN:-/usr/local/bin/extended-config.py}"
-    _u1_ai_defect_json="${U1_DEFECT_JSON:-/home/lava/printer_data/config/persistent/defect_detection.json}"
+    _u1_ai_defect_json="${U1_DEFECT_JSON:-/home/lava/printer_data/config/snapmaker/defect_detection.json}"
     _u1_ai_cam="paxx12"
     _u1_ai_gui="snapmaker"
     if [ -x "$_u1_ai_helper" ] || [ -f "$_u1_ai_helper" ]; then

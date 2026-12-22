@@ -34,14 +34,16 @@ class HooksTest(unittest.TestCase):
             kl_cfg = os.path.join(tmp, "25_u1_extensions.cfg")
             ext_cfg = os.path.join(tmp, "extended2.cfg")
             defect_json = os.path.join(tmp, "defect_detection.json")
+            vo_flag = os.path.join(tmp, "remote-screen-view-only")
             with open(ext_cfg, "w", encoding="utf-8") as f:
-                f.write("[camera]\ninternal: paxx12\n[components]\ngui: helixscreen\n")
+                f.write("[camera]\ninternal: paxx12\n[components]\ngui: helixscreen\n[web]\nremote_screen_view_only: true\n")
             env = {
                 **os.environ,
                 "U1_APIS_MOONRAKER_CFG": mr_cfg,
                 "U1_EXTENSIONS_KLIPPER_CFG": kl_cfg,
                 "U1_EXTENDED_CFG": ext_cfg,
                 "U1_DEFECT_JSON": defect_json,
+                "U1_REMOTE_SCREEN_VIEW_ONLY_FLAG": vo_flag,
                 "U1_EXTENDED_CONFIG_BIN": str(ext_cfg_py),
             }
             subprocess.run(["sh", "-c", f'. "{HOOKS}/moonraker.d/20-u1-apis.sh" start'], env=env, check=True)
@@ -50,8 +52,13 @@ class HooksTest(unittest.TestCase):
 
             mr_text = pathlib.Path(mr_cfg).read_text(encoding="utf-8")
             for sec in ("[rfid_api]", "[print_schedule]", "[calibration_api]", "[u1_health]",
-                        "[camera_controls]", "[ai_detection]", "[print_preflight]"):
+                        "[camera_controls]", "[ai_detection]", "[print_preflight]", "[night_mode]"):
                 self.assertIn(sec, mr_text)
+            self.assertTrue(os.path.exists(vo_flag))
+            with open(ext_cfg, "w", encoding="utf-8") as f:
+                f.write("[camera]\ninternal: paxx12\n[web]\nremote_screen_view_only: false\n")
+            subprocess.run(["sh", "-c", f'. "{HOOKS}/moonraker.d/20-u1-apis.sh" start'], env=env, check=True)
+            self.assertFalse(os.path.exists(vo_flag))
             kl_text = pathlib.Path(kl_cfg).read_text(encoding="utf-8")
             for sec in ("[u1_chamber_soak]", "[u1_pause_at_layer]", "[u1_quiet_mode]", "[u1_toolchange_stats]",
                         "RESULTAT_PHASE_STEPPING"):
@@ -60,6 +67,10 @@ class HooksTest(unittest.TestCase):
             self.assertTrue(defect["main_enable"])
             self.assertTrue(defect["noodle"]["enable"])
             self.assertTrue(defect["clean_bed"]["enable"])
+
+            lmd_hook = (HOOKS / "lmd.d/25-ai-detection-guard.sh").read_text(encoding="utf-8")
+            self.assertIn("/home/lava/printer_data/config/snapmaker/defect_detection.json", lmd_hook)
+            self.assertNotIn("/persistent/defect_detection.json", lmd_hook)
 
 
 if __name__ == "__main__":
