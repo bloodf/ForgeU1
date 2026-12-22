@@ -365,5 +365,7 @@ Rules:
 - For OpenRFID issues, open Fluidd **Logs** and fetch `openrfid.log`
 
 **NTAG tags not read:**
-- NTAG215/216 support requires extended firmware; original firmware only
+- NTAG213/215/216 support requires extended firmware; original firmware only
   supports Mifare Classic 1K with the Snapmaker proprietary format
+- An NTAG213 has a 144-byte data area. If it holds no record the printer
+  reads, the tag still reports its `CARD_UID`

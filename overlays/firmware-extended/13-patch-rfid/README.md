@@ -56,6 +56,10 @@ Patch set in `overlays/firmware-extended/13-rfid-support/patches`:
     disabled. It adds
     `FILAMENT_TAG_PEEK`, `FILAMENT_TAG_WRITE` and `FILAMENT_TAG_CANCEL`. See
     [Writing tags](../../../docs/design/rfid.md#writing-tags).
+- `13-read-ntag213.patch`
+  - Reads NTAG213 tags (45 pages) with the existing NTAG215 read loop in `fm175xx_reader.py` by
+    stopping at page 45 and zero-padding the remaining bytes unless the capability container
+    advertises an NTAG215 or NTAG216 data area.
 
 ## Tests
 
