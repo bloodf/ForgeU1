@@ -1,6 +1,7 @@
 FIRMWARE_FILE=U1_2.2.0.262_20261207151246_upgrade.bin
 FIRMWARE_VERSION=2.2.0
 FIRMWARE_SHA256=6e892f47564f5b08a43d0ba4c90fa380e43f283fbfa12d1a2767418252dcdcb5
+FORK_SOURCE_URL=https://github.com/bloodf/SnapmakerU1-Extended-Firmware
 KERNEL_GIT_URL=https://github.com/rockchip-linux/kernel.git
 KERNEL_SHA=8533b2249e1550b233a4836d039d64e3bb2fed7a
 KERNEL_VERSION=6.1.99

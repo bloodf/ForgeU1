@@ -1,7 +1,7 @@
 # Custom Snapmaker U1 Firmware
 
-[![Latest Release](https://img.shields.io/github/v/release/paxx12/SnapmakerU1)](https://github.com/paxx12/SnapmakerU1/releases/latest)
-[![Pre-release](https://img.shields.io/github/v/release/paxx12/SnapmakerU1?include_prereleases&label=pre-release)](https://github.com/paxx12/SnapmakerU1/releases)
+[![Latest Release](https://img.shields.io/github/v/release/bloodf/SnapmakerU1-Extended-Firmware)](https://github.com/bloodf/SnapmakerU1-Extended-Firmware/releases/latest)
+[![Pre-release](https://img.shields.io/github/v/release/bloodf/SnapmakerU1-Extended-Firmware?include_prereleases&label=pre-release)](https://github.com/bloodf/SnapmakerU1-Extended-Firmware/releases)
 
 > **Fork notice**: This repository (`https://github.com/bloodf/SnapmakerU1-Extended-Firmware`) is an unofficial fork of `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`. It is modified to package stock Snapmaker U1 `2.2.0.262` with curated open community pull requests. Report fork-specific issues to this repository, not upstream.
 
@@ -16,7 +16,9 @@ This is an independent project and is not affiliated with Snapmaker.
 
 ## Download
 
-Get the latest pre-built firmware from [Releases](https://github.com/paxx12/SnapmakerU1/releases).
+Get the latest pre-built firmware from [Releases](https://github.com/bloodf/SnapmakerU1-Extended-Firmware/releases).
+
+Installed fork builds update directly from `bloodf/SnapmakerU1-Extended-Firmware` Releases via Firmware Config (`Check for Firmware Upgrade` and `Install Firmware Upgrade`); upstream Snapmaker and `paxx12` OTA checks stay blocked.
 
 ## Documentation
 

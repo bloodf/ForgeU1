@@ -12,6 +12,8 @@ status:
         cmd: cat /etc/BUILD_VERSION
       - label: Profile
         cmd: cat /etc/BUILD_PROFILE
+      - label: Source
+        cmd: "cat /etc/FIRMWARE_SOURCE_URL 2>/dev/null || echo unknown"
       - label: Active Firmware
         cmd: "awk '/android.*slot.*=/{gsub(/.*=/,\"\"); print ($0==\"_a\")?\"A\":\"B\"}' /proc/cmdline"
       - label: Device Name

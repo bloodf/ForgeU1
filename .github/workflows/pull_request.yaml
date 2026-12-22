@@ -143,6 +143,8 @@ jobs:
         echo "job_start=$JOB_START" | tee -a $GITHUB_OUTPUT
 
     - name: Build rolling profiles
+      env:
+        FIRMWARE_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
       run: |
         for profile in $(sed -e 's/#.*//' -e '/^\s*$/d' .github/rolling-profiles.txt); do
           ./dev.sh make build PROFILE=$profile OUTPUT_FILE=U1_${profile}_${{ env.GIT_VERSION }}-${{ env.SHA_VERSION }}_upgrade.bin

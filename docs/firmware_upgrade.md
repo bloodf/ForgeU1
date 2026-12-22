@@ -98,25 +98,27 @@ while a print is active.
 
 ## Fork GitHub Releases updates
 
-Fork builds that omit `/etc/FIRMWARE_UPGRADE_URL` and include a GitHub repository URL in
-`/etc/FIRMWARE_SOURCE_URL` provide an on-demand updater under **Integrations → Fork Firmware Updates (GitHub)**
-in Firmware Config, stored in `extended/extended2.cfg`:
+Every build of `bloodf/SnapmakerU1-Extended-Firmware` (local, pull request, rolling, and release) embeds `https://github.com/bloodf/SnapmakerU1-Extended-Firmware` in `/etc/FIRMWARE_SOURCE_URL`, omits `/etc/FIRMWARE_UPGRADE_URL`, and refuses upstream `paxx12` mirror URLs at build time (`01_store_version.sh`) and at boot (`10-firmware-imposter.sh`).
+
+Configure the channel under **Integrations → Firmware Upgrade Channel** in Firmware Config, stored in `extended/extended2.cfg`:
 
 ```ini
 [components]
-fork_upgrade: none   # or: stable, rolling
+fork_upgrade: auto   # or: stable, testing, rolling, none
 ```
 
-- **none** (default) — disables fork update checks and hides the fork check quick action.
+- **auto** (default) — checks `rolling` when `/etc/FULLVERSION` contains `-develop-`, and `stable` on release builds.
 - **stable** — queries `https://api.github.com/repos/<owner>/<repo>/releases/latest` for the latest non-prerelease build.
+- **testing** — queries `https://api.github.com/repos/<owner>/<repo>/releases?per_page=10` and picks the newest non-draft release other than `rolling`.
 - **rolling** — queries `https://api.github.com/repos/<owner>/<repo>/releases/tags/rolling` for the rolling `develop` build.
+- **none** — disables fork update checks and hides **Check for Firmware Upgrade**.
 
-This updater runs from Firmware Config (`fork-firmware-upgrade.py`) and does not require Snapmaker Cloud or a reboot when changing channels:
+This updater runs from Firmware Config (`fork-firmware-upgrade.py`) using `/usr/local/bin/curl` (when installed) with `--proto =https --proto-redir =https`, and does not require Snapmaker Cloud or a reboot when changing channels:
 
-1. **Check for Fork Firmware Upgrade** reads `/etc/FIRMWARE_SOURCE_URL`, `/etc/BUILD_PROFILE` (for example `extended`, `extended-afc`, or `extended-multiace`), and `/etc/FULLVERSION`, matches the `U1_<profile>_*_upgrade.bin` asset for the current profile, parses its byte size and SHA256 digest from the `## Checksums` table in the release notes, compares the release version against `/etc/FULLVERSION`, and writes `/run/fork-upgrade/pending.json` (in a mode `0700` directory) when an update is available.
-2. **Install Fork Firmware Upgrade** appears when `/run/fork-upgrade/pending.json` is present, verifies the download URL matches the configured repository's `releases/download/` prefix on `github.com`, downloads the matched `.bin` asset over HTTPS, verifies the exact byte size and SHA256 digest against the checked release metadata (removing the temporary file and aborting on any mismatch), and runs `/home/lava/bin/systemUpgrade.sh upgrade all /userdata/firmware_upgrade.bin`.
+1. **Check for Firmware Upgrade** reads `/etc/FIRMWARE_SOURCE_URL`, `/etc/BUILD_PROFILE` (for example `extended`, `extended-afc`, or `extended-multiace`), and `/etc/FULLVERSION`, matches the `U1_<profile>_*_upgrade.bin` asset for the current profile, verifies the download URL matches `https://github.com/<owner>/<repo>/releases/download/`, parses its byte size and SHA256 digest from the `## Checksums` table in the release notes, compares the release version against `/etc/FULLVERSION`, and writes `/run/fork-upgrade/pending.json` (in a mode `0700` directory) when an update is available.
+2. **Install Firmware Upgrade** appears when `/run/fork-upgrade/pending.json` is present, verifies `pending.json` matches `/etc/BUILD_PROFILE` and the configured repository's `releases/download/` prefix on `github.com`, downloads the matched `.bin` asset over HTTPS only, verifies the exact byte size and SHA256 digest against the checked release metadata (removing the temporary file and aborting on any mismatch), and runs `/home/lava/bin/systemUpgrade.sh upgrade all /userdata/firmware_upgrade.bin`.
 
-See [`overlays/firmware-extended/40-feature-upgrade-firmware`](https://github.com/paxx12/SnapmakerU1/tree/main/overlays/firmware-extended/40-feature-upgrade-firmware)
+See [`overlays/firmware-extended/40-feature-upgrade-firmware`](https://github.com/bloodf/SnapmakerU1-Extended-Firmware/tree/develop/overlays/firmware-extended/40-feature-upgrade-firmware)
 for the implementation.
 
 ## MCU Firmware
