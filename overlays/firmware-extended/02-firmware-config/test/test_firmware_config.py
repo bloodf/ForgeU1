@@ -483,5 +483,33 @@ class ConfigRestoreTest(ServerTestCase):
         self.assert_restore_refused(403, "disabled", self.archive(("extended2.cfg", b"new")))
 
 
+class DocsFallbackTest(ServerTestCase):
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(setattr, fc.FirmwareConfigHandler, "docs_cache", None)
+        self.repo_root = os.path.abspath(os.path.join(OVERLAY_DIR, "..", "..", ".."))
+
+    def test_static_docs_bundle_is_served(self):
+        with open(self.path("docs-bundle.json"), "w", encoding="utf-8") as f:
+            json.dump({"static": True}, f)
+        self.serve()
+        self.assertEqual(self.get("/docs-bundle.json"), {"static": True})
+
+    def test_dev_docs_disabled_by_default(self):
+        self.serve()
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            self.get("/docs-bundle.json")
+        self.assertEqual(caught.exception.code, 404)
+
+    def test_dev_docs_generated_when_enabled(self):
+        fc.FirmwareConfigHandler.docs_cache = fc.DevDocsCache(self.repo_root)
+        self.serve()
+        data = self.get("/docs-bundle.json")
+        self.assertEqual(data["version"], 1)
+        self.assertGreaterEqual(len(data["docs"]), 37)
+        ref = self.get("/docs-reference.json")
+        self.assertEqual(ref["source_sha256"], data["generated"]["source_sha256"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

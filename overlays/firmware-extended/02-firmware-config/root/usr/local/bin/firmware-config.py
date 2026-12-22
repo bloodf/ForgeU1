@@ -8,6 +8,7 @@ import configparser
 import functools
 import glob
 import gzip
+import importlib.util
 import json
 import os
 import pwd
@@ -256,8 +257,59 @@ def exclusive(handler):
             self.operation_lock.release()
     return wrapper
 
+class DevDocsCache:
+    """In-memory docs bundle builder for local development when --docs-root is supplied."""
+
+    def __init__(self, docs_root):
+        self.docs_root = os.path.abspath(docs_root)
+        self.bundler_path = os.path.join(self.docs_root, "scripts", "build_docs_bundle.py")
+        self._lock = threading.Lock()
+        self._mtime_sig = None
+        self._files = {}
+
+    def _source_signature(self):
+        sig = []
+        for sub in ("docs", os.path.join("docs", "design")):
+            folder = os.path.join(self.docs_root, sub)
+            if not os.path.isdir(folder):
+                continue
+            for name in sorted(os.listdir(folder)):
+                if not name.endswith(".md"):
+                    continue
+                full = os.path.join(folder, name)
+                try:
+                    st = os.stat(full)
+                    sig.append((full, st.st_mtime_ns, st.st_size))
+                except OSError:
+                    pass
+        try:
+            st = os.stat(self.bundler_path)
+            sig.append((self.bundler_path, st.st_mtime_ns, st.st_size))
+        except OSError:
+            pass
+        return tuple(sig)
+
+    def get(self, name):
+        with self._lock:
+            sig = self._source_signature()
+            if sig != self._mtime_sig or name not in self._files:
+                spec = importlib.util.spec_from_file_location("u1_build_docs_bundle", self.bundler_path)
+                if spec is None or spec.loader is None:
+                    raise RuntimeError(f"Cannot load docs bundler: {self.bundler_path}")
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                primary, reference, _stats = mod.build_bundles(self.docs_root)
+                self._files = {
+                    "/docs-bundle.json": primary,
+                    "/docs-reference.json": reference,
+                }
+                self._mtime_sig = sig
+            return self._files[name]
+
+
 class FirmwareConfigHandler(SimpleHTTPRequestHandler):
     html_dir = None
+    docs_cache = None
     read_pool = ReadPool(READ_WORKERS)
     operation_lock = threading.Lock()
     client_disconnected = False
@@ -268,6 +320,27 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
 
     def log_message(self, _format, *_args):
         pass
+
+    def _handle_dev_docs(self, path):
+        if self.docs_cache is None or path not in ("/docs-bundle.json", "/docs-reference.json"):
+            return False
+        static_path = os.path.join(self.html_dir, path.lstrip("/")) if self.html_dir else ""
+        if static_path and os.path.isfile(static_path):
+            return False
+        try:
+            payload = self.docs_cache.get(path)
+        except Exception as e:
+            log(f"Dev docs generation error for {path}: {e}")
+            self.send_error(500, f"Documentation bundle error: {e}")
+            return True
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(payload)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(payload)
+        return True
 
     def do_GET(self):
         path = urlparse(self.path).path
@@ -281,6 +354,8 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             self.handle_get_actions('quick_actions')
         elif path == "/api/actions":
             self.handle_get_actions('actions')
+        elif self._handle_dev_docs(path):
+            return
         else:
             super().do_GET()
 
@@ -1054,6 +1129,7 @@ def main():
     parser.add_argument("--bind", default="0.0.0.0", help="Bind address")
     parser.add_argument("--html-dir", default=default_html_dir, help="Path to HTML directory")
     parser.add_argument("--functions-dir", default=default_functions_dir, help="Path to directory containing YAML function files (loaded in sorted order)")
+    parser.add_argument("--docs-root", default=None, help="Optional repository root for dynamic dev-mode docs bundle generation")
     args = parser.parse_args()
 
     if not os.path.isdir(args.functions_dir):
@@ -1064,6 +1140,17 @@ def main():
 
     FirmwareConfigHandler.html_dir = os.fspath(args.html_dir)
     FirmwareConfigHandler.functions = functions
+    if args.docs_root:
+        docs_root = os.path.abspath(args.docs_root)
+        bundler = os.path.join(docs_root, "scripts", "build_docs_bundle.py")
+        if os.path.isdir(os.path.join(docs_root, "docs")) and os.path.isfile(bundler):
+            FirmwareConfigHandler.docs_cache = DevDocsCache(docs_root)
+            log(f"Dev docs fallback enabled from: {docs_root}")
+        else:
+            log(f"WARNING: --docs-root ignored (missing docs/ or scripts/build_docs_bundle.py): {docs_root}")
+            FirmwareConfigHandler.docs_cache = None
+    else:
+        FirmwareConfigHandler.docs_cache = None
 
     server = ThreadingHTTPServer((args.bind, args.port), FirmwareConfigHandler)
     log(f"Firmware Tool Control Server running on http://{args.bind}:{args.port}")

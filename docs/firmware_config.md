@@ -20,13 +20,16 @@ in a new tab. Fluidd shows it when the selected Moonraker connection uses the
 same hostname as this page, regardless of port, and hides it when another
 hostname is selected.
 
-The interface is organized into four tabs (**Overview**, **Settings**,
-**Actions**, and **Upgrade & backup**) with a global live search bar (`/` to
-focus, `Esc` to clear), category filters, a **Modified** toggle showing settings
-that differ from their defaults, `Idle only` markers on controls blocked during
-prints, and an `Auto` / `Dark` / `Light` theme toggle. Two-option settings use
-inline toggle controls; settings with three or more options use dropdowns. All
-assets load locally with no external fonts or scripts.
+The interface is organized into five views (**Overview**, **Settings**,
+**Actions**, **Updates & backup**, and **Help & Docs**) in a responsive
+navigation rail (bottom bar on small screens) with a unified command palette
+search (`/` or `Ctrl+K`/`⌘K`), category filters, a **Modified only** toggle
+showing settings that differ from their defaults, `Idle only` markers on
+controls blocked during prints, a contextual slide-over Help Drawer (`?` on
+rows, dialogs, and the header), and an `Auto` / `Dark` / `Light` theme
+selector. Two-option settings use segmented radio toggles; settings with three
+or more options use dropdowns. All assets and documentation load locally with
+no external fonts, CDNs, or scripts.
 
 | Fluidd | Mainsail |
 | --- | --- |
@@ -65,6 +68,7 @@ Toggle settings directly from the web interface:
 | Setting | Options | Description |
 |---------|---------|-------------|
 | Frontend | Fluidd, Mainsail | Switch between web interfaces |
+| Web theme | Snapmaker U1 Dark, Snapmaker U1 Light, Stock (Default) | Choose the Snapmaker U1 Studio theme for Fluidd and Mainsail (`[web] theme`, default `u1-dark`). Reload Fluidd or Mainsail after switching; **Stock** restores native app preferences |
 | Require Login (Fluidd only) | Enabled, Disabled | Require login for Moonraker API access |
 | Internal Camera | Paxx12, Snapmaker, Disabled | Select camera service |
 | Internal Camera Resolution | 1080p30, 1080p25, 1080p15, 1080p5 | Framerate for the internal camera (paxx12 service only; resolution is fixed at 1080p for AI detection) |
@@ -142,6 +146,19 @@ Available actions:
 - **Reboot System** - Reboot the printer
 - **Revert Changes** - Remove configuration changes and disable data persistence
 - **Recover to Backup Firmware** - Restore previous firmware version
+
+### Keyboard shortcuts
+
+When focus is outside text inputs, selects, and IME composition:
+
+| Shortcut | Action |
+| --- | --- |
+| `/` or `Ctrl+K` / `⌘K` | Open unified search across settings, actions, and documentation |
+| `?` | Open contextual Help Drawer for the current page |
+| `ArrowUp` / `ArrowDown` | Move through command palette search results |
+| `Home` / `End` | Jump to first or last search result |
+| `Enter` | Open the selected search result |
+| `Escape` | Close the topmost drawer, modal, or command palette |
 
 ### Backup and Restore
 
