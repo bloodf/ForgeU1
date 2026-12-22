@@ -42,6 +42,8 @@ jobs:
           overlays/firmware-extended/02-firmware-config/test/test_usb_enable_ssh.py \
           overlays/firmware-extended/02-firmware-config/test/test_extended_config.py \
           overlays/firmware-extended/02-firmware-config/test/test_firmware_config.py \
+          overlays/firmware-extended/02-firmware-config/test/test_docs_bundle.py \
+          overlays/firmware-extended/02-firmware-config/test/test_web_theme.py \
           overlays/firmware-extended/31-feature-afc-lite/test/test_afc_lite_full_mutual_exclusion_709.py \
           overlays/firmware-extended/38-feature-spoollink/test/spoollink_assign_test.py \
           overlays/firmware-extended/38-feature-spoollink/test/location_mirror_test.py \
