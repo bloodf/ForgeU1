@@ -38,6 +38,7 @@ start() {
     if take_usb_trigger full-recover.txt || [ -f /oem/.full-recover ]; then
         echo "Performing full recovery: removing extended config, printer data and debug flag, then rebooting..."
         rm -f /oem/.full-recover /oem/.printer_data /oem/.debug
+        rm -rf /oem/modules
         touch /oem/.extended-recover
         sync
         /sbin/reboot
@@ -55,6 +56,7 @@ start() {
             mv "$EXTENDED_DIR" "$EXTENDED_DIR.backup.$BACKUP_NUM"
         fi
         rm -f /oem/.extended-recover
+        rm -f /oem/modules/extended/active /oem/modules/extended/.boot-pending /oem/modules/extended-pkg/*.override
     fi
 
     mkdir -p "$EXTENDED_DIR"

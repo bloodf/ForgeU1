@@ -1,0 +1,468 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+
+"""Isolated tests for modular extended layers, app manifests, and extended-module."""
+
+import hashlib
+import importlib.machinery
+import importlib.util
+import io
+import json
+import os
+import pathlib
+import subprocess
+import tarfile
+import tempfile
+import unittest
+
+OVERLAY_DIR = pathlib.Path(__file__).resolve().parents[1]
+REPO_ROOT = OVERLAY_DIR.parents[2]
+EXTENDED_MODULE_PATH = OVERLAY_DIR / "root" / "usr" / "local" / "bin" / "extended-module"
+BUILD_LAYER_PATH = REPO_ROOT / "scripts" / "build_modular_artifacts.py"
+BUILD_MANIFEST_PATH = REPO_ROOT / "scripts" / "build_apps_manifest.py"
+
+
+def _load(name: str, path: pathlib.Path):
+    loader = importlib.machinery.SourceFileLoader(name, str(path))
+    spec = importlib.util.spec_from_loader(name, loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+em = _load("extended_module", EXTENDED_MODULE_PATH)
+bm = _load("build_modular_artifacts", BUILD_LAYER_PATH)
+ba = _load("build_apps_manifest", BUILD_MANIFEST_PATH)
+
+
+def _sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _md5_bytes(data: bytes) -> str:
+    return hashlib.md5(data).hexdigest()
+
+
+def _make_layer_tar(path: pathlib.Path, manifest: dict, extra_entries: list) -> bytes:
+    """Create a layer .tar.gz containing manifest.json and (name, mode, bytes_or_link, type)."""
+    with tarfile.open(path, "w:gz") as tar:
+        mbytes = json.dumps(manifest).encode("utf-8")
+        mi = tarfile.TarInfo("manifest.json")
+        mi.mode = 0o644
+        mi.size = len(mbytes)
+        tar.addfile(mi, io.BytesIO(mbytes))
+        for item in extra_entries:
+            name, mode, data = item[0], item[1], item[2]
+            t = item[3] if len(item) > 3 else tarfile.REGTYPE
+            ti = tarfile.TarInfo(name)
+            ti.mode = mode
+            ti.type = t
+            if t == tarfile.SYMTYPE:
+                ti.linkname = data
+                tar.addfile(ti)
+            elif t == tarfile.DIRTYPE:
+                tar.addfile(ti)
+            else:
+                ti.size = len(data)
+                tar.addfile(ti, io.BytesIO(data))
+    return path.read_bytes()
+
+
+def _make_release(ver: str, assets_map: dict, rolling: bool = False) -> dict:
+    tag = "rolling" if rolling else f"v{ver}"
+    rows = []
+    assets = []
+    for idx, (name, blob) in enumerate(assets_map.items()):
+        rows.append(f"| {name} | {_md5_bytes(blob)} | {_sha256_bytes(blob)} | {len(blob)} |")
+        assets.append({
+            "id": 200 + idx,
+            "name": name,
+            "size": len(blob),
+            "browser_download_url": (
+                f"https://github.com/bloodf/SnapmakerU1-Extended-Firmware/"
+                f"releases/download/{tag}/{name}"
+            ),
+        })
+    body = "\n".join([
+        "## New Features and Key Changes",
+        "",
+        "- Update web UI and SpoolLink",
+        "",
+        "## Checksums",
+        "",
+        "| File | MD5 | SHA256 | Size |",
+        "| --- | --- | --- | --- |",
+        *rows,
+    ])
+    return {
+        "tag_name": tag,
+        "name": f"Rolling: v{ver}" if rolling else f"v{ver}",
+        "body": body,
+        "assets": assets,
+    }
+
+
+class ModularArtifactsBuildTests(unittest.TestCase):
+    def test_snapshot_and_package_diff_only_changed_overlay_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "rootfs"
+            snap = pathlib.Path(tmp) / "stock.json"
+            out_tar = pathlib.Path(tmp) / "layer.tar.gz"
+
+            # Stock files
+            (root / "etc").mkdir(parents=True)
+            (root / "etc" / "FULLVERSION").write_text("2.2.0-bloodf-1\n")
+            (root / "etc" / "BUILD_VERSION").write_text("2.2.0-bloodf-1-gabc\n")
+            (root / "etc" / "BASE_VERSION").write_text("2.2.0.262_20261207151246\n")
+            (root / "etc" / "BUILD_PROFILE").write_text("extended\n")
+            (root / "etc" / "FIRMWARE_SOURCE_URL").write_text(
+                "https://github.com/bloodf/SnapmakerU1-Extended-Firmware\n"
+            )
+            klippy = root / "home/lava/klipper/klippy/extras"
+            klippy.mkdir(parents=True)
+            (klippy / "unchanged.py").write_text("# stock\n")
+            (klippy / "patched.py").write_text("# stock\n")
+            (klippy / "__pycache__").mkdir()
+            (klippy / "__pycache__" / "junk.pyc").write_bytes(b"junk")
+
+            self.assertEqual(bm.cmd_snapshot(str(root), str(snap)), 0)
+
+            # Extended overlay modifications
+            (klippy / "patched.py").write_text("# patched\n")
+            (klippy / "added.py").write_text("# added\n")
+            fc = root / "usr/local/share/firmware-config"
+            fc.mkdir(parents=True)
+            (fc / "app.js").write_text("// ui\n")
+            (fc / ".DS_Store").write_bytes(b"ds")
+            bin_dir = root / "usr/local/bin"
+            bin_dir.mkdir(parents=True)
+            suid_file = bin_dir / "firmware-config.py"
+            suid_file.write_text("#!/usr/bin/env python3\n")
+            os.chmod(suid_file, 0o4755)
+            # Core recovery script must never appear in layer
+            init_dir = root / "etc/init.d"
+            init_dir.mkdir(parents=True)
+            (init_dir / "S49extended-config").write_text("#!/bin/sh\n")
+
+            self.assertEqual(bm.cmd_package(str(root), str(snap), str(out_tar)), 0)
+            with tarfile.open(out_tar, "r:gz") as tar:
+                names = {m.name for m in tar.getmembers()}
+                self.assertIn("manifest.json", names)
+                self.assertIn("home/lava/klipper/klippy/extras/patched.py", names)
+                self.assertIn("home/lava/klipper/klippy/extras/added.py", names)
+                self.assertNotIn("home/lava/klipper/klippy/extras/unchanged.py", names)
+                self.assertNotIn("home/lava/klipper/klippy/extras/__pycache__/junk.pyc", names)
+                self.assertIn("usr/local/share/firmware-config/app.js", names)
+                self.assertNotIn("usr/local/share/firmware-config/.DS_Store", names)
+                self.assertNotIn("etc/init.d/S49extended-config", names)
+                fc_member = tar.getmember("usr/local/bin/firmware-config.py")
+                self.assertEqual(fc_member.mode & 0o6000, 0)
+                manifest = json.load(tar.extractfile("manifest.json"))
+                self.assertEqual(manifest["profile"], "extended")
+                self.assertEqual(manifest["base_version"], "2.2.0.262_20261207151246")
+                self.assertEqual(manifest["overlay_file_count"], 2)
+
+    def test_build_apps_manifest_parses_repo_packages(self):
+        manifest = ba.build_manifest(
+            str(REPO_ROOT / "overlays"),
+            "2.2.0-bloodf-2",
+            "https://github.com/bloodf/SnapmakerU1-Extended-Firmware",
+        )
+        self.assertEqual(manifest["schema"], 1)
+        for pkg in ("helixscreen", "octoeverywhere", "tailscale", "multiace"):
+            self.assertIn(pkg, manifest["packages"])
+            entry = manifest["packages"][pkg]
+            self.assertTrue(entry["url"].startswith("https://"))
+            self.assertRegex(entry["sha256"], r"^[0-9a-f]{64}$")
+            self.assertIn(entry["strip_components"], (0, 1))
+
+
+class ExtendedModuleTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="test-extended-module-")
+        self.root = pathlib.Path(self.tmp)
+        self.src = self.root / "FIRMWARE_SOURCE_URL"
+        self.full = self.root / "FULLVERSION"
+        self.base = self.root / "BASE_VERSION"
+        self.prof = self.root / "BUILD_PROFILE"
+        self.cfg = self.root / "extended2.cfg"
+        self.ext_dir = self.root / "oem/modules/extended"
+        self.pkg_share = self.root / "share/extended-pkg"
+        self.pkg_over = self.root / "oem/modules/extended-pkg"
+        self.pending = self.root / "run/pending-layer.json"
+        self.active_status = self.root / "run/active.json"
+        self.mount_root = self.root / "target"
+
+        self.src.write_text("https://github.com/bloodf/SnapmakerU1-Extended-Firmware\n")
+        self.full.write_text("2.2.0-bloodf-1\n")
+        self.base.write_text("2.2.0.262_20261207151246\n")
+        self.prof.write_text("extended\n")
+        self.cfg.write_text("[components]\n")
+        self.ext_dir.mkdir(parents=True)
+        self.pkg_share.mkdir(parents=True)
+        self.pkg_over.mkdir(parents=True)
+        self.pending.parent.mkdir(parents=True)
+        self.mount_root.mkdir(parents=True)
+
+        (self.pkg_share / "demo").write_text(
+            'PKG_LABEL="Demo"\n'
+            'PKG_VERSION=1.0.0\n'
+            'PKG_URL="https://github.com/example/demo/releases/download/v${PKG_VERSION}/demo.zip"\n'
+            f'PKG_SHA256={"0" * 64}\n'
+            'PKG_STRIP_COMPONENTS=0\n'
+        )
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_check_syncs_apps_manifest_and_writes_pending_layer(self):
+        ver = "2.2.0-bloodf-2"
+        app_manifest = {
+            "schema": 1,
+            "type": "apps-manifest",
+            "version": ver,
+            "packages": {
+                "demo": {
+                    "label": "Demo",
+                    "version": "1.1.0",
+                    "url": "https://github.com/example/demo/releases/download/v1.1.0/demo.zip",
+                    "sha256": "a" * 64,
+                    "strip_components": 0,
+                },
+                "unknown-app": {
+                    "label": "Unknown",
+                    "version": "9.9.9",
+                    "url": "https://evil.example/app.zip",
+                    "sha256": "b" * 64,
+                    "strip_components": 1,
+                },
+            },
+        }
+        mbytes = json.dumps(app_manifest).encode("utf-8")
+        layer_bytes = _make_layer_tar(
+            self.root / "layer-tmp.tar.gz",
+            {
+                "schema": 1,
+                "type": "extended-layer",
+                "version": ver,
+                "base_version": "2.2.0.262_20261207151246",
+                "profile": "extended",
+                "bind_dirs": [],
+                "overlay_dirs": [],
+                "bind_files": [],
+            },
+            [],
+        )
+        mname = f"U1_apps_manifest_{ver}.json"
+        lname = f"U1_layer_extended_{ver}.tar.gz"
+        rel = _make_release(ver, {mname: mbytes, lname: layer_bytes})
+
+        def dl(url, dest):
+            pathlib.Path(dest).write_bytes(mbytes if mname in url else layer_bytes)
+            return 0
+
+        rc = em.cmd_check(
+            source_url_path=str(self.src),
+            fullversion_path=str(self.full),
+            base_version_path=str(self.base),
+            build_profile_path=str(self.prof),
+            cfg_path=str(self.cfg),
+            extended_dir=str(self.ext_dir),
+            pkg_share_dir=str(self.pkg_share),
+            pkg_override_dir=str(self.pkg_over),
+            pending_path=str(self.pending),
+            fetch_json=lambda u: rel,
+            download_fn=dl,
+            out=io.StringIO(),
+        )
+        self.assertEqual(rc, 0)
+        self.assertTrue((self.pkg_over / "demo.override").is_file())
+        self.assertFalse((self.pkg_over / "unknown-app.override").exists())
+        pending = json.loads(self.pending.read_text())
+        self.assertEqual(pending["asset_name"], lname)
+        self.assertEqual(pending["version"], ver)
+
+        # Foreign download host in manifest must be rejected.
+        bad_manifest = dict(app_manifest, packages={
+            "demo": dict(app_manifest["packages"]["demo"], url="https://evil.example/demo.zip")
+        })
+        with self.assertRaises(em.ModuleError):
+            em.sync_apps_manifest(bad_manifest, str(self.pkg_share), str(self.pkg_over))
+
+        # Reset override when manifest matches base version again.
+        same_manifest = dict(app_manifest, packages={
+            "demo": dict(app_manifest["packages"]["demo"], version="1.0.0")
+        })
+        em.sync_apps_manifest(same_manifest, str(self.pkg_share), str(self.pkg_over))
+        self.assertFalse((self.pkg_over / "demo.override").exists())
+
+    def test_install_validates_security_base_and_swaps_atomically(self):
+        def stage_pending(ver, blob, profile="extended"):
+            self.pending.write_text(json.dumps({
+                "channel": "stable",
+                "profile": profile,
+                "version": ver,
+                "asset_name": f"U1_layer_{profile}_{ver}.tar.gz",
+                "download_url": (
+                    "https://github.com/bloodf/SnapmakerU1-Extended-Firmware/"
+                    f"releases/download/v{ver}/U1_layer_{profile}_{ver}.tar.gz"
+                ),
+                "sha256": _sha256_bytes(blob),
+                "md5": _md5_bytes(blob),
+                "size": len(blob),
+            }))
+
+        # Reject bad tar traversal / disallowed path / SUID / base mismatch
+        base_m = {
+            "schema": 1,
+            "type": "extended-layer",
+            "version": "2.2.0-bloodf-2",
+            "base_version": "2.2.0.262_20261207151246",
+            "profile": "extended",
+            "bind_dirs": [],
+            "overlay_dirs": [],
+            "bind_files": [],
+        }
+        bad_cases = [
+            (base_m, [("../evil", 0o644, b"x")]),
+            (base_m, [("etc/passwd", 0o644, b"x")]),
+            (base_m, [("usr/local/bin/firmware-config.py", 0o4755, b"x")]),
+            (dict(base_m, base_version="2.3.0.100_20270101000000"), []),
+        ]
+        for idx, (m, extras) in enumerate(bad_cases):
+            blob = _make_layer_tar(self.root / f"bad-{idx}.tar.gz", m, extras)
+            stage_pending(m["version"], blob)
+            with self.assertRaises(em.ModuleError):
+                em.cmd_install(
+                    source_url_path=str(self.src),
+                    build_profile_path=str(self.prof),
+                    base_version_path=str(self.base),
+                    extended_dir=str(self.ext_dir),
+                    pending_path=str(self.pending),
+                    download_fn=lambda url, dest, b=blob: pathlib.Path(dest).write_bytes(b) and 0 or 0,
+                    reboot=False,
+                    out=io.StringIO(),
+                )
+            self.assertFalse((self.ext_dir / "active").exists())
+
+        # Valid v2 and v3 installs swap active -> v3, previous -> v2
+        for ver in ("2.2.0-bloodf-2", "2.2.0-bloodf-3", "2.2.0-bloodf-4"):
+            m = dict(base_m, version=ver, bind_files=["usr/local/bin/firmware-config.py"])
+            blob = _make_layer_tar(
+                self.root / f"{ver}.tar.gz",
+                m,
+                [("usr/local/bin/firmware-config.py", 0o755, f"# {ver}\n".encode())],
+            )
+            stage_pending(ver, blob)
+            rc = em.cmd_install(
+                source_url_path=str(self.src),
+                build_profile_path=str(self.prof),
+                base_version_path=str(self.base),
+                extended_dir=str(self.ext_dir),
+                pending_path=str(self.pending),
+                download_fn=lambda url, dest, b=blob: (pathlib.Path(dest).write_bytes(b) and 0) or 0,
+                reboot=False,
+                out=io.StringIO(),
+            )
+            self.assertEqual(rc, 0)
+
+        self.assertEqual(os.readlink(self.ext_dir / "active"), "layer-2.2.0-bloodf-4")
+        self.assertEqual(os.readlink(self.ext_dir / "previous"), "layer-2.2.0-bloodf-3")
+        self.assertFalse((self.ext_dir / "layer-2.2.0-bloodf-2").exists())
+        self.assertTrue((self.ext_dir / ".boot-pending").is_file())
+
+    def test_boot_activate_fallback_rollback_and_confirm(self):
+        # Prepare base target paths
+        (self.mount_root / "usr/local/share/firmware-config").mkdir(parents=True)
+        (self.mount_root / "home/lava/klipper/klippy/extras").mkdir(parents=True)
+        (self.mount_root / "home/lava/klipper/klippy/extras/a.py").write_text("# base\n")
+        (self.mount_root / "usr/local/bin").mkdir(parents=True)
+        (self.mount_root / "usr/local/bin/firmware-config.py").write_text("# base\n")
+
+        # Stage layer v2 with bind_dir, overlay_dir, and bind_file
+        v2 = self.ext_dir / "layer-2.2.0-bloodf-2"
+        (v2 / "usr/local/share/firmware-config").mkdir(parents=True)
+        (v2 / "home/lava/klipper/klippy/extras").mkdir(parents=True)
+        (v2 / "home/lava/klipper/klippy/extras/a.py").write_text("# v2\n")
+        (v2 / "usr/local/bin").mkdir(parents=True)
+        (v2 / "usr/local/bin/firmware-config.py").write_text("# v2\n")
+        (v2 / "manifest.json").write_text(json.dumps({
+            "schema": 1,
+            "type": "extended-layer",
+            "version": "2.2.0-bloodf-2",
+            "base_version": "2.2.0.262_20261207151246",
+            "profile": "extended",
+            "bind_dirs": ["usr/local/share/firmware-config"],
+            "overlay_dirs": ["home/lava/klipper/klippy"],
+            "bind_files": ["usr/local/bin/firmware-config.py"],
+        }))
+        os.symlink("layer-2.2.0-bloodf-2", self.ext_dir / "active")
+        (self.ext_dir / ".boot-pending").write_text("0\n")
+
+        # overlayfs fails -> falls back to per-file ro bind mount
+        calls = []
+
+        def fake_mount(args):
+            calls.append(args)
+            if args[:3] == ["mount", "-t", "overlay"]:
+                return subprocess.CompletedProcess(args, 1, "", "no overlayfs")
+            return subprocess.CompletedProcess(args, 0, "", "")
+
+        rc = em.cmd_boot_activate(
+            extended_dir=str(self.ext_dir),
+            root_prefix=str(self.mount_root),
+            cfg_path=str(self.cfg),
+            fullversion_path=str(self.full),
+            base_version_path=str(self.base),
+            build_profile_path=str(self.prof),
+            active_status_path=str(self.active_status),
+            run_cmd=fake_mount,
+            out=io.StringIO(),
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual((self.ext_dir / ".boot-pending").read_text().strip(), "1")
+        self.assertTrue(any(c[0] == "mount" and "a.py" in c[-1] for c in calls))
+        self.assertTrue(self.active_status.is_file())
+
+        # Confirm clears .boot-pending
+        em.cmd_confirm_boot(extended_dir=str(self.ext_dir), out=io.StringIO())
+        self.assertFalse((self.ext_dir / ".boot-pending").exists())
+
+        # Boot-loop guard: 2 unconfirmed boots roll back to base when no previous exists
+        (self.ext_dir / ".boot-pending").write_text("2\n")
+        em.cmd_boot_activate(
+            extended_dir=str(self.ext_dir),
+            root_prefix=str(self.mount_root),
+            cfg_path=str(self.cfg),
+            fullversion_path=str(self.full),
+            base_version_path=str(self.base),
+            build_profile_path=str(self.prof),
+            active_status_path=str(self.active_status),
+            run_cmd=fake_mount,
+            out=io.StringIO(),
+        )
+        self.assertFalse((self.ext_dir / "active").exists())
+        self.assertFalse((self.ext_dir / ".boot-pending").exists())
+
+        # Base-version mismatch after full firmware upgrade disables stale layer
+        os.symlink("layer-2.2.0-bloodf-2", self.ext_dir / "active")
+        self.base.write_text("2.3.0.100_20270101000000\n")
+        em.cmd_boot_activate(
+            extended_dir=str(self.ext_dir),
+            root_prefix=str(self.mount_root),
+            cfg_path=str(self.cfg),
+            fullversion_path=str(self.full),
+            base_version_path=str(self.base),
+            build_profile_path=str(self.prof),
+            active_status_path=str(self.active_status),
+            run_cmd=fake_mount,
+            out=io.StringIO(),
+        )
+        self.assertFalse((self.ext_dir / "active").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

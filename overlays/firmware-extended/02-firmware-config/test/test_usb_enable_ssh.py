@@ -294,6 +294,25 @@ class UsbEnableSshTests(unittest.TestCase):
         self.assertEqual(self._get_ssh_value(), "true")
         self.assertFalse(os.path.exists(os.path.join(self.udisk, "enable-ssh-log.txt")))
 
+    def test_extended_recover_clears_modular_state(self):
+        mod_ext = os.path.join(self.oem, "modules", "extended")
+        mod_pkg = os.path.join(self.oem, "modules", "extended-pkg")
+        os.makedirs(mod_ext)
+        os.makedirs(mod_pkg)
+        active = os.path.join(mod_ext, "active")
+        os.symlink("layer-2.2.0-bloodf-2", active)
+        pending = os.path.join(mod_ext, ".boot-pending")
+        override = os.path.join(mod_pkg, "helixscreen.override")
+        self._touch(pending)
+        self._touch(override)
+        self._touch(os.path.join(self.udisk, "extended-recover.txt"))
+
+        self._run_init_script()
+
+        self.assertFalse(os.path.lexists(active))
+        self.assertFalse(os.path.exists(pending))
+        self.assertFalse(os.path.exists(override))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

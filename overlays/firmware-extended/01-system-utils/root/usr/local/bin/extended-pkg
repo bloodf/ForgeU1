@@ -51,6 +51,7 @@
 set -u
 
 PKG_SHARE_DIR="${PKG_SHARE_DIR:-/usr/local/share/extended-pkg}"
+PKG_OVERRIDE_DIR="${PKG_OVERRIDE_DIR:-/oem/modules/extended-pkg}"
 PKG_CURL="${PKG_CURL:-/usr/local/bin/curl}"
 
 usage() {
@@ -81,8 +82,87 @@ PKG_BINARIES=""
 PKG_CLEAN_PATHS=""
 PKG_LEGACY_DIR=""
 
+# Apply optional data-only override written by `extended-module check`.
+# Never `source` override files; accept only four validated keys.
+apply_override() {
+    local override=$1
+    [[ -f "$override" && ! -L "$override" ]] || return 0
+
+    local line key val
+    local has_version=0 has_url=0 has_sha256=0 has_strip=0
+    local ov_version="" ov_url="" ov_sha256="" ov_strip=""
+    local ok=1
+
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        line="${line%$'\r'}"
+        [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
+        if [[ "$line" != *=* ]]; then
+            echo "Ignoring malformed override line in $override" >&2
+            ok=0
+            break
+        fi
+        key="${line%%=*}"
+        val="${line#*=}"
+        key="${key#"${key%%[![:space:]]*}"}"
+        key="${key%"${key##*[![:space:]]}"}"
+        val="${val#"${val%%[![:space:]]*}"}"
+        val="${val%"${val##*[![:space:]]}"}"
+        case "$key" in
+            PKG_VERSION)
+                if [[ ! "$val" =~ ^[A-Za-z0-9._-]+$ ]]; then
+                    echo "Ignoring invalid PKG_VERSION in $override" >&2
+                    ok=0
+                    break
+                fi
+                ov_version="$val"
+                has_version=1
+                ;;
+            PKG_URL)
+                if [[ ! "$val" =~ ^https://[^[:space:]]+$ ]]; then
+                    echo "Ignoring invalid PKG_URL in $override" >&2
+                    ok=0
+                    break
+                fi
+                ov_url="$val"
+                has_url=1
+                ;;
+            PKG_SHA256)
+                if [[ ! "$val" =~ ^[0-9a-f]{64}$ ]]; then
+                    echo "Ignoring invalid PKG_SHA256 in $override" >&2
+                    ok=0
+                    break
+                fi
+                ov_sha256="$val"
+                has_sha256=1
+                ;;
+            PKG_STRIP_COMPONENTS)
+                if [[ "$val" != "0" && "$val" != "1" ]]; then
+                    echo "Ignoring invalid PKG_STRIP_COMPONENTS in $override" >&2
+                    ok=0
+                    break
+                fi
+                ov_strip="$val"
+                has_strip=1
+                ;;
+            *)
+                echo "Ignoring disallowed override key '$key' in $override" >&2
+                ok=0
+                break
+                ;;
+        esac
+    done < "$override"
+
+    if [[ "$ok" == 1 ]]; then
+        [[ "$has_version" == 1 ]] && PKG_VERSION="$ov_version"
+        [[ "$has_url" == 1 ]] && PKG_URL="$ov_url"
+        [[ "$has_sha256" == 1 ]] && PKG_SHA256="$ov_sha256"
+        [[ "$has_strip" == 1 ]] && PKG_STRIP_COMPONENTS="$ov_strip"
+    fi
+}
+
 # shellcheck disable=SC1090
 source "$PKG_SHARE_DIR/$PKG"
+apply_override "$PKG_OVERRIDE_DIR/$PKG.override"
 
 for required in PKG_VERSION PKG_URL PKG_SHA256; do
     if [[ -z "${!required:-}" ]]; then

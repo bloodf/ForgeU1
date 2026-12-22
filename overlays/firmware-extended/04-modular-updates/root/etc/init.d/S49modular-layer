@@ -1,0 +1,25 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+
+# Mount the active modular extended layer (if any) after S49extended-config
+# and before nginx, Dropbear, Klipper, Moonraker, and lmd start.
+
+MOD_BIN="/usr/local/bin/extended-module"
+
+case "$1" in
+    start)
+        if [ -x "$MOD_BIN" ]; then
+            "$MOD_BIN" boot-activate || true
+        fi
+        ;;
+    stop|restart|reload)
+        ;;
+    *)
+        echo "Usage: $0 {start|stop|restart|reload}"
+        exit 1
+        ;;
+esac
+
+exit 0

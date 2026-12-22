@@ -121,6 +121,8 @@ This updater runs from Firmware Config (`fork-firmware-upgrade.py`) using `/usr/
 See [`overlays/firmware-extended/40-feature-upgrade-firmware`](https://github.com/bloodf/SnapmakerU1-Extended-Firmware/tree/develop/overlays/firmware-extended/40-feature-upgrade-firmware)
 for the implementation.
 
+For lighter updates without reflashing the full `.bin` image, see [Split Modular Firmware Updates](modular_updates.md).
+
 ## MCU Firmware
 
 Stock firmware flashes the main MCU and every print head MCU on each

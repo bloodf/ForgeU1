@@ -1,0 +1,52 @@
+---
+title: Split Modular Firmware Updates
+---
+
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+
+# Split modular firmware updates
+
+`bloodf/SnapmakerU1-Extended-Firmware` splits firmware updates into three layers so you can flash a Base `.bin` once and update extended features or bundled apps separately from the fork's GitHub Releases.
+
+## Layers
+
+| Layer | Release artifact | Typical size | When it updates |
+|---|---|---|---|
+| Base `.bin` | `U1_<profile>_<version>_upgrade.bin` | ~260 MB | Stock Snapmaker OS bumps, kernel/module updates, MCU flashes, or changes to early boot/recovery scripts |
+| Extended layer | `U1_layer_<profile>_<version>.tar.gz` | ~8–15 MB | Firmware Config UI/backend, SpoolLink, Filament Manager, OpenRFID configs, Fluidd/Mainsail, nginx snippets, hooks, and patched Klipper/Moonraker Python files |
+| Standalone apps | `U1_apps_manifest_<version>.json` + `extended-pkg` | 2–25 MB each | `helixscreen`, `octoeverywhere`, `tailscale`, `multiace` |
+
+Core boot, SSH (`S50dropbear`), `S49extended-config`, `S49modular-layer`, `extended-module`, `fake-service`, `limits-helper.sh`, and recovery scripts always remain in the read-only SquashFS Base image and cannot be overwritten by a modular layer.
+
+## How it works
+
+1. In Firmware Config (**Overview** or **Upgrade & backup**), click **Check for Modular Update** (uses `[components] fork_upgrade`, default `auto`).
+   - If the release includes `U1_apps_manifest_<version>.json`, `extended-module` verifies its repository URL prefix, byte size, and SHA256 digest, validates each entry's HTTPS hostname against the base package definition, and writes data-only overrides to `/oem/modules/extended-pkg/<name>.override`.
+   - If the release includes `U1_layer_<profile>_<version>.tar.gz` matching `/etc/BUILD_PROFILE` and a newer version, `extended-module` writes `/run/modular-upgrade/pending-layer.json`.
+2. Click **Install Modular Extended Layer** to download, verify size and SHA256, safely extract into `/oem/modules/extended/layer-<version>`, verify `manifest.json` (`profile` and `base_version`), atomically update `active`/`previous` symlinks, and reboot.
+3. On boot, `S49modular-layer` runs `extended-module boot-activate` after `S49extended-config` and before `S49nginx_conf`, `S50dropbear`, `S60klipper`, `S61moonraker`, and `S90lmd`.
+   - Read-only bind mounts replace `bind_dirs` and `bind_files`.
+   - `overlay_dirs` (`klippy`, `moonraker`, `origin_printer_data/config`) try read-only `overlayfs` first and fall back to per-file read-only bind mounts if `overlayfs` is unavailable.
+4. `S99firmware-config` runs `extended-module confirm-boot` once startup succeeds.
+
+## Safety and recovery
+
+- **Base-version lock:** Layers require an exact match on `/etc/BASE_VERSION`. If you flash a newer full `.bin` with a different base version, `boot-activate` disables the stale layer and boots cleanly on Base.
+- **Boot-loop protection:** If two consecutive boots fail to reach `confirm-boot`, `S49modular-layer` automatically rolls back `active` to `previous` (or disables the layer to boot Base when no `previous` exists).
+- **Manual rollback:** Click **Rollback Modular Layer** in Firmware Config, or run `extended-module rollback` over SSH.
+- **USB recovery:** `extended-recover.txt` clears `active`, `.boot-pending`, and `/oem/modules/extended-pkg/*.override`. `full-recover.txt` removes `/oem/modules` completely.
+- **Override security:** `extended-pkg` never `source`s `.override` files; it parses only `PKG_VERSION`, `PKG_URL` (`https://`), `PKG_SHA256` (64-hex), and `PKG_STRIP_COMPONENTS` (`0` or `1`).
+
+## Building modular artifacts locally
+
+```bash
+BUILD_MODULAR_LAYER=1 ./dev.sh make build PROFILE=extended OUTPUT_FILE=U1_extended_local_upgrade.bin
+PYTHONDONTWRITEBYTECODE=1 python3 -B scripts/build_apps_manifest.py \
+  --version local \
+  --source-url https://github.com/bloodf/SnapmakerU1-Extended-Firmware \
+  --output U1_apps_manifest_local.json
+```
+
+## Disabling modular updates
+
+Set **Integrations → Modular Updates (Layer & Apps)** to **Disabled** (`[components] modular_updates: false` in `extended2.cfg`).

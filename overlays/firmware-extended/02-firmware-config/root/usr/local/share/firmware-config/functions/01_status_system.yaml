@@ -10,6 +10,8 @@ status:
         cmd: cat /etc/BASE_VERSION
       - label: Version
         cmd: cat /etc/BUILD_VERSION
+      - label: Active Layer
+        cmd: "[ -x /usr/local/bin/extended-module ] && /usr/local/bin/extended-module status --short 2>/dev/null || echo base"
       - label: Profile
         cmd: cat /etc/BUILD_PROFILE
       - label: Source

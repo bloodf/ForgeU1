@@ -49,6 +49,7 @@ jobs:
           overlays/firmware-extended/35-feature-klipper-hooks/test/test_print_hooks.py \
           overlays/firmware-extended/36-feature-print-preferences/test/test_smart_flow_vars_hook.py \
           overlays/firmware-extended/01-system-utils/test/test_extended_pkg.py \
+          overlays/firmware-extended/04-modular-updates/test/test_modular_updates.py \
           overlays/firmware-extended/40-feature-upgrade-firmware/test/test_fork_upgrade.py \
           overlays/firmware-extended/12-patch-moonraker/test/test_klippy_ready_state.py \
           overlays/firmware-extended/12-patch-moonraker/test/test_line_width_percent.py \
@@ -144,11 +145,18 @@ jobs:
 
     - name: Build rolling profiles
       env:
+        BUILD_MODULAR_LAYER: "1"
         FIRMWARE_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
       run: |
         for profile in $(sed -e 's/#.*//' -e '/^\s*$/d' .github/rolling-profiles.txt); do
           ./dev.sh make build PROFILE=$profile OUTPUT_FILE=U1_${profile}_${{ env.GIT_VERSION }}-${{ env.SHA_VERSION }}_upgrade.bin
         done
+        MANIFEST_VER="${{ env.GIT_VERSION || 'develop' }}"
+        PYTHONDONTWRITEBYTECODE=1 python3 -B scripts/build_apps_manifest.py \
+          --version "$MANIFEST_VER" \
+          --source-url "${{ github.server_url }}/${{ github.repository }}" \
+          --output "U1_apps_manifest_${MANIFEST_VER}.json"
+        ls -lh U1_layer_*.tar.gz "U1_apps_manifest_${MANIFEST_VER}.json"
 
     - name: Upload builds for per-profile artifacts
       uses: actions/upload-artifact@v4

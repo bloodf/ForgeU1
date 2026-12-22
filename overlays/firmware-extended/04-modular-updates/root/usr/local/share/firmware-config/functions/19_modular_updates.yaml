@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+
+settings:
+  integrations:
+    items:
+      modular-updates:
+        label: Modular Updates (Layer & Apps)
+        description: >-
+          Allow updating the extended feature layer and standalone app manifests from this fork's GitHub Releases without reflashing a full firmware image.
+        help_url: https://github.com/bloodf/SnapmakerU1-Extended-Firmware/blob/develop/docs/modular_updates.md
+        get_cmd:
+          - bash
+          - -c
+          - |
+            VALUE=$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg components modular_updates true 2>/dev/null)
+            if [ "$VALUE" = "false" ]; then echo "disabled"; else echo "enabled"; fi
+        options:
+          enabled:
+            label: Enabled
+            cmd:
+              - bash
+              - -c
+              - |
+                /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg components modular_updates true
+          disabled:
+            label: Disabled
+            cmd:
+              - bash
+              - -c
+              - |
+                /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg components modular_updates false &&
+                rm -f /run/modular-upgrade/pending-layer.json
+        default: enabled
+
+quick_actions:
+  upgrades:
+    label: Upgrades
+    items:
+      modular-update-check:
+        label: Check for Modular Update
+        description: Sync standalone app definitions and check for a newer extended feature layer for the current base firmware.
+        if_cmd: >-
+          [ ! -e /etc/FIRMWARE_UPGRADE_URL ] &&
+          [ -s /etc/FIRMWARE_SOURCE_URL ] &&
+          [ "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg components modular_updates true)" != "false" ] &&
+          [ "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg components fork_upgrade auto)" != "none" ]
+        cmd:
+          - /usr/local/bin/extended-module
+          - check
+        message: "Checking fork releases for modular layer and app updates..."
+
+      modular-layer-install:
+        label: Install Modular Extended Layer
+        description: Download the checked extended layer archive, verify its size and SHA256 checksum, stage it on /oem/modules/extended, and reboot to activate it.
+        if_cmd: "[ -s /run/modular-upgrade/pending-layer.json ]"
+        confirm: "Download and activate the modular extended layer? The printer will reboot to mount the new layer."
+        block_while_printing: true
+        cmd:
+          - /usr/local/bin/extended-module
+          - install
+        message: "Installing modular extended layer..."
+
+      modular-layer-rollback:
+        label: Rollback Modular Layer
+        description: Switch back to the previous modular extended layer (or the read-only base image if none is stored) and reboot.
+        if_cmd: "[ -L /oem/modules/extended/active ]"
+        confirm: "Roll back the active modular extended layer and reboot?"
+        block_while_printing: true
+        cmd:
+          - /usr/local/bin/extended-module
+          - rollback
+        message: "Rolling back modular extended layer..."
