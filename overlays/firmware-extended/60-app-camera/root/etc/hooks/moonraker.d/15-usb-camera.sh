@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/bloodf/SnapmakerU1-Extended-Firmware
+
+# Keep 03_usb_camera.cfg consistent with [camera] usb and [camera] usb_stream_mode
+# so /webcam2/ is reliably registered in Moonraker /server/webcams/list.
+# Sourced by S61moonraker: never call exit and unset temporary variables.
+if [ "${1:-}" = "start" ]; then
+    _u1_usb_ext_cfg="${U1_EXTENDED_CFG:-/oem/printer_data/config/extended/extended2.cfg}"
+    _u1_usb_mr_cfg="${U1_USB_CAMERA_CFG:-/oem/printer_data/config/extended/moonraker/03_usb_camera.cfg}"
+    _u1_usb_helper="${U1_EXTENDED_CONFIG_BIN:-/usr/local/bin/extended-config.py}"
+    if [ -x "$_u1_usb_helper" ] || [ -f "$_u1_usb_helper" ]; then
+        _u1_usb_driver=$("$_u1_usb_helper" get "$_u1_usb_ext_cfg" camera usb none 2>/dev/null || echo "none")
+        _u1_usb_mode=$("$_u1_usb_helper" get "$_u1_usb_ext_cfg" camera usb_stream_mode webrtc 2>/dev/null || echo "webrtc")
+    else
+        _u1_usb_driver="none"
+        _u1_usb_mode="webrtc"
+    fi
+    mkdir -p "$(dirname "$_u1_usb_mr_cfg")"
+    if [ "$_u1_usb_driver" = "paxx12" ]; then
+        case "$_u1_usb_mode" in
+            h264)
+                cat > "$_u1_usb_mr_cfg" <<'EOF'
+# Managed by /etc/hooks/moonraker.d/15-usb-camera.sh
+[webcam usb_h264]
+enabled: true
+service: iframe
+stream_url: /webcam2/player
+snapshot_url: /webcam2/snapshot.jpg
+aspect_ratio: 16:9
+target_fps: 15
+EOF
+                ;;
+            mjpeg)
+                cat > "$_u1_usb_mr_cfg" <<'EOF'
+# Managed by /etc/hooks/moonraker.d/15-usb-camera.sh
+[webcam usb_mjpeg]
+enabled: true
+service: mjpegstreamer-adaptive
+stream_url: /webcam2/stream.mjpg
+snapshot_url: /webcam2/snapshot.jpg
+target_fps: 5
+target_fps_idle: 1
+EOF
+                ;;
+            *)
+                cat > "$_u1_usb_mr_cfg" <<'EOF'
+# Managed by /etc/hooks/moonraker.d/15-usb-camera.sh
+[webcam usb]
+enabled: true
+service: webrtc-camerastreamer
+stream_url: /webcam2/webrtc
+snapshot_url: /webcam2/snapshot.jpg
+aspect_ratio: 16:9
+EOF
+                ;;
+        esac
+    else
+        cat > "$_u1_usb_mr_cfg" <<'EOF'
+# Managed by /etc/hooks/moonraker.d/15-usb-camera.sh
+# USB camera is disabled ([camera] usb: none).
+EOF
+    fi
+    chown lava:lava "$_u1_usb_mr_cfg" 2>/dev/null || true
+    unset _u1_usb_ext_cfg _u1_usb_mr_cfg _u1_usb_helper _u1_usb_driver _u1_usb_mode
+fi
