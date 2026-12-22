@@ -76,6 +76,37 @@ EXTENDED_CFG = os.environ.get("EXTENDED_CFG", "/home/lava/printer_data/config/ex
 EXTENDED_DIR = os.environ.get("EXTENDED_DIR", "/home/lava/printer_data/config/extended")
 MOONRAKER_URL = os.environ.get("MOONRAKER_URL", "http://127.0.0.1:7125")
 MOONRAKER_TIMEOUT = 2
+FULLVERSION_PATH = os.environ.get("FULLVERSION_PATH", "/etc/FULLVERSION")
+BASE_VERSION_PATH = os.environ.get("BASE_VERSION_PATH", "/etc/BASE_VERSION")
+BUILD_PROFILE_PATH = os.environ.get("BUILD_PROFILE_PATH", "/etc/BUILD_PROFILE")
+SOURCE_URL_PATH = os.environ.get("SOURCE_URL_PATH", "/etc/FIRMWARE_SOURCE_URL")
+ACTIVE_LAYER_LINK = os.environ.get("ACTIVE_LAYER_LINK", "/oem/modules/extended/active")
+AUTH_CFG_PATH = os.environ.get("AUTH_CFG_PATH", "/oem/printer_data/config/extended/moonraker/authorization.cfg")
+
+def _read_text(path, default=""):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+def _read_extended_value(section, key, default=""):
+    cfg = configparser.RawConfigParser(strict=False)
+    try:
+        cfg.read(EXTENDED_CFG, encoding="utf-8")
+    except (configparser.Error, OSError, UnicodeDecodeError):
+        return default
+    return cfg.get(section, key, fallback=default).strip()
+
+def _active_layer_version():
+    try:
+        target = os.readlink(ACTIVE_LAYER_LINK)
+    except OSError:
+        return None
+    name = os.path.basename(target.rstrip("/"))
+    if name.startswith("layer-"):
+        name = name[6:]
+    return name or None
 
 def web_flag(key):
     """Read a `[web]` setting of `extended2.cfg` that is on unless it is set to `false`."""
@@ -346,6 +377,8 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/api/status":
             self.handle_status()
+        elif path == "/api/capabilities":
+            self.handle_capabilities()
         elif path == "/api/settings":
             self.handle_get_settings()
         elif path == "/api/links":
@@ -645,6 +678,86 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                 return items[setting_key]
         return None
 
+    def handle_capabilities(self):
+        internal_driver = _read_extended_value("camera", "internal", "paxx12").lower()
+        usb_driver = _read_extended_value("camera", "usb", "none").lower()
+        screen_gui = _read_extended_value("components", "gui", "snapmaker").lower()
+        internal_enabled = internal_driver in ("paxx12", "snapmaker", "paxx12-ai")
+        internal_paxx = internal_driver in ("paxx12", "paxx12-ai")
+        cameras = [
+            {
+                "id": "internal",
+                "path": "/webcam/",
+                "driver": internal_driver,
+                "h264": internal_paxx,
+                "mjpeg": internal_enabled,
+                "webrtc": internal_paxx,
+                "snapshot": internal_enabled,
+                "controls_api": "/webcam/api/controls",
+                "enabled": internal_enabled,
+            }
+        ]
+        if usb_driver == "paxx12":
+            cameras.append({
+                "id": "usb",
+                "path": "/webcam2/",
+                "driver": usb_driver,
+                "h264": True,
+                "mjpeg": True,
+                "webrtc": True,
+                "snapshot": True,
+                "controls_api": "/webcam2/api/controls",
+                "enabled": True,
+            })
+        payload = {
+            "api_version": 1,
+            "fork": "bloodf",
+            "codename": "bloodf",
+            "version": _read_text(FULLVERSION_PATH, "unknown"),
+            "base_version": _read_text(BASE_VERSION_PATH, "unknown"),
+            "active_layer": _active_layer_version(),
+            "profile": _read_text(BUILD_PROFILE_PATH, "extended"),
+            "source_url": _read_text(
+                SOURCE_URL_PATH,
+                "https://github.com/bloodf/SnapmakerU1-Extended-Firmware",
+            ),
+            "auth_mode": "force_logins" if os.path.exists(AUTH_CFG_PATH) else "none",
+            "screen_gui": screen_gui,
+            "block_while_printing_complete": True,
+            "features": [
+                "modular_updates",
+                "offline_docs",
+                "u1_web_theme",
+                "x_api_key_auth",
+                "spoollink_status",
+                "spoollink_assign",
+                "purifier_exhaust_status",
+                "rfid_api",
+                "print_schedule",
+                "calibration_api",
+                "u1_health",
+                "camera_controls",
+                "chamber_soak",
+                "pause_at_layer",
+                "quiet_mode",
+                "ai_detection",
+                "print_preflight",
+            ],
+            "endpoints": {
+                "spoollink_status": "/server/spoollink/status",
+                "spoollink_assign": "/server/spoollink/assign",
+                "rfid_api": "/server/rfid",
+                "print_schedule": "/server/print_schedule",
+                "calibration": "/server/calibration/summary",
+                "u1_health": "/server/u1_health",
+                "ai_detection": "/server/ai_detection/status",
+                "print_preflight": "/server/print_preflight",
+                "camera_controls": "/server/camera_controls",
+            },
+            "cameras": cameras,
+        }
+        self.send_json(payload)
+
     def handle_get_settings(self):
         try:
             settings = self.functions.get('settings', {})
@@ -665,8 +778,14 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
 
                     current_value = self._read_result(values[0], config.get("default", ""))
 
+                    raw_opts = config["options"]
+                    setting_bwp = bool(config.get("block_while_printing", False)) or (
+                        bool(raw_opts) and all(
+                            bool(ov.get("block_while_printing", False)) for ov in raw_opts.values()
+                        )
+                    )
                     options_data = {}
-                    for opt_key, opt_val in config["options"].items():
+                    for opt_key, opt_val in raw_opts.items():
                         opt_info = {"label": opt_val["label"]}
                         if "confirm" in opt_val:
                             opt_info["confirm"] = opt_val["confirm"]
@@ -674,8 +793,9 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                             opt_info["hidden"] = True
                         if "inputs" in opt_val:
                             opt_info["inputs"] = opt_val["inputs"]
-                        if opt_val.get("block_while_printing"):
-                            opt_info["block_while_printing"] = True
+                        opt_info["block_while_printing"] = bool(
+                            opt_val.get("block_while_printing", False) or setting_bwp
+                        )
                         options_data[opt_key] = opt_info
 
                     settings_list.append({
@@ -686,7 +806,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                         "current": current_value,
                         "default": config.get("default"),
                         "hidden": config.get("hidden", False),
-                        "block_while_printing": config.get("block_while_printing", False),
+                        "block_while_printing": setting_bwp,
                         "options": options_data
                     })
                 if settings_list:

@@ -8,6 +8,7 @@ settings:
     items:
       rfid:
         label: Filament Detection
+        block_while_printing: true
         help_url: https://snapmakeru1-extended-firmware.pages.dev/design/rfid.html#enabling-openrfid
         description: Set how filament is detected.
         get_cmd:

@@ -7,6 +7,7 @@ quick_actions:
     items:
       migrate-to-dragonbreath:
         label: Migrate to DragonBreath
+        block_while_printing: true
         description: A Panda Breath chamber heater is configured. Optionally convert it to DragonBreath open firmware over Wi-Fi (no USB).
         # Only shown while Panda Breath is the active chamber-heater integration and
         # DragonBreath is not already enabled. Purely opt-in — nothing runs this

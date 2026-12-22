@@ -9,6 +9,7 @@ settings:
         options:
           openrfid:
             label: OpenRFID
+            block_while_printing: true
             confirm: Please read the relevant documentation for this feature. Bambu Lab and Creality spools are not enabled by default.
             cmd:
               - bash
@@ -21,6 +22,7 @@ settings:
                 /etc/init.d/S60klipper restart
           openrfid-generic:
             label: OpenRFID (force generic vendor)
+            block_while_printing: true
             confirm: Please read the relevant documentation for this feature. Bambu Lab and Creality spools are not enabled by default.
             cmd:
               - bash

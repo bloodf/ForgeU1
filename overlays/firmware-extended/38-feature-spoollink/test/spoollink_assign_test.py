@@ -697,8 +697,36 @@ def test_klipper_clear():
     check("saved", printer.saved, [("print_task.json", after)])
 
 
+async def test_status_endpoint():
+    print("-- status")
+    link = load({})
+    link._spoolman_connected = True
+    res = await link._handle_status(WebRequest({}))
+    check("status default", res, {
+        "enabled": True,
+        "spoolman_connected": True,
+        "mirror_location": False,
+        "printer_name": link._printer_name,
+        "tag_store": "card_uids",
+        "assign_supported": True,
+    })
+    link._spoolman_connected = False
+    link._mirror_location = True
+    link._tag_api = True
+    link._printer_name = "u1-lab"
+    res2 = await link._handle_status(WebRequest({}))
+    check("status updated", res2, {
+        "enabled": True,
+        "spoolman_connected": False,
+        "mirror_location": True,
+        "printer_name": "u1-lab",
+        "tag_store": "native",
+        "assign_supported": True,
+    })
+
+
 def main():
-    for test in (test_endpoint, test_scans, test_filament, test_fluidd_assign, test_refresh_cache,
+    for test in (test_endpoint, test_status_endpoint, test_scans, test_filament, test_fluidd_assign, test_refresh_cache,
                  test_no_tag_read, test_drops, test_startup):
         asyncio.run(test())
     test_klipper_clear()

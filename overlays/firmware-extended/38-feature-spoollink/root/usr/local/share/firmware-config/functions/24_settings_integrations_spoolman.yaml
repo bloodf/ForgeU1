@@ -7,6 +7,7 @@ settings:
     items:
       spoolman:
         label: Spoolman Integration
+        block_while_printing: true
         description: Track filament usage and metadata with Spoolman spool management.
         help_url: http://snapmakeru1-extended-firmware.pages.dev/spoolman
         get_cmd:

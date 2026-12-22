@@ -511,5 +511,115 @@ class DocsFallbackTest(ServerTestCase):
         self.assertEqual(ref["source_sha256"], data["generated"]["source_sha256"])
 
 
+class CapabilitiesAndBlockTest(ServerTestCase):
+    def test_capabilities_default_and_extended(self):
+        ver = self.path("FULLVERSION")
+        base = self.path("BASE_VERSION")
+        prof = self.path("BUILD_PROFILE")
+        src = self.path("SOURCE_URL")
+        auth = self.path("authorization.cfg")
+        active = self.path("active")
+        for p, val in (
+            (ver, "2.2.0-bloodf-develop-test\n"),
+            (base, "2.2.0.262\n"),
+            (prof, "extended\n"),
+            (src, "https://github.com/bloodf/SnapmakerU1-Extended-Firmware\n"),
+        ):
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(val)
+        self.patch("FULLVERSION_PATH", ver)
+        self.patch("BASE_VERSION_PATH", base)
+        self.patch("BUILD_PROFILE_PATH", prof)
+        self.patch("SOURCE_URL_PATH", src)
+        self.patch("AUTH_CFG_PATH", auth)
+        self.patch("ACTIVE_LAYER_LINK", active)
+        self.serve()
+
+        caps = self.get("/api/capabilities")
+        self.assertEqual(caps["api_version"], 1)
+        self.assertEqual(caps["fork"], "bloodf")
+        self.assertEqual(caps["codename"], "bloodf")
+        self.assertEqual(caps["version"], "2.2.0-bloodf-develop-test")
+        self.assertEqual(caps["base_version"], "2.2.0.262")
+        self.assertIsNone(caps["active_layer"])
+        self.assertEqual(caps["auth_mode"], "none")
+        self.assertEqual(caps["screen_gui"], "snapmaker")
+        self.assertTrue(caps["block_while_printing_complete"])
+        self.assertEqual([c["id"] for c in caps["cameras"]], ["internal"])
+        self.assertIn("spoollink_status", caps["endpoints"])
+
+        with open(auth, "w", encoding="utf-8") as f:
+            f.write("[authorization]\nforce_logins: true\n")
+        os.symlink("layer-2.2.0-bloodf-wave7", active)
+        with open(self.cfg, "w", encoding="utf-8") as f:
+            f.write("[camera]\ninternal: paxx12\nusb: paxx12\n[components]\ngui: helixscreen\n")
+
+        caps2 = self.get("/api/capabilities")
+        self.assertEqual(caps2["auth_mode"], "force_logins")
+        self.assertEqual(caps2["active_layer"], "2.2.0-bloodf-wave7")
+        self.assertEqual(caps2["screen_gui"], "helixscreen")
+        self.assertEqual([c["id"] for c in caps2["cameras"]], ["internal", "usb"])
+        self.assertEqual(caps2["cameras"][1]["controls_api"], "/webcam2/api/controls")
+
+    def test_settings_always_expose_boolean_block_while_printing(self):
+        self.serve(settings={"g": {"items": {
+            "blocked": setting(["echo", "a"], block_while_printing=True, options={"on": {"label": "On"}}),
+            "per_opt": setting(["echo", "b"], options={"a": {"label": "A", "block_while_printing": True}, "b": {"label": "B"}}),
+            "all_opts": setting(["echo", "c"], options={"a": {"label": "A", "block_while_printing": True}}),
+            "safe": setting(["echo", "d"], options={"on": {"label": "On"}}),
+        }}})
+        items = {i["id"]: i for i in self.get("/api/settings")["g"]["items"]}
+        self.assertIs(items["blocked"]["block_while_printing"], True)
+        self.assertIs(items["blocked"]["options"]["on"]["block_while_printing"], True)
+        self.assertIs(items["per_opt"]["block_while_printing"], False)
+        self.assertIs(items["per_opt"]["options"]["a"]["block_while_printing"], True)
+        self.assertIs(items["per_opt"]["options"]["b"]["block_while_printing"], False)
+        self.assertIs(items["all_opts"]["block_while_printing"], True)
+        self.assertIs(items["all_opts"]["options"]["a"]["block_while_printing"], True)
+        self.assertIs(items["safe"]["block_while_printing"], False)
+        self.assertIs(items["safe"]["options"]["on"]["block_while_printing"], False)
+
+    def test_all_klipper_restart_and_reboot_yamls_block_while_printing(self):
+        import glob
+        import re
+        import yaml
+
+        overlays_dir = os.path.dirname(OVERLAY_DIR)
+        cmd_re = re.compile(r"(?:^|[\s;&|])(?:/etc/init\.d/S60klipper\s+restart|(?:/sbin/)?reboot)(?:\s|$|;|&|\|)")
+
+        def executes_risky_cmd(obj):
+            cmd = obj.get("cmd")
+            if not cmd:
+                return False
+            script = cmd[-1] if isinstance(cmd, list) else str(cmd)
+            for line in script.splitlines():
+                stripped = line.strip()
+                if not stripped or stripped.startswith("#") or stripped.startswith("echo "):
+                    continue
+                if cmd_re.search(stripped):
+                    return True
+            return False
+
+        merged = fc.load_functions_from_dir(self.tmp)
+        for path in sorted(glob.glob(os.path.join(overlays_dir, "*/root/usr/local/share/firmware-config/functions/*.yaml"))):
+            with open(path, encoding="utf-8") as f:
+                data = yaml.safe_load(f) or {}
+            fc.deep_merge(merged, data)
+
+        missing = []
+        for grp, gdata in merged["settings"].items():
+            for sid, sdata in (gdata.get("items") or {}).items():
+                sbwp = bool(sdata.get("block_while_printing"))
+                for ok, ov in (sdata.get("options") or {}).items():
+                    if executes_risky_cmd(ov) and not (sbwp or ov.get("block_while_printing")):
+                        missing.append(f"settings.{grp}.{sid}.{ok}")
+        for key in ("actions", "quick_actions"):
+            for grp, gdata in merged[key].items():
+                for aid, adata in (gdata.get("items") or {}).items():
+                    if executes_risky_cmd(adata) and not adata.get("block_while_printing"):
+                        missing.append(f"{key}.{grp}.{aid}")
+        self.assertEqual(missing, [], f"Missing block_while_printing: {missing}")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

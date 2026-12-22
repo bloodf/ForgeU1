@@ -9,6 +9,7 @@ settings:
         options:
           auto:
             label: Panda Breath
+            block_while_printing: true
             confirm: |
               WARNING: Panda Breath significantly raises sustained enclosure temperatures, accelerating wear on electronics, motors, and other components beyond their rated conditions. Any damage attributable to elevated thermal stress is unlikely to be covered under warranty. Additional motherboard cooling is required before use — see the documentation for details.
 
@@ -66,6 +67,7 @@ settings:
                 /etc/init.d/S60klipper restart
           manual:
             label: Panda Breath (Manual mode)
+            block_while_printing: true
             hidden: true
             confirm: |
               WARNING: Panda Breath significantly raises sustained enclosure temperatures, accelerating wear on electronics, motors, and other components beyond their rated conditions. Any damage attributable to elevated thermal stress is unlikely to be covered under warranty. Additional motherboard cooling is required before use — see the documentation for details.

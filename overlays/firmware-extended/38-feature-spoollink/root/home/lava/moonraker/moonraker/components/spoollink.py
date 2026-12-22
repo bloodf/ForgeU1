@@ -43,6 +43,7 @@ RESOLVE_METHOD = "spoollink_resolve_spool"
 UNLINK_METHOD = "spoollink_unlink_card"
 SET_ENDPOINT = "spoollink/set"
 ASSIGN_ENDPOINT = "/server/spoollink/assign"
+STATUS_ENDPOINT = "/server/spoollink/status"
 CHANNEL_COUNT = 4
 TAG_API_MIN_VERSION = (0, 27, 0)
 # Cache entries that were not written for this long are dropped
@@ -165,6 +166,8 @@ class SpoolLink:
         self.server.register_remote_method(UNLINK_METHOD, self._unlink_card)
         self.server.register_endpoint(
             ASSIGN_ENDPOINT, RequestType.POST, self._handle_assign)
+        self.server.register_endpoint(
+            STATUS_ENDPOINT, RequestType.GET, self._handle_status)
         self.server.register_event_handler(
             "server:klippy_ready", self._handle_klippy_ready)
         self.server.register_event_handler(
@@ -215,7 +218,17 @@ class SpoolLink:
         self._ptc_spool_ids = []
         self._active_spool_id = None
 
-    # -- Assign endpoint ----------------------------------------------------
+    # -- Status and assign endpoints ----------------------------------------
+
+    async def _handle_status(self, web_request: WebRequest) -> Dict[str, Any]:
+        return {
+            "enabled": True,
+            "spoolman_connected": bool(self._spoolman_connected),
+            "mirror_location": bool(self._mirror_location),
+            "printer_name": self._printer_name,
+            "tag_store": "native" if self._tag_api else "card_uids",
+            "assign_supported": True,
+        }
 
     # Does what the `SET_SPOOL_ID` macro does, without the G-code queue. Never
     # raise a 404 here: JSON-RPC reports it as -32601 (method not found), which
