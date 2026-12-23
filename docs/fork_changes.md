@@ -6,14 +6,14 @@ title: Fork Changes
 
 # Fork changes
 
-`bloodf/SnapmakerU1-Extended-Firmware` is an unofficial fork of `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`. It packages stock Snapmaker U1 firmware `2.2.0.262` with a curated set of open upstream community pull requests. Report fork-specific issues to the fork repository rather than upstream.
+[ForgeU1](https://github.com/bloodf/SnapmakerU1-Extended-Firmware) is a `GPL-3.0-or-later` fork of [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware). It combines stock Snapmaker U1 firmware `2.2.0.262` with community patches. ForgeU1 is not affiliated with Snapmaker.
 
 ## Fork identity and build configuration
 
 - **Repository**: `bloodf/SnapmakerU1-Extended-Firmware` (notices in [README.md](../README.md), [RELEASE.md](../RELEASE.md), and [RELEASE.dev.md](../RELEASE.dev.md)).
 - **Stock baseline**: `2.2.0.262` (`U1_2.2.0.262_20261207151246_upgrade.bin`, configured in [vars.mk](../vars.mk)).
 - **Version tag codename**: Workflow builds invoke [`scripts/next_version.sh`](../scripts/next_version.sh) with codename `bloodf`, producing release tags starting at `v2.2.0-bloodf-1` (and `v2.2.0-bloodf-develop-<sha>` for rolling builds, `v2.2.0-bloodf-pr<num>` for pull requests).
-- **OTA updates**: `FIRMWARE_UPGRADE_URL` is unset in fork builds, so upstream mirror checks stay disabled. An opt-in **Fork Firmware Updates (GitHub)** setting in Firmware Config checks GitHub Releases on `FIRMWARE_SOURCE_URL` (`stable` or `rolling`) and verifies SHA-256 checksums before flashing (disabled by default; USB Local Update in [Installation Guide](install.md) remains available).
+- **OTA updates**: Every build embeds `https://github.com/bloodf/SnapmakerU1-Extended-Firmware` (`FORK_SOURCE_URL` in [vars.mk](../vars.mk)) into `/etc/FIRMWARE_SOURCE_URL` and refuses upstream `paxx12` upgrade mirrors at build time and boot. **Firmware Upgrade Channel** in Firmware Config defaults to `auto` (`stable` on release builds, `rolling` on rolling builds), supports `testing` and `none`, verifies repository prefix, build profile, size, and SHA-256 checksum before flashing, and uses `/usr/local/bin/curl` with HTTPS-only redirects. USB Local Update in [Installation Guide](install.md) remains available.
 - **Cloudflare Pages guard**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) is restricted to `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` so fork pushes do not run upstream docs deployments.
 - **Upstream sync model**: Upstream changes are integrated via `git merge upstream/develop`, keeping fork identity files and carried PR branches layered on top of upstream commits.
 
@@ -98,6 +98,13 @@ Wave 4 integrates six parallel tracks on top of `develop` (`c3b01c94`):
 | Tweaks | `wlan_powersave_disable` | Disable Wi-Fi Power Save (`true` / `false`) | `true` |
 | Monitoring & Debugging | `service_supervisor` | Service Auto-Restart Supervisor (`true` / `false`) | `true` |
 | Monitoring & Debugging | `memory_status` | Extended Memory Status Panel (`true` / `false`) | `true` |
+
+## Wave 7 `u1control` contracts, AI screen independence, and modular APIs
+
+See [ForgeU1 APIs and contracts](u1_apis.md) for exact request/response schemas and Klipper status objects. All Wave 7 additions stay inside `04-modular-updates` paths (`U1_layer_*.tar.gz`).
+
+- **C1–C4 and F1**: `X-Api-Key`/JWT/cookie/oneshot nginx `auth_request` against `GET /server/info`, complete `block_while_printing: true` across Klipper-restarting/rebooting settings and actions, extended `purifier.get_status()` (`exhaust_manual_lock`, `exhaust_manual_override`, `exhaust_min_speed`), `GET /server/spoollink/status`, and `GET /firmware-config/api/capabilities`.
+- **F2–F10**: Structured RFID API (`/server/rfid/*` with NTAG213 read-only peek decoding), persistent print scheduler (`/server/print_schedule/*`), calibration summary & artifact API (`/server/calibration/*` plus opt-in `phase_stepping_unlocked` and `adaptive_pa_coil`), health telemetry (`/server/u1_health` and `u1_health:alert`), normalized camera controls (`/webcam/api/controls`, `/webcam2/api/controls`, consistent `03_usb_camera.cfg` sync), `CHAMBER_SOAK`, `u1_pause_at_layer`, `U1_QUIET_MODE`, `u1_toolchange_stats`, clean-room `GET /server/print_preflight`, and screen-independent AI defect detection (`/server/ai_detection/*` + `25-ai-detection-guard.sh` + `17_defect_detection_webhooks_reply.patch`).
 | Status | `memory` | Memory & Cgroups panel (`ext/*`, `oom_kill`, `memory.peak`) | — |
 | Troubleshooting (Action) | `collect-extended-diag` | Collect Extended Diagnostics (redacted tarball) | — |
 
@@ -180,6 +187,26 @@ Wave 6 merges six parallel tracks on top of `wave-5` (`dee93790`), plus a centra
   - `rsync 3.2.7` built by `rsync_install.sh` executes under pristine stock `2.2.0.262` `ld-linux-aarch64.so.1` and `lib64:/usr/lib64`, reports `openssl-crypto`, and passes `-a --checksum` sync (contents, symlink, `sha256sum`, rerun).
   - All six `41-feature-generic-purifier` config patches apply with GNU `patch -F 0` to real stock `printer.cfg` and `printer_v2.cfg` (`[fan] aux_cool_fan_id: 2`, no `exhaust_fan_id`, `[purifier] power_det_startup_timeout: 3.0`); `test_exhaust_fan_706.py --stock` (30 checks) and `test_exhaust_controls.py --stock` (8 tests) pass.
   - `10-spoollink.sh` AFC guard requires no change: `overlays/mods/afc/03-AFC-Klipper-Add-On/pre-scripts/01-clone-afc.sh` only clones into `/home/lava/AFC-Klipper-Add-On` and does not install `/home/lava/klipper/klippy/extras/AFC_utils.py` until AFC is enabled via `26_enable_afc.yaml`.
+
+## Upstream sync (`5f58921a`) and bundled app updates
+
+- **Merged `upstream/develop` (`5f58921a`)**: aligns the fork merge base with upstream `Update HelixScreen to v1.1.4 (#1035)`.
+- **HelixScreen `1.1.5`**: bumps `69-app-helixscreen` `PKG_VERSION` to `1.1.5` (`PKG_SHA256` `f1e07762ee6d4a176c18ec7fe4f940faa666fd3e4c7ccb424de4addb2562ca98`).
+- **Mainsail `v2.20.0` (`#1039`)**: cherry-picks `1f26f66b` in `63-app-mainsail/scripts/01-install-mainsail.sh` (`SHA256` `d221290d60ccc4dc7e9de95588c853d9488f5c4534d688e628c4ee41ee1247db`); `sw.js` retains one `denylist:[` and one `url:"index.html",revision:"..."` match for `02-sw-extended-pages.sh`.
+- **RFID tag writer console reporting (`#1030`)**: cherry-picks `01f49801` so `FILAMENT_TAG_PEEK` reports no tag and read/timeout failures in the console instead of raising machine exceptions on the U1 screen, and `FILAMENT_TAG_WRITE` waits up to `30 s` for tag checks before printing `writing tag`.
+- **NTAG213 read support (`#1033`)**: ports `13-read-ntag213.patch` rebased onto `12-add-ntag-raw-tag-access.patch` so `fm175xx_reader.py` stops cleanly at page 45 for NTAG213 tags and zero-pads the rest unless the capability container advertises NTAG215 or NTAG216. Updates `docs/design/rfid.md` and `13-patch-rfid/README.md`.
+- **SpoolLink missing-tag clearing (`#1034`)**: ports `_card_spools` tracking and no-tag clearing to `38-feature-spoollink` `spoollink.py`, serialized on `_channel_lock`, gated by `[spoolman] clear_missing_card` (default `true`) with **Clear Spool When Tag Missing** in Firmware Config (`24_settings_integrations_spoolman.yaml`), `10-spoollink.sh`, `extended2.cfg`, docs, and unit tests in `spoollink_assign_test.py`.
+- **Flash recovery documentation (`#1037`)**: cherry-picks `37437566` adding `## Flash Recovery` to `docs/install.md`.
+- **SSH host key hardening (`30-feature-ssh`)**: updates `01-check-ssh-config.patch` to refuse symlinked `$DROPBEAR_ED25519_KEY` during migration, generation, and launch, and to enforce `chown root:root` and `chmod 600` on existing host keys.
+- **Fork-only firmware updates**: sets `FORK_SOURCE_URL` in `vars.mk`, defaults `/etc/FIRMWARE_SOURCE_URL` in `01_store_version.sh` (and passes it in `pull_request.yaml`), rejects upstream `paxx12` / `snapmakeru1-extended-firmware.pages.dev` mirrors in `01_store_version.sh` and `10-firmware-imposter.sh`, adds `Source` to `01_status_system.yaml`, defaults `fork_upgrade` to `auto` (with `testing` channel, `/usr/local/bin/curl` HTTPS-only redirects, check-time repository prefix validation, and install-time profile matching) in `fork-firmware-upgrade.py` and `19_fork_firmware_upgrade.yaml`, updates `DEFAULT_REPO` in `docs/functions/_lib/github-releases.js`, and points `README.md`, `RELEASE.md`, `RELEASE.dev.md`, `docs/install.md`, and `docs/firmware_upgrade.md` at `bloodf/SnapmakerU1-Extended-Firmware`.
+- **Split modular firmware updates (`04-modular-updates`)**: adds `scripts/build_modular_artifacts.py` and `scripts/build_apps_manifest.py` (wired into `create_firmware.sh`, `dev.sh`, `develop.yaml`, `pre_release.yaml`, and `pull_request.yaml`), safe data-only `.override` parsing in `extended-pkg`, `extended-module` + `S49modular-layer` + `19_modular_updates.yaml` (`[components] modular_updates`, default `true`) with read-only bind/overlay mounts, exact `BASE_VERSION` gating, 2-boot auto-rollback confirmed by `S99firmware-config`, USB recovery cleanup in `S49extended-config`, `Active Layer` status, isolated tests, and [Split Modular Firmware Updates](modular_updates.md).
+
+## Snapmaker U1 Studio UI, offline Help Docs, and Fluidd/Mainsail themes
+
+- Redesigned [Firmware Configuration](firmware_config.md) around the U1 Studio Dark and Light palette with a responsive navigation rail (248 px desktop, 72 px tablet icon rail, mobile bottom bar), sticky command bar, unified `<dialog>` command palette (`/` or `Ctrl+K`/`⌘K`), telemetry bento cards (System, Network, Storage eMMC Pre-EOL + wear meters, Memory RAM/Swap meters), modified-only and category filters, physical 2×2 `T0–T3` RFID holder swap diagram, risk-tiered actions, and a streaming execution drawer with elapsed timer, follow-output toggle, and bounded 256 KiB live tail + 4 MiB copy log.
+- Added built-in offline documentation bundled by `scripts/build_docs_bundle.py` (invoked by `02-bundle-docs.sh`, with `--docs-root` dev fallback in `firmware-config.py`) into `docs-bundle.json` (27 operator docs + complete index/headings, ~248 KB raw / ~74 KB gz) and lazy-loaded `docs-reference.json` (10 developer/design docs, ~96 KB raw / ~35 KB gz), rendered through an XSS-safe DOM-only Markdown renderer in `docs.js` with a dedicated **Help & Docs** view and contextual slide-over `<dialog>` Help Drawer.
+- Fixed missing `tweaks.md` headings (`Force Auto Bed Leveling`, `Force Timelapse`), stale internal links in `index.md` and `klipper_includes.md`, and `13_settings_rfid_reader.yaml` `help_url`; verified all 50 YAML `help_url` entries resolve locally in `test_docs_bundle.py`.
+- Added Snapmaker U1 Studio themes for Fluidd (`v1.39.0`) and Mainsail (`v2.20.0`) controlled by `[web] theme` (`u1-dark`, `u1-light`, `stock`, default `u1-dark`), published atomically by `web-theme` to `/run/u1-web-theme.css`, injected through exact manifest `sub_filter` rules in `firmware-config.conf` (keeping `/firmware-config/` untouched), synced on boot via `S49nginx_conf` and modular hook `05-web-theme.sh`, keeping Emergency Stop high-contrast crimson and user `.theme/` / `.fluidd-theme/` overrides intact, and installing original 4-toolhead emblem `u1.svg` into Fluidd and Mainsail presets.
 
 ## Known `2.2.0` upstream issues
 

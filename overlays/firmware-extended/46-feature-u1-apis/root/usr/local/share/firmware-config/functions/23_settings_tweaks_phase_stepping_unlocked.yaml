@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/bloodf/SnapmakerU1-Extended-Firmware
+
+settings:
+  tweaks:
+    items:
+      phase_stepping_unlocked:
+        label: Unlocked Phase Stepping Range
+        block_while_printing: true
+        description: Expand phase stepping calibration scan upper frequency from 395 Hz (stock) to 750 Hz.
+        get_cmd:
+          - bash
+          - -c
+          - test -e /oem/printer_data/config/extended/klipper/phase_stepping_unlocked.cfg && echo "enabled" || echo "disabled"
+        options:
+          enabled:
+            label: Enabled
+            confirm: "Expand phase stepping calibration scan limit to 750 Hz? Stay near the printer during your first calibration run. Klipper restarts to apply."
+            cmd:
+              - bash
+              - -xc
+              - |
+                ln -sf /usr/local/share/firmware-config/tweaks/klipper/phase_stepping_unlocked.cfg /oem/printer_data/config/extended/klipper/phase_stepping_unlocked.cfg &&
+                /etc/init.d/S60klipper restart
+          disabled:
+            label: Disabled (Stock)
+            cmd:
+              - bash
+              - -xc
+              - |
+                rm -f /oem/printer_data/config/extended/klipper/phase_stepping_unlocked.cfg &&
+                /etc/init.d/S60klipper restart
+        default: disabled

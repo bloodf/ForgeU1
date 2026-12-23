@@ -247,6 +247,24 @@ Enables object processing in Moonraker's file manager to support adaptive mesh f
 **Configuration:**
 This feature can **only** be configured via Firmware Configuration web interface. Manual configuration is not supported.
 
+## Force Auto Bed Leveling
+
+Overrides the printer's bed mesh calibration preference so every print runs a bed mesh before starting.
+
+- **Force Full Mesh**: runs a full bed mesh before every print (`extended/klipper/bed_leveling_force.cfg`).
+- **Force Adaptive Mesh**: probes only the area covered by the printed objects (`extended/klipper/bed_leveling_adaptive_force.cfg`). Adaptive mesh requires **Exclude Object** to be enabled in your slicer so Klipper receives object boundary data; otherwise it falls back to a full mesh.
+- **Disabled** (default): follows the normal Snapmaker print preference.
+
+Configure under **Settings → Print Preferences → Force Bed Mesh Calibration**. Blocked while a print is active.
+
+## Force Timelapse
+
+Allows `TIMELAPSE_START` to bypass the Snapmaker timelapse preference and record a timelapse whenever your slicer invokes the timelapse macros (`extended/klipper/timelapse_force.cfg`).
+
+Your slicer G-code must call `TIMELAPSE_START`, `TIMELAPSE_TAKE_FRAME`, and `TIMELAPSE_STOP`.
+
+Configure under **Settings → Print Preferences → Force Timelapse** (`disabled` by default). Blocked while a print is active.
+
 ## Smart Flow Calibration
 
 Skips pre-print flow calibration for toolheads whose loaded filament has not been unloaded, removed, edited, or reassigned since their last successful flow calibration.

@@ -72,6 +72,13 @@ check_perms "$ROOTFS_DIR/etc/passwd" 0 0
 check_perms "$ROOTFS_DIR/home/lava/bin/hwver.sh" 1000 1000
 echo "   Ownership check passed"
 
+if [[ "${BUILD_MODULAR_LAYER:-0}" == "1" ]]; then
+  echo ">> Snapshotting stock rootfs files for modular extended layer..."
+  PYTHONDONTWRITEBYTECODE=1 python3 -B "$ROOT_DIR/scripts/build_modular_artifacts.py" snapshot \
+    --rootfs "$ROOTFS_DIR" \
+    --output "$BUILD_DIR/stock-manifest.json"
+fi
+
 if [[ -z "$CI" ]]; then
   echo ">> Restoring chroot cache..."
   mkdir -p "$CHROOT_CACHE" "$ROOTFS_DIR/cache"
@@ -134,6 +141,17 @@ if FILES=$(find "$ROOTFS_DIR" -type f -exec file {} + | grep "ELF" | grep -v "AR
   echo "!! Error: Found non-ARM binaries in the rootfs:"
   echo "$FILES"
   exit 1
+fi
+
+if [[ "${BUILD_MODULAR_LAYER:-0}" == "1" ]]; then
+  LAYER_PROFILE="$(cat "$ROOTFS_DIR/etc/BUILD_PROFILE" 2>/dev/null || echo "${PROFILE:-extended}")"
+  LAYER_VERSION="$(cat "$ROOTFS_DIR/etc/FULLVERSION" 2>/dev/null || echo "unknown")"
+  LAYER_OUT="$(dirname "$OUT_FIRMWARE")/U1_layer_${LAYER_PROFILE}_${LAYER_VERSION}.tar.gz"
+  echo ">> Packaging modular extended layer ($LAYER_OUT)..."
+  PYTHONDONTWRITEBYTECODE=1 python3 -B "$ROOT_DIR/scripts/build_modular_artifacts.py" package \
+    --rootfs "$ROOTFS_DIR" \
+    --snapshot "$BUILD_DIR/stock-manifest.json" \
+    --output "$LAYER_OUT"
 fi
 
 echo ">> Create squash filesystem..."

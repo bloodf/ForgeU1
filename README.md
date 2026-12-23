@@ -1,14 +1,11 @@
-# Custom Snapmaker U1 Firmware
+# ForgeU1
 
-[![Latest Release](https://img.shields.io/github/v/release/paxx12/SnapmakerU1)](https://github.com/paxx12/SnapmakerU1/releases/latest)
-[![Pre-release](https://img.shields.io/github/v/release/paxx12/SnapmakerU1?include_prereleases&label=pre-release)](https://github.com/paxx12/SnapmakerU1/releases)
+[![Latest release](https://img.shields.io/github/v/release/bloodf/SnapmakerU1-Extended-Firmware)](https://github.com/bloodf/SnapmakerU1-Extended-Firmware/releases/latest)
+[![Pre-release](https://img.shields.io/github/v/release/bloodf/SnapmakerU1-Extended-Firmware?include_prereleases&label=pre-release)](https://github.com/bloodf/SnapmakerU1-Extended-Firmware/releases)
 
-> **Fork notice**: This repository (`https://github.com/bloodf/SnapmakerU1-Extended-Firmware`) is an unofficial fork of `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`. It is modified to package stock Snapmaker U1 `2.2.0.262` with curated open community pull requests. Report fork-specific issues to this repository, not upstream.
+[ForgeU1](https://github.com/bloodf/SnapmakerU1-Extended-Firmware) is custom firmware for the Snapmaker U1 3D printer. It adds SSH access, a web interface for printer settings and offline help.
 
-This project builds custom firmware for the Snapmaker U1 3D printer,
-enabling debug features like SSH access and adding additional capabilities.
-
-This is an independent project and is not affiliated with Snapmaker.
+ForgeU1 is a fork of [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware) licensed under `GPL-3.0-or-later`. ForgeU1 is independent and is not affiliated with Snapmaker.
 
 > **Warning**: While installing custom firmware does not automatically void the product warranty, any damage caused by or attributable to the installation or use of custom firmware is not covered under warranty. Use at your own risk. See [Snapmaker Terms of Use](https://www.snapmaker.com/terms-of-use) for details.
 >
@@ -16,19 +13,17 @@ This is an independent project and is not affiliated with Snapmaker.
 
 ## Download
 
-Get the latest pre-built firmware from [Releases](https://github.com/paxx12/SnapmakerU1/releases).
+Download the firmware from [ForgeU1 releases](https://github.com/bloodf/SnapmakerU1-Extended-Firmware/releases) and follow the [installation guide](docs/install.md).
+
+To update ForgeU1, open **Firmware Config** and select **Check for Firmware Upgrade**, then **Install Firmware Upgrade**. ForgeU1 blocks OTA checks against Snapmaker and `paxx12` servers.
 
 ## Documentation
 
-See [User Documentation](https://snapmakeru1-extended-firmware.pages.dev/) for features, installation instructions, and usage guides.
+Browse the [user guides](docs/index.md) or open **Help & Docs** in Firmware Config to read them offline on the printer. The Next.js documentation site for Vercel uses `web/`.
 
-## Building from Source
+## Building from source
 
-**Source repositories:**
-- GitHub: [https://github.com/paxx12](https://github.com/paxx12)
-- Codeberg: [https://codeberg.org/paxx12-snapmaker-u1](https://codeberg.org/paxx12-snapmaker-u1)
-
-See [Building from Source](docs/development.md) for instructions on building custom firmware using Docker.
+Follow the [build guide](docs/development.md) to build ForgeU1 with Docker.
 
 ## Dependent projects
 
@@ -44,25 +39,9 @@ Join the [Snapmaker Discord](https://discord.com/invite/snapmaker-official-10865
 
 ## Issues
 
-For bug reports, please validate the issue against Stock Firmware first before creating a bug report. This helps determine if the issue is specific to the custom firmware or exists in the stock firmware as well.
+Check whether the issue also occurs on stock firmware. Report ForgeU1 bugs in the [fork issue tracker](https://github.com/bloodf/SnapmakerU1-Extended-Firmware/issues).
 
 This repository does not accept feature requests or support issues in general. Pull Requests are the desired way to propose new changes and may be accepted after review.
-
-## Contact
-
-For inquiries about the firmware, contact: paxx12dev@gmail.com
-
-## Support
-
-If you find this project useful and would like to support its development:
-
-[![Buy Me A Coffee](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://buymeacoffee.com/paxx12)
-
-🖨️ **Buy a Snapmaker U1** — ordering via the link below supports this project. Optionally use code `PAXX12CUSTOM` for $20 off, or any other discount you find online:
-
-  * EU store: [https://snapmaker-eu.myshopify.com?ref=paxx12](https://snapmaker-eu.myshopify.com?ref=paxx12)
-  * US store: [https://snapmaker-us.myshopify.com?ref=paxx12](https://snapmaker-us.myshopify.com?ref=paxx12)
-  * Global store: [https://test-snapmaker.myshopify.com?ref=paxx12](https://test-snapmaker.myshopify.com?ref=paxx12)
 
 ## Contributing
 
@@ -72,7 +51,4 @@ See [HEROES.md](HEROES.md) for contributors who made significant contributions t
 
 ## License
 
-The main project is licensed under the GNU General Public License v3.0
-(GPL-3.0). See [LICENSE](LICENSE) for details.
-
-For licensing information about individual tools and dependencies, see their respective directories.
+ForgeU1 uses the [GNU General Public License](LICENSE), version 3 or later (`GPL-3.0-or-later`). Individual tools and dependencies list their licenses in their own directories.

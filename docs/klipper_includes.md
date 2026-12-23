@@ -30,7 +30,7 @@ gcode:
     G1 Z10 F600
 ```
 
-For camera configuration examples, see [Camera Support](camera_support.md#moonraker-camera-configuration).
+For camera configuration examples, see [Camera Support](camera_support.md#configuration).
 
 ## Important Notes
 

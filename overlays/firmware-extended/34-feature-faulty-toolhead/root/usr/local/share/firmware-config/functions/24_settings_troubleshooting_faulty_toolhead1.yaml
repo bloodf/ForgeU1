@@ -7,6 +7,7 @@ settings:
     items:
       toolhead1:
         label: Toolhead 1
+        block_while_printing: true
         description: Temporary thermistor, heating, and MCU bypass for Toolhead 1.
         help_url: http://snapmakeru1-extended-firmware.pages.dev/faulty_toolhead
         get_cmd:

@@ -7,9 +7,22 @@ if [ "$1" = start ]; then
     FIRMWARE_IMPOSTER=$(/usr/local/bin/extended-config.py get "$EXTENDED_CFG" components upgrade none)
 
     # Set by the release workflows. Without it there is no mirror to ask, and a
-    # failing check makes `unisrv` retry every minute, so never ask.
+    # failing check makes `unisrv` retry every minute, so never ask. Also
+    # refuse upstream paxx12 mirrors when running a fork build.
     if [ -e /etc/FIRMWARE_UPGRADE_URL ]; then
         UPGRADE_URL=$(cat /etc/FIRMWARE_UPGRADE_URL)
+        SOURCE_URL=$(cat /etc/FIRMWARE_SOURCE_URL 2>/dev/null || true)
+        case "$UPGRADE_URL" in
+            *snapmakeru1-extended-firmware.pages.dev*|*paxx12*)
+                case "$SOURCE_URL" in
+                    *paxx12*) ;;
+                    *)
+                        echo "Refusing upstream firmware upgrade mirror ($UPGRADE_URL) on fork build."
+                        FIRMWARE_IMPOSTER=none
+                        ;;
+                esac
+                ;;
+        esac
     else
         echo "Firmware upgrades are not available for this build."
         FIRMWARE_IMPOSTER=none

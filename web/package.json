@@ -1,0 +1,35 @@
+{
+  "name": "forge-u1",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "predev": "node scripts/sync-docs-assets.mjs",
+    "dev": "next dev",
+    "prebuild": "node scripts/sync-docs-assets.mjs",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "lucide-react": "^1.94.0",
+    "react-markdown": "^10",
+    "remark-gfm": "^4",
+    "rehype-raw": "^7",
+    "rehype-sanitize": "^6",
+    "rehype-highlight": "^7",
+    "yaml": "^2"
+  },
+  "devDependencies": {
+    "tailwindcss": "^4",
+    "@tailwindcss/postcss": "^4",
+    "eslint": "^9",
+    "eslint-config-next": "16.5.3",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "^5.9"
+  }
+}

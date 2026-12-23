@@ -6,9 +6,10 @@ settings:
   integrations:
     items:
       fork-firmware-upgrade:
-        label: Fork Firmware Updates (GitHub)
+        label: Firmware Upgrade Channel
         description: >-
-          Select a GitHub Releases update channel for fork builds. Does not require Snapmaker Cloud.
+          Update channel for this fork's GitHub Releases (bloodf/SnapmakerU1-Extended-Firmware). Does not require Snapmaker Cloud.
+        help_url: https://github.com/bloodf/SnapmakerU1-Extended-Firmware/blob/develop/docs/firmware_upgrade.md#fork-github-releases-updates
         if_cmd: "[ ! -e /etc/FIRMWARE_UPGRADE_URL ] && [ -s /etc/FIRMWARE_SOURCE_URL ]"
         get_cmd:
           - /usr/local/bin/extended-config.py
@@ -16,15 +17,15 @@ settings:
           - /home/lava/printer_data/config/extended/extended2.cfg
           - components
           - fork_upgrade
-          - none
+          - auto
         options:
-          none:
-            label: Disabled
+          auto:
+            label: Match Current Build (Recommended)
             cmd:
               - bash
               - -xc
               - |
-                /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg components fork_upgrade none &&
+                /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg components fork_upgrade auto &&
                 rm -f /run/fork-upgrade/pending.json
           stable:
             label: Stable Releases
@@ -34,6 +35,14 @@ settings:
               - |
                 /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg components fork_upgrade stable &&
                 rm -f /run/fork-upgrade/pending.json
+          testing:
+            label: Testing (Pre-releases)
+            cmd:
+              - bash
+              - -xc
+              - |
+                /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg components fork_upgrade testing &&
+                rm -f /run/fork-upgrade/pending.json
           rolling:
             label: Rolling Develop
             cmd:
@@ -42,19 +51,27 @@ settings:
               - |
                 /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg components fork_upgrade rolling &&
                 rm -f /run/fork-upgrade/pending.json
-        default: none
+          none:
+            label: Disabled
+            cmd:
+              - bash
+              - -xc
+              - |
+                /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg components fork_upgrade none &&
+                rm -f /run/fork-upgrade/pending.json
+        default: auto
 
 quick_actions:
   upgrades:
     label: Upgrades
     items:
       fork-firmware-upgrade-check:
-        label: Check for Fork Firmware Upgrade
-        description: Query GitHub Releases on the selected fork channel and show release notes if a newer build is available.
+        label: Check for Firmware Upgrade
+        description: Query this fork's GitHub Releases on the selected channel and show release notes if a newer build is available.
         if_cmd: >-
           [ ! -e /etc/FIRMWARE_UPGRADE_URL ] &&
           [ -s /etc/FIRMWARE_SOURCE_URL ] &&
-          [ "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg components fork_upgrade none)" != "none" ]
+          [ "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg components fork_upgrade auto)" != "none" ]
         cmd:
           - python3
           - /usr/local/bin/fork-firmware-upgrade.py
@@ -62,8 +79,8 @@ quick_actions:
         message: "Checking GitHub Releases for firmware upgrades..."
 
       fork-firmware-upgrade-install:
-        label: Install Fork Firmware Upgrade
-        description: Download the checked fork firmware upgrade, verify its size and SHA256 checksum, and install it.
+        label: Install Firmware Upgrade
+        description: Download the checked firmware upgrade from this fork's GitHub Releases, verify its size and SHA256 checksum, and install it.
         if_cmd: "[ -s /run/fork-upgrade/pending.json ]"
         confirm: "Download and install the fork firmware upgrade now? The printer will reboot when finished."
         block_while_printing: true

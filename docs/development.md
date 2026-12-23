@@ -6,7 +6,7 @@ title: Building from Source
 
 ## Understanding Overlays
 
-The custom firmware uses an overlay system to modify the base Snapmaker firmware. Overlays are modular modifications that:
+ForgeU1 modifies stock Snapmaker firmware through overlays. Each overlay can perform one or more of these tasks.
 
 - Add patches to modify existing firmware files
 - Copy additional files to the firmware root filesystem
@@ -34,20 +34,17 @@ On Windows, use WSL2 with Docker Desktop integration and keep the checkout in th
 
 ## Source Repository
 
-The project is hosted on GitHub with a mirror on Codeberg:
-
-- **GitHub**: [https://github.com/paxx12](https://github.com/paxx12)
-- **Codeberg**: [https://codeberg.org/paxx12-snapmaker-u1](https://codeberg.org/paxx12-snapmaker-u1)
+Build from the [ForgeU1 repository](https://github.com/bloodf/SnapmakerU1-Extended-Firmware). The Next.js site for Vercel uses `web/`. The printer's offline **Help & Docs** bundles come from `docs/` via `scripts/build_docs_bundle.py`.
 
 ### Using Codeberg Mirror
 
-To use Codeberg as the source instead of GitHub, configure git to automatically remap GitHub URLs:
+To fetch upstream dependencies from [Codeberg](https://codeberg.org/paxx12-snapmaker-u1), configure Git to rewrite the `paxx12` URL prefix.
 
 ```bash
 git config --global url."https://codeberg.org/paxx12-snapmaker-u1/".insteadOf "https://github.com/paxx12/"
 ```
 
-This remaps all GitHub repository URLs to Codeberg automatically, including submodules and dependencies.
+This global setting affects all repositories that use the specified prefix.
 
 ## Quick Start
 
@@ -60,7 +57,7 @@ Build tools and download firmware:
 
 The build verifies downloads against pinned SHA256 values. It replaces a cached download only after the replacement passes verification.
 
-Build extended firmware:
+Build the ForgeU1 `extended` profile.
 
 ```bash
 ./dev.sh make build PROFILE=extended OUTPUT_FILE=firmware/U1_extended.bin

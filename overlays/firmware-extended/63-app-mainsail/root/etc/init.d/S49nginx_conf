@@ -51,6 +51,14 @@ write_protected_site()
 	mv -f "$ACTIVE_SITE.tmp" "$ACTIVE_SITE"
 }
 
+sync_web_theme()
+{
+	helper="${WEB_THEME_HELPER:-/usr/local/share/firmware-config/bin/web-theme}"
+	if [ -x "$helper" ]; then
+		"$helper" sync || echo "WARNING: Could not publish web theme" >&2
+	fi
+}
+
 configure_nginx_site()
 {
 	rm -f "$SITES_ENABLED/fluidd"
@@ -84,6 +92,7 @@ configure_nginx_site()
 	esac
 
 	ln -sf "$SITE" "$SITES_ENABLED/$WEB_FRONTEND"
+	sync_web_theme
 }
 
 case "$1" in

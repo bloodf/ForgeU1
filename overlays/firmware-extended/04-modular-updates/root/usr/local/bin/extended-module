@@ -1,0 +1,1164 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+
+"""Manage modular extended layer bundles and app manifest overrides on the U1."""
+
+import argparse
+import configparser
+import hashlib
+import json
+import os
+import posixpath
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tarfile
+import tempfile
+from urllib.parse import urlparse
+
+MODULES_DIR = "/oem/modules"
+EXTENDED_DIR = "/oem/modules/extended"
+PKG_OVERRIDE_DIR = "/oem/modules/extended-pkg"
+PKG_SHARE_DIR = "/usr/local/share/extended-pkg"
+PENDING_LAYER_PATH = "/run/modular-upgrade/pending-layer.json"
+ACTIVE_STATUS_PATH = "/run/modular-layer/active.json"
+SOURCE_URL_PATH = "/etc/FIRMWARE_SOURCE_URL"
+FULLVERSION_PATH = "/etc/FULLVERSION"
+BASE_VERSION_PATH = "/etc/BASE_VERSION"
+BUILD_PROFILE_PATH = "/etc/BUILD_PROFILE"
+EXTENDED_CFG_PATH = "/home/lava/printer_data/config/extended/extended2.cfg"
+ROOT_MOUNT_PREFIX = "/"
+
+# Keep in sync with `scripts/build_modular_artifacts.py`.
+ALLOWED_BIND_DIRS = (
+    "home/lava/fluidd",
+    "home/lava/mainsail",
+    "usr/local/share/firmware-config",
+    "usr/local/filament-ui",
+    "usr/local/share/spoollink",
+    "usr/local/share/openrfid",
+    "usr/local/share/gui-i18n",
+    "etc/hooks",
+    "etc/nginx/fluidd.d",
+)
+
+ALLOWED_OVERLAY_DIRS = (
+    "home/lava/klipper/klippy",
+    "home/lava/moonraker/moonraker",
+    "home/lava/origin_printer_data/config",
+)
+
+ALLOWED_BIND_FILES = (
+    "usr/local/bin/firmware-config.py",
+    "usr/local/bin/extended-config.py",
+    "usr/local/bin/fork-firmware-upgrade.py",
+    "usr/local/bin/openrfid.py",
+    "usr/local/bin/rfid_reader_mapping.py",
+    "usr/local/bin/spoollink_migrate.py",
+    "usr/local/bin/extended-pkg",
+    "usr/local/sbin/extended-diag",
+    "usr/local/sbin/octoeverywhered",
+)
+
+VALID_CHANNELS = ("none", "auto", "stable", "testing", "rolling")
+REPO_SEGMENT_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
+PROFILE_RE = re.compile(r"^[A-Za-z0-9-]+$")
+VERSION_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+PKG_ASSIGN_RE = re.compile(r"^([A-Z0-9_]+)=(.*)$")
+
+MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
+MAX_UNPACK_BYTES = 128 * 1024 * 1024
+MAX_MEMBERS = 5000
+MAX_BOOT_RETRIES = 2
+
+
+class ModuleError(Exception):
+    """Expected user-facing modular update error."""
+
+
+def _remove_quiet(*paths: str) -> None:
+    for path in paths:
+        try:
+            if os.path.islink(path) or os.path.isfile(path):
+                os.remove(path)
+        except FileNotFoundError:
+            pass
+
+
+def _read_text(path: str, default: str = "") -> str:
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return f.read().strip()
+    except FileNotFoundError:
+        return default
+
+
+def _write_text_atomic(path: str, content: str, dir_mode: int = 0o755, file_mode: int = 0o644) -> None:
+    parent = os.path.dirname(os.path.abspath(path))
+    existed = os.path.isdir(parent)
+    os.makedirs(parent, mode=dir_mode, exist_ok=True)
+    if not existed or dir_mode == 0o700:
+        os.chmod(parent, dir_mode)
+    fd, tmp_path = tempfile.mkstemp(prefix=".mod-", suffix=".tmp", dir=parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(content)
+        os.chmod(tmp_path, file_mode)
+        os.replace(tmp_path, path)
+    except BaseException:
+        _remove_quiet(tmp_path)
+        raise
+
+
+def _write_json_atomic(path: str, payload: dict, dir_mode: int = 0o755) -> None:
+    _write_text_atomic(path, json.dumps(payload, indent=2, sort_keys=True) + "\n", dir_mode=dir_mode)
+
+
+def _swap_symlink(link_path: str, target_name: str) -> None:
+    parent = os.path.dirname(os.path.abspath(link_path))
+    os.makedirs(parent, exist_ok=True)
+    tmp_link = f"{link_path}.new"
+    _remove_quiet(tmp_link)
+    os.symlink(target_name, tmp_link)
+    os.replace(tmp_link, link_path)
+
+
+def _sha256_file(path: str) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _verify_file(path: str, expected_size: int, expected_sha256: str) -> None:
+    actual_size = os.path.getsize(path)
+    if actual_size != expected_size:
+        raise ModuleError(
+            f"Downloaded file size ({actual_size} bytes) does not match "
+            f"expected size ({expected_size} bytes)."
+        )
+    actual_sha256 = _sha256_file(path)
+    if actual_sha256.lower() != expected_sha256.lower():
+        raise ModuleError(
+            f"SHA256 mismatch:\n  expected: {expected_sha256}\n  actual:   {actual_sha256}"
+        )
+
+
+def resolve_curl_bin() -> str:
+    if os.path.isfile("/usr/local/bin/curl") and os.access("/usr/local/bin/curl", os.X_OK):
+        return "/usr/local/bin/curl"
+    return shutil.which("curl") or "curl"
+
+
+def validate_github_url(url: str, allowed_hosts=("api.github.com", "github.com")) -> str:
+    cleaned = (url or "").strip()
+    parsed = urlparse(cleaned)
+    if parsed.scheme != "https" or parsed.hostname not in allowed_hosts:
+        raise ModuleError(
+            f"Refusing URL '{cleaned}': host must be HTTPS on {', '.join(allowed_hosts)}."
+        )
+    return cleaned
+
+
+def parse_github_repo_url(source_url: str):
+    cleaned = validate_github_url(source_url, allowed_hosts=("github.com",))
+    parsed = urlparse(cleaned)
+    rel_path = parsed.path.strip("/")
+    if rel_path.endswith(".git"):
+        rel_path = rel_path[:-4]
+    parts = [p for p in rel_path.split("/") if p]
+    if len(parts) != 2 or not all(REPO_SEGMENT_RE.match(p) for p in parts):
+        raise ModuleError(
+            f"Invalid GitHub repository URL '{source_url}'; expected "
+            "https://github.com/<owner>/<repo>."
+        )
+    return parts[0], parts[1]
+
+
+def _read_cfg(cfg_path: str = EXTENDED_CFG_PATH) -> configparser.RawConfigParser:
+    cfg = configparser.RawConfigParser(strict=False)
+    if os.path.isfile(cfg_path):
+        try:
+            cfg.read(cfg_path, encoding="utf-8")
+        except (configparser.Error, OSError, UnicodeDecodeError):
+            pass
+    return cfg
+
+
+def is_modular_enabled(cfg_path: str = EXTENDED_CFG_PATH) -> bool:
+    return _read_cfg(cfg_path).get("components", "modular_updates", fallback="true").strip().lower() != "false"
+
+
+def read_channel(cfg_path: str = EXTENDED_CFG_PATH) -> str:
+    channel = _read_cfg(cfg_path).get("components", "fork_upgrade", fallback="auto").strip().lower()
+    if channel not in VALID_CHANNELS:
+        raise ModuleError(
+            f"Invalid fork_upgrade channel '{channel}'; expected one of: {', '.join(VALID_CHANNELS)}."
+        )
+    return channel
+
+
+def resolve_effective_channel(channel: str, current_version: str) -> str:
+    if channel == "auto":
+        return "rolling" if "-develop-" in (current_version or "").lower() else "stable"
+    return channel
+
+
+def build_release_api_url(source_url: str, channel: str) -> str:
+    owner, repo = parse_github_repo_url(source_url)
+    if channel == "stable":
+        url = f"https://api.github.com/repos/{owner}/{repo}/releases/latest"
+    elif channel == "testing":
+        url = f"https://api.github.com/repos/{owner}/{repo}/releases?per_page=10"
+    elif channel == "rolling":
+        url = f"https://api.github.com/repos/{owner}/{repo}/releases/tags/rolling"
+    else:
+        raise ModuleError(f"Unsupported update channel '{channel}'.")
+    return validate_github_url(url, allowed_hosts=("api.github.com",))
+
+
+def select_release(payload, effective_channel: str) -> dict:
+    if effective_channel == "testing":
+        if not isinstance(payload, list):
+            raise ModuleError("Unexpected JSON payload for testing releases list.")
+        for item in payload:
+            if not isinstance(item, dict) or item.get("draft"):
+                continue
+            if str(item.get("tag_name") or "").strip().lower() == "rolling":
+                continue
+            return item
+        raise ModuleError("No non-rolling release found on the testing channel.")
+    if not isinstance(payload, dict):
+        raise ModuleError("Unexpected JSON payload from GitHub Releases API.")
+    return payload
+
+
+def parse_checksums_table(body: str, asset_name: str) -> dict:
+    row_re = re.compile(
+        r"^\|\s*"
+        + re.escape(asset_name)
+        + r"\s*\|\s*([0-9a-fA-F]{32})\s*\|\s*([0-9a-fA-F]{64})\s*\|\s*(\d+)\s*\|\s*$"
+    )
+    for raw_line in (body or "").splitlines():
+        m = row_re.match(raw_line.strip())
+        if m:
+            return {
+                "md5": m.group(1).lower(),
+                "sha256": m.group(2).lower(),
+                "size": int(m.group(3)),
+            }
+    raise ModuleError(f"Checksum entry for '{asset_name}' not found in release notes.")
+
+
+def extract_release_version(release: dict, asset_name: str, prefix: str, suffix: str) -> str:
+    raw_name = str(release.get("name") or "").strip()
+    if raw_name and raw_name.lower() != "rolling":
+        ver = re.sub(r"^(?:Rolling:\s*)?v", "", raw_name, flags=re.IGNORECASE).strip()
+        if ver and ver.lower() != "rolling":
+            return ver
+    raw_tag = str(release.get("tag_name") or "").strip()
+    if raw_tag and raw_tag.lower() != "rolling":
+        ver = re.sub(r"^v", "", raw_tag, flags=re.IGNORECASE).strip()
+        if ver:
+            return ver
+    if asset_name.startswith(prefix) and asset_name.endswith(suffix):
+        return asset_name[len(prefix):-len(suffix)]
+    raise ModuleError("Unable to determine release version.")
+
+
+def extract_release_notes(body: str) -> list:
+    lines = [line.strip() for line in (body or "").splitlines()]
+    for target in ("## new features and key changes", "## changes since last release"):
+        start = next((i for i, line in enumerate(lines) if line.lower() == target), -1)
+        if start != -1:
+            items = []
+            for line in lines[start + 1:]:
+                if line.startswith("## "):
+                    break
+                if line.startswith("- "):
+                    items.append(line[2:].strip())
+            if items:
+                return items
+    return []
+
+
+def curl_fetch_json(url: str):
+    validate_github_url(url, allowed_hosts=("api.github.com",))
+    proc = subprocess.run(
+        [
+            resolve_curl_bin(),
+            "-L",
+            "-f",
+            "-sS",
+            "--proto",
+            "=https",
+            "--proto-redir",
+            "=https",
+            "--connect-timeout",
+            "15",
+            "--max-time",
+            "60",
+            "-H",
+            "Accept: application/vnd.github+json",
+            "-H",
+            "User-Agent: snapmakeru1-extended-firmware",
+            url,
+        ],
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or f"curl exited {proc.returncode}").strip()
+        raise ModuleError(f"Failed to query GitHub Releases API: {detail}")
+    try:
+        data = json.loads(proc.stdout)
+    except json.JSONDecodeError as exc:
+        raise ModuleError(f"Invalid JSON from GitHub Releases API: {exc}") from exc
+    if not isinstance(data, (dict, list)):
+        raise ModuleError("Unexpected JSON payload from GitHub Releases API.")
+    return data
+
+
+def curl_download_file(url: str, dest_path: str) -> int:
+    validate_github_url(url, allowed_hosts=("github.com",))
+    proc = subprocess.run(
+        [
+            resolve_curl_bin(),
+            "-L",
+            "-f",
+            "--proto",
+            "=https",
+            "--proto-redir",
+            "=https",
+            "--progress-bar",
+            "--connect-timeout",
+            "15",
+            "--max-time",
+            "600",
+            url,
+            "-o",
+            dest_path,
+        ]
+    )
+    return proc.returncode
+
+
+def _find_matching_assets(release: dict, prefix: str, suffix: str) -> list:
+    assets = release.get("assets")
+    if not isinstance(assets, list):
+        return []
+    matches = []
+    for asset in assets:
+        if not isinstance(asset, dict):
+            continue
+        name = str(asset.get("name") or "")
+        if name.startswith(prefix) and name.endswith(suffix) and len(name) > len(prefix) + len(suffix):
+            matches.append(asset)
+    return matches
+
+
+def _parse_base_pkg(path: str) -> dict:
+    raw = {}
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f:
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            m = PKG_ASSIGN_RE.match(stripped)
+            if not m:
+                continue
+            key, val = m.group(1), m.group(2).strip()
+            if len(val) >= 2 and val[0] == val[-1] and val[0] in ('"', "'"):
+                val = val[1:-1]
+            raw[key] = val
+    version = raw.get("PKG_VERSION", "").strip()
+    url = raw.get("PKG_URL", "").strip().replace("${PKG_VERSION}", version).replace("$PKG_VERSION", version)
+    return {
+        "version": version,
+        "host": (urlparse(url).hostname or "").lower(),
+    }
+
+
+def sync_apps_manifest(
+    manifest_data: dict,
+    pkg_share_dir: str = PKG_SHARE_DIR,
+    pkg_override_dir: str = PKG_OVERRIDE_DIR,
+) -> list:
+    if not isinstance(manifest_data, dict) or manifest_data.get("schema") != 1:
+        raise ModuleError("Apps manifest has unsupported schema.")
+    packages = manifest_data.get("packages")
+    if not isinstance(packages, dict):
+        raise ModuleError("Apps manifest is missing packages map.")
+
+    changes = []
+    for name, entry in sorted(packages.items()):
+        if not REPO_SEGMENT_RE.match(name):
+            continue
+        base_path = os.path.join(pkg_share_dir, name)
+        if not os.path.isfile(base_path) or os.path.islink(base_path):
+            continue
+        if not isinstance(entry, dict):
+            continue
+        base = _parse_base_pkg(base_path)
+        ver = str(entry.get("version") or "").strip()
+        url = str(entry.get("url") or "").strip()
+        sha256 = str(entry.get("sha256") or "").strip().lower()
+        strip = entry.get("strip_components", 1)
+        if not VERSION_RE.match(ver):
+            raise ModuleError(f"Manifest entry '{name}' has invalid version '{ver}'.")
+        parsed = urlparse(url)
+        if parsed.scheme != "https" or not parsed.hostname or any(ch.isspace() for ch in url):
+            raise ModuleError(f"Manifest entry '{name}' has invalid URL '{url}'.")
+        if base["host"] and parsed.hostname.lower() != base["host"]:
+            raise ModuleError(
+                f"Manifest entry '{name}' host '{parsed.hostname}' does not match base host '{base['host']}'."
+            )
+        if not SHA256_RE.match(sha256):
+            raise ModuleError(f"Manifest entry '{name}' has invalid SHA256.")
+        if strip not in (0, 1):
+            raise ModuleError(f"Manifest entry '{name}' has invalid strip_components '{strip}'.")
+
+        override_path = os.path.join(pkg_override_dir, f"{name}.override")
+        if ver == base["version"]:
+            if os.path.exists(override_path) or os.path.islink(override_path):
+                _remove_quiet(override_path)
+                changes.append((name, "reset-to-base", ver))
+            continue
+
+        body = (
+            "# Generated by extended-module from fork apps manifest\n"
+            f"PKG_VERSION={ver}\n"
+            f"PKG_URL={url}\n"
+            f"PKG_SHA256={sha256}\n"
+            f"PKG_STRIP_COMPONENTS={strip}\n"
+        )
+        _write_text_atomic(override_path, body, dir_mode=0o755, file_mode=0o644)
+        changes.append((name, "override", ver))
+    return changes
+
+
+def _active_layer_version(extended_dir: str = EXTENDED_DIR) -> str:
+    active = os.path.join(extended_dir, "active")
+    if not os.path.islink(active):
+        return ""
+    manifest_path = os.path.join(active, "manifest.json")
+    try:
+        with open(manifest_path, "r", encoding="utf-8") as f:
+            return str(json.load(f).get("version") or "").strip()
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return ""
+
+
+def _current_version(extended_dir: str = EXTENDED_DIR, fullversion_path: str = FULLVERSION_PATH) -> str:
+    return _active_layer_version(extended_dir) or _read_text(fullversion_path, "unknown")
+
+
+def _is_allowed_layer_member(rel_path: str) -> bool:
+    if rel_path == "manifest.json":
+        return True
+    if rel_path in ALLOWED_BIND_FILES:
+        return True
+    for d in ALLOWED_BIND_DIRS:
+        if rel_path == d or rel_path.startswith(d + "/"):
+            return True
+    for d in ALLOWED_OVERLAY_DIRS:
+        if rel_path.startswith(d + "/"):
+            return True
+    return False
+
+
+def _validate_tar_member_name(name: str) -> str:
+    if not name or name.startswith("/") or "\x00" in name:
+        raise ModuleError(f"Unsafe path in layer archive: '{name}'.")
+    cleaned = name
+    while cleaned.startswith("./"):
+        cleaned = cleaned[2:]
+    cleaned = cleaned.rstrip("/")
+    if not cleaned or cleaned == ".":
+        return ""
+    parts = cleaned.split("/")
+    if ".." in parts:
+        raise ModuleError(f"Unsafe path traversal in layer archive: '{name}'.")
+    norm = posixpath.normpath(cleaned)
+    if norm.startswith("/") or norm == ".." or norm.startswith("../"):
+        raise ModuleError(f"Unsafe normalized path in layer archive: '{name}'.")
+    return norm
+
+
+def _safe_extract_layer(archive_path: str, staging_dir: str) -> dict:
+    if os.path.getsize(archive_path) > MAX_ARCHIVE_BYTES:
+        raise ModuleError(f"Layer archive exceeds {MAX_ARCHIVE_BYTES // (1024 * 1024)} MB limit.")
+    os.makedirs(staging_dir, mode=0o755, exist_ok=True)
+    real_staging = os.path.realpath(staging_dir)
+
+    total_bytes = 0
+    with tarfile.open(archive_path, "r:gz") as tar:
+        members = tar.getmembers()
+        if len(members) > MAX_MEMBERS:
+            raise ModuleError(f"Layer archive exceeds {MAX_MEMBERS} entries.")
+        for member in members:
+            rel = _validate_tar_member_name(member.name)
+            if not rel:
+                continue
+            if not _is_allowed_layer_member(rel):
+                raise ModuleError(f"Disallowed path in layer archive: '{rel}'.")
+            if member.isdev() or member.isfifo() or member.islnk():
+                raise ModuleError(f"Disallowed special entry in layer archive: '{rel}'.")
+            if member.mode & 0o6000:
+                raise ModuleError(f"Refusing setuid/setgid entry in layer archive: '{rel}'.")
+
+            dest = os.path.join(real_staging, rel)
+            if os.path.commonpath([real_staging, os.path.abspath(dest)]) != real_staging:
+                raise ModuleError(f"Entry escapes staging directory: '{rel}'.")
+
+            if member.isdir():
+                os.makedirs(dest, mode=stat.S_IMODE(member.mode) or 0o755, exist_ok=True)
+                continue
+
+            if member.issym():
+                if os.path.isabs(member.linkname):
+                    raise ModuleError(f"Refusing absolute symlink in layer archive: '{rel}'.")
+                link_target = os.path.normpath(os.path.join(os.path.dirname(dest), member.linkname))
+                if os.path.commonpath([real_staging, link_target]) != real_staging:
+                    raise ModuleError(f"Refusing escaping symlink in layer archive: '{rel}'.")
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                if os.path.islink(dest) or os.path.isfile(dest):
+                    os.remove(dest)
+                os.symlink(member.linkname, dest)
+                continue
+
+            if not member.isreg():
+                raise ModuleError(f"Unsupported entry type in layer archive: '{rel}'.")
+
+            total_bytes += member.size
+            if total_bytes > MAX_UNPACK_BYTES:
+                raise ModuleError(f"Layer archive exceeds {MAX_UNPACK_BYTES // (1024 * 1024)} MB unpacked limit.")
+
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            src = tar.extractfile(member)
+            if src is None:
+                raise ModuleError(f"Could not read entry '{rel}' from layer archive.")
+            with src, open(dest, "wb") as out_f:
+                shutil.copyfileobj(src, out_f)
+            os.chmod(dest, stat.S_IMODE(member.mode) & ~0o6000)
+
+    manifest_path = os.path.join(real_staging, "manifest.json")
+    if not os.path.isfile(manifest_path):
+        raise ModuleError("Layer archive is missing manifest.json.")
+    with open(manifest_path, "r", encoding="utf-8") as f:
+        manifest = json.load(f)
+    if not isinstance(manifest, dict):
+        raise ModuleError("Invalid manifest.json in layer archive.")
+    return manifest
+
+
+def _validate_layer_manifest(manifest: dict, expected_profile: str, expected_base: str) -> None:
+    if manifest.get("schema") != 1 or manifest.get("type") != "extended-layer":
+        raise ModuleError("Layer manifest has unsupported schema or type.")
+    ver = str(manifest.get("version") or "").strip()
+    if not VERSION_RE.match(ver):
+        raise ModuleError(f"Layer manifest has invalid version '{ver}'.")
+    prof = str(manifest.get("profile") or "").strip()
+    if prof != expected_profile:
+        raise ModuleError(
+            f"Layer profile mismatch: layer is '{prof}', printer is '{expected_profile}'."
+        )
+    base = str(manifest.get("base_version") or "").strip()
+    if expected_base and base != expected_base:
+        raise ModuleError(
+            f"Layer requires base version '{base}', printer runs '{expected_base}'. "
+            'Use "Check for Firmware Upgrade" to install a full firmware image instead.'
+        )
+
+
+def _prune_old_layers(extended_dir: str) -> None:
+    keep = set()
+    for link_name in ("active", "previous"):
+        link_path = os.path.join(extended_dir, link_name)
+        if os.path.islink(link_path):
+            keep.add(os.path.basename(os.readlink(link_path)))
+    for entry in os.listdir(extended_dir):
+        if entry.startswith("layer-") and entry not in keep:
+            full = os.path.join(extended_dir, entry)
+            if os.path.isdir(full) and not os.path.islink(full):
+                shutil.rmtree(full, ignore_errors=True)
+
+
+def _sync_fs() -> None:
+    if hasattr(os, "sync"):
+        os.sync()
+
+
+def _reboot() -> int:
+    return subprocess.run(["/sbin/reboot"]).returncode
+
+
+def cmd_status(
+    short: bool = False,
+    as_json: bool = False,
+    extended_dir: str = EXTENDED_DIR,
+    pkg_override_dir: str = PKG_OVERRIDE_DIR,
+    fullversion_path: str = FULLVERSION_PATH,
+    base_version_path: str = BASE_VERSION_PATH,
+    build_profile_path: str = BUILD_PROFILE_PATH,
+    out=sys.stdout,
+) -> int:
+    active_ver = _active_layer_version(extended_dir)
+    base_ver = _read_text(base_version_path, "unknown")
+    full_ver = _read_text(fullversion_path, "unknown")
+    profile = _read_text(build_profile_path, "extended")
+    previous_link = os.path.join(extended_dir, "previous")
+    previous_target = os.readlink(previous_link) if os.path.islink(previous_link) else ""
+    overrides = []
+    if os.path.isdir(pkg_override_dir):
+        for name in sorted(os.listdir(pkg_override_dir)):
+            if name.endswith(".override"):
+                overrides.append(name[:-9])
+
+    if short:
+        print(active_ver or "base", file=out)
+        return 0
+
+    payload = {
+        "active_layer": active_ver or None,
+        "base_version": base_ver,
+        "firmware_version": full_ver,
+        "profile": profile,
+        "previous_layer": previous_target or None,
+        "app_overrides": overrides,
+    }
+    if as_json:
+        print(json.dumps(payload, indent=2, sort_keys=True), file=out)
+        return 0
+
+    print(f"Active layer: {active_ver or 'base (' + full_ver + ')'}", file=out)
+    print(f"Base version: {base_ver}", file=out)
+    print(f"Profile: {profile}", file=out)
+    if previous_target:
+        print(f"Rollback target: {previous_target}", file=out)
+    print(f"App overrides: {', '.join(overrides) if overrides else 'none'}", file=out)
+    return 0
+
+
+def cmd_check(
+    source_url_path: str = SOURCE_URL_PATH,
+    fullversion_path: str = FULLVERSION_PATH,
+    base_version_path: str = BASE_VERSION_PATH,
+    build_profile_path: str = BUILD_PROFILE_PATH,
+    cfg_path: str = EXTENDED_CFG_PATH,
+    extended_dir: str = EXTENDED_DIR,
+    pkg_share_dir: str = PKG_SHARE_DIR,
+    pkg_override_dir: str = PKG_OVERRIDE_DIR,
+    pending_path: str = PENDING_LAYER_PATH,
+    fetch_json=curl_fetch_json,
+    download_fn=curl_download_file,
+    out=sys.stdout,
+) -> int:
+    _remove_quiet(pending_path)
+    if not is_modular_enabled(cfg_path):
+        raise ModuleError("Modular updates are disabled in extended2.cfg.")
+
+    channel = read_channel(cfg_path)
+    if channel == "none":
+        raise ModuleError("Firmware upgrade channel is set to Disabled.")
+
+    source_url = _read_text(source_url_path)
+    if not source_url:
+        raise ModuleError(f"Missing repository URL in {source_url_path}.")
+    owner, repo = parse_github_repo_url(source_url)
+    expected_prefix = f"https://github.com/{owner}/{repo}/releases/download/"
+
+    profile = _read_text(build_profile_path, "extended")
+    if not PROFILE_RE.match(profile):
+        raise ModuleError(f"Invalid build profile '{profile}'.")
+    base_ver = _read_text(base_version_path, "unknown")
+    current_ver = _current_version(extended_dir, fullversion_path)
+    effective_channel = resolve_effective_channel(channel, current_ver)
+
+    api_url = build_release_api_url(source_url, effective_channel)
+    auto_note = " [auto]" if channel == "auto" else ""
+    print(
+        f"Checking modular updates ({owner}/{repo}, {effective_channel} channel{auto_note}, "
+        f"profile {profile})...",
+        file=out,
+    )
+    release = select_release(fetch_json(api_url), effective_channel)
+    body = release.get("body") or ""
+
+    # 1. Sync standalone app definitions from `U1_apps_manifest_*.json` if present.
+    manifest_assets = _find_matching_assets(release, "U1_apps_manifest_", ".json")
+    if len(manifest_assets) == 1:
+        m_asset = manifest_assets[0]
+        m_name = str(m_asset["name"])
+        m_url = validate_github_url(str(m_asset.get("browser_download_url") or ""), allowed_hosts=("github.com",))
+        if not m_url.startswith(expected_prefix):
+            raise ModuleError(
+                f"Refusing apps manifest URL outside configured repository prefix '{expected_prefix}'."
+            )
+        m_sums = parse_checksums_table(body, m_name)
+        if isinstance(m_asset.get("size"), int) and m_asset["size"] != m_sums["size"]:
+            raise ModuleError(f"Apps manifest size mismatch for '{m_name}'.")
+        fd, tmp_manifest = tempfile.mkstemp(prefix=".apps-manifest-", suffix=".json")
+        os.close(fd)
+        try:
+            rc = download_fn(m_url, tmp_manifest)
+            if rc != 0 or not os.path.isfile(tmp_manifest):
+                raise ModuleError("Failed to download apps manifest.")
+            _verify_file(tmp_manifest, m_sums["size"], m_sums["sha256"])
+            with open(tmp_manifest, "r", encoding="utf-8") as f:
+                manifest_data = json.load(f)
+        finally:
+            _remove_quiet(tmp_manifest)
+        changes = sync_apps_manifest(manifest_data, pkg_share_dir, pkg_override_dir)
+        if changes:
+            for pkg_name, action, pkg_ver in changes:
+                if action == "override":
+                    print(f"App definition updated: {pkg_name} -> {pkg_ver}", file=out)
+                else:
+                    print(f"App definition reset to base: {pkg_name} ({pkg_ver})", file=out)
+        else:
+            print("App package definitions are already up to date.", file=out)
+    elif len(manifest_assets) > 1:
+        raise ModuleError("Multiple U1_apps_manifest_*.json assets found in release.")
+    else:
+        print("No modular apps manifest in this release.", file=out)
+
+    # 2. Check modular extended layer tarball.
+    layer_prefix = f"U1_layer_{profile}_"
+    layer_suffix = ".tar.gz"
+    layer_assets = _find_matching_assets(release, layer_prefix, layer_suffix)
+    if not layer_assets:
+        print(f"No modular extended layer published for profile '{profile}' in this release.", file=out)
+        return 0
+    if len(layer_assets) > 1:
+        raise ModuleError(f"Multiple layer assets found for profile '{profile}'.")
+
+    asset = layer_assets[0]
+    asset_name = str(asset["name"])
+    download_url = validate_github_url(
+        str(asset.get("browser_download_url") or ""),
+        allowed_hosts=("github.com",),
+    )
+    if not download_url.startswith(expected_prefix):
+        raise ModuleError(
+            f"Refusing layer URL outside configured repository prefix '{expected_prefix}'."
+        )
+    sums = parse_checksums_table(body, asset_name)
+    if isinstance(asset.get("size"), int) and asset["size"] != sums["size"]:
+        raise ModuleError(
+            f"Layer size mismatch for '{asset_name}': API reports {asset['size']} bytes, "
+            f"checksum table reports {sums['size']} bytes."
+        )
+
+    version = extract_release_version(release, asset_name, layer_prefix, layer_suffix)
+    if version == current_ver:
+        print(f"Extended layer is already up to date ({current_ver}).", file=out)
+        return 0
+
+    notes = extract_release_notes(body)
+    size_mb = sums["size"] / (1024 * 1024)
+    print(file=out)
+    print(f"Modular layer update available: {release.get('name') or version}", file=out)
+    print(f"Asset: {asset_name}", file=out)
+    print(f"Version: {version} (current: {current_ver})", file=out)
+    print(f"Base required: {base_ver}", file=out)
+    print(f"Size: {size_mb:.2f} MB ({sums['size']} bytes)", file=out)
+    print(f"SHA256: {sums['sha256']}", file=out)
+    if notes:
+        print(file=out)
+        print("Release notes:", file=out)
+        for item in notes:
+            print(f"  - {item}", file=out)
+    print(file=out)
+    print('Use "Install Modular Extended Layer" to download and activate this layer.', file=out)
+
+    pending = {
+        "channel": effective_channel,
+        "profile": profile,
+        "version": version,
+        "current_version": current_ver,
+        "base_version": base_ver,
+        "asset_name": asset_name,
+        "download_url": download_url,
+        "sha256": sums["sha256"],
+        "md5": sums["md5"],
+        "size": sums["size"],
+    }
+    _write_json_atomic(pending_path, pending, dir_mode=0o700)
+    return 0
+
+
+def cmd_install(
+    source_url_path: str = SOURCE_URL_PATH,
+    build_profile_path: str = BUILD_PROFILE_PATH,
+    base_version_path: str = BASE_VERSION_PATH,
+    extended_dir: str = EXTENDED_DIR,
+    pending_path: str = PENDING_LAYER_PATH,
+    download_fn=curl_download_file,
+    reboot: bool = True,
+    reboot_fn=_reboot,
+    out=sys.stdout,
+) -> int:
+    source_url = _read_text(source_url_path)
+    if not source_url:
+        raise ModuleError(f"Missing repository URL in {source_url_path}.")
+    owner, repo = parse_github_repo_url(source_url)
+    expected_prefix = f"https://github.com/{owner}/{repo}/releases/download/"
+
+    try:
+        with open(pending_path, "r", encoding="utf-8") as f:
+            pending = json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError) as exc:
+        raise ModuleError('No pending modular layer update. Run "Check for Modular Update" first.') from exc
+
+    if not isinstance(pending, dict):
+        raise ModuleError("Pending modular layer metadata is invalid.")
+
+    current_profile = _read_text(build_profile_path, "extended")
+    pending_profile = str(pending.get("profile") or "").strip()
+    if pending_profile != current_profile:
+        raise ModuleError(
+            f"Refusing layer for profile '{pending_profile}' on '{current_profile}' build."
+        )
+
+    download_url = validate_github_url(
+        str(pending.get("download_url") or ""),
+        allowed_hosts=("github.com",),
+    )
+    if not download_url.startswith(expected_prefix):
+        raise ModuleError(
+            f"Refusing layer URL outside configured repository prefix '{expected_prefix}'."
+        )
+    expected_sha256 = str(pending.get("sha256") or "").strip().lower()
+    if not SHA256_RE.match(expected_sha256):
+        raise ModuleError("Pending modular layer metadata has an invalid SHA256 digest.")
+    expected_size = pending.get("size")
+    if not isinstance(expected_size, int) or expected_size <= 0:
+        raise ModuleError("Pending modular layer metadata has an invalid size.")
+    if expected_size > MAX_ARCHIVE_BYTES:
+        raise ModuleError("Pending modular layer archive exceeds maximum size limit.")
+
+    version = str(pending.get("version") or "").strip()
+    if not VERSION_RE.match(version):
+        raise ModuleError(f"Invalid layer version '{version}'.")
+
+    tmp_root = os.path.join(extended_dir, ".tmp")
+    shutil.rmtree(tmp_root, ignore_errors=True)
+    os.makedirs(tmp_root, mode=0o755, exist_ok=True)
+    archive_path = os.path.join(tmp_root, f"layer-{version}.tar.gz")
+    staging_dir = os.path.join(tmp_root, f"stage-{version}")
+
+    try:
+        print(f"Downloading {pending.get('asset_name') or download_url}...", file=out)
+        rc = download_fn(download_url, archive_path)
+        if rc != 0 or not os.path.isfile(archive_path):
+            raise ModuleError("Failed to download modular layer archive.")
+        print("Verifying size and SHA256 checksum...", file=out)
+        _verify_file(archive_path, expected_size, expected_sha256)
+        print("SHA256 verified. Unpacking layer...", file=out)
+        manifest = _safe_extract_layer(archive_path, staging_dir)
+        expected_base = _read_text(base_version_path, "")
+        _validate_layer_manifest(manifest, current_profile, expected_base)
+
+        layer_name = f"layer-{version}"
+        final_dir = os.path.join(extended_dir, layer_name)
+        parked_dir = os.path.join(extended_dir, f"{layer_name}.old")
+        shutil.rmtree(parked_dir, ignore_errors=True)
+        if os.path.exists(final_dir):
+            os.rename(final_dir, parked_dir)
+        try:
+            os.rename(staging_dir, final_dir)
+        except BaseException:
+            if os.path.exists(parked_dir):
+                os.rename(parked_dir, final_dir)
+            raise
+        shutil.rmtree(parked_dir, ignore_errors=True)
+
+        active_link = os.path.join(extended_dir, "active")
+        previous_link = os.path.join(extended_dir, "previous")
+        old_target = os.readlink(active_link) if os.path.islink(active_link) else ""
+        if old_target and old_target != layer_name:
+            _swap_symlink(previous_link, old_target)
+        _swap_symlink(active_link, layer_name)
+
+        _write_text_atomic(os.path.join(extended_dir, ".boot-pending"), "0\n")
+        _prune_old_layers(extended_dir)
+        _remove_quiet(pending_path)
+        _sync_fs()
+    finally:
+        shutil.rmtree(tmp_root, ignore_errors=True)
+
+    print(f"Extended layer {version} staged and activated.", file=out)
+    if reboot:
+        print("Rebooting to activate modular layer...", file=out)
+        out.flush()
+        return reboot_fn()
+    return 0
+
+
+def _collect_overlay_files(layer_dir: str, rel_dir: str) -> list:
+    base = os.path.join(layer_dir, rel_dir)
+    found = []
+    for cur, dirs, files in os.walk(base):
+        dirs.sort()
+        for fname in sorted(files):
+            full = os.path.join(cur, fname)
+            if os.path.isfile(full) and not os.path.islink(full):
+                found.append(os.path.relpath(full, layer_dir).replace(os.sep, "/"))
+    return found
+
+
+def _default_run_cmd(args: list) -> subprocess.CompletedProcess:
+    return subprocess.run(args, capture_output=True, text=True)
+
+
+def cmd_boot_activate(
+    extended_dir: str = EXTENDED_DIR,
+    root_prefix: str = ROOT_MOUNT_PREFIX,
+    cfg_path: str = EXTENDED_CFG_PATH,
+    fullversion_path: str = FULLVERSION_PATH,
+    base_version_path: str = BASE_VERSION_PATH,
+    build_profile_path: str = BUILD_PROFILE_PATH,
+    active_status_path: str = ACTIVE_STATUS_PATH,
+    run_cmd=_default_run_cmd,
+    out=sys.stdout,
+) -> int:
+    active_link = os.path.join(extended_dir, "active")
+    previous_link = os.path.join(extended_dir, "previous")
+    boot_pending = os.path.join(extended_dir, ".boot-pending")
+
+    if not is_modular_enabled(cfg_path):
+        print("Modular updates disabled; booting base image.", file=out)
+        return 0
+    if not os.path.islink(active_link):
+        return 0
+
+    def disable_or_rollback(reason: str) -> None:
+        print(f"WARNING: {reason}", file=out)
+        prev = os.readlink(previous_link) if os.path.islink(previous_link) else ""
+        cur = os.readlink(active_link) if os.path.islink(active_link) else ""
+        if prev and prev != cur and os.path.isdir(os.path.join(extended_dir, prev)):
+            _swap_symlink(active_link, prev)
+            _remove_quiet(previous_link)
+            print(f"Rolled back modular layer to {prev}.", file=out)
+        else:
+            _remove_quiet(active_link)
+            print("Disabled modular layer; booting base image.", file=out)
+        _remove_quiet(boot_pending)
+        _sync_fs()
+
+    # Boot-loop guard: two unconfirmed boots roll back automatically.
+    if os.path.isfile(boot_pending):
+        try:
+            attempts = int(_read_text(boot_pending, "0"))
+        except ValueError:
+            attempts = MAX_BOOT_RETRIES
+        if attempts >= MAX_BOOT_RETRIES:
+            disable_or_rollback(
+                f"Previous modular layer failed to confirm boot after {attempts} attempts."
+            )
+            if not os.path.islink(active_link):
+                return 0
+        else:
+            _write_text_atomic(boot_pending, f"{attempts + 1}\n")
+            _sync_fs()
+
+    layer_dir = os.path.realpath(active_link)
+    manifest_path = os.path.join(layer_dir, "manifest.json")
+    try:
+        with open(manifest_path, "r", encoding="utf-8") as f:
+            manifest = json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        disable_or_rollback("Active modular layer manifest is missing or corrupt.")
+        return 0
+
+    expected_profile = _read_text(build_profile_path, "extended")
+    expected_base = _read_text(base_version_path, "")
+    expected_full = _read_text(fullversion_path, "")
+
+    try:
+        _validate_layer_manifest(manifest, expected_profile, expected_base)
+    except ModuleError as exc:
+        print(f"Disabling incompatible modular layer: {exc}", file=out)
+        _remove_quiet(active_link, boot_pending)
+        _sync_fs()
+        return 0
+
+    if expected_full and manifest.get("version") == expected_full:
+        print(f"Base image already contains version {expected_full}; clearing redundant layer.", file=out)
+        _remove_quiet(active_link, boot_pending)
+        _sync_fs()
+        return 0
+
+    mounted = []
+    try:
+        for rel_dir in manifest.get("bind_dirs") or []:
+            if rel_dir not in ALLOWED_BIND_DIRS:
+                raise ModuleError(f"Disallowed bind_dir '{rel_dir}'.")
+            src = os.path.join(layer_dir, rel_dir)
+            dst = os.path.join(root_prefix, rel_dir)
+            if os.path.isdir(src) and os.path.isdir(dst):
+                res = run_cmd(["mount", "-o", "ro", "--bind", src, dst])
+                if res.returncode != 0:
+                    raise ModuleError(f"bind mount failed for {dst}: {res.stderr.strip()}")
+                mounted.append(dst)
+
+        for rel_dir in manifest.get("overlay_dirs") or []:
+            if rel_dir not in ALLOWED_OVERLAY_DIRS:
+                raise ModuleError(f"Disallowed overlay_dir '{rel_dir}'.")
+            src = os.path.join(layer_dir, rel_dir)
+            dst = os.path.join(root_prefix, rel_dir)
+            if not (os.path.isdir(src) and os.path.isdir(dst)):
+                continue
+            res = run_cmd(["mount", "-t", "overlay", "overlay", "-o", f"ro,lowerdir={src}:{dst}", dst])
+            if res.returncode == 0:
+                mounted.append(dst)
+                continue
+            # Fallback when kernel lacks overlayfs: read-only bind-mount each changed file.
+            for rel_file in _collect_overlay_files(layer_dir, rel_dir):
+                f_src = os.path.join(layer_dir, rel_file)
+                f_dst = os.path.join(root_prefix, rel_file)
+                if not os.path.isfile(f_dst):
+                    raise ModuleError(
+                        f"overlayfs unavailable and target file '{f_dst}' does not exist in base image."
+                    )
+                f_res = run_cmd(["mount", "-o", "ro", "--bind", f_src, f_dst])
+                if f_res.returncode != 0:
+                    raise ModuleError(f"bind mount failed for {f_dst}: {f_res.stderr.strip()}")
+                mounted.append(f_dst)
+
+        for rel_file in manifest.get("bind_files") or []:
+            if rel_file not in ALLOWED_BIND_FILES:
+                raise ModuleError(f"Disallowed bind_file '{rel_file}'.")
+            src = os.path.join(layer_dir, rel_file)
+            dst = os.path.join(root_prefix, rel_file)
+            if os.path.isfile(src) and os.path.isfile(dst):
+                res = run_cmd(["mount", "-o", "ro", "--bind", src, dst])
+                if res.returncode != 0:
+                    raise ModuleError(f"bind mount failed for {dst}: {res.stderr.strip()}")
+                mounted.append(dst)
+    except Exception as exc:
+        for dst in reversed(mounted):
+            run_cmd(["umount", dst])
+        disable_or_rollback(f"Modular layer mount failed: {exc}")
+        return 0
+
+    _write_json_atomic(
+        active_status_path,
+        {
+            "version": manifest.get("version"),
+            "base_version": manifest.get("base_version"),
+            "profile": manifest.get("profile"),
+            "mounts": mounted,
+        },
+        dir_mode=0o755,
+    )
+    print(f"Activated modular layer {manifest.get('version')} ({len(mounted)} mounts).", file=out)
+    return 0
+
+
+def cmd_confirm_boot(extended_dir: str = EXTENDED_DIR, out=sys.stdout) -> int:
+    _remove_quiet(os.path.join(extended_dir, ".boot-pending"))
+    _sync_fs()
+    print("Modular layer boot confirmed.", file=out)
+    return 0
+
+
+def cmd_rollback(
+    extended_dir: str = EXTENDED_DIR,
+    pending_path: str = PENDING_LAYER_PATH,
+    reboot: bool = True,
+    reboot_fn=_reboot,
+    out=sys.stdout,
+) -> int:
+    active_link = os.path.join(extended_dir, "active")
+    previous_link = os.path.join(extended_dir, "previous")
+    boot_pending = os.path.join(extended_dir, ".boot-pending")
+
+    prev = os.readlink(previous_link) if os.path.islink(previous_link) else ""
+    if prev and os.path.isdir(os.path.join(extended_dir, prev)):
+        _swap_symlink(active_link, prev)
+        _remove_quiet(previous_link)
+        print(f"Rolled back modular layer to {prev}.", file=out)
+    else:
+        _remove_quiet(active_link, previous_link)
+        print("Removed active modular layer; next boot will use base image.", file=out)
+    _remove_quiet(boot_pending, pending_path)
+    _sync_fs()
+    if reboot:
+        print("Rebooting...", file=out)
+        out.flush()
+        return reboot_fn()
+    return 0
+
+
+def cmd_reset(
+    extended_dir: str = EXTENDED_DIR,
+    pkg_override_dir: str = PKG_OVERRIDE_DIR,
+    pending_path: str = PENDING_LAYER_PATH,
+    out=sys.stdout,
+) -> int:
+    _remove_quiet(
+        os.path.join(extended_dir, "active"),
+        os.path.join(extended_dir, "previous"),
+        os.path.join(extended_dir, ".boot-pending"),
+        pending_path,
+    )
+    if os.path.isdir(pkg_override_dir):
+        for name in os.listdir(pkg_override_dir):
+            if name.endswith(".override"):
+                _remove_quiet(os.path.join(pkg_override_dir, name))
+    _sync_fs()
+    print("Modular layer and app overrides cleared.", file=out)
+    return 0
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description="Manage modular extended firmware layers and app manifests.")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_status = sub.add_parser("status")
+    p_status.add_argument("--short", action="store_true")
+    p_status.add_argument("--json", action="store_true")
+
+    sub.add_parser("check")
+
+    p_install = sub.add_parser("install")
+    p_install.add_argument("--no-reboot", action="store_true")
+
+    sub.add_parser("boot-activate")
+    sub.add_parser("confirm-boot")
+
+    p_rollback = sub.add_parser("rollback")
+    p_rollback.add_argument("--no-reboot", action="store_true")
+
+    sub.add_parser("reset")
+
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "status":
+            return cmd_status(short=args.short, as_json=args.json)
+        if args.command == "check":
+            return cmd_check()
+        if args.command == "install":
+            return cmd_install(reboot=not args.no_reboot)
+        if args.command == "boot-activate":
+            return cmd_boot_activate()
+        if args.command == "confirm-boot":
+            return cmd_confirm_boot()
+        if args.command == "rollback":
+            return cmd_rollback(reboot=not args.no_reboot)
+        return cmd_reset()
+    except ModuleError as exc:
+        print(f"ERROR: {exc}")
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

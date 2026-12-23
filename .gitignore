@@ -9,3 +9,7 @@ tools/rk2918_tools/img_unpack
 tools/rk2918_tools/mkkrnlimg
 _site/
 __pycache__/
+web/node_modules/
+web/.next/
+web/public/docs-assets/
+web/.vercel/

@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -25,7 +26,7 @@ PENDING_JSON_PATH = "/run/fork-upgrade/pending.json"
 UPGRADE_BIN_PATH = "/userdata/firmware_upgrade.bin"
 SYSTEM_UPGRADE_SCRIPT = "/home/lava/bin/systemUpgrade.sh"
 
-VALID_CHANNELS = ("none", "stable", "rolling")
+VALID_CHANNELS = ("none", "auto", "stable", "testing", "rolling")
 REPO_SEGMENT_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 PROFILE_RE = re.compile(r"^[A-Za-z0-9-]+$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -52,16 +53,28 @@ def read_text_file(path: str, default: str = "") -> str:
         return default
 
 
+def resolve_curl_bin() -> str:
+    if os.path.isfile("/usr/local/bin/curl") and os.access("/usr/local/bin/curl", os.X_OK):
+        return "/usr/local/bin/curl"
+    return shutil.which("curl") or "curl"
+
+
 def read_fork_upgrade_channel(cfg_path: str = EXTENDED_CFG_PATH) -> str:
     cfg = configparser.RawConfigParser(strict=False)
     if os.path.isfile(cfg_path):
         cfg.read(cfg_path, encoding="utf-8")
-    channel = cfg.get("components", "fork_upgrade", fallback="none").strip().lower()
+    channel = cfg.get("components", "fork_upgrade", fallback="auto").strip().lower()
     if channel not in VALID_CHANNELS:
         raise UpgradeError(
             f"Invalid fork_upgrade channel '{channel}'; expected one of: "
             f"{', '.join(VALID_CHANNELS)}."
         )
+    return channel
+
+
+def resolve_effective_channel(channel: str, current_version: str) -> str:
+    if channel == "auto":
+        return "rolling" if "-develop-" in (current_version or "").lower() else "stable"
     return channel
 
 
@@ -94,11 +107,29 @@ def build_release_api_url(source_url: str, channel: str) -> str:
     owner, repo = parse_github_repo_url(source_url)
     if channel == "stable":
         url = f"https://api.github.com/repos/{owner}/{repo}/releases/latest"
+    elif channel == "testing":
+        url = f"https://api.github.com/repos/{owner}/{repo}/releases?per_page=10"
     elif channel == "rolling":
         url = f"https://api.github.com/repos/{owner}/{repo}/releases/tags/rolling"
     else:
-        raise UpgradeError("Fork firmware upgrade channel is disabled ('none').")
+        raise UpgradeError(f"Unsupported fork firmware upgrade channel '{channel}'.")
     return validate_github_url(url, allowed_hosts=("api.github.com",))
+
+
+def select_release_for_channel(payload, effective_channel: str) -> dict:
+    if effective_channel == "testing":
+        if not isinstance(payload, list):
+            raise UpgradeError("Unexpected JSON payload for testing releases list.")
+        for item in payload:
+            if not isinstance(item, dict) or item.get("draft"):
+                continue
+            if str(item.get("tag_name") or "").strip().lower() == "rolling":
+                continue
+            return item
+        raise UpgradeError("No non-rolling release found on the testing channel.")
+    if not isinstance(payload, dict):
+        raise UpgradeError("Unexpected JSON payload from GitHub Releases API.")
+    return payload
 
 
 def match_release_asset(release: dict, profile: str) -> dict:
@@ -218,14 +249,18 @@ def extract_release_notes(body: str) -> list:
     return items
 
 
-def curl_fetch_json(url: str) -> dict:
+def curl_fetch_json(url: str):
     validate_github_url(url, allowed_hosts=("api.github.com",))
     proc = subprocess.run(
         [
-            "curl",
+            resolve_curl_bin(),
             "-L",
             "-f",
             "-sS",
+            "--proto",
+            "=https",
+            "--proto-redir",
+            "=https",
             "--connect-timeout",
             "15",
             "--max-time",
@@ -246,7 +281,7 @@ def curl_fetch_json(url: str) -> dict:
         data = json.loads(proc.stdout)
     except json.JSONDecodeError as exc:
         raise UpgradeError(f"Invalid JSON from GitHub Releases API: {exc}") from exc
-    if not isinstance(data, dict):
+    if not isinstance(data, (dict, list)):
         raise UpgradeError("Unexpected JSON payload from GitHub Releases API.")
     return data
 
@@ -286,12 +321,22 @@ def check_upgrade(
     if not source_url:
         raise UpgradeError(f"Missing repository URL in {source_url_path}.")
 
+    owner, repo = parse_github_repo_url(source_url)
+    expected_prefix = f"https://github.com/{owner}/{repo}/releases/download/"
+
     profile = read_text_file(build_profile_path, default="extended")
     current_version = read_text_file(fullversion_path, default="unknown")
+    effective_channel = resolve_effective_channel(channel, current_version)
 
-    api_url = build_release_api_url(source_url, channel)
-    print(f"Checking GitHub Releases ({channel} channel, profile {profile})...", file=out)
-    release = fetch_json(api_url)
+    api_url = build_release_api_url(source_url, effective_channel)
+    auto_note = " [auto]" if channel == "auto" else ""
+    print(
+        f"Checking GitHub Releases ({owner}/{repo}, {effective_channel} channel{auto_note}, "
+        f"profile {profile})...",
+        file=out,
+    )
+    payload = fetch_json(api_url)
+    release = select_release_for_channel(payload, effective_channel)
 
     asset = match_release_asset(release, profile)
     asset_name = str(asset["name"])
@@ -299,6 +344,10 @@ def check_upgrade(
         str(asset["browser_download_url"]),
         allowed_hosts=("github.com",),
     )
+    if not download_url.startswith(expected_prefix):
+        raise UpgradeError(
+            f"Refusing download URL outside configured repository prefix '{expected_prefix}'."
+        )
 
     checksums = parse_checksums_table(release.get("body") or "", asset_name)
     api_size = asset.get("size")
@@ -334,7 +383,7 @@ def check_upgrade(
     )
 
     pending = {
-        "channel": channel,
+        "channel": effective_channel,
         "profile": profile,
         "name": release_title,
         "tag_name": str(release.get("tag_name") or ""),
@@ -376,9 +425,13 @@ def curl_download_file(url: str, dest_path: str) -> int:
     validate_github_url(url, allowed_hosts=("github.com",))
     proc = subprocess.run(
         [
-            "curl",
+            resolve_curl_bin(),
             "-L",
             "-f",
+            "--proto",
+            "=https",
+            "--proto-redir",
+            "=https",
             "--progress-bar",
             "--connect-timeout",
             "15",
@@ -412,6 +465,7 @@ def install_upgrade(
     source_url_path: str = SOURCE_URL_PATH,
     pending_path: str = PENDING_JSON_PATH,
     bin_path: str = UPGRADE_BIN_PATH,
+    build_profile_path: str = BUILD_PROFILE_PATH,
     download_fn=curl_download_file,
     upgrade_fn=run_system_upgrade,
     out=sys.stdout,
@@ -432,6 +486,13 @@ def install_upgrade(
 
     if not isinstance(pending, dict):
         raise UpgradeError("Pending fork upgrade metadata is invalid.")
+
+    current_profile = read_text_file(build_profile_path)
+    pending_profile = str(pending.get("profile") or "").strip()
+    if current_profile and pending_profile and pending_profile != current_profile:
+        raise UpgradeError(
+            f"Refusing upgrade for profile '{pending_profile}' on '{current_profile}' build."
+        )
 
     download_url = validate_github_url(
         str(pending.get("download_url") or ""),

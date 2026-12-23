@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/bloodf/SnapmakerU1-Extended-Firmware
+
+name: Web
+
+on:
+  push:
+    branches:
+      - develop
+      - main
+    paths:
+      - 'web/**'
+      - 'docs/**'
+      - 'scripts/build_docs_bundle.py'
+      - '.github/workflows/web.yaml'
+  pull_request:
+    paths:
+      - 'web/**'
+      - 'docs/**'
+      - 'scripts/build_docs_bundle.py'
+      - '.github/workflows/web.yaml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint and type-check
+        run: pnpm lint && npx tsc --noEmit
+
+      - name: Build website and docs
+        run: pnpm build
+
+      - name: Verify docs heading IDs and internal links
+        run: python3 -B scripts/check-docs.py

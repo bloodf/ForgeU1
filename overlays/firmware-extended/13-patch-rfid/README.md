@@ -56,6 +56,10 @@ Patch set in `overlays/firmware-extended/13-rfid-support/patches`:
     disabled. It adds
     `FILAMENT_TAG_PEEK`, `FILAMENT_TAG_WRITE` and `FILAMENT_TAG_CANCEL`. See
     [Writing tags](../../../docs/design/rfid.md#writing-tags).
+- `13-read-ntag213.patch`
+  - Reads NTAG213 tags (45 pages) with the existing NTAG215 read loop in `fm175xx_reader.py` by
+    stopping at page 45 and zero-padding the remaining bytes unless the capability container
+    advertises an NTAG215 or NTAG216 data area.
 
 ## Tests
 
@@ -64,7 +68,8 @@ NDEF encoding, the empty check, refusals, the sibling and reselection checks, er
 a page write, the guard during inspection, the parser's TLV checks, and a tear at every
 write, with short and long records, over UIDs that look like a capability container and
 over empty tags with a stale record behind the terminator. Also the page being retried,
-NTAG216 data past page 127, and records cut by the end of the data read. It answers the reader's
+NTAG216 data past page 127, records cut by the end of the data read, no tag told apart from
+other read failures, and the point where the page writes start. It answers the reader's
 `raw_*` interface with an NTAG memory model. Run it from `test/` with `python3 tag_writer_test.py`
 (representative tear and stop cases, a few seconds); `--full` runs every case (about a minute).
 

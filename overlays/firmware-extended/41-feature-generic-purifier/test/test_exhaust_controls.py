@@ -215,6 +215,28 @@ class ExhaustTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.set_purifier(SPEED=0.5)
 
+    def test_get_status_reports_exhaust_controls(self):
+        self.build()
+        st = self.p.get_status(0.0)
+        self.assertIs(st["exhaust_manual_lock"], False)
+        self.assertIs(st["exhaust_manual_override"], False)
+        self.assertEqual(st["exhaust_min_speed"], 0.0)
+
+        self.build(exhaust_manual_lock="True", exhaust_min_speed="0.25")
+        st = self.p.get_status(0.0)
+        self.assertIs(st["exhaust_manual_lock"], True)
+        self.assertIs(st["exhaust_manual_override"], False)
+        self.assertAlmostEqual(st["exhaust_min_speed"], 0.25)
+
+        self.mode(MODULE.MODE_HOT_CHAMBER)
+        self.fan_command(0.6)
+        st = self.p.get_status(0.0)
+        self.assertIs(st["exhaust_manual_override"], True)
+
+        self.set_purifier(EXHAUST_LOCK=0)
+        st = self.p.get_status(0.0)
+        self.assertIs(st["exhaust_manual_override"], False)
+
 
 def main():
     global MODULE

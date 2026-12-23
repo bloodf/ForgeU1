@@ -3,6 +3,7 @@ settings:
     items:
       gui:
         label: Touchscreen GUI (Experimental)
+        block_while_printing: true
         description: Select the interface shown on the printer's built-in touchscreen.
         help_url: https://snapmakeru1-extended-firmware.pages.dev/helixscreen
         get_cmd:

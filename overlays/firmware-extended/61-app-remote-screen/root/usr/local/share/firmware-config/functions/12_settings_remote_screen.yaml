@@ -47,3 +47,33 @@ settings:
                 /etc/init.d/S99fb-http restart &&
                 /etc/init.d/S61moonraker restart
         default: "false"
+
+      remote-screen-view-only:
+        label: Remote Screen Mode
+        description: Block touch input on /screen/ while keeping live screen viewing active.
+        help_url: https://snapmakeru1-extended-firmware.pages.dev/remote_screen#view-only-mode
+        get_cmd:
+          - /usr/local/bin/extended-config.py
+          - get
+          - /home/lava/printer_data/config/extended/extended2.cfg
+          - web
+          - remote_screen_view_only
+          - "false"
+        options:
+          "false":
+            label: Control (Touch Enabled)
+            cmd:
+              - bash
+              - -xc
+              - |
+                /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg web remote_screen_view_only false &&
+                rm -f /run/remote-screen-view-only
+          "true":
+            label: View Only (Touch Blocked)
+            cmd:
+              - bash
+              - -xc
+              - |
+                /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg web remote_screen_view_only true &&
+                printf '{"view_only":true}' > /run/remote-screen-view-only
+        default: "false"

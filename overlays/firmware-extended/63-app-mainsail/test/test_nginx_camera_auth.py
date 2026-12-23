@@ -251,7 +251,10 @@ class NginxCameraAuthTest(unittest.TestCase):
         self.assertIn("location = /webcam_auth_check {", code)
         self.assertIn("internal;", code)
         self.assertNotRegex(code, r"(?m)^\s*map\s")
-        self.assertIn("proxy_pass http://apiserver/access/user$is_args$args;",
+        self.assertIn("proxy_method GET;", code)
+        self.assertIn('set $webcam_token_arg "";', code)
+        self.assertIn('if ($request_uri ~ "[?&](token=[^&]+)")', code)
+        self.assertIn("proxy_pass http://apiserver/server/info$webcam_token_arg;",
                       code)
         self.assertIn("proxy_pass_request_body off;", code)
         self.assertIn('proxy_set_header Content-Length "";', code)
@@ -262,6 +265,7 @@ class NginxCameraAuthTest(unittest.TestCase):
         self.assertIn('set $webcam_cookie_auth "Bearer $cookie_moonraker_token";',
                       code)
         self.assertIn("proxy_set_header Authorization $webcam_auth;", code)
+        self.assertIn("proxy_set_header X-Api-Key $http_x_api_key;", code)
         # Inside `if`, only `set`.
         for body in re.findall(r"if \([^)]*\) \{(.*?)\}", code, re.S):
             for stmt in filter(None, (s.strip() for s in body.split(";"))):

@@ -11,6 +11,7 @@ on:
     paths-ignore:
       - '*.md'
       - 'docs/**'
+      - 'web/**'
       - .github/workflows/*.yaml
   workflow_dispatch:
 
@@ -94,6 +95,7 @@ jobs:
 
     - name: Build rolling profiles
       env:
+        BUILD_MODULAR_LAYER: "1"
         FIRMWARE_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
         # Repository variable, set only on the upstream repository
         FIRMWARE_UPGRADE_URL: ${{ vars.FIRMWARE_UPGRADE_DEVELOP_URL }}
@@ -101,6 +103,13 @@ jobs:
         for profile in $(sed -e 's/#.*//' -e '/^\s*$/d' .github/rolling-profiles.txt); do
           ./dev.sh make build PROFILE=$profile OUTPUT_FILE=U1_${profile}_${{ env.GIT_VERSION }}_upgrade.bin
         done
+
+    - name: Generate modular apps manifest
+      run: |
+        PYTHONDONTWRITEBYTECODE=1 python3 -B scripts/build_apps_manifest.py \
+          --version "${{ env.GIT_VERSION }}" \
+          --source-url "${{ github.server_url }}/${{ github.repository }}" \
+          --output "U1_apps_manifest_${{ env.GIT_VERSION }}.json"
 
     - name: Generate rolling release notes
       uses: actions/github-script@v7
@@ -153,7 +162,7 @@ jobs:
           fs.writeFileSync('RELEASE.dev.md', template.replace('<!-- CHANGELOG_PLACEHOLDER -->', changelog));
 
     - name: Append checksums to release notes
-      run: node .github/scripts/append_checksums.js RELEASE.dev.md U1_*_${{ env.GIT_VERSION }}_upgrade.bin
+      run: node .github/scripts/append_checksums.js RELEASE.dev.md U1_*_${{ env.GIT_VERSION }}_upgrade.bin U1_layer_*_${{ env.GIT_VERSION }}.tar.gz U1_apps_manifest_${{ env.GIT_VERSION }}.json
 
     - name: Move `rolling` tag to this build
       run: |
@@ -170,7 +179,7 @@ jobs:
         prerelease: true
         makeLatest: false
         bodyFile: RELEASE.dev.md
-        artifacts: "U1_*_upgrade.bin"
+        artifacts: "U1_*_upgrade.bin,U1_layer_*.tar.gz,U1_apps_manifest_*.json"
 
     - name: Save Firmwares Cache
       if: steps.cache-firmwares.outputs.cache-hit != 'true'

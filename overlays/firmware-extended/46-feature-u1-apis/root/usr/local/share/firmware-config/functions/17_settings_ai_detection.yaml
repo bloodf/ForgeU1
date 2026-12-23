@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/bloodf/SnapmakerU1-Extended-Firmware
+
+settings:
+  ai_detection:
+    label: AI Defect Detection
+    items:
+      ai_defect_detection:
+        label: AI Defect Detection (Master)
+        description: Enable or disable onboard AI print defect detection regardless of the active touchscreen app (Snapmaker or HelixScreen).
+        help_url: https://snapmakeru1-extended-firmware.pages.dev/u1_apis#screen-independent-ai-defect-detection
+        get_cmd:
+          - /usr/local/share/firmware-config/bin/ai-detection-ctl
+          - get
+          - main_enable
+        options:
+          enabled:
+            label: Enabled
+            cmd:
+              - /usr/local/share/firmware-config/bin/ai-detection-ctl
+              - set
+              - main_enable
+              - "1"
+          disabled:
+            label: Disabled
+            cmd:
+              - /usr/local/share/firmware-config/bin/ai-detection-ctl
+              - set
+              - main_enable
+              - "0"
+        default: enabled
+
+      ai_noodle_detection:
+        label: Spaghetti Detection
+        description: Monitor active prints for spaghetti/noodle failures using the built-in AI camera pipeline.
+        get_cmd:
+          - /usr/local/share/firmware-config/bin/ai-detection-ctl
+          - get
+          - noodle
+        options:
+          enabled:
+            label: Enabled
+            cmd:
+              - /usr/local/share/firmware-config/bin/ai-detection-ctl
+              - set
+              - noodle_enable
+              - "1"
+          disabled:
+            label: Disabled
+            cmd:
+              - /usr/local/share/firmware-config/bin/ai-detection-ctl
+              - set
+              - noodle_enable
+              - "0"
+        default: enabled
+
+      ai_clean_bed_detection:
+        label: Build Plate Foreign-Object Check
+        description: Check the build plate for leftover prints before starting a job.
+        get_cmd:
+          - /usr/local/share/firmware-config/bin/ai-detection-ctl
+          - get
+          - clean_bed
+        options:
+          enabled:
+            label: Enabled
+            cmd:
+              - /usr/local/share/firmware-config/bin/ai-detection-ctl
+              - set
+              - clean_bed_enable
+              - "1"
+          disabled:
+            label: Disabled
+            cmd:
+              - /usr/local/share/firmware-config/bin/ai-detection-ctl
+              - set
+              - clean_bed_enable
+              - "0"
+        default: enabled
+
+      ai_wraphead_detection:
+        label: Nozzle Clumping Detection
+        description: Periodically inspect the toolhead for filament clumping/blobbing during prints.
+        get_cmd:
+          - /usr/local/share/firmware-config/bin/ai-detection-ctl
+          - get
+          - wraphead
+        options:
+          enabled:
+            label: Enabled
+            cmd:
+              - /usr/local/share/firmware-config/bin/ai-detection-ctl
+              - set
+              - wraphead_enable
+              - "1"
+          disabled:
+            label: Disabled
+            cmd:
+              - /usr/local/share/firmware-config/bin/ai-detection-ctl
+              - set
+              - wraphead_enable
+              - "0"
+        default: disabled

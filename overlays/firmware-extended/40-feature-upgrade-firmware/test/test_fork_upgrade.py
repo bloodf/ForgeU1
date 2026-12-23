@@ -91,14 +91,117 @@ class ForkUpgradeTests(unittest.TestCase):
         self.assertEqual(
             fu.build_release_api_url(
                 "https://github.com/bloodf/SnapmakerU1-Extended-Firmware.git/",
+                "testing",
+            ),
+            "https://api.github.com/repos/bloodf/SnapmakerU1-Extended-Firmware/releases?per_page=10",
+        )
+        self.assertEqual(
+            fu.build_release_api_url(
+                "https://github.com/bloodf/SnapmakerU1-Extended-Firmware.git/",
                 "rolling",
             ),
             "https://api.github.com/repos/bloodf/SnapmakerU1-Extended-Firmware/releases/tags/rolling",
         )
+        self.assertEqual(fu.resolve_effective_channel("auto", "2.2.0-bloodf-1"), "stable")
+        self.assertEqual(
+            fu.resolve_effective_channel("auto", "2.2.0-bloodf-develop-wave-6.1-10-g7574446"),
+            "rolling",
+        )
+        self.assertEqual(fu.resolve_effective_channel("testing", "2.2.0-bloodf-1"), "testing")
+        self.assertTrue(fu.resolve_curl_bin())
         with self.assertRaises(fu.UpgradeError):
             fu.build_release_api_url("http://github.com/bloodf/repo", "stable")
         with self.assertRaises(fu.UpgradeError):
             fu.build_release_api_url("https://evil.example.com/bloodf/repo", "stable")
+
+    def test_default_auto_channel_and_disabled_none(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = os.path.join(tmp, "extended2.cfg")
+            pathlib.Path(cfg).write_text("[components]\n", encoding="utf-8")
+            self.assertEqual(fu.read_fork_upgrade_channel(cfg), "auto")
+            pathlib.Path(cfg).write_text("[components]\nfork_upgrade: none\n", encoding="utf-8")
+            with self.assertRaises(fu.UpgradeError):
+                fu.check_upgrade(cfg_path=cfg, pending_path=os.path.join(tmp, "pending.json"))
+
+    def test_testing_channel_skips_draft_and_rolling(self) -> None:
+        rolling_rel, _ = _make_release_payload(ver="2.2.0-bloodf-develop-g1111111", rolling=True)
+        draft_rel, _ = _make_release_payload(ver="2.2.0-bloodf-9", rolling=False)
+        draft_rel["draft"] = True
+        testing_rel, _ = _make_release_payload(ver="2.2.0-bloodf-2-rc1", rolling=False)
+        picked = fu.select_release_for_channel([rolling_rel, draft_rel, testing_rel], "testing")
+        self.assertEqual(picked["tag_name"], "v2.2.0-bloodf-2-rc1")
+        with self.assertRaises(fu.UpgradeError):
+            fu.select_release_for_channel([rolling_rel, draft_rel], "testing")
+
+    def test_auto_selects_expected_endpoint_and_rejects_foreign_asset_url(self) -> None:
+        stable_rel, _ = _make_release_payload(ver="2.2.0-bloodf-2", rolling=False)
+        rolling_rel, _ = _make_release_payload(ver="2.2.0-bloodf-develop-gabc1234", rolling=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            src_path = os.path.join(tmp, "FIRMWARE_SOURCE_URL")
+            ver_path = os.path.join(tmp, "FULLVERSION")
+            prof_path = os.path.join(tmp, "BUILD_PROFILE")
+            cfg_path = os.path.join(tmp, "extended2.cfg")
+            pending_path = os.path.join(tmp, "pending.json")
+            pathlib.Path(src_path).write_text(
+                "https://github.com/bloodf/SnapmakerU1-Extended-Firmware\n", encoding="utf-8"
+            )
+            pathlib.Path(prof_path).write_text("extended\n", encoding="utf-8")
+            pathlib.Path(cfg_path).write_text("[components]\n", encoding="utf-8")
+
+            seen = []
+            pathlib.Path(ver_path).write_text("2.2.0-bloodf-1\n", encoding="utf-8")
+            fu.check_upgrade(
+                source_url_path=src_path,
+                fullversion_path=ver_path,
+                build_profile_path=prof_path,
+                cfg_path=cfg_path,
+                pending_path=pending_path,
+                fetch_json=lambda url: seen.append(url) or stable_rel,
+                out=io.StringIO(),
+            )
+            self.assertTrue(seen[-1].endswith("/releases/latest"))
+            self.assertEqual(
+                json.loads(pathlib.Path(pending_path).read_text(encoding="utf-8"))["channel"],
+                "stable",
+            )
+
+            pathlib.Path(ver_path).write_text(
+                "2.2.0-bloodf-develop-wave-6.1-10-g7574446\n", encoding="utf-8"
+            )
+            fu.check_upgrade(
+                source_url_path=src_path,
+                fullversion_path=ver_path,
+                build_profile_path=prof_path,
+                cfg_path=cfg_path,
+                pending_path=pending_path,
+                fetch_json=lambda url: seen.append(url) or rolling_rel,
+                out=io.StringIO(),
+            )
+            self.assertTrue(seen[-1].endswith("/releases/tags/rolling"))
+            self.assertEqual(
+                json.loads(pathlib.Path(pending_path).read_text(encoding="utf-8"))["channel"],
+                "rolling",
+            )
+
+            # Reject upstream paxx12 download URL during check before writing pending.json
+            foreign_rel, _ = _make_release_payload(ver="2.2.0-bloodf-3", rolling=False)
+            foreign_rel["assets"][0]["browser_download_url"] = (
+                "https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware/"
+                "releases/download/v2.2.0-paxx12-1/U1_extended_2.2.0-bloodf-3_upgrade.bin"
+            )
+            pathlib.Path(ver_path).write_text("2.2.0-bloodf-1\n", encoding="utf-8")
+            with self.assertRaises(fu.UpgradeError) as ctx:
+                fu.check_upgrade(
+                    source_url_path=src_path,
+                    fullversion_path=ver_path,
+                    build_profile_path=prof_path,
+                    cfg_path=cfg_path,
+                    pending_path=pending_path,
+                    fetch_json=lambda url: foreign_rel,
+                    out=io.StringIO(),
+                )
+            self.assertIn("outside configured repository prefix", str(ctx.exception))
+            self.assertFalse(os.path.exists(pending_path))
 
     def test_raw_config_parser_handles_duplicate_keys(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -240,6 +343,26 @@ class ForkUpgradeTests(unittest.TestCase):
             self.assertIn("outside configured repository prefix", str(ctx.exception))
             self.assertEqual(upgraded, [])
 
+            # 0b. Cross-profile pending.json must be refused before download.
+            prof_path = os.path.join(tmp, "BUILD_PROFILE")
+            pathlib.Path(prof_path).write_text("extended-afc\n", encoding="utf-8")
+            pathlib.Path(pending_path).write_text(
+                json.dumps(pending_meta), encoding="utf-8"
+            )
+            with self.assertRaises(fu.UpgradeError) as ctx:
+                fu.install_upgrade(
+                    source_url_path=src_path,
+                    pending_path=pending_path,
+                    bin_path=bin_path,
+                    build_profile_path=prof_path,
+                    download_fn=lambda url, dest: upgraded.append(url) or 0,
+                    upgrade_fn=lambda path, out=None: upgraded.append(path) or 0,
+                    out=io.StringIO(),
+                )
+            self.assertIn("profile 'extended' on 'extended-afc'", str(ctx.exception))
+            self.assertEqual(upgraded, [])
+            pathlib.Path(prof_path).write_text("extended\n", encoding="utf-8")
+
             # 1. Corrupt bytes (same size, wrong SHA256) must abort and remove .tmp.
             pathlib.Path(pending_path).write_text(
                 json.dumps(pending_meta), encoding="utf-8"
@@ -256,6 +379,7 @@ class ForkUpgradeTests(unittest.TestCase):
                     source_url_path=src_path,
                     pending_path=pending_path,
                     bin_path=bin_path,
+                    build_profile_path=prof_path,
                     download_fn=bad_download,
                     upgrade_fn=lambda path, out=None: upgraded.append(path) or 0,
                     out=io.StringIO(),
@@ -271,6 +395,7 @@ class ForkUpgradeTests(unittest.TestCase):
                     source_url_path=src_path,
                     pending_path=pending_path,
                     bin_path=bin_path,
+                    build_profile_path=prof_path,
                     download_fn=lambda url, dest: 22,
                     upgrade_fn=lambda path, out=None: upgraded.append(path) or 0,
                     out=io.StringIO(),
@@ -286,6 +411,7 @@ class ForkUpgradeTests(unittest.TestCase):
                 source_url_path=src_path,
                 pending_path=pending_path,
                 bin_path=bin_path,
+                build_profile_path=prof_path,
                 download_fn=good_download,
                 upgrade_fn=lambda path, out=None: upgraded.append(path) or 0,
                 out=io.StringIO(),

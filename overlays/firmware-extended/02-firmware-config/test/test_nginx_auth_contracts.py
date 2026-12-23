@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/bloodf/SnapmakerU1-Extended-Firmware
+
+"""Contract tests for nginx auth_request blocks (JWT, cookie, X-Api-Key, oneshot)."""
+
+import pathlib
+import re
+import unittest
+
+OVERLAYS = pathlib.Path(__file__).resolve().parents[2]
+FW_CONF = OVERLAYS / "02-firmware-config/root/etc/nginx/fluidd.d/firmware-config.conf"
+AUTH_CHECK = OVERLAYS / "61-app-remote-screen/root/etc/nginx/fluidd.d/auth-check.conf"
+WEBCAM_AUTH = OVERLAYS / "63-app-mainsail/root/etc/nginx/fluidd.d/webcam-auth.conf"
+AUTH_CFG = OVERLAYS / "32-feature-klipper-tweaks/root/usr/local/share/firmware-config/tweaks/moonraker/authorization.cfg"
+
+
+def strip_comments(text):
+    return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+
+
+def extract_location(code, header):
+    idx = code.index(header)
+    brace = code.index("{", idx)
+    depth = 0
+    for pos in range(brace, len(code)):
+        if code[pos] == "{":
+            depth += 1
+        elif code[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return code[brace + 1:pos]
+    raise AssertionError(f"unclosed block: {header}")
+
+
+def simulate_moonraker_auth(headers, query_token=None, cookie_token=None, api_key="secret-key",
+                            valid_jwt="good-jwt", valid_oneshot="good-ost", force_logins=True,
+                            enable_api_key=True, has_users=True):
+    """Simulate nginx auth_check forwarding into Moonraker GET /server/info."""
+    auth = headers.get("Authorization", "")
+    if not auth and cookie_token:
+        auth = f"Bearer {cookie_token}"
+    if auth.startswith("Bearer ") and auth[7:] == valid_jwt:
+        return 200
+    if query_token and query_token == valid_oneshot:
+        return 200
+    if enable_api_key and headers.get("X-Api-Key") == api_key:
+        return 200
+    if force_logins and has_users:
+        return 401
+    return 200
+
+
+class NginxAuthContractsTest(unittest.TestCase):
+    def assert_valid_auth_block(self, path, header, cookie_var, auth_var, token_var):
+        code = strip_comments(path.read_text(encoding="utf-8"))
+        self.assertNotRegex(code, r"(?m)^\s*map\s")
+        body = extract_location(code, header)
+        self.assertIn("internal;", body)
+        self.assertIn("proxy_method GET;", body)
+        self.assertIn(f'set ${token_var} "";', body)
+        self.assertIn('if ($request_uri ~ "[?&](token=[^&]+)")', body)
+        self.assertIn(f'set ${token_var} "?$1";', body)
+        self.assertIn(f"proxy_pass http://apiserver/server/info${token_var};", body)
+        self.assertNotIn("/access/user", body)
+        self.assertIn("proxy_pass_request_body off;", body)
+        self.assertIn('proxy_set_header Content-Length "";', body)
+        self.assertIn(f'set ${cookie_var} "Bearer $cookie_moonraker_token";', body)
+        self.assertIn(f"proxy_set_header Authorization ${auth_var};", body)
+        self.assertIn("proxy_set_header X-Api-Key $http_x_api_key;", body)
+        self.assertIn("proxy_set_header X-Real-IP $remote_addr;", body)
+        self.assertIn("proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;", body)
+        for if_body in re.findall(r"if \([^)]*\) \{(.*?)\}", body, re.S):
+            for stmt in filter(None, (s.strip() for s in if_body.split(";"))):
+                self.assertTrue(stmt.startswith("set "), stmt)
+
+    def test_firmware_config_auth_check_and_api_proxy(self):
+        self.assert_valid_auth_block(
+            FW_CONF, "location = /firmware-config/auth_check {",
+            "fwcfg_cookie_auth", "fwcfg_auth", "fwcfg_token_arg"
+        )
+        code = strip_comments(FW_CONF.read_text(encoding="utf-8"))
+        api_body = extract_location(code, "location /firmware-config/api/ {")
+        self.assertIn("auth_request /firmware-config/auth_check;", api_body)
+        self.assertIn("proxy_set_header Authorization $http_authorization;", api_body)
+        self.assertIn("proxy_set_header X-Api-Key $http_x_api_key;", api_body)
+
+    def test_remote_screen_auth_check(self):
+        self.assert_valid_auth_block(
+            AUTH_CHECK, "location = /auth_check {",
+            "auth_check_cookie", "auth_check_header", "auth_check_token_arg"
+        )
+
+    def test_webcam_auth_check(self):
+        self.assert_valid_auth_block(
+            WEBCAM_AUTH, "location = /webcam_auth_check {",
+            "webcam_cookie_auth", "webcam_auth", "webcam_token_arg"
+        )
+
+    def test_authorization_cfg_enables_api_key(self):
+        text = AUTH_CFG.read_text(encoding="utf-8")
+        self.assertIn("force_logins: true", text)
+        self.assertIn("enable_api_key: true", text)
+
+    def test_auth_semantics_matrix(self):
+        self.assertEqual(simulate_moonraker_auth({"Authorization": "Bearer good-jwt"}), 200)
+        self.assertEqual(simulate_moonraker_auth({}, cookie_token="good-jwt"), 200)
+        self.assertEqual(simulate_moonraker_auth({"X-Api-Key": "secret-key"}), 200)
+        self.assertEqual(simulate_moonraker_auth({}, query_token="good-ost"), 200)
+        self.assertEqual(simulate_moonraker_auth({}), 401)
+        self.assertEqual(simulate_moonraker_auth({"X-Api-Key": "wrong"}), 401)
+        self.assertEqual(simulate_moonraker_auth({"Authorization": "Bearer bad"}, cookie_token="good-jwt"), 401)
+        self.assertEqual(simulate_moonraker_auth({}, force_logins=False), 200)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

@@ -1,6 +1,6 @@
 ## Notice
 
-> **Fork notice**: This is a release from the unofficial fork `https://github.com/bloodf/SnapmakerU1-Extended-Firmware`, modified from `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` for stock `2.2.0.262` with curated open pull requests and fork hardening. Upstream mirror OTA checks are disabled; an opt-in GitHub Releases updater is available in Firmware Config (disabled by default) and USB Local Update remains available. Report fork-specific issues to the fork repository, not upstream.
+> **Fork notice**: This is a release from the unofficial fork `https://github.com/bloodf/SnapmakerU1-Extended-Firmware`, modified from `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` for stock `2.2.0.262` with curated open pull requests and fork hardening. Updates pull directly from `bloodf/SnapmakerU1-Extended-Firmware` GitHub Releases via Firmware Config (default `auto`: tracks `stable` on release builds and `rolling` on rolling builds; USB Local Update also remains available). Upstream Snapmaker and `paxx12` OTA checks remain blocked. Report fork-specific issues to the fork repository, not upstream.
 
 > **Warning**: While installing custom firmware does not automatically void the product warranty, any damage caused by or attributable to the installation or use of custom firmware is not covered under warranty. Use at your own risk. See [Snapmaker Terms of Use](https://www.snapmaker.com/terms-of-use) for details.
 >

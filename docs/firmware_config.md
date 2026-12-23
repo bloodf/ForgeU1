@@ -7,7 +7,7 @@ title: Firmware Configuration
 
 > **Note for users upgrading to v1.1.0:** The configuration file has been renamed from `extended.cfg` to `extended2.cfg`. During the first boot after upgrading a new `extended2.cfg` will be created with default settings. You will need to migrate your custom settings from `extended.cfg` to `extended2.cfg` manually or use `http://IP/firmware-config`
 
-The extended firmware provides two ways to configure firmware behavior:
+You can configure ForgeU1 in two ways.
 
 1. **Firmware Config Web Interface** - A web-based tool for managing settings, firmware upgrades, and troubleshooting
 2. **extended2.cfg** - A configuration file for customizing firmware behavior
@@ -19,6 +19,17 @@ with **Firmware Config** in the top bar of Fluidd and Mainsail. The button opens
 in a new tab. Fluidd shows it when the selected Moonraker connection uses the
 same hostname as this page, regardless of port, and hides it when another
 hostname is selected.
+
+The interface is organized into five views (**Overview**, **Settings**,
+**Actions**, **Updates & backup**, and **Help & Docs**) in a responsive
+navigation rail (bottom bar on small screens) with a unified command palette
+search (`/` or `Ctrl+K`/`⌘K`), category filters, a **Modified only** toggle
+showing settings that differ from their defaults, `Idle only` markers on
+controls blocked during prints, a contextual slide-over Help Drawer (`?` on
+rows, dialogs, and the header), and an `Auto` / `Dark` / `Light` theme
+selector. Two-option settings use segmented radio toggles; settings with three
+or more options use dropdowns. All assets and documentation load locally with
+no external fonts, CDNs, or scripts.
 
 | Fluidd | Mainsail |
 | --- | --- |
@@ -57,6 +68,7 @@ Toggle settings directly from the web interface:
 | Setting | Options | Description |
 |---------|---------|-------------|
 | Frontend | Fluidd, Mainsail | Switch between web interfaces |
+| Web theme | Snapmaker U1 Dark, Snapmaker U1 Light, Stock (Default) | Choose the Snapmaker U1 Studio theme for Fluidd and Mainsail (`[web] theme`, default `u1-dark`). Reload Fluidd or Mainsail after switching; **Stock** restores native app preferences |
 | Require Login (Fluidd only) | Enabled, Disabled | Require login for Moonraker API access |
 | Internal Camera | Paxx12, Snapmaker, Disabled | Select camera service |
 | Internal Camera Resolution | 1080p30, 1080p25, 1080p15, 1080p5 | Framerate for the internal camera (paxx12 service only; resolution is fixed at 1080p for AI detection) |
@@ -134,6 +146,19 @@ Available actions:
 - **Reboot System** - Reboot the printer
 - **Revert Changes** - Remove configuration changes and disable data persistence
 - **Recover to Backup Firmware** - Restore previous firmware version
+
+### Keyboard shortcuts
+
+When focus is outside text inputs, selects, and IME composition:
+
+| Shortcut | Action |
+| --- | --- |
+| `/` or `Ctrl+K` / `⌘K` | Open unified search across settings, actions, and documentation |
+| `?` | Open contextual Help Drawer for the current page |
+| `ArrowUp` / `ArrowDown` | Move through command palette search results |
+| `Home` / `End` | Jump to first or last search result |
+| `Enter` | Open the selected search result |
+| `Escape` | Close the topmost drawer, modal, or command palette |
 
 ### Backup and Restore
 
@@ -344,7 +369,7 @@ See the [3D Printing Clouds](cloud.md) for setup instructions.
 
 #### [runtime]
 
-**service_supervisor** - Restart services of the extended firmware when they crash
+**service_supervisor** - Restart ForgeU1 services when they crash
 - `true` (default) - Run Firmware Config and other supported services under `fake-service`
 - `false` - Start them directly
 
@@ -528,7 +553,7 @@ to restore the printer. If something breaks, try recovery in this order:
 1. `extended-recover.txt` — resets the extended configuration only
 2. `full-recover.txt` — also clears persisted changes, printer data and the debug
    flag, then reboots
-3. Reflash stock or extended firmware (see [Installation Guide](install.md)) if
+3. Reflash stock firmware or ForgeU1 (see [Installation Guide](install.md)) if
    neither recovery method fixes the problem
 
 ## Related Documentation

@@ -34,7 +34,47 @@ a.fwcfg-tb:focus-visible {
   outline-offset: 1px;
 }
 
+/* Snapmaker U1 Studio pill refinement */
+:where(html.u1-theme-dark, html.u1-theme-light) a.fwcfg-tb,
+:where(html.u1-theme-dark, html.u1-theme-light) a.fwcfg-tb:visited {
+  background-color: var(--u1-accent-soft);
+  border-color: var(--u1-accent-border);
+  color: var(--u1-accent-text) !important;
+  border-radius: 18px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+  padding: 0 12px 0 9px;
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) a.fwcfg-tb:hover {
+  background-color: var(--u1-hover);
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) a.fwcfg-tb:focus-visible {
+  outline: 2px solid var(--u1-focus);
+  outline-offset: 2px;
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) a.fwcfg-tb .u1-mark {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+}
+
 /* Narrow windows: the icon only */
+@media (max-width: 960px) {
+  :where(html.u1-theme-dark, html.u1-theme-light) a.fwcfg-tb {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  :where(html.u1-theme-dark, html.u1-theme-light) a.fwcfg-tb .t {
+    display: none;
+  }
+}
+
 @media (max-width: 600px) {
   a.fwcfg-tb {
     padding: 0 11px;

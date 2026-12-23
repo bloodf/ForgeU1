@@ -1,0 +1,30 @@
+--- a/klippy/extras/defect_detection.py	2026-12-22 19:18:00
++++ b/klippy/extras/defect_detection.py	2026-12-22 19:18:00
+@@ -130,6 +130,8 @@
+         if webhooks is not None:
+             webhooks.register_endpoint("defect_detection/config",
+                                             self._handle_webhooks_config)
++            webhooks.register_endpoint("defect_detection/status",
++                                            self._handle_webhooks_status)
+ 
+         self._check_wraphead_timer = self.reactor.register_timer(self._check_wraphead_timer_handle)
+     def _handle_ready(self):
+@@ -269,9 +271,18 @@
+                     else:
+                         self.reactor.update_timer(self._check_wraphead_timer, self.reactor.NEVER)
+ 
++            web_request.send({'state': 'success', 'config': self.config})
+         except Exception as e:
+             logging.error("[defect_detection] wb config failed: %s", str(e))
+             web_request.send({'state': 'error', 'message': str(e)})
++
++    def _handle_webhooks_status(self, web_request):
++        web_request.send({
++            'state': 'success',
++            'config': self.config,
++            'mqtt_ready': self.mqtt_client is not None,
++            'is_detected': bool(self.is_detected),
++        })
+     def reset_check_data(self):
+         self.check_noodle_result = []
+         self.check_wraphead_result = []

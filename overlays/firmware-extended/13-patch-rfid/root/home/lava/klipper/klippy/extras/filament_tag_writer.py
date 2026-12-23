@@ -54,9 +54,17 @@ IDLE_PRINT_STATES = ('standby', 'complete', 'cancelled', 'error')
 WRITE_RETRIES = 3
 PEEK_TIMEOUT = 60.
 WRITE_TIMEOUT = 120.
+# FILAMENT_TAG_WRITE waits this long for the tag check and the write plan, so
+# a refusal is reported before the command returns. A job still checking
+# after it reports its result when it ends.
+START_WAIT = 30.
 HEX_DIGITS = '0123456789ABCDEF'
 
 class TagError(Exception):
+    pass
+
+class NoTagError(TagError):
+    """No tag answered the wake-up. For a peek this is a result, not a fault."""
     pass
 
 def format_uid(uid):
@@ -164,6 +172,8 @@ def activate(reader, channel, uid=None, guard=None):
     if guard:
         guard()
     err, got, sak = reader.raw_activate(channel)
+    if err == ERR_NO_TAG:
+        raise NoTagError("no tag on channel %d" % channel)
     if err != 0 or not got:
         raise TagError("no single tag answered on channel %d (error %d)"
                        % (channel, err))
@@ -247,6 +257,94 @@ def identify(reader, sak, guard=None):
         return model, layout, None
     return model, None, reason
 
+def _tlv_used_bytes(data):
+    """Bytes occupied by TLVs in `data` up to and including the terminator."""
+    i = 0
+    while i < len(data):
+        tag = data[i]
+        if tag == 0x00:
+            i += 1
+        elif tag == 0xFE:
+            return i + 1
+        elif tag in (0x01, 0x02):
+            if i + 2 > len(data):
+                return len(data)
+            i += 2 + data[i + 1]
+        elif tag == 0x03:
+            if i + 2 > len(data):
+                return len(data)
+            length = data[i + 1]
+            if length == 0xFF:
+                if i + 4 > len(data):
+                    return len(data)
+                length = (data[i + 2] << 8) | data[i + 3]
+                i += 4 + length
+            else:
+                i += 2 + length
+        else:
+            return len(data)
+    return i
+
+
+def _free_bytes(res):
+    if res.get('reason') is not None or res.get('user') is None:
+        return 0
+    capacity = (USER_LAST_PAGE - USER_FIRST_PAGE + 1) * 4
+    if res.get('empty'):
+        return capacity
+    return max(0, capacity - _tlv_used_bytes(res['user']))
+
+
+def _format_openspool(info):
+    if info is None:
+        return None
+    out = {}
+    for key, val in info.items():
+        if key in ('CARD_UID',):
+            continue
+        if isinstance(val, (str, int, float, bool)) or val is None:
+            out[key] = val
+    return out
+
+
+def _error_code_for(err, timed_out=False, cancelled=False):
+    if isinstance(err, NoTagError):
+        return 'no_tag'
+    if timed_out:
+        return 'timeout'
+    if cancelled:
+        return 'cancelled'
+    text = str(err).lower()
+    if 'disabled' in text:
+        return 'reader_disabled'
+    if 'still running' in text or 'busy' in text:
+        return 'busy'
+    if 'printer state' in text:
+        return 'printing'
+    if 'no tag' in text:
+        return 'no_tag'
+    if any(k in text for k in ('ntag213', 'mifare', 'not an ntag', 'unknown tag')):
+        return 'unsupported_chip'
+    if any(k in text for k in ('lock', 'password', 'mirror', 'capability container')):
+        return 'locked'
+    if 'timed out' in text or 'timeout' in text:
+        return 'timeout'
+    if 'cancelled' in text:
+        return 'cancelled'
+    return 'write_failed'
+
+
+def _reason_error_code(reason):
+    if not reason:
+        return None
+    text = reason.lower()
+    if any(k in text for k in ('ntag213', 'mifare', 'not an ntag', 'unknown tag')):
+        return 'unsupported_chip'
+    if any(k in text for k in ('lock', 'password', 'mirror', 'capability container', 'starts with e1')):
+        return 'locked'
+    return 'unsupported_chip'
+
+
 def inspect(reader, channel, uid=None, guard=None):
     """Identify the tag on `channel`. Returns a dict; 'reason' is None when
     the tag may be written. The tag stays selected."""
@@ -257,6 +355,15 @@ def inspect(reader, channel, uid=None, guard=None):
            'info': None, 'layout': None, 'user': None}
     res['model'], res['layout'], res['reason'] = identify(reader, sak, guard)
     if res['reason']:
+        if res['model'] == 'NTAG213':
+            try:
+                head = read_pages(reader, 0, 3, guard)
+                user = read_pages(reader, USER_FIRST_PAGE, 39, guard)
+                res['user'] = user
+                res['info'] = parse_tag_image(head + user)
+                res['empty'] = res['info'] is None and user_area_empty(user)
+            except TagError:
+                pass
         return res
     # The whole CC data area (NTAG216: 872 bytes), though only pages 4-127
     # are written
@@ -367,8 +474,9 @@ def write_page(reader, channel, uid, layout, user, page, data, guard):
             raise TagError("write of page %d failed with error %d, not retried" % (page, err))
     raise TagError("write of page %d failed" % page)
 
-def write_tag(reader, channel, uid, pages, overwrite, guard, progress=None):
-    """Write `pages` from page 4 on, in the order from `plan_write`."""
+def write_tag(reader, channel, uid, pages, overwrite, guard, progress=None, started=None):
+    """Write `pages` from page 4 on, in the order from `plan_write`. `started`
+    is called once the checks have passed, before the first page write."""
     res = inspect(reader, channel, uid, guard)
     if res['reason']:
         raise TagError(res['reason'])
@@ -377,6 +485,8 @@ def write_tag(reader, channel, uid, pages, overwrite, guard, progress=None):
     layout = res['layout']
     user = list(res['user'])
     expected, order = plan_write(layout['head'], res['user'], pages, guard)
+    if started:
+        started()
     for n, (page, data) in enumerate(order):
         write_page(reader, channel, uid, layout, user, page, data, guard)
         if progress:
@@ -401,6 +511,19 @@ class FilamentTagWriter:
         self.job = None
         self.status = {'state': 'idle', 'channel': -1, 'uid': '',
                        'progress': 0, 'total': 0, 'message': ''}
+        self.last_result = {
+            'channel': -1,
+            'state': 'idle',
+            'uid': '',
+            'chip': '',
+            'writable': False,
+            'free_bytes': 0,
+            'current_openspool': None,
+            'progress': 0,
+            'total': 0,
+            'error_code': None,
+            'message': '',
+        }
         self.poll_timer = self.reactor.register_timer(self._poll_job)
         self.printer.register_event_handler('klippy:ready', self._handle_ready)
         self.gcode.register_command('FILAMENT_TAG_PEEK', self.cmd_FILAMENT_TAG_PEEK,
@@ -409,6 +532,21 @@ class FilamentTagWriter:
                                     desc=self.cmd_FILAMENT_TAG_WRITE_help)
         self.gcode.register_command('FILAMENT_TAG_CANCEL', self.cmd_FILAMENT_TAG_CANCEL,
                                     desc=self.cmd_FILAMENT_TAG_CANCEL_help)
+        webhooks = self.printer.lookup_object('webhooks', None)
+        if webhooks is not None:
+            webhooks.register_endpoint('filament_tag_writer/peek', self._wh_peek)
+            webhooks.register_endpoint('filament_tag_writer/write', self._wh_write)
+            webhooks.register_endpoint('filament_tag_writer/cancel', self._wh_cancel)
+            webhooks.register_endpoint('filament_tag_writer/status', self._wh_status)
+
+    def _snapshot(self):
+        out = dict(self.last_result)
+        out['progress'] = self.status.get('progress', 0)
+        out['total'] = self.status.get('total', 0)
+        return out
+
+    def _set_result(self, **kwargs):
+        self.last_result.update(kwargs)
 
     def _handle_ready(self):
         self.reader = self.printer.lookup_object('fm175xx_reader', None)
@@ -433,15 +571,16 @@ class FilamentTagWriter:
         if not idle:
             raise TagError("printer state is %r, tags are written only when no print is running" % (state,))
 
-    def _start(self, gcmd, kind, func, timeout, total=0, uid=None):
+    def _start_job(self, channel, kind, func, timeout, total=0, uid=None):
         if self.reader is None or not getattr(self.reader, 'enabled', False):
-            raise gcmd.error("built-in RFID reader is disabled")
+            raise TagError("built-in RFID reader is disabled")
         if self.job is not None:
-            raise gcmd.error("a tag job is still running on channel %d" % self.job['channel'])
+            raise TagError("a tag job is still running on channel %d" % self.job['channel'])
         idle, state = self._print_idle()
         if not idle:
-            raise gcmd.error("printer state is %r, tags are written only when no print is running" % (state,))
-        channel = gcmd.get_int('CHANNEL', minval=0, maxval=3)
+            raise TagError("printer state is %r, tags are written only when no print is running" % (state,))
+        if not isinstance(channel, int) or isinstance(channel, bool) or not 0 <= channel <= 3:
+            raise ValueError("channel must be 0 to 3")
         fd = self.printer.lookup_object('filament_detect', None)
         head_to_reader = getattr(fd, '_head_to_reader', None)
         if head_to_reader is not None and 0 <= channel < len(head_to_reader):
@@ -454,48 +593,73 @@ class FilamentTagWriter:
 
         def run(reader, ch):
             return func(reader, ch, job)
+        uid_str = format_uid(uid) if uid else ''
         self.status = {'state': kind, 'channel': channel,
-                       'uid': format_uid(uid) if uid else '',
+                       'uid': uid_str,
                        'progress': 0, 'total': total, 'message': ''}
+        self._set_result(channel=channel, state=kind, uid=uid_str, chip='',
+                         writable=False, free_bytes=0, current_openspool=None,
+                         progress=0, total=total, error_code=None, message='')
         self.job = job
         try:
             job['raw'] = self.reader.raw_job_submit(reader_ch, run)
         except (RuntimeError, ValueError) as e:
             self.job = None
+            err_code = _error_code_for(e)
             self.status.update({'state': 'failed', 'message': str(e)})
-            raise gcmd.error(str(e))
+            self._set_result(state='failed', error_code=err_code, message=str(e))
+            raise TagError(str(e))
         return job
 
-    def _wait(self, raw, timeout):
+    def _start(self, gcmd, kind, func, timeout, total=0, uid=None):
+        channel = gcmd.get_int('CHANNEL', minval=0, maxval=3)
+        try:
+            return self._start_job(channel, kind, func, timeout, total=total, uid=uid)
+        except (TagError, ValueError) as e:
+            raise gcmd.error(str(e))
+
+    def _wait(self, events, timeout):
+        # True once any of `events` is set, False after `timeout`
         deadline = self.reactor.monotonic() + timeout
-        while not raw['done'].is_set():
+        while not any(e.is_set() for e in events):
             now = self.reactor.monotonic()
             if now > deadline:
                 return False
             self.reactor.pause(now + 0.05)
         return True
 
-    cmd_FILAMENT_TAG_PEEK_help = "Identify the tag on a channel without changing it"
-    def cmd_FILAMENT_TAG_PEEK(self, gcmd):
-        job = self._start(gcmd, 'peek', lambda reader, ch, job: inspect(
-            reader, ch, guard=lambda: self._guard(job)), PEEK_TIMEOUT)
+    def _finish_peek(self, job):
         raw = job['raw']
-        # The reader thread stops the peek at PEEK_TIMEOUT; the extra second
-        # covers one reader frame. A peek still running after that is
-        # cleared by _poll_job when the reader ends it, without a result.
-        if not self._wait(raw, PEEK_TIMEOUT + 1.):
+        ch = job['channel']
+        if not self._wait((raw['done'],), PEEK_TIMEOUT + 1.):
             job['cancel'].set()
             job['timed_out'] = True
             self.status.update({'state': 'failed', 'message': 'peek timed out'})
+            self._set_result(channel=ch, state='failed', error_code='timeout',
+                             message='peek timed out')
             self.reactor.update_timer(self.poll_timer, self.reactor.NOW)
-            raise gcmd.error("tag peek timed out")
+            return None, "channel %d: tag peek timed out" % ch
         self.job = None
+        if isinstance(raw['error'], NoTagError):
+            self.status.update({'state': 'idle', 'uid': '', 'message': 'no tag'})
+            self._set_result(channel=ch, state='idle', uid='', chip='',
+                             writable=False, free_bytes=0, current_openspool=None,
+                             error_code='no_tag', message='no tag')
+            return 'no_tag', "channel %d: no tag" % ch
         if raw['error'] is not None:
             state = 'failed' if job['timed_out'] else 'idle'
+            err_code = _error_code_for(
+                raw['error'], timed_out=job['timed_out'],
+                cancelled=job['cancel'].is_set())
             self.status.update({'state': state, 'message': str(raw['error'])})
-            raise gcmd.error("channel %d: %s" % (job['channel'], raw['error']))
+            self._set_result(channel=ch, state=state, error_code=err_code,
+                             message=str(raw['error']))
+            return None, "channel %d: tag peek failed: %s" % (ch, raw['error'])
         res = raw['result']
-        self.status.update({'state': 'idle', 'uid': format_uid(res['uid'])})
+        uid_str = format_uid(res['uid'])
+        writable = res['reason'] is None
+        openspool = _format_openspool(res['info'])
+        self.status.update({'state': 'idle', 'uid': uid_str})
         if res['info'] is not None:
             content = "OpenSpool %s" % describe(res['info'])
         elif res['empty']:
@@ -504,9 +668,30 @@ class FilamentTagWriter:
             content = "not read"
         else:
             content = "other data"
-        gcmd.respond_info("channel %d: UID=%s %s, %s, %s" % (
-            job['channel'], format_uid(res['uid']), res['model'], content,
-            'writable' if res['reason'] is None else 'not writable: ' + res['reason']))
+        msg = "channel %d: UID=%s %s, %s, %s" % (
+            ch, uid_str, res['model'], content,
+            'writable' if writable else 'not writable: ' + res['reason'])
+        self._set_result(
+            channel=ch, state='idle', uid=uid_str, chip=res['model'],
+            writable=writable, free_bytes=_free_bytes(res),
+            current_openspool=openspool,
+            error_code=None if writable else _reason_error_code(res['reason']),
+            message=msg,
+        )
+        return 'ok', msg
+
+    cmd_FILAMENT_TAG_PEEK_help = "Identify the tag on a channel without changing it"
+    def cmd_FILAMENT_TAG_PEEK(self, gcmd):
+        # The peek's outcome, also no tag or a failed read, is a response,
+        # not a command error: on the U1 a command error raises a machine
+        # exception on the screen. Only a refused command is an error.
+        job = self._start(gcmd, 'peek', lambda reader, ch, job: inspect(
+            reader, ch, guard=lambda: self._guard(job)), PEEK_TIMEOUT)
+        outcome, msg = self._finish_peek(job)
+        if outcome is None:
+            self.gcode.respond_raw("!! " + msg)
+        else:
+            gcmd.respond_info(msg)
 
     cmd_FILAMENT_TAG_WRITE_help = "Write an OpenSpool tag on a channel (NTAG215/216)"
     def cmd_FILAMENT_TAG_WRITE(self, gcmd):
@@ -536,17 +721,28 @@ class FilamentTagWriter:
         except (ValueError, TagError) as e:
             raise gcmd.error(str(e))
         overwrite = gcmd.get_int('OVERWRITE', 0, minval=0, maxval=1) == 1
+        started = threading.Event()
 
         def job_func(reader, channel, job):
             def progress(done, total):
                 if self.job is job:
                     self.status.update({'progress': done, 'total': total})
             return write_tag(reader, channel, uid, pages, overwrite,
-                             lambda: self._guard(job), progress)
+                             lambda: self._guard(job), progress, started.set)
         job = self._start(gcmd, 'writing', job_func, WRITE_TIMEOUT, total=len(pages) + 1, uid=uid)
-        gcmd.respond_info("channel %d: writing tag %s (%d pages)"
-                          % (job['channel'], format_uid(uid), len(pages) + 1))
-        self.reactor.update_timer(self.poll_timer, self.reactor.NOW)
+        raw = job['raw']
+        # Wait for the tag check, so a refusal is the only line printed
+        self._wait((started, raw['done']), START_WAIT)
+        if started.is_set():
+            gcmd.respond_info("channel %d: writing tag %s (%d pages)"
+                              % (job['channel'], format_uid(uid), len(pages) + 1))
+        elif not raw['done'].is_set():
+            gcmd.respond_info("channel %d: checking tag %s, the result follows when the job ends"
+                              % (job['channel'], format_uid(uid)))
+        if raw['done'].is_set():
+            self._poll_job(self.reactor.monotonic())
+        else:
+            self.reactor.update_timer(self.poll_timer, self.reactor.NOW)
 
     def _poll_job(self, eventtime):
         job = self.job
@@ -565,17 +761,152 @@ class FilamentTagWriter:
             return self.reactor.NEVER  # a peek that ended after its timeout
         ch = job['channel']
         if raw['error'] is not None:
-            state = 'cancelled' if job['cancel'].is_set() and not job['timed_out'] else 'failed'
+            cancelled = job['cancel'].is_set() and not job['timed_out']
+            state = 'cancelled' if cancelled else 'failed'
             msg = "channel %d: tag write %s: %s" % (ch, state, raw['error'])
+            err_code = _error_code_for(
+                raw['error'], timed_out=job['timed_out'], cancelled=cancelled)
             self.status.update({'state': state, 'message': str(raw['error'])})
+            self._set_result(channel=ch, state=state, error_code=err_code,
+                             message=str(raw['error']))
             self.gcode.respond_raw("!! " + msg)
         else:
             msg = ("channel %d: tag %s written: %s. Run FILAMENT_DT_UPDATE CHANNEL=%d to load it"
                    % (ch, format_uid(job['uid']), describe(raw['result']), ch))
             self.status.update({'state': 'done', 'message': describe(raw['result'])})
+            self._set_result(
+                channel=ch, state='done', uid=format_uid(job['uid']),
+                writable=True, current_openspool=_format_openspool(raw['result']),
+                progress=self.status.get('total', 0), error_code=None,
+                message=describe(raw['result']),
+            )
             self.gcode.respond_info(msg)
         logging.info("[filament_tag_writer] %s", msg)
         return self.reactor.NEVER
+
+    def _wh_status(self, web_request):
+        web_request.send(self._snapshot())
+
+    def _wh_cancel(self, web_request):
+        job = self.job
+        if job is None:
+            snap = self._snapshot()
+            snap['message'] = 'no tag job is running'
+            web_request.send(snap)
+            return
+        job['cancel'].set()
+        snap = self._snapshot()
+        snap['message'] = 'tag job cancel requested'
+        web_request.send(snap)
+
+    def _wh_peek(self, web_request):
+        channel = web_request.get_int('channel', None)
+        if channel is None or not 0 <= channel <= 3:
+            web_request.send({'channel': -1 if channel is None else channel,
+                              'state': 'failed', 'uid': '', 'chip': '',
+                              'writable': False, 'free_bytes': 0,
+                              'current_openspool': None, 'progress': 0, 'total': 0,
+                              'error_code': 'invalid_params',
+                              'message': 'channel must be 0 to 3'})
+            return
+        try:
+            job = self._start_job(channel, 'peek', lambda reader, ch, job: inspect(
+                reader, ch, guard=lambda: self._guard(job)), PEEK_TIMEOUT)
+        except (TagError, ValueError) as e:
+            web_request.send({'channel': channel, 'state': 'failed', 'uid': '',
+                              'chip': '', 'writable': False, 'free_bytes': 0,
+                              'current_openspool': None, 'progress': 0, 'total': 0,
+                              'error_code': _error_code_for(e), 'message': str(e)})
+            return
+        self._finish_peek(job)
+        web_request.send(self._snapshot())
+
+    def _wh_write(self, web_request):
+        channel = web_request.get_int('channel', None)
+        try:
+            if channel is None or not 0 <= channel <= 3:
+                raise ValueError("channel must be 0 to 3")
+            uid = parse_uid(web_request.get_str('uid'))
+            add_colors = web_request.get('additional_color_hexes', None)
+            if add_colors is None:
+                add_list = []
+            elif isinstance(add_colors, str):
+                add_list = [parse_color(c) for c in add_colors.split(',') if c.strip()]
+            elif isinstance(add_colors, list):
+                add_list = [parse_color(str(c)) for c in add_colors if str(c).strip()]
+            else:
+                raise ValueError("additional_color_hexes must be a list or comma-separated string")
+            if len(add_list) > 4:
+                raise ValueError("at most 4 additional_color_hexes")
+            fields = {
+                'type': web_request.get_str('type'),
+                'color_hex': parse_color(web_request.get_str('color_hex')),
+                'brand': web_request.get_str('brand', 'Generic'),
+                'subtype': web_request.get_str('subtype', None),
+                'min_temp': web_request.get_int('min_temp', None),
+                'max_temp': web_request.get_int('max_temp', None),
+                'bed_min_temp': web_request.get_int('bed_min_temp', None),
+                'bed_max_temp': web_request.get_int('bed_max_temp', None),
+                'alpha': web_request.get_int('alpha', None),
+                'weight': web_request.get_int('weight', None),
+                'diameter': web_request.get_float('diameter', None),
+                'additional_color_hexes': add_list,
+            }
+            for key in ('min_temp', 'max_temp'):
+                if fields[key] is not None and not 0 <= fields[key] <= 500:
+                    raise ValueError("%s must be 0 to 500" % key)
+            for key in ('bed_min_temp', 'bed_max_temp'):
+                if fields[key] is not None and not 0 <= fields[key] <= 150:
+                    raise ValueError("%s must be 0 to 150" % key)
+            if fields['alpha'] is not None and not 0 <= fields['alpha'] <= 255:
+                raise ValueError("alpha must be 0 to 255")
+            if fields['weight'] is not None and not 0 <= fields['weight'] <= 100000:
+                raise ValueError("weight must be 0 to 100000")
+            if fields['diameter'] is not None and not 0.0 < fields['diameter'] <= 10.0:
+                raise ValueError("diameter must be > 0 and <= 10")
+            for key in ('type', 'brand', 'subtype'):
+                if fields[key] is not None and not 0 < len(fields[key]) <= 32:
+                    raise ValueError("%s must be 1 to 32 characters" % key)
+            pages = tlv_to_pages(encode_ndef_tlv(build_openspool_payload(fields)))
+            overwrite = bool(web_request.get('overwrite', False))
+        except (ValueError, TagError) as e:
+            web_request.send({'channel': -1 if channel is None else channel,
+                              'state': 'failed', 'uid': '', 'chip': '',
+                              'writable': False, 'free_bytes': 0,
+                              'current_openspool': None, 'progress': 0, 'total': 0,
+                              'error_code': 'invalid_params', 'message': str(e)})
+            return
+        started = threading.Event()
+
+        def job_func(reader, ch, job):
+            def progress(done, total):
+                if self.job is job:
+                    self.status.update({'progress': done, 'total': total})
+            return write_tag(reader, ch, uid, pages, overwrite,
+                             lambda: self._guard(job), progress, started.set)
+
+        try:
+            job = self._start_job(channel, 'writing', job_func, WRITE_TIMEOUT,
+                                  total=len(pages) + 1, uid=uid)
+        except (TagError, ValueError) as e:
+            web_request.send({'channel': channel, 'state': 'failed',
+                              'uid': format_uid(uid), 'chip': '',
+                              'writable': False, 'free_bytes': 0,
+                              'current_openspool': None, 'progress': 0, 'total': 0,
+                              'error_code': _error_code_for(e), 'message': str(e)})
+            return
+        raw = job['raw']
+        self._wait((started, raw['done']), START_WAIT)
+        if raw['done'].is_set():
+            self._poll_job(self.reactor.monotonic())
+        else:
+            self.reactor.update_timer(self.poll_timer, self.reactor.NOW)
+            if started.is_set():
+                self._set_result(message='writing tag %s (%d pages)' % (
+                    format_uid(uid), len(pages) + 1))
+            else:
+                self._set_result(message='checking tag %s' % format_uid(uid))
+        web_request.send(self._snapshot())
 
     cmd_FILAMENT_TAG_CANCEL_help = "Stop a running tag write before its next page"
     def cmd_FILAMENT_TAG_CANCEL(self, gcmd):

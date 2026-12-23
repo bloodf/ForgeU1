@@ -43,6 +43,7 @@ RESOLVE_METHOD = "spoollink_resolve_spool"
 UNLINK_METHOD = "spoollink_unlink_card"
 SET_ENDPOINT = "spoollink/set"
 ASSIGN_ENDPOINT = "/server/spoollink/assign"
+STATUS_ENDPOINT = "/server/spoollink/status"
 CHANNEL_COUNT = 4
 TAG_API_MIN_VERSION = (0, 27, 0)
 # Cache entries that were not written for this long are dropped
@@ -128,8 +129,13 @@ class SpoolLink:
             "keep_tag_subtype", True)
         self._fluidd_assign: bool = config.getboolean(
             "fluidd_assign", False)
+        self._clear_missing_card: bool = config.getboolean(
+            "clear_missing_card", True)
 
         self._channel_event_times: Dict[int, float] = {}
+        # Channel -> spool SpoolLink applied from a card read, while that is
+        # the channel's spool. Only these are cleared by a read with no tag.
+        self._card_spools: Dict[int, int] = {}
         # Last `filament_detect.info` of each channel
         self._channel_info: Dict[int, Dict[str, Any]] = {}
         # Card each channel was resolved for, and the cards that were skipped
@@ -160,6 +166,8 @@ class SpoolLink:
         self.server.register_remote_method(UNLINK_METHOD, self._unlink_card)
         self.server.register_endpoint(
             ASSIGN_ENDPOINT, RequestType.POST, self._handle_assign)
+        self.server.register_endpoint(
+            STATUS_ENDPOINT, RequestType.GET, self._handle_status)
         self.server.register_event_handler(
             "server:klippy_ready", self._handle_klippy_ready)
         self.server.register_event_handler(
@@ -203,13 +211,24 @@ class SpoolLink:
         logging.info("[spoollink] Klippy disconnected")
         self._klippy_ready = False
         self._channel_event_times = {}
+        self._card_spools = {}
         self._channel_info = {}
         self._held_uids = {}
         self._duplicate_uids = {}
         self._ptc_spool_ids = []
         self._active_spool_id = None
 
-    # -- Assign endpoint ----------------------------------------------------
+    # -- Status and assign endpoints ----------------------------------------
+
+    async def _handle_status(self, web_request: WebRequest) -> Dict[str, Any]:
+        return {
+            "enabled": True,
+            "spoolman_connected": bool(self._spoolman_connected),
+            "mirror_location": bool(self._mirror_location),
+            "printer_name": self._printer_name,
+            "tag_store": "native" if self._tag_api else "card_uids",
+            "assign_supported": True,
+        }
 
     # Does what the `SET_SPOOL_ID` macro does, without the G-code queue. Never
     # raise a 404 here: JSON-RPC reports it as -32601 (method not found), which
@@ -240,6 +259,7 @@ class SpoolLink:
                 channel, spool_id=spool_id, card_uid=card_uid or None)
         else:
             async with self._channel_lock(channel):
+                self._card_spools.pop(channel, None)
                 await self.klippy_apis._send_klippy_request(SET_ENDPOINT, {
                     "channel": channel, "status": "clear",
                     "message": f"SpoolLink: E{channel + 1} spool cleared"})
@@ -431,6 +451,32 @@ class SpoolLink:
                          ch, event_time, uid_hex)
             self._fire(self._resolve_spool(
                 ch, card_uid=uid_hex, notify_missing=False))
+        elif self._clear_missing_card:
+            info = self._channel_info.get(ch, {})
+            if not info.get("CARD_TYPE") and not info.get("OFFICIAL"):
+                # No card answered. A card that answered but could not be read
+                # sets CARD_TYPE and keeps the spool.
+                self._handle_no_card(ch)
+
+    def _handle_no_card(self, ch: int) -> None:
+        spool_id = self._card_spools.pop(ch, None)
+        if spool_id is None:
+            return
+        current = self._ptc_spool_ids[ch] if ch < len(self._ptc_spool_ids) else 0
+        if current != spool_id:
+            return
+        logging.info("[spoollink] ch%d: no card read, clearing spool %s set by a card",
+                     ch, spool_id)
+        self._fire(self._clear_card_spool(ch, spool_id))
+
+    async def _clear_card_spool(self, ch: int, spool_id: int) -> None:
+        async with self._channel_lock(ch):
+            current = self._ptc_spool_ids[ch] if ch < len(self._ptc_spool_ids) else 0
+            if current != spool_id or ch in self._card_spools:
+                return
+            await self._spoollink_set(
+                ch, f"SpoolLink: E{ch + 1} no tag read, spool #{spool_id} cleared",
+                info={})
 
     def _log_dropped_spools(self, previous: List[int],
                             current: List[int]) -> None:
@@ -1034,6 +1080,7 @@ class SpoolLink:
         card_uid = str(card_uid or "").upper()
         if channel is None or not card_uid.strip("0"):
             return None
+        self._card_spools.pop(channel, None)
         if not await self._check_tag_api():
             logging.error("[spoollink] ch%d: unlink card %s skipped: Spoolman "
                           "has no native tags", channel, card_uid)
@@ -1253,6 +1300,10 @@ class SpoolLink:
         if reply is None:
             return f"Spool #{spool_id} could not be applied in Klipper"
         logging.info("[spoollink] ch%d: spool %s applied", channel, spool_id)
+        if uid_hex:
+            self._card_spools[channel] = spool_id
+        else:
+            self._card_spools.pop(channel, None)
         return None
 
 

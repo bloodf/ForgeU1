@@ -8,6 +8,7 @@ import configparser
 import functools
 import glob
 import gzip
+import importlib.util
 import json
 import os
 import pwd
@@ -75,6 +76,37 @@ EXTENDED_CFG = os.environ.get("EXTENDED_CFG", "/home/lava/printer_data/config/ex
 EXTENDED_DIR = os.environ.get("EXTENDED_DIR", "/home/lava/printer_data/config/extended")
 MOONRAKER_URL = os.environ.get("MOONRAKER_URL", "http://127.0.0.1:7125")
 MOONRAKER_TIMEOUT = 2
+FULLVERSION_PATH = os.environ.get("FULLVERSION_PATH", "/etc/FULLVERSION")
+BASE_VERSION_PATH = os.environ.get("BASE_VERSION_PATH", "/etc/BASE_VERSION")
+BUILD_PROFILE_PATH = os.environ.get("BUILD_PROFILE_PATH", "/etc/BUILD_PROFILE")
+SOURCE_URL_PATH = os.environ.get("SOURCE_URL_PATH", "/etc/FIRMWARE_SOURCE_URL")
+ACTIVE_LAYER_LINK = os.environ.get("ACTIVE_LAYER_LINK", "/oem/modules/extended/active")
+AUTH_CFG_PATH = os.environ.get("AUTH_CFG_PATH", "/oem/printer_data/config/extended/moonraker/authorization.cfg")
+
+def _read_text(path, default=""):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+def _read_extended_value(section, key, default=""):
+    cfg = configparser.RawConfigParser(strict=False)
+    try:
+        cfg.read(EXTENDED_CFG, encoding="utf-8")
+    except (configparser.Error, OSError, UnicodeDecodeError):
+        return default
+    return cfg.get(section, key, fallback=default).strip()
+
+def _active_layer_version():
+    try:
+        target = os.readlink(ACTIVE_LAYER_LINK)
+    except OSError:
+        return None
+    name = os.path.basename(target.rstrip("/"))
+    if name.startswith("layer-"):
+        name = name[6:]
+    return name or None
 
 def web_flag(key):
     """Read a `[web]` setting of `extended2.cfg` that is on unless it is set to `false`."""
@@ -256,8 +288,59 @@ def exclusive(handler):
             self.operation_lock.release()
     return wrapper
 
+class DevDocsCache:
+    """In-memory docs bundle builder for local development when --docs-root is supplied."""
+
+    def __init__(self, docs_root):
+        self.docs_root = os.path.abspath(docs_root)
+        self.bundler_path = os.path.join(self.docs_root, "scripts", "build_docs_bundle.py")
+        self._lock = threading.Lock()
+        self._mtime_sig = None
+        self._files = {}
+
+    def _source_signature(self):
+        sig = []
+        for sub in ("docs", os.path.join("docs", "design")):
+            folder = os.path.join(self.docs_root, sub)
+            if not os.path.isdir(folder):
+                continue
+            for name in sorted(os.listdir(folder)):
+                if not name.endswith(".md"):
+                    continue
+                full = os.path.join(folder, name)
+                try:
+                    st = os.stat(full)
+                    sig.append((full, st.st_mtime_ns, st.st_size))
+                except OSError:
+                    pass
+        try:
+            st = os.stat(self.bundler_path)
+            sig.append((self.bundler_path, st.st_mtime_ns, st.st_size))
+        except OSError:
+            pass
+        return tuple(sig)
+
+    def get(self, name):
+        with self._lock:
+            sig = self._source_signature()
+            if sig != self._mtime_sig or name not in self._files:
+                spec = importlib.util.spec_from_file_location("u1_build_docs_bundle", self.bundler_path)
+                if spec is None or spec.loader is None:
+                    raise RuntimeError(f"Cannot load docs bundler: {self.bundler_path}")
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                primary, reference, _stats = mod.build_bundles(self.docs_root)
+                self._files = {
+                    "/docs-bundle.json": primary,
+                    "/docs-reference.json": reference,
+                }
+                self._mtime_sig = sig
+            return self._files[name]
+
+
 class FirmwareConfigHandler(SimpleHTTPRequestHandler):
     html_dir = None
+    docs_cache = None
     read_pool = ReadPool(READ_WORKERS)
     operation_lock = threading.Lock()
     client_disconnected = False
@@ -269,10 +352,33 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
     def log_message(self, _format, *_args):
         pass
 
+    def _handle_dev_docs(self, path):
+        if self.docs_cache is None or path not in ("/docs-bundle.json", "/docs-reference.json"):
+            return False
+        static_path = os.path.join(self.html_dir, path.lstrip("/")) if self.html_dir else ""
+        if static_path and os.path.isfile(static_path):
+            return False
+        try:
+            payload = self.docs_cache.get(path)
+        except Exception as e:
+            log(f"Dev docs generation error for {path}: {e}")
+            self.send_error(500, f"Documentation bundle error: {e}")
+            return True
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(payload)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(payload)
+        return True
+
     def do_GET(self):
         path = urlparse(self.path).path
         if path == "/api/status":
             self.handle_status()
+        elif path == "/api/capabilities":
+            self.handle_capabilities()
         elif path == "/api/settings":
             self.handle_get_settings()
         elif path == "/api/links":
@@ -281,6 +387,8 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             self.handle_get_actions('quick_actions')
         elif path == "/api/actions":
             self.handle_get_actions('actions')
+        elif self._handle_dev_docs(path):
+            return
         else:
             super().do_GET()
 
@@ -570,6 +678,100 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                 return items[setting_key]
         return None
 
+    def handle_capabilities(self):
+        internal_driver = _read_extended_value("camera", "internal", "paxx12").lower()
+        usb_driver = _read_extended_value("camera", "usb", "none").lower()
+        screen_gui = _read_extended_value("components", "gui", "snapmaker").lower()
+        remote_screen_view_only = (
+            _read_extended_value("web", "remote_screen_view_only", "false").lower() == "true"
+        )
+        internal_enabled = internal_driver in ("paxx12", "snapmaker", "paxx12-ai")
+        internal_paxx = internal_driver in ("paxx12", "paxx12-ai")
+        cameras = [
+            {
+                "id": "internal",
+                "path": "/webcam/",
+                "driver": internal_driver,
+                "h264": internal_paxx,
+                "mjpeg": internal_enabled,
+                "webrtc": internal_paxx,
+                "snapshot": internal_enabled,
+                "controls_api": "/webcam/api/controls",
+                "enabled": internal_enabled,
+            }
+        ]
+        if usb_driver == "paxx12":
+            cameras.append({
+                "id": "usb",
+                "path": "/webcam2/",
+                "driver": usb_driver,
+                "h264": True,
+                "mjpeg": True,
+                "webrtc": True,
+                "snapshot": True,
+                "controls_api": "/webcam2/api/controls",
+                "enabled": True,
+            })
+        payload = {
+            "api_version": 1,
+            "brand": "ForgeU1",
+            "fork": "bloodf",
+            "codename": "bloodf",
+            "version": _read_text(FULLVERSION_PATH, "unknown"),
+            "base_version": _read_text(BASE_VERSION_PATH, "unknown"),
+            "active_layer": _active_layer_version(),
+            "profile": _read_text(BUILD_PROFILE_PATH, "extended"),
+            "source_url": _read_text(
+                SOURCE_URL_PATH,
+                "https://github.com/bloodf/SnapmakerU1-Extended-Firmware",
+            ),
+            "auth_mode": "force_logins" if os.path.exists(AUTH_CFG_PATH) else "none",
+            "screen_gui": screen_gui,
+            "remote_screen_view_only": remote_screen_view_only,
+            "block_while_printing_complete": True,
+            "features": [
+                "modular_updates",
+                "offline_docs",
+                "u1_web_theme",
+                "x_api_key_auth",
+                "spoollink_status",
+                "spoollink_assign",
+                "purifier_exhaust_status",
+                "rfid_api",
+                "print_schedule",
+                "calibration_api",
+                "u1_health",
+                "camera_controls",
+                "chamber_soak",
+                "pause_at_layer",
+                "quiet_mode",
+                "night_mode_schedule",
+                "ai_detection",
+                "print_preflight",
+                "quick_reprint",
+                "remote_screen_view_only",
+            ],
+            "endpoints": {
+                "spoollink_status": "/server/spoollink/status",
+                "spoollink_assign": "/server/spoollink/assign",
+                "rfid_api": "/server/rfid",
+                "print_schedule": "/server/print_schedule",
+                "calibration": "/server/calibration/summary",
+                "u1_health": "/server/u1_health",
+                "ai_detection": "/server/ai_detection/status",
+                "print_preflight": "/server/print_preflight",
+                "print_preflight_last_job": "/server/print_preflight/last_job",
+                "print_preflight_reprint": "/server/print_preflight/reprint",
+                "night_mode_status": "/server/night_mode/status",
+                "night_mode_config": "/server/night_mode/config",
+                "night_mode_toggle": "/server/night_mode/toggle",
+                "remote_screen_mode": "/screen/mode",
+                "camera_controls": "/server/camera_controls",
+            },
+            "cameras": cameras,
+        }
+        self.send_json(payload)
+
     def handle_get_settings(self):
         try:
             settings = self.functions.get('settings', {})
@@ -590,8 +792,14 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
 
                     current_value = self._read_result(values[0], config.get("default", ""))
 
+                    raw_opts = config["options"]
+                    setting_bwp = bool(config.get("block_while_printing", False)) or (
+                        bool(raw_opts) and all(
+                            bool(ov.get("block_while_printing", False)) for ov in raw_opts.values()
+                        )
+                    )
                     options_data = {}
-                    for opt_key, opt_val in config["options"].items():
+                    for opt_key, opt_val in raw_opts.items():
                         opt_info = {"label": opt_val["label"]}
                         if "confirm" in opt_val:
                             opt_info["confirm"] = opt_val["confirm"]
@@ -599,8 +807,9 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                             opt_info["hidden"] = True
                         if "inputs" in opt_val:
                             opt_info["inputs"] = opt_val["inputs"]
-                        if opt_val.get("block_while_printing"):
-                            opt_info["block_while_printing"] = True
+                        opt_info["block_while_printing"] = bool(
+                            opt_val.get("block_while_printing", False) or setting_bwp
+                        )
                         options_data[opt_key] = opt_info
 
                     settings_list.append({
@@ -609,8 +818,9 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                         "description": config.get("description"),
                         "help_url": config.get("help_url"),
                         "current": current_value,
+                        "default": config.get("default"),
                         "hidden": config.get("hidden", False),
-                        "block_while_printing": config.get("block_while_printing", False),
+                        "block_while_printing": setting_bwp,
                         "options": options_data
                     })
                 if settings_list:
@@ -765,6 +975,18 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                 return
 
             cmd_env = {**os.environ, **valid_inputs}
+            auth_header = self.headers.get("Authorization", "").strip()
+            if not auth_header:
+                for part in self.headers.get("Cookie", "").split(";"):
+                    name, sep, cookie_val = part.partition("=")
+                    if sep and name.strip() == "moonraker_token" and cookie_val.strip():
+                        auth_header = f"Bearer {cookie_val.strip()}"
+                        break
+            api_key = self.headers.get("X-Api-Key", "").strip()
+            if auth_header:
+                cmd_env["MOONRAKER_AUTH_HEADER"] = auth_header
+            if api_key:
+                cmd_env["MOONRAKER_API_KEY"] = api_key
 
             log(f"Updating setting {setting_key} to {value}")
 
@@ -1053,6 +1275,7 @@ def main():
     parser.add_argument("--bind", default="0.0.0.0", help="Bind address")
     parser.add_argument("--html-dir", default=default_html_dir, help="Path to HTML directory")
     parser.add_argument("--functions-dir", default=default_functions_dir, help="Path to directory containing YAML function files (loaded in sorted order)")
+    parser.add_argument("--docs-root", default=None, help="Optional repository root for dynamic dev-mode docs bundle generation")
     args = parser.parse_args()
 
     if not os.path.isdir(args.functions_dir):
@@ -1063,6 +1286,17 @@ def main():
 
     FirmwareConfigHandler.html_dir = os.fspath(args.html_dir)
     FirmwareConfigHandler.functions = functions
+    if args.docs_root:
+        docs_root = os.path.abspath(args.docs_root)
+        bundler = os.path.join(docs_root, "scripts", "build_docs_bundle.py")
+        if os.path.isdir(os.path.join(docs_root, "docs")) and os.path.isfile(bundler):
+            FirmwareConfigHandler.docs_cache = DevDocsCache(docs_root)
+            log(f"Dev docs fallback enabled from: {docs_root}")
+        else:
+            log(f"WARNING: --docs-root ignored (missing docs/ or scripts/build_docs_bundle.py): {docs_root}")
+            FirmwareConfigHandler.docs_cache = None
+    else:
+        FirmwareConfigHandler.docs_cache = None
 
     server = ThreadingHTTPServer((args.bind, args.port), FirmwareConfigHandler)
     log(f"Firmware Tool Control Server running on http://{args.bind}:{args.port}")

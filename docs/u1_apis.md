@@ -1,0 +1,115 @@
+---
+title: ForgeU1 APIs and contracts
+---
+
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+
+# U1 extended APIs and contracts
+
+ForgeU1 provides backward-compatible HTTP, WebSocket, Klipper status, and G-code contracts for `u1control` and other Moonraker clients. All Wave 7 files sit inside `04-modular-updates` paths and ship in `U1_layer_<profile>_<version>.tar.gz` without reflashing the base `.bin` on printers running `f374c821` or newer.
+
+## Capabilities handshake
+
+`GET /firmware-config/api/capabilities` returns versioned discovery metadata in one request:
+
+- `api_version`: `1`
+- `"brand": "ForgeU1"` identifies the firmware.
+- `"fork": "bloodf"` and `"codename": "bloodf"` stay unchanged for compatibility with `u1control`.
+- `version`, `base_version`, `active_layer`, `profile`, `source_url`
+- `auth_mode`: `"none"` or `"force_logins"`
+- `screen_gui`: `"snapmaker"` or `"helixscreen"`
+- `remote_screen_view_only`: boolean matching `[web] remote_screen_view_only`
+- `block_while_printing_complete`: `true`
+- `features`: list of active feature identifiers
+- `endpoints`: map of Moonraker route paths
+- `cameras`: array describing `/webcam/` (`internal`) and `/webcam2/` (`usb` when `[camera] usb: paxx12`)
+
+## Authentication
+
+Nginx internal auth checks (`/firmware-config/auth_check`, `/auth_check`, `/webcam_auth_check`) validate with `proxy_method GET` against `http://apiserver/server/info` (extracting `?token=` from `$request_uri` because `$args` is empty inside `auth_request` subrequests) and forward:
+
+- `Authorization` (header wins over `moonraker_token` cookie)
+- `X-Api-Key`
+- query `?token=` oneshot tokens
+
+Anonymous requests return `401` when `force_logins: true` is enabled. `[authorization]` in `authorization.cfg` sets `enable_api_key: true`.
+
+## Print-protection metadata
+
+All Firmware Config settings and actions that restart `S60klipper` or run `reboot` set `block_while_printing: true`. `GET /firmware-config/api/settings` always includes boolean `block_while_printing` on every setting and every option.
+
+## Purifier and SpoolLink status
+
+- Klipper `purifier` status adds `exhaust_manual_lock` (bool), `exhaust_manual_override` (bool), and `exhaust_min_speed` (float).
+- Moonraker `GET /server/spoollink/status` returns `enabled`, `spoolman_connected`, `mirror_location`, `printer_name`, `tag_store` (`"card_uids"` or `"native"`), and `assign_supported`.
+
+## RFID API
+
+`rfid_api` wraps Klipper's `filament_tag_writer` webhooks (`filament_tag_writer/peek`, `write`, `cancel`, `status`) and reports decoded NTAG213 payloads on read-only peeks:
+
+- `POST /server/rfid/peek` (`channel`)
+- `POST /server/rfid/write` (`channel`, `uid`, `type`, `color_hex`, optional OpenSpool fields and `overwrite`)
+- `POST /server/rfid/cancel`
+- `GET /server/rfid/status` (includes `channels` from `filament_detect` and `print_task_config`)
+
+Responses return structured JSON with `writer_enabled`, `channel`, `state`, `uid`, `chip`, `writable`, `free_bytes`, `current_openspool`, `progress`, `total`, `error_code`, and `message`.
+
+## Persistent print scheduler
+
+`print_schedule` stores the active job atomically at `/oem/printer_data/config/extended/print_schedule.json` and re-arms on `server:klippy_ready`:
+
+- `POST /server/print_schedule/set` (`filename`, `start_at`, optional `preheat_lead_s`, `preheat_bed_temp`, `preheat_chamber_temp`, `extruder_map`, `preferences`)
+- `GET /server/print_schedule/status`
+- `POST /server/print_schedule/cancel`
+
+Notifications emit `print_schedule:changed`. Overdue jobs older than `300 s` transition to `missed_schedule_window`. Jobs refuse to start when `print_stats.state` is `printing` or `paused` (`printer_busy`). Before starting, `extruder_map` applies via `SET_PRINT_EXTRUDER_MAP CONFIG_EXTRUDER=<i> MAP_EXTRUDER=<v>`, and `preferences` applies via `SET_PRINT_PREFERENCES` (`bed_leveling` / `auto_bed_leveling` normalize to `BED_LEVEL`).
+
+## Calibration API
+
+- `GET /server/calibration/summary`: returns `smart_flow` (`current_k` from `flow_calibrator.current_k`, `snapmaker/flow_calibrator.json`, or live `extruder*.pressure_advance`; `lanes.e0..e3`), `input_shaper` (filters, frequencies, `graphs_enabled`, discovered `artifacts`), `phase_stepping` (`state`, `error`, `auto_enable`, `calibration_valid`, `unlocked_enabled`, `result_macro`), and `wave7_flows`.
+- `GET /server/calibration/artifact?name=<file>[&format=base64|text]`: returns whitelisted PNG/CSV calibration artifacts (`calibration_data_*`, `resonances_*`, `shaper_type_*`, `shaper_calibrate_*`).
+
+Opt-in Klipper tweaks in Firmware Config (default `disabled`, `block_while_printing: true`):
+
+- `phase_stepping_unlocked`: raises `[phase_stepping_calibrate] scan_max_frequency` to `750.0`.
+- `adaptive_pa_coil`: adds `APA_COIL_RUN_ALL` which selects `T{ext}`, heats `extruder{ext}`, and runs stock `FLOW_MEASURE_K TEMP={temp}`.
+- `RESULTAT_PHASE_STEPPING`: always available read-only status macro.
+
+## Health telemetry
+
+- `GET /server/u1_health`: returns `emmc` (`pre_eol`, `pre_eol_label`, `life_time_a`, `life_time_b`, `life_time_a_pct`, `life_time_b_pct`), `memory` (RAM, swap, `ext/*` cgroups and `oom_kills`), `thermal` (`cpu_c`, `mainboard_c` from `temperature_sensor Mainboard`, `cavity_c` from `temperature_sensor cavity`, `tmc2240`), `modular_layer` (`active`, `previous`, `pending_confirmation`, `rolled_back`, `base_version`, `profile`), `toolchanger` (from `u1_toolchange_stats` on `extruder:activate_extruder` and `extruder_switch_recorder`), and `alerts`.
+- WebSocket event `u1_health:alert` emits when a new alert code appears.
+
+## Camera controls API
+
+- `GET /server/camera_controls`
+- `GET`/`POST /server/camera_controls/internal` and `/webcam/api/controls`
+- `GET`/`POST /server/camera_controls/usb` and `/webcam2/api/controls`
+
+Supports `exposure`, `gain`, `brightness`, `contrast`, `white_balance`, `flip` (`horizontal`, `vertical`), raw `controls`, `preset` (`"light_on"`, `"light_off"`, `"default"`), and `save_preset` (`"light_on"`, `"light_off"`). Presets persist under `/oem/printer_data/config/extended/camera/`.
+
+`/etc/hooks/moonraker.d/15-usb-camera.sh` keeps `03_usb_camera.cfg` synced to `[camera] usb` and `[camera] usb_stream_mode` (`webrtc`, `h264`, `mjpeg`) so `/webcam2/` stays registered in `/server/webcams/list`.
+
+## Screen-independent AI defect detection
+
+AI defect detection (`defect_detection.py` + `lmd` backend) stays active regardless of `[components] gui` (`snapmaker` or `helixscreen`). `/etc/hooks/lmd.d/25-ai-detection-guard.sh` preserves default `/home/lava/printer_data/config/snapmaker/defect_detection.json` settings and logs a warning if `[camera] internal` is `none`.
+
+- `GET /server/ai_detection/status` (`lmd_running` checks `lmd.pid` with `/proc/[0-9]*/comm` fallback)
+- `POST /server/ai_detection/config` (subset of `main_enable`, `sensitivity`, `clean_bed_*`, `noodle_*`, `wraphead_*`)
+- `POST /server/ai_detection/trigger` (`type`: `"noodle"` or `"bed"`, bed check refused while printing/paused)
+
+Firmware Config exposes master, spaghetti, build plate foreign-object, and nozzle clumping toggles under **AI Defect Detection** via `/usr/local/share/firmware-config/bin/ai-detection-ctl` (forwarding `Authorization` / `X-Api-Key` when `force_logins: true` is active) without restarting Klipper.
+
+## Clean-room pre-print preflight, quick reprint, night mode, and runtime controls
+
+Closed-source firmware binaries such as `fluid-u1` are not bundled because they lack a GPL-3.0-compatible source release. Equivalent capabilities are implemented clean-room inside the rollback-safe modular layer:
+
+- `GET /server/print_preflight?filename=<gcode>`: compares slicer metadata (`filament_type`, `filament_colour`, `filament_weight`, `nozzle_diameter_list` / `nozzle_diameter`) against `print_task_config` (`filament_exist`, `filament_type`, `filament_color_rgba`) and per-tool `extruder*.nozzle_diameter`, and returns `clean_bed_check` (`ai_master_enabled`, `enabled`, `trigger_endpoint`).
+- `GET /server/print_preflight/last_job`: returns the last job from Moonraker `history` (falling back to `print_stats.filename`) along with its live preflight result.
+- `POST /server/print_preflight/reprint`: accepts optional `filename`, `force` (default `false`), and `run_bed_check` (default `false`). Returns `409` while `printing`/`paused` or when preflight fails with `force=false`; optionally runs `DEFECT_DETECTION_DETECT_BED` before `start_print`.
+- `CHAMBER_SOAK TARGET=<25..65> [HOLD=600] [BED_TEMP=100] [HEATER_TEMP=<target>] [INNER_FAN=0.5] [TIMEOUT=3600]` and `CHAMBER_SOAK_CANCEL` with Klipper status object `u1_chamber_soak` (calls `SET_PURIFIER_MODE` with `DESIRE_TEMP`, using `MODE=2` while heating, `MODE=3` while holding, and `MODE=0` on cancel/timeout).
+- `u1_pause_at_layer` Klipper status object (`enabled`, `target_layer`, `current_layer`, `total_layer`, `pause_next_layer`, `macro`) aligned with stock `SET_PAUSE_AT_LAYER`.
+- `U1_QUIET_MODE ENABLE=1|0 [VELOCITY=200] [ACCEL=4000] [Z_ACCEL=150] [CAVITY_FAN_CAP=0.5] [LED=0.2]` with Klipper status object `u1_quiet_mode` (runtime caps without Klipper restart, restored on disable).
+- `GET /server/night_mode/status`, `POST /server/night_mode/config`, and `POST /server/night_mode/toggle`: persistent scheduled quiet/night mode (`HH:MM` overnight or same-day window) stored at `/oem/printer_data/config/extended/night_mode.json` with optional touchscreen backlight dimming (`/sys/class/backlight/backlight/brightness`, `bl_power=1` when `backlight_pct=0`), `manual_override` that auto-clears at the next schedule boundary, and `night_mode:changed` WebSocket event.
+- `GET /screen/mode`: returns `{"view_only":true|false}` backed by `/run/remote-screen-view-only` and `[web] remote_screen_view_only`. When `true`, `POST /screen/touch` returns `403` while `/screen/snapshot` and `/screen/stream` stay active.
+- `u1_toolchange_stats` Klipper status object combining live switch timings and park exceptions with `extruder_switch_recorder`.

@@ -31,12 +31,23 @@ if [[ -n "$PROFILE" ]]; then
   echo "$PROFILE" > "$ROOTFS_DIR/etc/BUILD_PROFILE"
 fi
 
-# Repository of the release build, set by the release workflows
+# Default to this fork's repository so local, PR, rolling, and release builds
+# all update from our base instead of upstream.
+if [[ -z "$FORK_SOURCE_URL" ]] && [[ -f "$ROOT_DIR/vars.mk" ]]; then
+  FORK_SOURCE_URL=$(sed -n 's/^FORK_SOURCE_URL=//p' "$ROOT_DIR/vars.mk" | head -n 1)
+fi
+FIRMWARE_SOURCE_URL="${FIRMWARE_SOURCE_URL:-$FORK_SOURCE_URL}"
 if [[ -n "$FIRMWARE_SOURCE_URL" ]]; then
   echo "$FIRMWARE_SOURCE_URL" > "$ROOTFS_DIR/etc/FIRMWARE_SOURCE_URL"
 fi
 
-# Upgrade mirror endpoint. Images without it have firmware upgrades disabled
+# Upgrade mirror endpoint. Refuse upstream mirrors on fork builds.
 if [[ -n "$FIRMWARE_UPGRADE_URL" ]]; then
+  case "$FIRMWARE_UPGRADE_URL" in
+    *snapmakeru1-extended-firmware.pages.dev*|*paxx12*)
+      echo "Error: Refusing upstream FIRMWARE_UPGRADE_URL '$FIRMWARE_UPGRADE_URL' in fork build." >&2
+      exit 1
+      ;;
+  esac
   echo "$FIRMWARE_UPGRADE_URL" > "$ROOTFS_DIR/etc/FIRMWARE_UPGRADE_URL"
 fi

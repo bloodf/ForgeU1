@@ -7,6 +7,7 @@ settings:
     items:
       filament_feeders:
         label: Filament Feeders
+        block_while_printing: true
         description: Selects the filament feeder setup. Feeder setups with a longer path to the toolhead, such as the BIQU PopStation mini, need a longer filament preload length than the stock 950 mm.
         help_url: http://snapmakeru1-extended-firmware.pages.dev/filament_feeders
         get_cmd:

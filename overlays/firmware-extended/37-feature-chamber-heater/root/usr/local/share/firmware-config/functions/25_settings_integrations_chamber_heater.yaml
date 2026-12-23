@@ -7,6 +7,7 @@ settings:
     items:
       chamber_heater:
         label: PandaBreath / DragonBreath Chamber Heater
+        block_while_printing: true
         description: BIQU Panda Breath chamber heater and air filter integration, or DragonBreath open firmware on the same board.
         help_url: https://snapmakeru1-extended-firmware.pages.dev/panda_breath
         get_cmd:

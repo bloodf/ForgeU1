@@ -147,7 +147,9 @@ aspect_ratio: 16:9
 
 To disable USB camera, set `usb: none` in extended2.cfg.
 
-When enabled, USB cameras are accessible at `http://<printer-ip>/webcam2/`.
+When enabled, USB cameras are accessible at `http://<printer-ip>/webcam2/`, and Moonraker's `03_usb_camera.cfg` is synced automatically from `[camera] usb` and `[camera] usb_stream_mode` (`webrtc`, `h264`, `mjpeg`).
+
+JSON camera control APIs are available at `/webcam/api/controls` (internal) and `/webcam2/api/controls` (USB), backed by `/server/camera_controls/*` (see [U1 Extended APIs and Contracts](u1_apis.md)).
 
 Note: Only one streaming mode can be active per camera.
 

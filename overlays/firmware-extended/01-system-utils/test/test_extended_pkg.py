@@ -43,9 +43,10 @@ class ExtendedPkgTests(unittest.TestCase):
         self.app_dir = os.path.join(self.tmp, "apps", "demo")
         self.state_dir = os.path.join(self.tmp, "state")
         self.share_dir = os.path.join(self.tmp, "share")
+        self.override_dir = os.path.join(self.tmp, "overrides")
         self.bin_dir = os.path.join(self.tmp, "bin")
         self.archives = os.path.join(self.tmp, "archives")
-        for d in (self.share_dir, self.bin_dir, self.archives):
+        for d in (self.share_dir, self.override_dir, self.bin_dir, self.archives):
             os.makedirs(d)
 
         # Stub download tool: copies `<archives>/<basename of URL>` to `-o`.
@@ -106,6 +107,7 @@ class ExtendedPkgTests(unittest.TestCase):
         env = dict(os.environ)
         env["PATH"] = self.bin_dir + os.pathsep + env["PATH"]
         env["PKG_SHARE_DIR"] = self.share_dir
+        env["PKG_OVERRIDE_DIR"] = self.override_dir
         env["PKG_CURL"] = self.curl
         if fail_download:
             env["FAIL_DOWNLOAD"] = "1"
@@ -210,6 +212,50 @@ class ExtendedPkgTests(unittest.TestCase):
         self.assertEqual(self._run("clean").returncode, 0)
         self.assertFalse(os.path.exists(self.state_dir))
         self.assertFalse(os.path.exists(self.app_dir))
+
+    def test_valid_override_updates_version_and_installs(self):
+        self._define("1.0", "one")
+        self.assertEqual(self._run("upgrade").returncode, 0)
+        self.assertEqual(self._latest(), "app-1.0")
+        self.assertNotEqual(self._run("needs_upgrade").returncode, 0)
+
+        name = "demo-2.0.tgz"
+        archive = os.path.join(self.archives, name)
+        make_archive(archive, "2.0", "two")
+        with open(archive, "rb") as f:
+            digest = hashlib.sha256(f.read()).hexdigest()
+        with open(os.path.join(self.override_dir, "demo.override"), "w", encoding="utf-8") as f:
+            f.write(
+                "# Modular app manifest override\n"
+                "PKG_VERSION=2.0\n"
+                f"PKG_URL=https://example.invalid/{name}\n"
+                f"PKG_SHA256={digest}\n"
+                "PKG_STRIP_COMPONENTS=1\n"
+            )
+
+        self.assertEqual(self._run("needs_upgrade").returncode, 0)
+        result = self._run("upgrade")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self._latest(), "app-2.0")
+        self.assertEqual(self._marker(), "two")
+
+    def test_invalid_overrides_are_ignored_without_execution(self):
+        self._define("1.0", "one")
+        self.assertEqual(self._run("upgrade").returncode, 0)
+        marker_file = os.path.join(self.tmp, "pwned")
+        bad_cases = [
+            f"PKG_VERSION=$(touch {marker_file})\n",
+            "PKG_VERSION=2.0\nPKG_URL=http://example.invalid/demo-2.0.tgz\n",
+            "PKG_VERSION=2.0\nPKG_SHA256=not-a-sha256\n",
+            f"PKG_APP_DIR={self.tmp}/evil\nPKG_VERSION=2.0\n",
+        ]
+        override_path = os.path.join(self.override_dir, "demo.override")
+        for body in bad_cases:
+            with open(override_path, "w", encoding="utf-8") as f:
+                f.write(body)
+            self.assertNotEqual(self._run("needs_upgrade").returncode, 0)
+            self.assertFalse(os.path.exists(marker_file))
+            self.assertEqual(self._latest(), "app-1.0")
 
 
 if __name__ == "__main__":

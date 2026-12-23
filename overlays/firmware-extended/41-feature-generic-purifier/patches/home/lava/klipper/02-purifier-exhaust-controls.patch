@@ -105,6 +105,16 @@ index 1004669..cf91059 100644
  
          fault_detected = self._check_inner_fan_rpm_fault(eventtime)
          if fault_detected and not self.fan_fault_reported:
+@@ -774,6 +774,9 @@ class Purifier:
+             'mode': self.purifier_mode,
+             'desired_chamber_temp': self.desired_chamber_temp,
+             'critical_chamber_temp': self.critical_chamber_temp,
++            'exhaust_manual_lock': bool(self.exhaust_manual_lock),
++            'exhaust_manual_override': bool(self._exhaust_manual_override),
++            'exhaust_min_speed': float(self.exhaust_min_speed),
+         }
+         if self._inner_fan is not None:
+             status_dict.update({'inner_fan_work_time': round(self.config_info['inner_work_time'], 1)})
 @@ -819,6 +849,7 @@ class Purifier:
                      delay = self.config_info['exhaust_delay_time']
  
