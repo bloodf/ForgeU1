@@ -766,7 +766,7 @@
       return '<div class="holder-map"><div class="error-state">Could not read the RFID holder mapping. Refresh to try again.</div></div>';
     }
     const heads = current.split(',').map(Number);
-    const helpBtn = `<button type="button" class="help-trigger" data-help-url="${esc(setting.help_url || 'https://snapmakeru1-extended-firmware.pages.dev/design/rfid.html#rfid-holder-mapping')}" aria-label="Help for RFID holder mapping" aria-haspopup="dialog">?</button>`;
+    const helpBtn = `<button type="button" class="help-trigger" data-help-url="${esc(setting.help_url || 'https://forgeu1.vercel.app/docs/design/rfid#rfid-holder-mapping')}" aria-label="Help for RFID holder mapping" aria-haspopup="dialog">?</button>`;
     return `<section class="holder-map" data-holder-map data-setting-row="rfid_holder_mapping" tabindex="-1" aria-labelledby="holder-map-title">
       <header class="row-heading">
         <h3 id="holder-map-title">RFID holder mapping</h3>
@@ -838,7 +838,7 @@
           diffFrom: currentMappingLabel(heads),
           diffTo: option.replace(/_/g, ' ↔ '),
           confirmLabel: 'Apply swap',
-          helpUrl: setting.help_url || 'https://snapmakeru1-extended-firmware.pages.dev/design/rfid.html#rfid-holder-mapping',
+          helpUrl: setting.help_url || 'https://forgeu1.vercel.app/docs/design/rfid#rfid-holder-mapping',
           onConfirm: () => {
             for (const b of [...tiles, clear, apply]) b.disabled = true;
             doUpdateSetting(setting.id, option);
@@ -1709,7 +1709,7 @@
       message: `Install "${f.name}" (${formatSize(f.size)})?\n\nDo not power off the printer while flashing. The printer may reboot when finished.`,
       confirmLabel: 'Upload & upgrade',
       danger: true,
-      helpUrl: 'https://github.com/bloodf/SnapmakerU1-Extended-Firmware/blob/develop/docs/firmware_upgrade.md',
+      helpUrl: 'https://forgeu1.vercel.app/docs/firmware_upgrade',
       onConfirm: doUploadUpgrade
     });
   }
@@ -1787,7 +1787,7 @@
       message: `Download and install firmware from:\n${url}\n\nKeep power connected during installation.`,
       confirmLabel: 'Download & upgrade',
       danger: true,
-      helpUrl: 'https://github.com/bloodf/SnapmakerU1-Extended-Firmware/blob/develop/docs/firmware_upgrade.md',
+      helpUrl: 'https://forgeu1.vercel.app/docs/firmware_upgrade',
       onConfirm: () => doDownloadUpgrade(url)
     });
   }
@@ -1816,7 +1816,7 @@
       message: `Replace the extended configuration directory with "${f.name}"?\n\nThe current folder is kept as extended.backup.N. Reboot the printer afterwards to apply.`,
       confirmLabel: 'Restore backup',
       danger: true,
-      helpUrl: 'https://github.com/bloodf/SnapmakerU1-Extended-Firmware/blob/develop/docs/firmware_config.md#backup-and-restore',
+      helpUrl: 'https://forgeu1.vercel.app/docs/firmware_config#backup-and-restore',
       onConfirm: () => doRestoreConfig(f)
     });
   }

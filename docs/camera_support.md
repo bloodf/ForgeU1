@@ -5,7 +5,7 @@ title: Camera Support
 # Camera Support
 
 
-The extended firmware includes hardware-accelerated camera support with WebRTC streaming.
+ForgeU1 includes hardware-accelerated camera support with WebRTC streaming.
 
 ## Features
 
@@ -60,7 +60,7 @@ To reset camera settings to defaults, delete the corresponding JSON file and reb
 
 ### Internal Camera Selection
 
-By default, the extended firmware uses a custom hardware-accelerated camera service (paxx12).
+By default, ForgeU1 uses a custom hardware-accelerated camera service (`paxx12` / `v4l2-mpp`).
 
 #### Using firmware-config Web UI (preferred)
 

@@ -723,7 +723,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             "profile": _read_text(BUILD_PROFILE_PATH, "extended"),
             "source_url": _read_text(
                 SOURCE_URL_PATH,
-                "https://github.com/bloodf/SnapmakerU1-Extended-Firmware",
+                "https://github.com/bloodf/ForgeU1",
             ),
             "auth_mode": "force_logins" if os.path.exists(AUTH_CFG_PATH) else "none",
             "screen_gui": screen_gui,

@@ -28,8 +28,8 @@ PRIMARY_MAX_GZIP_BYTES = 90_000
 REFERENCE_MAX_BYTES = 120_000
 REFERENCE_MAX_GZIP_BYTES = 45_000
 
-GITHUB_DOCS_BASE = "https://github.com/bloodf/SnapmakerU1-Extended-Firmware/blob/develop/docs/"
-GITHUB_REPO_BASE = "https://github.com/bloodf/SnapmakerU1-Extended-Firmware/blob/develop/"
+GITHUB_DOCS_BASE = "https://github.com/bloodf/ForgeU1/blob/develop/docs/"
+GITHUB_REPO_BASE = "https://github.com/bloodf/ForgeU1/blob/develop/"
 
 CATEGORIES = (
     ("start", "Get started"),
@@ -47,6 +47,7 @@ TAXONOMY = {
         "install",
         "firmware_config",
         "data_persistence",
+        "plugins",
     ),
     "updates": (
         "firmware_upgrade",
@@ -108,6 +109,8 @@ DOC_ALIASES = {
     ("rfid_support", "alternative-detection-systems"): ("design/rfid", "enabling-openrfid"),
     ("firmware_config", "heated-bed-type"): ("tweaks", "heated-bed-type"),
     ("camera_support", "moonraker-camera-configuration"): ("camera_support", "configuration"),
+    ("firmware_upgrade", "fork-github-releases-updates"): ("firmware_upgrade", "forgeu1-github-releases-updates"),
+    ("nfc_spoolman_setup", "1-extended-firmware"): ("nfc_spoolman_setup", "1-forgeu1"),
 }
 
 PAGES_HOSTS = frozenset({
@@ -116,6 +119,8 @@ PAGES_HOSTS = frozenset({
     "snapmakeru1-extended-firmware.pages.dev",
 })
 GITHUB_DOC_PREFIXES = (
+    "/bloodf/ForgeU1/blob/develop/docs/",
+    "/bloodf/ForgeU1/blob/main/docs/",
     "/bloodf/SnapmakerU1-Extended-Firmware/blob/develop/docs/",
     "/bloodf/SnapmakerU1-Extended-Firmware/blob/main/docs/",
     "/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware/blob/develop/docs/",
@@ -426,6 +431,10 @@ def resolve_link(raw_url: str, source_slug: str, doc_headings: dict) -> dict:
         host = (u.hostname or "").lower()
         if host in PAGES_HOSTS:
             parsed_path = u.path or "/"
+            if parsed_path == "/docs" or parsed_path == "/docs/":
+                parsed_path = "/"
+            elif parsed_path.startswith("/docs/"):
+                parsed_path = "/" + parsed_path[len("/docs/"):]
             fragment = u.fragment or ""
         elif host == "github.com":
             matched_prefix = next((p for p in GITHUB_DOC_PREFIXES if u.path.startswith(p)), None)

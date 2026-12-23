@@ -8,7 +8,7 @@ settings:
       cloud:
         label: Cloud Access (Experimental)
         description: Enable alternative cloud access from outside your network.
-        help_url: https://snapmakeru1-extended-firmware.pages.dev/cloud
+        help_url: https://forgeu1.vercel.app/docs/cloud
         get_cmd:
           - /usr/local/bin/extended-config.py
           - get

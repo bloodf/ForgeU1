@@ -1,4 +1,4 @@
-export const DEFAULT_REPO = "bloodf/SnapmakerU1-Extended-Firmware";
+export const DEFAULT_REPO = "bloodf/ForgeU1";
 export const CACHE_SECONDS = 60;
 
 // Tag of the single rolling pre-release that `.github/workflows/develop.yaml`

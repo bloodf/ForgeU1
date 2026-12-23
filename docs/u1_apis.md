@@ -6,7 +6,7 @@ title: ForgeU1 APIs and contracts
 
 # U1 extended APIs and contracts
 
-ForgeU1 provides backward-compatible HTTP, WebSocket, Klipper status, and G-code contracts for `u1control` and other Moonraker clients. All Wave 7 files sit inside `04-modular-updates` paths and ship in `U1_layer_<profile>_<version>.tar.gz` without reflashing the base `.bin` on printers running `f374c821` or newer.
+ForgeU1 provides backward-compatible HTTP, WebSocket, Klipper status, and G-code contracts for [`u1control`](plugins.md) and other Moonraker clients. All Wave 7 files sit inside `04-modular-updates` paths and ship in `U1_layer_<profile>_<version>.tar.gz` without reflashing the base `.bin` on printers running `f374c821` or newer.
 
 ## Capabilities handshake
 

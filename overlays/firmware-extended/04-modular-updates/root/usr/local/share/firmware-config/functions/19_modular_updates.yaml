@@ -9,7 +9,7 @@ settings:
         label: Modular Updates (Layer & Apps)
         description: >-
           Allow updating the extended feature layer and standalone app manifests from this fork's GitHub Releases without reflashing a full firmware image.
-        help_url: https://github.com/bloodf/SnapmakerU1-Extended-Firmware/blob/develop/docs/modular_updates.md
+        help_url: https://forgeu1.vercel.app/docs/modular_updates
         get_cmd:
           - bash
           - -c

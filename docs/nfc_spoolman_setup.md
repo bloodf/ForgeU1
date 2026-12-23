@@ -18,21 +18,23 @@ Integration off. Then go straight to
 
 ## Contents
 
-- [1. Extended firmware](#1-extended-firmware)
+- [1. ForgeU1](#1-forgeu1)
 - [2. Spoolman](#2-spoolman)
 - [3. Enable Spoolman and filament detection](#3-enable-spoolman-and-filament-detection)
 - [4. Writing tags with the app](#4-writing-tags-with-the-app)
 - [5. Writing tags without Spoolman](#5-writing-tags-without-spoolman)
 - [6. Filament Manager](#6-filament-manager)
 
-## 1. Extended firmware
+## 1. ForgeU1
 
 Grab the firmware from the
-[Releases page](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware/releases).
-Open **Assets** and download the file ending in `_upgrade.bin`, around 250 MB.
+[ForgeU1 Releases page](https://github.com/bloodf/ForgeU1/releases).
+Open **Assets** and download the file ending in `_upgrade.bin`, around 260 MB.
 Ignore the source code files.
 
-***For this guide you will need v1.6.0 or later.***
+For OrcaSlicer integration with RFID profiles and Spoolman, see [Companion Plugins and Tools](plugins.md) (`u1control`, `spooler`, `spoolancer`).
+
+***For this guide you will need ForgeU1 (or upstream v1.6.0 or later).***
 
 ![GitHub release assets](screenshots/github-releases.png)
 

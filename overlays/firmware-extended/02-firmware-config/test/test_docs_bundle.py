@@ -77,7 +77,7 @@ class DocsBundleTest(unittest.TestCase):
         self.assertEqual(bundler.slugify_heading("Recovery & Reset", seen), "recovery--reset")
         self.assertEqual(bundler.slugify_heading("[web]", seen), "web")
         self.assertEqual(bundler.slugify_heading("RFID Reader Power (Slots 3 and 4)", seen), "rfid-reader-power-slots-3-and-4")
-        self.assertEqual(bundler.slugify_heading("1. Extended firmware", seen), "1-extended-firmware")
+        self.assertEqual(bundler.slugify_heading("1. ForgeU1", seen), "1-forgeu1")
         self.assertEqual(bundler.slugify_heading("Prerequisites", seen), "prerequisites")
         self.assertEqual(bundler.slugify_heading("Prerequisites", seen), "prerequisites-1")
         self.assertEqual(bundler.slugify_heading("Prerequisites", seen), "prerequisites-2")
@@ -109,6 +109,9 @@ class DocsBundleTest(unittest.TestCase):
     def test_legacy_help_aliases(self):
         cases = [
             ("https://snapmakeru1-extended-firmware.pages.dev/rfid_support#alternative-detection-systems", "design/rfid", "enabling-openrfid"),
+            ("https://forgeu1.vercel.app/docs/firmware_upgrade#fork-github-releases-updates", "firmware_upgrade", "forgeu1-github-releases-updates"),
+            ("https://forgeu1.vercel.app/docs/nfc_spoolman_setup#1-extended-firmware", "nfc_spoolman_setup", "1-forgeu1"),
+            ("https://forgeu1.vercel.app/docs/plugins", "plugins", None),
             ("https://afcproject.dev/initial-startup/01-overview.html#snapmaker-u1", "development", "experimental-afc-mod"),
             ("firmware_config.md#heated-bed-type", "tweaks", "heated-bed-type"),
             ("camera_support.md#moonraker-camera-configuration", "camera_support", "configuration"),

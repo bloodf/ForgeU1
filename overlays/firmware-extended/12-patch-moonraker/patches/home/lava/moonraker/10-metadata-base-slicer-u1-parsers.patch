@@ -1,0 +1,24 @@
+--- a/moonraker/components/file_manager/metadata.py
++++ b/moonraker/components/file_manager/metadata.py
+@@ -407,6 +407,21 @@
+     def parse_line_width_percent(self) -> Optional[float]:
+         return None
+ 
++    def parse_filament_volume_type(self) -> Optional[str]:
++        return None
++
++    def parse_process_flow_support(self) -> Optional[List[str]]:
++        return None
++
++    def parse_print_sequence(self) -> Optional[str]:
++        return None
++
++    def parse_outer_wall_speed_list(self) -> Optional[List[float]]:
++        return None
++
++    def parse_outer_wall_acceleration_list(self) -> Optional[List[float]]:
++        return None
++
+     def parse_outer_wall_speed(self) -> Optional[float]:
+         return None
+ 

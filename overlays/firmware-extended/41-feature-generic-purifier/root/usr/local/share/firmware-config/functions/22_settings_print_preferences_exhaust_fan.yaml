@@ -8,7 +8,7 @@ settings:
       exhaust_manual_lock:
         label: Keep Manual Exhaust Fan Speed
         description: Keeps the Top Cover exhaust fan at the speed you set by hand, including 0%, until the print ends. Without it, the chamber modes change the speed back.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/tweaks#exhaust-fan-controls
+        help_url: https://forgeu1.vercel.app/docs/tweaks#exhaust-fan-controls
         block_while_printing: true
         get_cmd:
           - bash
@@ -39,7 +39,7 @@ settings:
       exhaust_min_speed:
         label: Minimum Exhaust Fan Speed
         description: Keeps the Top Cover exhaust fan running in the heat-retention modes used for materials such as ABS and ASA. The chamber loses more heat.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/tweaks#exhaust-fan-controls
+        help_url: https://forgeu1.vercel.app/docs/tweaks#exhaust-fan-controls
         block_while_printing: true
         get_cmd:
           - bash

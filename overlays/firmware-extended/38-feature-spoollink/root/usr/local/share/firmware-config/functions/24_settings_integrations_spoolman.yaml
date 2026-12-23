@@ -9,7 +9,7 @@ settings:
         label: Spoolman Integration
         block_while_printing: true
         description: Track filament usage and metadata with Spoolman spool management.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/spoolman
+        help_url: https://forgeu1.vercel.app/docs/spoolman
         get_cmd:
           - bash
           - -c
@@ -97,7 +97,7 @@ settings:
       spoolman_tag_store:
         label: Spoolman Tag Storage
         description: Where SpoolLink links RFID cards to spools. Switching moves every existing link to the new store.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/spoolman#card-uid-storage
+        help_url: https://forgeu1.vercel.app/docs/spoolman#card-uid-storage
         if_cmd: test -n "$(/usr/local/bin/extended-config.py get /oem/printer_data/config/extended/extended2.cfg spoolman host '' 2>/dev/null)"
         get_cmd:
           - bash
@@ -164,7 +164,7 @@ settings:
           a toolhead, also while OrcaSlicer is closed. Loading replaces the
           location the spool had, including one set by hand. Unloading clears
           the location only if it is still <printer> T<n>.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/spoolman#location-mirroring
+        help_url: https://forgeu1.vercel.app/docs/spoolman#location-mirroring
         hidden: false
         if_cmd: test -n "$(/usr/local/bin/extended-config.py get /oem/printer_data/config/extended/extended2.cfg spoolman host '' 2>/dev/null)"
         get_cmd:
@@ -215,7 +215,7 @@ settings:
       spoolman_duplicate_uid_guard:
         label: Spoolman Duplicate Tag Guard
         description: Ignore a tag that is already on another toolhead, as a reader can pick up the tag of the neighboring slot. Moonraker restarts.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/spoolman#duplicate-tag-guard
+        help_url: https://forgeu1.vercel.app/docs/spoolman#duplicate-tag-guard
         if_cmd: test -n "$(/usr/local/bin/extended-config.py get /oem/printer_data/config/extended/extended2.cfg spoolman host '' 2>/dev/null)"
         get_cmd:
           - bash
@@ -252,7 +252,7 @@ settings:
       spoolman_extended_colors:
         label: Spoolman Transparency and Gradients
         description: Apply the transparency and the multi-color direction of the Spoolman filament. When disabled, every color is opaque and has no direction. Moonraker restarts.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/spoolman#colors
+        help_url: https://forgeu1.vercel.app/docs/spoolman#colors
         if_cmd: test -n "$(/usr/local/bin/extended-config.py get /oem/printer_data/config/extended/extended2.cfg spoolman host '' 2>/dev/null)"
         get_cmd:
           - bash
@@ -289,7 +289,7 @@ settings:
       spoolman_drop_logging:
         label: Log Spoolman Spool Drops
         description: Write details to moonraker.log when a toolhead loses its Spoolman spool. Moonraker restarts.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/spoolman#spool-drop-log
+        help_url: https://forgeu1.vercel.app/docs/spoolman#spool-drop-log
         if_cmd: test -n "$(/usr/local/bin/extended-config.py get /oem/printer_data/config/extended/extended2.cfg spoolman host '' 2>/dev/null)"
         get_cmd:
           - bash
@@ -326,7 +326,7 @@ settings:
       spoolman_cache_reconcile:
         label: Spoolman Card Cache Cleanup
         description: When Klipper starts, update the card cache from Spoolman and drop cards that no active spool carries. Moonraker restarts.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/spoolman#card-cache
+        help_url: https://forgeu1.vercel.app/docs/spoolman#card-cache
         if_cmd: test -n "$(/usr/local/bin/extended-config.py get /oem/printer_data/config/extended/extended2.cfg spoolman host '' 2>/dev/null)"
         get_cmd:
           - bash
@@ -363,7 +363,7 @@ settings:
       spoolman_keep_tag_subtype:
         label: Keep Tag Subtype
         description: Use the subtype stored on the tag when the Spoolman filament has no variant. Moonraker restarts.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/spoolman#variant
+        help_url: https://forgeu1.vercel.app/docs/spoolman#variant
         if_cmd: test -n "$(/usr/local/bin/extended-config.py get /oem/printer_data/config/extended/extended2.cfg spoolman host '' 2>/dev/null)"
         get_cmd:
           - bash
@@ -400,7 +400,7 @@ settings:
       spoolman_fluidd_assign:
         label: Assign Spool Selected in Fluidd
         description: Assign the active spool selected in Fluidd or Mainsail to the active toolhead, and link its tag to that spool. Moonraker restarts.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/spoolman#selecting-a-spool-in-fluidd
+        help_url: https://forgeu1.vercel.app/docs/spoolman#selecting-a-spool-in-fluidd
         if_cmd: test -n "$(/usr/local/bin/extended-config.py get /oem/printer_data/config/extended/extended2.cfg spoolman host '' 2>/dev/null)"
         get_cmd:
           - bash
@@ -437,7 +437,7 @@ settings:
       spoolman_clear_missing_card:
         label: Clear Spool When Tag Missing
         description: Clear a card-loaded Spoolman spool when a later read of that channel finds no tag. Keeps manually assigned spools and unreadable tags. Moonraker restarts.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/spoolman#what-it-provides
+        help_url: https://forgeu1.vercel.app/docs/spoolman#what-it-provides
         if_cmd: test -n "$(/usr/local/bin/extended-config.py get /oem/printer_data/config/extended/extended2.cfg spoolman host '' 2>/dev/null)"
         get_cmd:
           - bash

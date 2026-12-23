@@ -5,7 +5,7 @@ settings:
         label: Touchscreen GUI (Experimental)
         block_while_printing: true
         description: Select the interface shown on the printer's built-in touchscreen.
-        help_url: https://snapmakeru1-extended-firmware.pages.dev/helixscreen
+        help_url: https://forgeu1.vercel.app/docs/helixscreen
         get_cmd:
           - /usr/local/bin/extended-config.py
           - get

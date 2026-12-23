@@ -14,7 +14,7 @@ export const CATEGORIES = [
 ] as const;
 
 const TAXONOMY = {
-  start: ["index", "install", "firmware_config", "data_persistence"],
+  start: ["index", "install", "firmware_config", "data_persistence", "plugins"],
   updates: ["firmware_upgrade", "modular_updates", "ssh_access", "faulty_toolhead"],
   tweaks: ["tweaks", "klipper_includes", "klipper_hooks", "panda_breath", "hostname"],
   filament: ["nfc_spoolman_setup", "spoolman", "design/rfid", "filament_feeders", "afc-lite", "multiace"],
@@ -121,6 +121,8 @@ const aliases: Record<string, string> = {
   "rfid_support#alternative-detection-systems": "design/rfid#enabling-openrfid",
   "firmware_config#heated-bed-type": "tweaks#heated-bed-type",
   "camera_support#moonraker-camera-configuration": "camera_support#configuration",
+  "firmware_upgrade#fork-github-releases-updates": "firmware_upgrade#forgeu1-github-releases-updates",
+  "nfc_spoolman_setup#1-extended-firmware": "nfc_spoolman_setup#1-forgeu1",
 };
 
 // Called after react-markdown has parsed the links, including raw HTML images.
@@ -128,9 +130,11 @@ export function resolveUrl(url: string, slug: string) {
   if (url === "https://afcproject.dev/initial-startup/01-overview.html#snapmaker-u1")
     return "/docs/development#experimental-afc-mod";
   const local = url
+    .replace(/^https:\/\/(?:forgeu1\.vercel\.app|forgeu1\.dev)\/docs(?=\/|#|$)/, "")
+    .replace(/^https:\/\/(?:forgeu1\.vercel\.app|forgeu1\.dev)\//, "/")
     .replace(/^https:\/\/snapmakeru1-extended-firmware\.pages\.dev\//, "/")
     .replace(
-      /^https:\/\/github\.com\/(?:bloodf|paxx12-snapmaker-u1)\/SnapmakerU1-Extended-Firmware\/blob\/(?:main|develop)\/docs\//,
+      /^https:\/\/github\.com\/(?:bloodf\/(?:ForgeU1|SnapmakerU1-Extended-Firmware)|paxx12-snapmaker-u1\/SnapmakerU1-Extended-Firmware)\/blob\/(?:main|develop)\/docs\//,
       "/",
     );
   if (/^(?:[a-z]+:|\/\/)/i.test(local)) {
@@ -138,7 +142,11 @@ export function resolveUrl(url: string, slug: string) {
       .replace(/^https:\/\/github\.com\/paxx12\/SnapmakerU1\/releases(?=\/|$)/, repo + "/releases")
       .replace(
         "shields.io/github/v/release/paxx12/SnapmakerU1",
+        "shields.io/github/v/release/bloodf/ForgeU1",
+      )
+      .replace(
         "shields.io/github/v/release/bloodf/SnapmakerU1-Extended-Firmware",
+        "shields.io/github/v/release/bloodf/ForgeU1",
       );
   }
   if (!local || local.startsWith("#")) return local;

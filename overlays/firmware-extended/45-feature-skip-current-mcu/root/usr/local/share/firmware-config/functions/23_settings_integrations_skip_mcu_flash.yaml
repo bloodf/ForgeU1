@@ -9,7 +9,7 @@ settings:
       skip_current_mcu_flash:
         label: Skip Up-to-Date MCU Flash
         description: Skip flashing the main MCU and print head MCUs during firmware upgrades when their running version already matches the upgrade image. Applies starting with the next firmware upgrade.
-        help_url: https://snapmakeru1-extended-firmware.pages.dev/firmware_upgrade#mcu-firmware
+        help_url: https://forgeu1.vercel.app/docs/firmware_upgrade#mcu-firmware
         get_cmd:
           - /usr/local/bin/extended-config.py
           - get

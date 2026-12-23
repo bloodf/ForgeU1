@@ -1,0 +1,11 @@
+--- a/moonraker/components/application.py
++++ b/moonraker/components/application.py
+@@ -474,7 +474,7 @@
+             "Access-Control-Allow-Headers",
+             "Origin, Accept, Content-Type, X-Requested-With, "
+             "X-CRSF-Token, Authorization, X-Access-Token, "
+-            "X-Api-Key, Cache-Control"
++            "X-Api-Key, Cache-Control, X-Request-Id"
+         )
+         req_pvt_header = req_hdlr.request.headers.get(
+             "Access-Control-Request-Private-Network", None

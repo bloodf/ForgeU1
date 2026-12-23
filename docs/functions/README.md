@@ -177,7 +177,7 @@ Two independent cache layers, both on Cloudflare's edge Cache API:
 
 | Env var        | Required | Purpose                                                                    |
 |----------------|----------|-------------------------------------------------------------------------------|
-| `GITHUB_REPO`  | No       | `owner/repo`; defaults to `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`  |
+| `GITHUB_REPO`  | No       | `owner/repo`; defaults to `bloodf/ForgeU1`  |
 | `GITHUB_TOKEN` | No       | Lifts GitHub's 60 req/hour unauthenticated rate limit                         |
 
 | `NO_ASSET_UP_TO_DATE` | No  | `1` or `true` answers `200` "already up to date" for a build profile no channel has, instead of `404` (off by default) |

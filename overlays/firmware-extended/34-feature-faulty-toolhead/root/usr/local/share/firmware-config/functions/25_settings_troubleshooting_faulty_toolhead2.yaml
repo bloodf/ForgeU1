@@ -9,7 +9,7 @@ settings:
         label: Toolhead 2
         block_while_printing: true
         description: Temporary thermistor, heating, and MCU bypass for Toolhead 2.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/faulty_toolhead
+        help_url: https://forgeu1.vercel.app/docs/faulty_toolhead
         get_cmd:
           - bash
           - -c

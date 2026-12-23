@@ -8,7 +8,7 @@ settings:
       idle_timeout:
         label: Idle Timeout
         description: Sets how long the printer stays idle before Klipper turns off the heaters and motors. Paused prints are not affected.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/tweaks#idle-timeout
+        help_url: https://forgeu1.vercel.app/docs/tweaks#idle-timeout
         block_while_printing: true
         get_cmd:
           - bash

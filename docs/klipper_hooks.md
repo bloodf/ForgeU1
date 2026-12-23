@@ -4,7 +4,7 @@ title: Klipper Print Hooks
 
 # Klipper Print Hooks
 
-The extended firmware patches `fluidd.cfg` to add a hook system for `PRINT_START`, `PRINT_END`, and `CANCEL_PRINT`. Features and custom macros can react to print lifecycle events without modifying any stock macro.
+ForgeU1 patches `fluidd.cfg` to add a hook system for `PRINT_START`, `PRINT_END`, and `CANCEL_PRINT`. Features and custom macros can react to print lifecycle events without modifying any stock macro.
 
 ## How It Works
 

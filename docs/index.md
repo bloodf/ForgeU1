@@ -4,10 +4,10 @@ title: ForgeU1
 
 # ForgeU1
 
-[![Latest release](https://img.shields.io/github/v/release/bloodf/SnapmakerU1-Extended-Firmware)](https://github.com/bloodf/SnapmakerU1-Extended-Firmware/releases/latest)
-[![Pre-release](https://img.shields.io/github/v/release/bloodf/SnapmakerU1-Extended-Firmware?include_prereleases&label=pre-release)](https://github.com/bloodf/SnapmakerU1-Extended-Firmware/releases)
+[![Latest release](https://img.shields.io/github/v/release/bloodf/ForgeU1)](https://github.com/bloodf/ForgeU1/releases/latest)
+[![Pre-release](https://img.shields.io/github/v/release/bloodf/ForgeU1?include_prereleases&label=pre-release)](https://github.com/bloodf/ForgeU1/releases)
 
-[ForgeU1](https://github.com/bloodf/SnapmakerU1-Extended-Firmware) is custom firmware for the Snapmaker U1 3D printer. It adds SSH access, a web interface for printer settings and offline help.
+[ForgeU1](https://github.com/bloodf/ForgeU1) is open-source modular custom firmware for the Snapmaker U1 4-toolhead 3D printer, based on stock `2.2.0.262`. Documentation is live at [forgeu1.vercel.app](https://forgeu1.vercel.app).
 
 ForgeU1 is a fork of [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware) licensed under `GPL-3.0-or-later`. ForgeU1 is independent and is not affiliated with Snapmaker.
 
@@ -21,9 +21,13 @@ ForgeU1 is a fork of [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https
 
 ### Installation
 
-Download the firmware from [ForgeU1 releases](https://github.com/bloodf/SnapmakerU1-Extended-Firmware/releases). Read the [release notes](https://github.com/bloodf/SnapmakerU1-Extended-Firmware/releases/latest) and follow the [installation guide](install.md).
+Download the firmware from [ForgeU1 releases](https://github.com/bloodf/ForgeU1/releases). Read the [release notes](https://github.com/bloodf/ForgeU1/releases/latest) and follow the [installation guide](install.md).
 
 Open **Help & Docs** in [Firmware Config](firmware_config.md) to read the guides offline on the printer.
+
+### Companion plugins
+
+Pair ForgeU1 with [U1 Control (`u1control`)](https://github.com/bloodf/u1control), [Spooler](https://github.com/bloodf/spooler), [Orca Print Calculator](https://github.com/bloodf/orca_print_calculator), [Embedder](https://github.com/bloodf/embedder), [Orca Organizer](https://github.com/bloodf/orca_organizer), [Spoolancer](https://github.com/bloodf/spoolancer), and [PeekForge](https://github.com/bloodf/peekforge). See [Companion Plugins and Tools](plugins.md).
 
 ### Building from source
 
@@ -31,22 +35,24 @@ See the [build guide](development.md) for Docker instructions. The Next.js docum
 
 ## Community
 
-Join the [Snapmaker Discord](https://discord.com/invite/snapmaker-official-1086575708903571536) and visit the **#u1-printer** channel to connect with other users using the custom firmware, share experiences, and get help.
+Join the [Snapmaker Discord](https://discord.com/invite/snapmaker-official-1086575708903571536) and visit the **#u1-printer** channel to connect with other users running ForgeU1, share experiences, and get help.
 
 ## Features
 
-**Web & Configuration:**
+**Web, APIs & Configuration:**
 
-- [Firmware Configuration](firmware_config.md) - Customize firmware behavior via web interface or config file
+- [Firmware Configuration](firmware_config.md) - Customize ForgeU1 via the U1 Studio web interface, offline docs, or `extended2.cfg`
 - [ForgeU1 APIs and contracts](u1_apis.md) - Capabilities handshake, RFID/camera/health/AI APIs, print scheduler, heat-soak, quiet mode, and preflight checks
-- [Fluidd or Mainsail](firmware_config.md#web) (selectable) - Choose your preferred web interface
-- [Firmware Upgrade Channels](firmware_upgrade.md) - Redirect or disable the stock firmware-update check
+- [Split Modular Updates](modular_updates.md) - Update extended layers (~8–15 MB) and standalone apps without reflashing the base `.bin`
+- [Fluidd or Mainsail](firmware_config.md#web) (selectable) - Choose your preferred web interface with Snapmaker U1 Studio themes
+- [Firmware Upgrade Channels](firmware_upgrade.md) - Update directly from ForgeU1 GitHub Releases with SHA-256 verification
 - [Printer Hostname](hostname.md) - Set the DHCP and local DNS hostname from the printer name or a custom value
+- [Companion Plugins and Tools](plugins.md) - OrcaSlicer plugins and companion hardware/desktop tools for ForgeU1
 
 **Camera & Media:**
 
 - [Camera Support](camera_support.md) - Hardware-accelerated camera stack with WebRTC streaming for internal and USB cameras
-- [Remote Screen](remote_screen.md) - View and control printer screen remotely via web browser
+- [Remote Screen](remote_screen.md) - View and control the printer screen remotely, with optional view-only mode
 - [HelixScreen Touchscreen GUI](helixscreen.md) - Replace the stock touchscreen interface with the third-party HelixScreen Klipper UI
 - [Touchscreen Translations](touchscreen_translations.md) - Show the stock touchscreen UI in Polish, Italian or Portuguese
 - Timelapse Support - Record print timelapses with automatic cleanup
@@ -58,7 +64,7 @@ Join the [Snapmaker Discord](https://discord.com/invite/snapmaker-official-10865
 - [Klipper Print Hooks](klipper_hooks.md) - React to `PRINT_START`, `PRINT_END`, and `CANCEL_PRINT` without modifying stock macros
 - [Klipper Tweaks](tweaks.md) - Experimental [TMC driver optimizations](tweaks.md#tmc-autotune), [reduced current](tweaks.md#tmc-reduced-current), [heated bed selection](tweaks.md#heated-bed-type), and [object processing for adaptive mesh](tweaks.md#object-processing-for-adaptive-mesh)
 - [AFC-Lite Stub](afc-lite.md) - Experimental AFC UI compatibility layer for Fluidd/Mainsail
-- [Anycubic ACE via multiACE](multiace.md) - Experimental PAXX-managed ACE support in the rolling-only `extended-multiace` profile
+- [Anycubic ACE via multiACE](multiace.md) - Experimental Anycubic ACE support in the `extended-multiace` release profile
 - [Panda Breath Chamber Heater](panda_breath.md) - BIQU Panda Breath 300 W chamber heater and air filter integration via Klipper `heater_generic`
 - [Filament Feeders](filament_feeders.md) - Feeder setup selection, including longer filament preload for the [BIQU PopStation mini](filament_feeders.md#biqu-popstation-mini) without hand-editing `filament_feed.py` or `printer.cfg`
 - [Faulty Toolhead Bypass](faulty_toolhead.md) - Temporary bypass for one failed toolhead thermistor so the other toolheads can still be used
@@ -80,4 +86,4 @@ Join the [Snapmaker Discord](https://discord.com/invite/snapmaker-official-10865
 
 ## Support
 
-Report [ForgeU1 issues](https://github.com/bloodf/SnapmakerU1-Extended-Firmware/issues) on GitHub. See [`HEROES.md`](https://github.com/bloodf/SnapmakerU1-Extended-Firmware/blob/develop/HEROES.md) for release contributors.
+Report [ForgeU1 issues](https://github.com/bloodf/ForgeU1/issues) on GitHub. See [`HEROES.md`](https://github.com/bloodf/ForgeU1/blob/develop/HEROES.md) for release contributors.

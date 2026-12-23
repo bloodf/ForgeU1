@@ -8,7 +8,7 @@ settings:
       tmc_autotune:
         label: TMC AutoTune
         description: Adjusts TMC2240 SpreadCycle chopper and delay parameters for X and Y steppers. Re-run motor vibration compensation (input shaper) calibration after enabling or disabling.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/tweaks#tmc-autotune
+        help_url: https://forgeu1.vercel.app/docs/tweaks#tmc-autotune
         if_cmd: test -e /var/run/printer-v1
         block_while_printing: true
         get_cmd:

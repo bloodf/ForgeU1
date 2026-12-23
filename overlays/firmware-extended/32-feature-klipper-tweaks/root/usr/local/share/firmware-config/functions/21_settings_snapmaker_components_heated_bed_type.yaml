@@ -7,7 +7,7 @@ settings:
       aftermarket_bed:
         label: Heated Bed Type
         description: Select the installed heated bed.
-        help_url: https://snapmakeru1-extended-firmware.pages.dev/tweaks#heated-bed-type
+        help_url: https://forgeu1.vercel.app/docs/tweaks#heated-bed-type
         block_while_printing: true
         get_cmd:
           - bash

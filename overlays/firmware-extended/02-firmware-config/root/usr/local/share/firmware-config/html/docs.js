@@ -9,14 +9,16 @@
 (function () {
   'use strict';
 
-  const GITHUB_DOCS_BASE = 'https://github.com/bloodf/SnapmakerU1-Extended-Firmware/blob/develop/docs/';
-  const GITHUB_REPO_BASE = 'https://github.com/bloodf/SnapmakerU1-Extended-Firmware/blob/develop/';
+  const GITHUB_DOCS_BASE = 'https://github.com/bloodf/ForgeU1/blob/develop/docs/';
+  const GITHUB_REPO_BASE = 'https://github.com/bloodf/ForgeU1/blob/develop/';
   const PAGES_HOSTS = new Set([
-    'snapmakeru1-extended-firmware.pages.dev',
     'forgeu1.vercel.app',
     'forgeu1.dev',
+    'snapmakeru1-extended-firmware.pages.dev',
   ]);
   const GITHUB_DOC_PREFIXES = [
+    '/bloodf/ForgeU1/blob/develop/docs/',
+    '/bloodf/ForgeU1/blob/main/docs/',
     '/bloodf/SnapmakerU1-Extended-Firmware/blob/develop/docs/',
     '/bloodf/SnapmakerU1-Extended-Firmware/blob/main/docs/',
     '/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware/blob/develop/docs/',
@@ -31,13 +33,15 @@
   const DOC_ALIASES = Object.freeze({
     'rfid_support#alternative-detection-systems': ['design/rfid', 'enabling-openrfid'],
     'firmware_config#heated-bed-type': ['tweaks', 'heated-bed-type'],
-    'camera_support#moonraker-camera-configuration': ['camera_support', 'configuration']
+    'camera_support#moonraker-camera-configuration': ['camera_support', 'configuration'],
+    'firmware_upgrade#fork-github-releases-updates': ['firmware_upgrade', 'forgeu1-github-releases-updates'],
+    'nfc_spoolman_setup#1-extended-firmware': ['nfc_spoolman_setup', '1-forgeu1']
   });
 
   const QUICK_HELP_CARDS = [
     {
       title: 'First-time setup',
-      desc: 'Flash the extended image, enable Advanced Mode, and confirm your initial configuration.',
+      desc: 'Flash ForgeU1, enable Advanced Mode, and confirm your initial configuration.',
       primary: ['install', 'installation-steps'],
       secondary: [
         ['Post-installation', 'install', 'post-installation'],
@@ -189,6 +193,11 @@
       const host = u.hostname.toLowerCase();
       if (PAGES_HOSTS.has(host)) {
         parsedPath = u.pathname || '/';
+        if (parsedPath === '/docs' || parsedPath === '/docs/') {
+          parsedPath = '/';
+        } else if (parsedPath.startsWith('/docs/')) {
+          parsedPath = '/' + parsedPath.slice('/docs/'.length);
+        }
         fragment = u.hash ? u.hash.slice(1) : '';
       } else if (host === 'github.com') {
         const prefix = GITHUB_DOC_PREFIXES.find(p => u.pathname.startsWith(p));

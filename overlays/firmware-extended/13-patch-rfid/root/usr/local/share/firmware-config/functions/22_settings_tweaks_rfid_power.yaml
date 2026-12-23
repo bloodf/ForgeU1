@@ -9,7 +9,7 @@ settings:
         label: RFID Reader Power (Slots 3 and 4)
         block_while_printing: true
         description: Keep Stock unless slot 3 is not read, or shows slot 4's filament, while slot 4 holds a tagged spool; then set Reduced.
-        help_url: https://snapmakeru1-extended-firmware.pages.dev/firmware_config#rfid-reader-power-slots-3-and-4
+        help_url: https://forgeu1.vercel.app/docs/firmware_config#rfid-reader-power-slots-3-and-4
         get_cmd:
           - /usr/local/bin/extended-config.py
           - get

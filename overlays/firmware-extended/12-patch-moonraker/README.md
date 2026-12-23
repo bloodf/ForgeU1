@@ -116,6 +116,13 @@ filename order by `scripts/create_firmware.sh`
     `true`), changed from Firmware Config
     (`17-feature-sudo-shim/.../15_settings_web_host_power.yaml`).
   - Test: `test/test_power_guard.py`.
+- `09-job-state-copy-initial-print-stats.patch` ([Snapmaker/u1-moonraker#14](https://github.com/Snapmaker/u1-moonraker/pull/14), @alandebortolo)
+  - Copies `result.get("print_stats", {})` with `dict(...)` in `JobState._handle_started` so in-place subscription-cache updates do not suppress pause/cancel events, notifications, or history when no WebSocket client is connected.
+- `10-metadata-base-slicer-u1-parsers.patch` ([Snapmaker/u1-moonraker#13](https://github.com/Snapmaker/u1-moonraker/pull/13), @alandebortolo)
+  - Adds the five missing `BaseSlicer` stub methods (`parse_filament_volume_type`, `parse_process_flow_support`, `parse_print_sequence`, `parse_outer_wall_speed_list`, `parse_outer_wall_acceleration_list`) returning `None`, avoiding `AttributeError` when scanning G-code from Cura or other non-Orca slicers. Placed after `parse_line_width_percent` so `mods/afc` patches remain conflict-free.
+- `11-cors-allow-x-request-id.patch` ([Snapmaker/u1-moonraker#8](https://github.com/Snapmaker/u1-moonraker/pull/8), @birnam)
+  - Adds `X-Request-Id` to `Access-Control-Allow-Headers` in `application.py` CORS handling.
+  - Test for 09, 10, and 11: `test/test_u1_moonraker_fixes.py`.
 
 ## Compatibility notes
 

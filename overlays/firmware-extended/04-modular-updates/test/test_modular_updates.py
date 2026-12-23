@@ -286,6 +286,22 @@ class ExtendedModuleTests(unittest.TestCase):
         self.assertEqual(pending["asset_name"], lname)
         self.assertEqual(pending["version"], ver)
 
+        # Verify legacy bloodf/SnapmakerU1-Extended-Firmware allows bloodf/ForgeU1 downloads only
+        self.assertTrue(
+            em.is_allowed_download_url(
+                "https://github.com/bloodf/ForgeU1/releases/download/v2.2.0-forgeu1-1/U1_layer_extended_2.2.0-forgeu1-1.tar.gz",
+                "bloodf",
+                "SnapmakerU1-Extended-Firmware",
+            )
+        )
+        self.assertFalse(
+            em.is_allowed_download_url(
+                "https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware/releases/download/v2.2.0-paxx12-1/U1_layer_extended_2.2.0-paxx12-1.tar.gz",
+                "bloodf",
+                "SnapmakerU1-Extended-Firmware",
+            )
+        )
+
         # Foreign download host in manifest must be rejected.
         bad_manifest = dict(app_manifest, packages={
             "demo": dict(app_manifest["packages"]["demo"], url="https://evil.example/demo.zip")

@@ -9,7 +9,7 @@ settings:
         label: RFID Tag Writer
         block_while_printing: true
         description: Add commands that write OpenSpool data to NTAG215 and NTAG216 tags. Needs Snapmaker detection.
-        help_url: https://snapmakeru1-extended-firmware.pages.dev/design/rfid.html#writing-tags
+        help_url: https://forgeu1.vercel.app/docs/design/rfid#writing-tags
         get_cmd:
           - bash
           - -c

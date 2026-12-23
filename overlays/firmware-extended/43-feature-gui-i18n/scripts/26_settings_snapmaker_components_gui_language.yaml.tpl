@@ -10,7 +10,7 @@ settings:
       gui_language:
         label: Touchscreen Language
         description: Shows the selected language on the stock touchscreen UI in place of English. Select English on the touchscreen to see it; the other stock languages are unchanged.
-        help_url: https://snapmakeru1-extended-firmware.pages.dev/touchscreen_translations
+        help_url: https://forgeu1.vercel.app/docs/touchscreen_translations
         block_while_printing: true
         get_cmd:
           - /usr/local/bin/extended-config.py

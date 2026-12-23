@@ -6,7 +6,7 @@ title: Split Modular Firmware Updates
 
 # Split modular firmware updates
 
-ForgeU1 splits updates into three layers. After flashing the base `.bin`, you can update extended features and bundled apps separately from [ForgeU1 releases](https://github.com/bloodf/SnapmakerU1-Extended-Firmware/releases).
+ForgeU1 splits updates into three layers. After flashing the base `.bin`, you can update extended features and bundled apps separately from [ForgeU1 releases](https://github.com/bloodf/ForgeU1/releases).
 
 ## Layers
 
@@ -43,7 +43,7 @@ Core boot, SSH (`S50dropbear`), `S49extended-config`, `S49modular-layer`, `exten
 BUILD_MODULAR_LAYER=1 ./dev.sh make build PROFILE=extended OUTPUT_FILE=U1_extended_local_upgrade.bin
 PYTHONDONTWRITEBYTECODE=1 python3 -B scripts/build_apps_manifest.py \
   --version local \
-  --source-url https://github.com/bloodf/SnapmakerU1-Extended-Firmware \
+  --source-url https://github.com/bloodf/ForgeU1 \
   --output U1_apps_manifest_local.json
 ```
 

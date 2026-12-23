@@ -4,7 +4,7 @@ title: External RFID Support
 
 # External RFID Support
 
-This document defines the external RFID integration contract for Snapmaker U1 Extended Firmware.
+This document defines the external RFID integration contract for ForgeU1.
 For build and overlay workflow context, see [Building from Source](../development.md).
 
 ## `filament_detect` Fields
