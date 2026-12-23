@@ -6,13 +6,20 @@ import {
   Box,
   CalendarClock,
   Camera,
+  Calculator,
   Cpu,
   Download,
+  Eye,
+  Grid2x2,
   Layers3,
+  Magnet,
   Monitor,
+  Package,
   Radio,
+  Scale,
   ScanEye,
   Settings2,
+  SlidersHorizontal,
   Terminal,
 } from "lucide-react";
 import { Gantry } from "@/components/gantry";
@@ -114,16 +121,66 @@ const api = [
   ["Remote Screen", "/screen/mode · /screen/touch", "View-only mode rejects touch requests with HTTP 403."],
 ];
 
+const plugins = [
+  [
+    SlidersHorizontal,
+    "U1 Control",
+    "https://github.com/bloodf/u1control",
+    "OrcaSlicer 2.5+ plugin for toolhead mapping, live cameras, RFID profiles, Spoolman sync, file manager, and ForgeU1 settings.",
+  ],
+  [
+    Package,
+    "Spooler",
+    "https://github.com/bloodf/spooler",
+    "Spoolman inventory for OrcaSlicer with auto-synced filament profiles and live printer slots.",
+  ],
+  [
+    Calculator,
+    "Orca Print Calculator",
+    "https://github.com/bloodf/orca_print_calculator",
+    "Price every build plate with Spoolman filament cost, energy, labor, fees, batch pricing, and quotes.",
+  ],
+  [
+    Magnet,
+    "Embedder",
+    "https://github.com/bloodf/embedder",
+    "Create magnet and NFC pockets with automatic print pauses in OrcaSlicer 2.5+.",
+  ],
+  [
+    Grid2x2,
+    "Orca Organizer",
+    "https://github.com/bloodf/orca_organizer",
+    "Arrange build plates by real part shape so concave models interlock tightly.",
+  ],
+  [
+    Scale,
+    "Spoolancer",
+    "https://github.com/bloodf/spoolancer",
+    "Open-source ESP32-S3 filament scale with NFC, local web inventory, optional Spoolman, and printable CAD.",
+  ],
+  [
+    Eye,
+    "PeekForge",
+    "https://github.com/bloodf/peekforge",
+    "macOS Quick Look for 3D printing and CAD files (STL, multi-color 3MF, STEP, IGES, GLB, OBJ) and Markdown.",
+  ],
+] as const;
+
 const profiles = [
-  ["extended", "Standard", "Everyday printing with the extended firmware.", "install"],
+  ["extended", "Standard", "Everyday printing with ForgeU1.", "install"],
   [
     "extended-afc",
-    "Experimental",
-    "Full AFC for physical hubs, buffers and lane control over CAN.",
+    "Release · Experimental",
+    "Full AFC-Klipper-Add-On for physical hubs, buffers and lane control over CAN.",
     "development#experimental-afc-mod",
   ],
-  ["extended-multiace", "Rolling only", "Experimental Anycubic ACE support via multiACE.", "multiace"],
-  ["extended-qemu", "Development", "Emulate the U1 in QEMU for development.", "development#build-options"],
+  [
+    "extended-multiace",
+    "Release · Experimental",
+    "Anycubic ACE support via multiACE, included in ForgeU1 releases.",
+    "multiace",
+  ],
+  ["extended-qemu", "Development", "Emulate ForgeU1 in QEMU for local development and testing.", "development#build-options"],
 ];
 
 const steps = [
@@ -269,6 +326,26 @@ export default function Home() {
             chamber soak, quiet hours, night mode and view-only access are clean-room implementations under
             GPL-3.0.
           </p>
+        </section>
+        <section className="block-section" id="plugins">
+          <div className="section-head">
+            <h2>Companion plugins &amp; tools</h2>
+            <Link className="inline-link" href="/docs/plugins">
+              Plugin guide <ArrowRight size={16} />
+            </Link>
+          </div>
+          <div className="features grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {plugins.map(([Icon, title, href, text]) => (
+              <a key={title} href={href}>
+                <div className="flex justify-between">
+                  <Icon />
+                  <ArrowUpRight size={17} />
+                </div>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </a>
+            ))}
+          </div>
         </section>
         <section className="block-section">
           <div className="section-head">

@@ -18,7 +18,7 @@ pnpm exec tsc --noEmit
 python3 -B scripts/check-docs.py
 ```
 
-The build needs network access for Google Fonts. It generates the homepage and 38 documentation pages. The documentation index is at `/docs`.
+The build needs network access for Google Fonts. It generates the homepage and 39 documentation pages. The documentation index is at `/docs`.
 
 ## Deploy to Vercel
 

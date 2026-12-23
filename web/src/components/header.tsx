@@ -91,6 +91,7 @@ export function Header({ index }: { index: SearchItem[] }) {
         </div>
         <nav aria-label="Main" id="main-nav" data-open={menu} onClick={() => setMenu(false)}>
           <Link href="/#features">Features</Link>
+          <Link href="/#plugins">Plugins</Link>
           <Link href="/#profiles">Profiles</Link>
           <Link href="/docs" aria-current={path.startsWith("/docs") ? "page" : undefined}>
             Docs
