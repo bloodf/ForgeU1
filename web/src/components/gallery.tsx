@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 
@@ -16,7 +15,7 @@ export function Gallery() {
   const [label, name, width, height] = screenshots[active];
   const src = "/docs-assets/screenshots/" + name + ".png";
   return (
-    <div className="gallery">
+    <div className="gallery panel">
       <div className="flex gap-2 flex-wrap" role="group" aria-label="Select screenshot">
         {screenshots.map(([text], i) => (
           <button key={text} aria-pressed={active === i} onClick={() => setActive(i)}>
@@ -25,8 +24,16 @@ export function Gallery() {
         ))}
       </div>
       <a href={src} target="_blank" rel="noreferrer" aria-label={`Open full-size ${label} screenshot`}>
-        <Image src={src} alt={label + " on the U1"} width={width} height={height} />
-        <ArrowUpRight size={32} />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img loading="lazy" src={src} alt={label + " on the U1"} width={width} height={height} />
+        <span className="capture-caption">
+          <span>
+            {label} · {width} × {height}
+          </span>
+          <span>
+            Full size <ArrowUpRight size={16} />
+          </span>
+        </span>
       </a>
     </div>
   );

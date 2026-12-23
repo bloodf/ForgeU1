@@ -117,6 +117,16 @@ export const searchIndex = docs.map(({ slug, title, category, categoryLabel, hea
 }));
 export type SearchItem = (typeof searchIndex)[number];
 
+export const guideGroups = CATEGORIES.map(([category, label]) => ({
+  category,
+  label,
+  guides: docs
+    .filter((doc) => doc.category === category)
+    .map(({ slug, title, excerpt }) => ({ slug, title, excerpt })),
+}));
+
+export type GuideGroup = (typeof guideGroups)[number];
+
 const aliases: Record<string, string> = {
   "rfid_support#alternative-detection-systems": "design/rfid#enabling-openrfid",
   "firmware_config#heated-bed-type": "tweaks#heated-bed-type",

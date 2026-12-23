@@ -63,7 +63,13 @@ export function Gantry() {
   const [active, setActive] = useState(0);
   const [color, feature, href] = tools[active];
   return (
-    <figure className="gantry">
+    <figure className="gantry panel">
+      <div className="gantry-label">
+        <h3>Toolhead features</h3>
+        <span>
+          <i style={{ color }} /> T{active}
+        </span>
+      </div>
       <svg
         viewBox="0 0 680 390"
         className="assembly"
@@ -137,7 +143,10 @@ export function Gantry() {
               stroke="currentColor"
               strokeWidth="6"
             />
-            <g className="head" style={{ transform: `translateY(${active === i ? 90 : 67}px)` }}>
+            <g
+              className={active === i ? "head selected" : "head"}
+              style={{ transform: `translateY(${active === i ? 90 : 67}px)` }}
+            >
               <use href="#tool" />
               <text
                 textAnchor="middle"
@@ -163,12 +172,12 @@ export function Gantry() {
             onClick={() => setActive(i)}
             style={{ borderColor: i === active ? c : undefined }}
           >
-            <span style={{ background: c }} />T{i}
+            <span style={{ color: c }} />T{i}
           </button>
         ))}
       </div>
       <figcaption className="flex justify-center items-center gap-3" aria-live="polite">
-        <span>Toolhead features</span>
+        <span>Inspect T{active}</span>
         <span style={{ color }}>/</span>
         <Link href={"/docs/" + href}>
           {feature}

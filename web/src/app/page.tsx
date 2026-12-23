@@ -8,6 +8,10 @@ import {
   Camera,
   Calculator,
   Cpu,
+  PackageOpen,
+  ShieldCheck,
+  Waypoints,
+  RotateCcw,
   Download,
   Eye,
   Grid2x2,
@@ -32,8 +36,8 @@ const features = [
     "Firmware Config Studio",
     "firmware_config",
     <>
-      Change settings and read guides offline. The printer serves <code>docs-bundle.json</code> and{" "}
-      <code>docs-reference.json</code> locally.
+      Change settings in the web UI and read guides offline. The printer serves <code>docs-bundle.json</code>{" "}
+      and <code>docs-reference.json</code> locally.
     </>,
   ],
   [
@@ -86,7 +90,7 @@ const features = [
 const api = [
   [
     "Discovery",
-    "/firmware-config/api/capabilities",
+    "GET /firmware-config/api/capabilities",
     "Read the build profile, active layer, cameras and supported features.",
   ],
   ["Detection", "/server/ai_detection/*", "Check status, adjust sensitivity or request a bed check."],
@@ -109,7 +113,7 @@ const api = [
   ],
   [
     "Preflight",
-    "/server/print_preflight · /last_job · /reprint",
+    "GET /server/print_preflight · GET /server/print_preflight/last_job · POST /server/print_preflight/reprint",
     "Compare filament and nozzle settings before printing.",
   ],
   [
@@ -180,7 +184,12 @@ const profiles = [
     "Anycubic ACE support via multiACE, included in ForgeU1 releases.",
     "multiace",
   ],
-  ["extended-qemu", "Development", "Emulate ForgeU1 in QEMU for local development and testing.", "development#build-options"],
+  [
+    "extended-qemu",
+    "Development",
+    "Emulate ForgeU1 in QEMU for local development and testing.",
+    "development#build-options",
+  ],
 ];
 
 const steps = [
@@ -203,53 +212,134 @@ const steps = [
   ],
 ] as const;
 
+function Actions() {
+  return (
+    <div className="actions flex flex-wrap gap-3">
+      <a className="btn primary" href={releases + "/latest"}>
+        <Download size={18} /> Download latest release
+      </a>
+      <Link className="btn" href="/docs">
+        <BookOpen size={17} /> Read the docs
+      </Link>
+    </div>
+  );
+}
+
+function StudioImage({
+  src,
+  width,
+  height,
+  alt,
+  caption,
+  hero = false,
+}: {
+  src: string;
+  width: number;
+  height: number;
+  alt: string;
+  caption: string;
+  hero?: boolean;
+}) {
+  return (
+    <figure className={hero ? "viewport showcase" : "viewport"}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt={alt}
+        width={width}
+        height={height}
+        loading={hero ? "eager" : "lazy"}
+        fetchPriority={hero ? "high" : "auto"}
+      />
+      <figcaption>
+        <span>{caption}</span>
+        {hero ? (
+          <span className="legend">
+            {["T0", "T1", "T2", "T3"].map((id) => (
+              <span key={id}>
+                <i />
+                {id}
+              </span>
+            ))}
+          </span>
+        ) : (
+          <span className="ruler" aria-hidden="true" />
+        )}
+      </figcaption>
+    </figure>
+  );
+}
+
 export default function Home() {
   return (
-    <main id="content">
+    <main id="content" className="home wrap">
       <section className="hero">
-        <div className="wrap hero-grid">
-          <div className="hero-copy">
-            <div className="platform inline-flex items-center gap-2">
-              <Cpu size={16} /> Snapmaker U1 <span>/</span> Firmware
-            </div>
-            <h1>ForgeU1</h1>
-            <p>Open-source modular custom firmware for the Snapmaker U1 4-toolhead 3D printer.</p>
-            <div className="actions flex flex-wrap gap-3">
-              <a className="btn primary" href={releases}>
-                <Download size={18} />
-                Download firmware
-              </a>
-              <Link className="btn" href="/docs">
-                <BookOpen size={18} />
-                Read docs
-              </Link>
-            </div>
-            <div className="base-line flex items-center gap-3">
-              <span>
-                Stock base <b>2.2.0.262</b>
-              </span>
-              <i />
-              GPL-3.0-or-later
-            </div>
-          </div>
-          <Gantry />
+        <div className="hero-copy">
+          <div className="eyebrow">Snapmaker U1 firmware</div>
+          <h1>
+            Forge<span>U1</span>
+          </h1>
+          <p>
+            Open-source modular firmware for the Snapmaker U1. Update printer tools, camera controls and the
+            web interface without reflashing the base.
+          </p>
+          <Actions />
         </div>
+        <StudioImage
+          hero
+          src="https://cdn.snapmaker.com/assets/u1-redesign/u1-hero/product-pc.webp"
+          width={2000}
+          height={1088}
+          alt="Snapmaker U1 four-toolhead 3D printer"
+          caption="Snapmaker U1 · 4 toolheads"
+        />
       </section>
-      <div className="wrap">
-        <section className="block-section updates">
-          <div className="section-head">
+      <dl className="specs panel">
+        <div>
+          <Cpu />
+          <dt>Stock base</dt>
+          <dd>v2.2.0.262</dd>
+        </div>
+        <div>
+          <Waypoints />
+          <dt>Toolheads</dt>
+          <dd>4</dd>
+        </div>
+        <div>
+          <PackageOpen />
+          <dt>Modular update</dt>
+          <dd>~8.3 MB</dd>
+        </div>
+        <div>
+          <Scale />
+          <dt>License</dt>
+          <dd>GPL-3.0-or-later</dd>
+        </div>
+      </dl>
+
+      <section className="block-section" id="modular">
+        <div className="section-head">
+          <div>
+            <div className="eyebrow">Architecture</div>
             <h2>Modular updates</h2>
-            <Link className="inline-link" href="/docs/modular_updates">
-              How updates work <ArrowRight size={16} />
-            </Link>
           </div>
-          <div className="comparison grid md:grid-cols-2">
+          <Link className="inline-link" href="/docs/modular_updates">
+            How updates work <ArrowRight size={16} />
+          </Link>
+        </div>
+        <div className="architecture">
+          <StudioImage
+            src="https://cdn.snapmaker.com/assets/u1-redesign/u1-screen-corexy/corexy-pc.webp"
+            width={2120}
+            height={1050}
+            alt="Snapmaker U1 CoreXY gantry X-ray cutaway"
+            caption="Snapmaker U1 CoreXY gantry"
+          />
+          <div className="comparison">
             <div>
-              <div className="flex items-center gap-3">
-                <Box />
-                <h3>Base firmware</h3>
-                <b>~260 MB</b>
-              </div>
+              <h3>
+                <Box /> Base firmware <b>~260 MB</b>
+              </h3>
               <div className="bar">
                 <i />
               </div>
@@ -260,137 +350,220 @@ export default function Home() {
               <code>{"U1_<profile>_<version>_upgrade.bin"}</code>
             </div>
             <div>
-              <div className="flex items-center gap-3">
-                <Layers3 />
-                <h3>Modular layer</h3>
-                <b>~8.3 MB</b>
-              </div>
+              <h3>
+                <Layers3 /> Modular layer <b>~8.3 MB</b>
+              </h3>
               <div className="bar">
                 <i />
               </div>
               <p>
-                Hot-swap the layer in <code>/oem/modules/extended</code> and reboot. Typical downloads range
-                from 8 to 15 MB.
+                Swap the layer in <code>/oem/modules/extended</code> and reboot. Typical downloads range from
+                8 to 15 MB.
               </p>
               <code>{"U1_layer_<profile>_<version>.tar.gz"}</code>
             </div>
-          </div>
-          <p className="rollback">
-            Sizes shown are for an <code>extended</code> build. After two failed boots, the printer
-            automatically restores the previous layer or starts from the base.
-          </p>
-        </section>
-        <section className="block-section" id="features">
-          <div className="section-head">
-            <h2>Firmware features</h2>
-          </div>
-          <div className="features grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {features.map(([Icon, title, slug, text]) => (
-              <Link key={title} href={"/docs/" + slug}>
-                <div className="flex justify-between">
-                  <Icon />
-                  <ArrowUpRight size={17} />
-                </div>
-                <h3>{title}</h3>
-                <p>{text}</p>
-              </Link>
-            ))}
-            <div className="api md:col-span-2 lg:col-span-3">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <h3 className="flex items-center gap-3">
-                  <Terminal /> <code>u1control</code> API v1
-                </h3>
-                <Link href="/docs/u1_apis" className="inline-link">
-                  API reference <ArrowRight size={16} />
-                </Link>
-              </div>
+            <div>
+              <h3>
+                <Package /> Standalone apps <b>2–25 MB each</b>
+              </h3>
               <p>
-                Wave 7 adds feature discovery, job controls and health alerts. With{" "}
-                <code>force_logins: true</code>, authenticate with <code>X-Api-Key</code>, a Bearer token, the{" "}
-                <code>moonraker_token</code> cookie or a one-shot <code>?token=</code> value.
+                Update apps such as HelixScreen and Tailscale separately with <code>extended-pkg</code>.
               </p>
-              <details>
-                <summary>Explore endpoints and controls</summary>
-                {api.map(([name, path, description]) => (
-                  <div key={name}>
-                    <strong>{name}</strong>
-                    <code>{path}</code>
-                    <span>{description}</span>
-                  </div>
-                ))}
-              </details>
             </div>
           </div>
-          <p className="rollback">
-            ForgeU1 excludes the closed-source <code>fluid-u1</code> binaries. Preflight, quick reprint,
-            chamber soak, quiet hours, night mode and view-only access are clean-room implementations under
-            GPL-3.0.
+        </div>
+        <div className="recovery panel">
+          <RotateCcw />
+          <p>
+            <strong>Automatic rollback.</strong> ForgeU1 switches layers atomically. After two failed boots,
+            the printer restores the previous layer or boots the base. Sizes shown are for the{" "}
+            <code>extended</code> build.
           </p>
-        </section>
-        <section className="block-section" id="plugins">
-          <div className="section-head">
-            <h2>Companion plugins &amp; tools</h2>
-            <Link className="inline-link" href="/docs/plugins">
-              Plugin guide <ArrowRight size={16} />
+        </div>
+      </section>
+
+      <section className="block-section" id="features">
+        <div className="section-head">
+          <div>
+            <div className="eyebrow">Printer controls</div>
+            <h2>Firmware features</h2>
+          </div>
+        </div>
+        <div className="capabilities">
+          <Gantry />
+          <div className="feature-stack">
+            <Link
+              className="tile panel"
+              href="/docs/fork_changes#backported-fixes-from-snapmaker-u1-klipper-and-u1-moonraker"
+            >
+              <div className="tile-icons">
+                <ShieldCheck />
+                <ArrowUpRight size={17} />
+              </div>
+              <h3>Klipper and Moonraker fixes</h3>
+              <p>
+                Snapmaker backports for stock <code>2.2.0</code> correct filament feed retries, preserve flow
+                after runout and restore pause and cancel events without a WebSocket client.
+              </p>
+            </Link>
+            <Link className="tile panel" href="/docs/helixscreen">
+              <div className="tile-icons">
+                <Monitor />
+                <ArrowUpRight size={17} />
+              </div>
+              <h3>HelixScreen</h3>
+              <p>
+                Choose the stock touchscreen or the experimental HelixScreen interface. Firmware Config
+                downloads HelixScreen on demand.
+              </p>
             </Link>
           </div>
-          <div className="features grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {plugins.map(([Icon, title, href, text]) => (
-              <a key={title} href={href}>
-                <div className="flex justify-between">
-                  <Icon />
-                  <ArrowUpRight size={17} />
-                </div>
-                <h3>{title}</h3>
-                <p>{text}</p>
-              </a>
-            ))}
+        </div>
+        <div className="tile-grid">
+          {features.map(([Icon, title, slug, text]) => (
+            <Link className="tile panel" key={title} href={"/docs/" + slug}>
+              <div className="tile-icons">
+                <Icon />
+                <ArrowUpRight size={17} />
+              </div>
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </Link>
+          ))}
+        </div>
+        <div className="api panel">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h3 className="flex items-center gap-3">
+              <Terminal />{" "}
+              <span>
+                <code>u1control</code> API v1
+              </span>
+            </h3>
+            <Link href="/docs/u1_apis" className="inline-link">
+              API reference <ArrowRight size={16} />
+            </Link>
           </div>
-        </section>
-        <section className="block-section">
-          <div className="section-head">
+          <p>
+            Wave 7 adds feature discovery, job controls and health alerts. With{" "}
+            <code>force_logins: true</code>, authenticate with <code>X-Api-Key</code>, a Bearer token, the{" "}
+            <code>moonraker_token</code> cookie or a one-shot <code>?token=</code> value.
+          </p>
+          <details>
+            <summary>
+              Explore endpoints and controls <span>Read-only reference</span>
+            </summary>
+            {api.map(([name, path, description]) => (
+              <div key={name}>
+                <strong>{name}</strong>
+                <code>{path}</code>
+                <span>{description}</span>
+              </div>
+            ))}
+          </details>
+        </div>
+        <p className="fine-print">
+          ForgeU1 excludes the closed-source <code>fluid-u1</code> binaries. Preflight, quick reprint, chamber
+          soak, quiet hours, night mode and view-only access are clean-room implementations under GPL-3.0.
+        </p>
+      </section>
+
+      <section className="block-section" id="plugins">
+        <div className="section-head">
+          <div>
+            <div className="eyebrow">Ecosystem</div>
+            <h2>Companion plugins and tools</h2>
+          </div>
+          <Link className="inline-link" href="/docs/plugins">
+            Plugin guide <ArrowRight size={16} />
+          </Link>
+        </div>
+        <div className="tile-grid ecosystem">
+          <StudioImage
+            src="https://cdn.snapmaker.com/assets/u1-redesign/u1-highlights/snapswap-v2.webp"
+            width={1026}
+            height={686}
+            alt="Snapmaker U1 four SnapSwap toolheads and active carriage"
+            caption="SnapSwap 4-toolhead changer"
+          />
+          {plugins.map(([Icon, title, href, text]) => (
+            <a className="tile panel" key={title} href={href}>
+              <div className="tile-icons">
+                <Icon />
+                <ArrowUpRight size={17} />
+              </div>
+              <h3>{title}</h3>
+              <p>{text}</p>
+              <code>{href.split("/").at(-1)}</code>
+            </a>
+          ))}
+        </div>
+      </section>
+
+      <section className="block-section">
+        <div className="section-head">
+          <div>
+            <div className="eyebrow">Interface gallery</div>
             <h2>Printer interfaces</h2>
           </div>
-          <Gallery />
-        </section>
-        <section className="block-section" id="profiles">
-          <div className="section-head">
+        </div>
+        <Gallery />
+      </section>
+
+      <section className="block-section" id="profiles">
+        <div className="section-head">
+          <div>
+            <div className="eyebrow">Distribution</div>
             <h2>Build profiles</h2>
-            <a className="inline-link" href={releases}>
-              View releases <ArrowUpRight size={16} />
-            </a>
           </div>
-          <div className="profiles">
-            {profiles.map(([name, channel, text, slug]) => (
-              <Link href={"/docs/" + slug} key={name}>
-                <code>{name}</code>
+          <a className="inline-link" href={releases}>
+            View releases <ArrowUpRight size={16} />
+          </a>
+        </div>
+        <div className="profiles">
+          {profiles.map(([name, channel, text, slug]) => (
+            <Link className="tile panel" href={"/docs/" + slug} key={name}>
+              <div className="tile-icons">
                 <span>{channel}</span>
-                <p>{text}</p>
                 <ArrowUpRight size={17} />
-              </Link>
-            ))}
-          </div>
-        </section>
-        <section className="block-section">
-          <div className="section-head">
-            <h2>Install ForgeU1</h2>
-            <Link href="/docs/install" className="inline-link">
-              Installation guide <ArrowRight size={16} />
+              </div>
+              <h3>
+                <code>{name}</code>
+              </h3>
+              <p>{text}</p>
             </Link>
+          ))}
+        </div>
+      </section>
+
+      <section className="block-section">
+        <div className="section-head">
+          <div>
+            <div className="eyebrow">Setup</div>
+            <h2>Install ForgeU1</h2>
           </div>
-          <ol className="steps grid md:grid-cols-3 gap-7">
-            {steps.map(([name, text, slug], i) => (
-              <li key={name}>
-                <Link href={"/docs/" + slug}>
-                  <span>0{i + 1}</span>
-                  <h3>{name}</h3>
-                  <p>{text}</p>
-                </Link>
-              </li>
-            ))}
-          </ol>
-        </section>
-      </div>
+          <Link href="/docs/install" className="inline-link">
+            Installation guide <ArrowRight size={16} />
+          </Link>
+        </div>
+        <ol className="steps">
+          {steps.map(([name, text, slug], i) => (
+            <li key={name}>
+              <Link href={"/docs/" + slug}>
+                <span>0{i + 1}</span>
+                <h3>{name}</h3>
+                <p>{text}</p>
+              </Link>
+            </li>
+          ))}
+        </ol>
+        <div className="closing panel">
+          <div>
+            <h3>Get ForgeU1</h3>
+            <p>Match the release to your build profile before installing.</p>
+          </div>
+          <Actions />
+        </div>
+      </section>
     </main>
   );
 }
