@@ -24,6 +24,11 @@
 ## U1 fixes (offered to Snapmaker/u1-klipper, not merged there yet)
 
 10. [exclude_object: drop the skipped-object offset after a park outside the transform](https://github.com/Snapmaker/u1-klipper/pull/24) (fixes [u1-klipper#22](https://github.com/Snapmaker/u1-klipper/issues/22): skip an object, pause, and Resume fails with "Move out of range")
+18. [filament_feed: ramp the phase3 retry duty up to 1.0 instead of jumping past it](https://github.com/Snapmaker/u1-klipper/pull/39) (`max(1.0, duty + 0.05)` -> `min(1.0, duty + 0.05)` so phase 3 retries ramp `0.85` to `1.0` instead of `1.0` to `1.20`).
+19. [flow_calibrator: keep the file's nozzle temperature when another print-file field is rejected](https://github.com/Snapmaker/u1-klipper/pull/37) (refs [u1-klipper#14](https://github.com/Snapmaker/u1-klipper/issues/14)).
+20. [toolhead: report `max_z_velocity` and `max_z_accel` in status](https://github.com/Snapmaker/u1-klipper/pull/36) when defined on `self.kin`.
+21. [exclude_object: lift before the first travel after a skipped object](https://github.com/Snapmaker/u1-klipper/pull/28) (stacked on `#24` / `10_exclude_object_manual_move.patch`).
+22. [print_task_config: keep the measured flow factor when the same filament is fed back after a runout](https://github.com/Snapmaker/u1-klipper/pull/27) (fixes [u1-klipper#8](https://github.com/Snapmaker/u1-klipper/issues/8)).
 
 The part-fan fix for [u1-klipper#18](https://github.com/Snapmaker/u1-klipper/issues/18) (M106/M107 switch the fan
 seconds early) is #787, by @alternativniy (`09_fan_gcode_sync.patch`).
