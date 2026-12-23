@@ -7,10 +7,8 @@ import {
   CalendarClock,
   Camera,
   Calculator,
-  Cpu,
   PackageOpen,
   ShieldCheck,
-  Waypoints,
   RotateCcw,
   Download,
   Eye,
@@ -33,12 +31,9 @@ import { releases } from "@/lib/site";
 const features = [
   [
     Settings2,
-    "Firmware Config Studio",
+    "ForgeU1 Configurator",
     "firmware_config",
-    <>
-      Change settings in the web UI and read guides offline. The printer serves <code>docs-bundle.json</code>{" "}
-      and <code>docs-reference.json</code> locally.
-    </>,
+    "Use the Updates & Plugins Center to update the extended layer, manage apps and install compatible Bespok3d .b3 plugins. Read the guides offline on the printer.",
   ],
   [
     ScanEye,
@@ -130,31 +125,40 @@ const plugins = [
     SlidersHorizontal,
     "U1 Control",
     "https://github.com/bloodf/u1control",
-    "OrcaSlicer 2.5+ plugin for toolhead mapping, live cameras, RFID profiles, Spoolman sync, file manager, and ForgeU1 settings.",
+    "Map four toolheads, view live internal and USB cameras, and manage files in OrcaSlicer 2.5+. Use RFID profiles, sync Spoolman and adjust ForgeU1 settings through the Wave 7 APIs.",
   ],
   [
     Package,
     "Spooler",
     "https://github.com/bloodf/spooler",
-    "Spoolman inventory for OrcaSlicer with auto-synced filament profiles and live printer slots.",
+    "See Spoolman inventory in OrcaSlicer. Spooler syncs filament profiles automatically and shows live printer slots through ForgeU1 SpoolLink.",
   ],
   [
     Calculator,
     "Orca Print Calculator",
     "https://github.com/bloodf/orca_print_calculator",
-    "Price every build plate with Spoolman filament cost, energy, labor, fees, batch pricing, and quotes.",
+    "Price a build plate or batch and prepare quotes using Spoolman filament costs, energy, labor and fees.",
   ],
   [
     Magnet,
     "Embedder",
     "https://github.com/bloodf/embedder",
-    "Create magnet and NFC pockets with automatic print pauses in OrcaSlicer 2.5+.",
+    "Add magnet and NFC pockets with automatic pauses in OrcaSlicer 2.5+. Supports safe pauses when printing by object.",
   ],
   [
     Grid2x2,
     "Orca Organizer",
     "https://github.com/bloodf/orca_organizer",
-    "Arrange build plates by real part shape so concave models interlock tightly.",
+    "Arrange parts by their outlines so concave shapes interlock and take up less space on the plate.",
+  ],
+] as const;
+
+const companions = [
+  [
+    PackageOpen,
+    "Bespok3d (.b3) plugins",
+    "/docs/bespok3d",
+    "Browse and install compatible community packages such as panda-pwr, u1-audio and layer-intervalometer in the Updates & Plugins Center. ForgeU1 verifies SHA-256 checksums and blocks conflicts automatically.",
   ],
   [
     Scale,
@@ -166,9 +170,22 @@ const plugins = [
     Eye,
     "PeekForge",
     "https://github.com/bloodf/peekforge",
-    "macOS Quick Look for 3D printing and CAD files (STL, multi-color 3MF, STEP, IGES, GLB, OBJ) and Markdown.",
+    "Preview STL, multi-color 3MF, STEP, IGES, GLB, OBJ and Markdown files with Quick Look on macOS.",
   ],
 ] as const;
+
+function pluginCard([Icon, title, href, text]: (typeof plugins | typeof companions)[number]) {
+  return (
+    <Link className="tile panel" key={title} href={href}>
+      <div className="tile-icons">
+        <Icon />
+        {href.startsWith("/") ? <ArrowRight size={17} /> : <ArrowUpRight size={17} />}
+      </div>
+      <h4>{title}</h4>
+      <p>{text}</p>
+    </Link>
+  );
+}
 
 const profiles = [
   ["extended", "Standard", "Everyday printing with ForgeU1.", "install"],
@@ -280,8 +297,9 @@ export default function Home() {
             Forge<span>U1</span>
           </h1>
           <p>
-            Open-source modular firmware for the Snapmaker U1. Update printer tools, camera controls and the
-            web interface without reflashing the base.
+            Update ForgeU1 modules without reflashing the base firmware. Pair your U1 with
+            @bloodf’s open-source OrcaSlicer plugins, including U1 Control and Spooler, and
+            install compatible Bespok3d .b3 plugins on the printer.
           </p>
           <Actions />
         </div>
@@ -296,14 +314,14 @@ export default function Home() {
       </section>
       <dl className="specs panel">
         <div>
-          <Cpu />
-          <dt>Stock base</dt>
-          <dd>v2.2.0.262</dd>
+          <SlidersHorizontal />
+          <dt>OrcaSlicer</dt>
+          <dd>5 plugins</dd>
         </div>
         <div>
-          <Waypoints />
-          <dt>Toolheads</dt>
-          <dd>4</dd>
+          <Package />
+          <dt>Bespok3d</dt>
+          <dd>.b3 plugins</dd>
         </div>
         <div>
           <PackageOpen />
@@ -470,13 +488,14 @@ export default function Home() {
       <section className="block-section" id="plugins">
         <div className="section-head">
           <div>
-            <div className="eyebrow">Ecosystem</div>
-            <h2>Companion plugins and tools</h2>
+            <div className="eyebrow">Companion ecosystem</div>
+            <h2>OrcaSlicer and Bespok3d plugins</h2>
           </div>
           <Link className="inline-link" href="/docs/plugins">
             Plugin guide <ArrowRight size={16} />
           </Link>
         </div>
+        <h3 className="plugin-heading">OrcaSlicer plugins by @bloodf</h3>
         <div className="tile-grid ecosystem">
           <StudioImage
             src="https://cdn.snapmaker.com/assets/u1-redesign/u1-highlights/snapswap-v2.webp"
@@ -485,18 +504,10 @@ export default function Home() {
             alt="Snapmaker U1 four SnapSwap toolheads and active carriage"
             caption="SnapSwap 4-toolhead changer"
           />
-          {plugins.map(([Icon, title, href, text]) => (
-            <a className="tile panel" key={title} href={href}>
-              <div className="tile-icons">
-                <Icon />
-                <ArrowUpRight size={17} />
-              </div>
-              <h3>{title}</h3>
-              <p>{text}</p>
-              <code>{href.split("/").at(-1)}</code>
-            </a>
-          ))}
+          {plugins.map(pluginCard)}
         </div>
+        <h3 className="plugin-heading">Printer, hardware and desktop companions</h3>
+        <div className="tile-grid ecosystem">{companions.map(pluginCard)}</div>
       </section>
 
       <section className="block-section">

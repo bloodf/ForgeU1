@@ -81,7 +81,180 @@ BASE_VERSION_PATH = os.environ.get("BASE_VERSION_PATH", "/etc/BASE_VERSION")
 BUILD_PROFILE_PATH = os.environ.get("BUILD_PROFILE_PATH", "/etc/BUILD_PROFILE")
 SOURCE_URL_PATH = os.environ.get("SOURCE_URL_PATH", "/etc/FIRMWARE_SOURCE_URL")
 ACTIVE_LAYER_LINK = os.environ.get("ACTIVE_LAYER_LINK", "/oem/modules/extended/active")
+ACTIVE_LAYER_STATUS_PATH = os.environ.get("ACTIVE_LAYER_STATUS_PATH", "/run/modular-layer/active.json")
+PENDING_LAYER_PATH = os.environ.get("PENDING_LAYER_PATH", "/run/modular-upgrade/pending-layer.json")
+EXTENDED_PKG_DIR = os.environ.get("EXTENDED_PKG_DIR", "/usr/local/share/extended-pkg")
+EXTENDED_PKG_OVERRIDE_DIR = os.environ.get("EXTENDED_PKG_OVERRIDE_DIR", "/oem/modules/extended-pkg")
+EXTENDED_PKG_APPS_DIR = os.environ.get("EXTENDED_PKG_APPS_DIR", "/oem/apps")
+EXTENDED_PKG_BIN = os.environ.get("EXTENDED_PKG_BIN", "/usr/local/bin/extended-pkg")
+BESPOK3D_PKG_BIN = os.environ.get("BESPOK3D_PKG_BIN", "/usr/local/bin/bespok3d-pkg")
 AUTH_CFG_PATH = os.environ.get("AUTH_CFG_PATH", "/oem/printer_data/config/extended/moonraker/authorization.cfg")
+
+PKG_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
+PKG_KV_RE = re.compile(r'^(PKG_[A-Z0-9_]+)=(?:"([^"]*)"|\'([^\']*)\'|([^\s#]*))')
+
+COMPANION_PLUGINS = (
+    {
+        "id": "u1control",
+        "title": "U1 Control",
+        "category": "orcaslicer",
+        "repo": "https://github.com/bloodf/u1control",
+        "summary": "OrcaSlicer 2.5+ plugin for toolhead mapping, live cameras, RFID profiles, Spoolman sync, file manager, and ForgeU1 settings.",
+        "doc_slug": "plugins",
+    },
+    {
+        "id": "spooler",
+        "title": "Spooler",
+        "category": "orcaslicer",
+        "repo": "https://github.com/bloodf/spooler",
+        "summary": "Spoolman inventory for OrcaSlicer with auto-synced filament profiles and live printer slots.",
+        "doc_slug": "plugins",
+    },
+    {
+        "id": "orca_print_calculator",
+        "title": "Orca Print Calculator",
+        "category": "orcaslicer",
+        "repo": "https://github.com/bloodf/orca_print_calculator",
+        "summary": "Price every build plate with Spoolman filament cost, energy, labor, fees, batch pricing, and quotes.",
+        "doc_slug": "plugins",
+    },
+    {
+        "id": "embedder",
+        "title": "Embedder",
+        "category": "orcaslicer",
+        "repo": "https://github.com/bloodf/embedder",
+        "summary": "Create magnet and NFC pockets with automatic print pauses in OrcaSlicer 2.5+.",
+        "doc_slug": "plugins",
+    },
+    {
+        "id": "orca_organizer",
+        "title": "Orca Organizer",
+        "category": "orcaslicer",
+        "repo": "https://github.com/bloodf/orca_organizer",
+        "summary": "Arrange build plates by real part geometry so concave models interlock tightly.",
+        "doc_slug": "plugins",
+    },
+    {
+        "id": "spoolancer",
+        "title": "Spoolancer",
+        "category": "companion",
+        "repo": "https://github.com/bloodf/spoolancer",
+        "summary": "Open-source ESP32-S3 filament scale with NFC, local web inventory, optional Spoolman, and printable CAD.",
+        "doc_slug": "plugins",
+    },
+    {
+        "id": "peekforge",
+        "title": "PeekForge",
+        "category": "companion",
+        "repo": "https://github.com/bloodf/peekforge",
+        "summary": "macOS Quick Look for 3D printing and CAD files (STL, multi-color 3MF, STEP, IGES, GLB, OBJ) and Markdown.",
+        "doc_slug": "plugins",
+    },
+)
+
+def _read_json_file(path, default=None):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return default
+
+def _parse_pkg_metadata(path):
+    meta = {}
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                m = PKG_KV_RE.match(line.strip())
+                if m:
+                    val = m.group(2) if m.group(2) is not None else (
+                        m.group(3) if m.group(3) is not None else (m.group(4) or "")
+                    )
+                    meta[m.group(1)] = val
+    except OSError:
+        pass
+    return meta
+
+def _list_managed_apps():
+    apps = []
+    if not os.path.isdir(EXTENDED_PKG_DIR):
+        return apps
+    for name in sorted(os.listdir(EXTENDED_PKG_DIR)):
+        if name.startswith(".") or not PKG_NAME_RE.match(name):
+            continue
+        manifest = os.path.join(EXTENDED_PKG_DIR, name)
+        if not os.path.isfile(manifest):
+            continue
+        meta = _parse_pkg_metadata(manifest)
+        override = os.path.join(EXTENDED_PKG_OVERRIDE_DIR, f"{name}.override")
+        if os.path.isfile(override) and not os.path.islink(override):
+            ov = _parse_pkg_metadata(override)
+            for key in ("PKG_VERSION", "PKG_URL", "PKG_SHA256", "PKG_STRIP_COMPONENTS"):
+                if key in ov:
+                    meta[key] = ov[key]
+        pinned = meta.get("PKG_VERSION", "")
+        prefix = meta.get("PKG_PREFIX") or name
+        app_dir = meta.get("PKG_APP_DIR") or os.path.join(EXTENDED_PKG_APPS_DIR, name)
+        if EXTENDED_PKG_APPS_DIR != "/oem/apps" and app_dir.startswith("/oem/apps/"):
+            app_dir = os.path.join(EXTENDED_PKG_APPS_DIR, app_dir[len("/oem/apps/"):])
+        latest = os.path.join(app_dir, "latest")
+        installed_version = None
+        installed = False
+        if os.path.islink(latest):
+            try:
+                target = os.path.basename(os.readlink(latest).rstrip("/"))
+                if os.path.exists(latest):
+                    installed = True
+                    if target.startswith(prefix + "-"):
+                        installed_version = target[len(prefix) + 1:]
+                    else:
+                        installed_version = target
+            except OSError:
+                pass
+        elif os.path.isdir(latest):
+            installed = True
+        needs_upgrade = bool(installed and pinned and installed_version and installed_version != pinned)
+        apps.append({
+            "id": name,
+            "label": meta.get("PKG_LABEL") or name,
+            "pinned_version": pinned or None,
+            "installed_version": installed_version,
+            "installed": installed,
+            "needs_upgrade": needs_upgrade,
+            "can_clean": os.path.isdir(app_dir),
+        })
+    return apps
+
+def _bespok3d_status():
+    if not os.path.isfile(BESPOK3D_PKG_BIN) or not os.access(BESPOK3D_PKG_BIN, os.X_OK):
+        return {
+            "available": False,
+            "enabled": False,
+            "last_refreshed": None,
+            "updates_available": 0,
+            "installed": [],
+            "catalog": [],
+        }
+    try:
+        res = subprocess.run(
+            [BESPOK3D_PKG_BIN, "status", "--json"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        if res.returncode == 0 and res.stdout.strip():
+            data = json.loads(res.stdout)
+            if isinstance(data, dict):
+                return data
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as e:
+        log(f"bespok3d-pkg status failed: {e}")
+    return {
+        "available": True,
+        "enabled": _read_extended_value("components", "bespok3d_plugins", "true").lower() != "false",
+        "last_refreshed": None,
+        "updates_available": 0,
+        "installed": [],
+        "catalog": [],
+    }
 
 def _read_text(path, default=""):
     try:
@@ -387,6 +560,8 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             self.handle_get_actions('quick_actions')
         elif path == "/api/actions":
             self.handle_get_actions('actions')
+        elif path == "/api/updates/overview":
+            self.handle_updates_overview()
         elif self._handle_dev_docs(path):
             return
         else:
@@ -465,6 +640,15 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             self.handle_config_restore()
         elif parsed.path == "/api/upgrade/upload":
             self.handle_upgrade_upload()
+        elif parsed.path.startswith("/api/apps/"):
+            parts = parsed.path[10:].split("/")
+            if len(parts) == 2:
+                self.handle_managed_app(parts[0], parts[1])
+            else:
+                self._send_json_status(404, {"ok": False, "error": "Invalid managed app path"})
+        elif parsed.path.startswith("/api/bespok3d/"):
+            action = parsed.path[14:].strip("/")
+            self.handle_bespok3d(action)
         elif parsed.path.startswith("/api/settings/"):
             path_parts = parsed.path[14:].split('/')
             if len(path_parts) == 2:
@@ -750,6 +934,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                 "print_preflight",
                 "quick_reprint",
                 "remote_screen_view_only",
+                *(["bespok3d_plugins"] if os.path.isfile(BESPOK3D_PKG_BIN) else []),
             ],
             "endpoints": {
                 "spoollink_status": "/server/spoollink/status",
@@ -771,6 +956,178 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             "cameras": cameras,
         }
         self.send_json(payload)
+
+    def _send_json_status(self, code, payload):
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _read_json_body(self, max_bytes=16384):
+        length = self._content_length()
+        if length == 0:
+            return {}
+        if length > max_bytes:
+            raise ValueError("Request body too large")
+        raw = self.rfile.read(length)
+        data = json.loads(raw.decode("utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("JSON object expected")
+        return data
+
+    def handle_updates_overview(self):
+        active_status = _read_json_file(ACTIVE_LAYER_STATUS_PATH)
+        pending_layer = _read_json_file(PENDING_LAYER_PATH)
+        payload = {
+            "firmware": {
+                "base_version": _read_text(BASE_VERSION_PATH, "unknown"),
+                "build_version": _read_text(FULLVERSION_PATH, "unknown"),
+                "full_version": _read_text(FULLVERSION_PATH, "unknown"),
+                "profile": _read_text(BUILD_PROFILE_PATH, "extended"),
+                "source_url": _read_text(SOURCE_URL_PATH, "https://github.com/bloodf/ForgeU1"),
+                "upgrade_channel": _read_extended_value("components", "fork_upgrade", "auto"),
+                "modular_enabled": _read_extended_value("components", "modular_updates", "true").lower() != "false",
+                "active_layer": _active_layer_version(),
+                "active_layer_info": active_status if isinstance(active_status, dict) else None,
+                "pending_layer": pending_layer if isinstance(pending_layer, dict) else None,
+                "can_rollback": os.path.islink(ACTIVE_LAYER_LINK),
+            },
+            "managed_apps": _list_managed_apps(),
+            "bespok3d": _bespok3d_status(),
+            "companion_plugins": list(COMPANION_PLUGINS),
+        }
+        self.send_json(payload)
+
+    @exclusive
+    def handle_managed_app(self, pkg_name, action):
+        if action not in ("download", "upgrade", "clean"):
+            self._send_json_status(400, {"ok": False, "error": f"Unsupported action: {action}"})
+            return
+        if not PKG_NAME_RE.match(pkg_name) or not os.path.isfile(os.path.join(EXTENDED_PKG_DIR, pkg_name)):
+            self._send_json_status(404, {"ok": False, "error": f"Unknown package: {pkg_name}"})
+            return
+        if not os.path.isfile(EXTENDED_PKG_BIN) or not os.access(EXTENDED_PKG_BIN, os.X_OK):
+            self._send_json_status(503, {"ok": False, "error": "extended-pkg is not available"})
+            return
+        state = self._is_print_protected()
+        if state:
+            self._send_json_status(409, {
+                "ok": False,
+                "error": f"Refused while a print is active ({state}).",
+            })
+            return
+        self.read_pool.invalidate()
+        try:
+            res = subprocess.run(
+                outside_service_cgroup([EXTENDED_PKG_BIN, pkg_name, action]),
+                capture_output=True,
+                text=True,
+                errors="replace",
+                timeout=600,
+            )
+            output = ((res.stdout or "") + (res.stderr or "")).strip()
+            self._send_json_status(200 if res.returncode == 0 else 500, {
+                "ok": res.returncode == 0,
+                "package": pkg_name,
+                "action": action,
+                "returncode": res.returncode,
+                "output": output,
+            })
+        except subprocess.SubprocessError as e:
+            self._send_json_status(500, {"ok": False, "error": str(e)})
+        finally:
+            self.read_pool.invalidate()
+
+    @exclusive
+    def handle_bespok3d(self, action):
+        if action not in ("refresh", "install", "uninstall", "update", "service"):
+            self._send_json_status(404, {"ok": False, "error": f"Unknown bespok3d action: {action}"})
+            return
+        if not os.path.isfile(BESPOK3D_PKG_BIN) or not os.access(BESPOK3D_PKG_BIN, os.X_OK):
+            self._send_json_status(503, {"ok": False, "error": "bespok3d-pkg is not available"})
+            return
+        try:
+            body = self._read_json_body()
+        except (ValueError, json.JSONDecodeError) as e:
+            self._send_json_status(400, {"ok": False, "error": str(e)})
+            return
+
+        if action in ("install", "uninstall", "update"):
+            state = self._is_print_protected()
+            if state:
+                self._send_json_status(409, {
+                    "ok": False,
+                    "error": f"Refused while a print is active ({state}).",
+                })
+                return
+
+        if action == "refresh":
+            cmd = [BESPOK3D_PKG_BIN, "refresh"]
+        elif action == "install":
+            target = str(body.get("target") or body.get("name") or "").strip()
+            if not target:
+                self._send_json_status(400, {"ok": False, "error": "Missing plugin name or URL"})
+                return
+            if target.startswith("https://"):
+                parsed = urlparse(target)
+                if parsed.scheme != "https" or not parsed.netloc or any(c.isspace() for c in target):
+                    self._send_json_status(400, {"ok": False, "error": "Invalid HTTPS URL"})
+                    return
+                cmd = [BESPOK3D_PKG_BIN, "install", target, "--force-url"]
+            elif PKG_NAME_RE.match(target):
+                cmd = [BESPOK3D_PKG_BIN, "install", target]
+            else:
+                self._send_json_status(400, {"ok": False, "error": "Invalid plugin name"})
+                return
+        elif action == "uninstall":
+            name = str(body.get("name") or "").strip()
+            if not PKG_NAME_RE.match(name):
+                self._send_json_status(400, {"ok": False, "error": "Invalid plugin name"})
+                return
+            cmd = [BESPOK3D_PKG_BIN, "uninstall", name]
+            if body.get("purge_data"):
+                cmd.append("--purge-data")
+        elif action == "update":
+            if body.get("all"):
+                cmd = [BESPOK3D_PKG_BIN, "update", "--all"]
+            else:
+                name = str(body.get("name") or "").strip()
+                if not PKG_NAME_RE.match(name):
+                    self._send_json_status(400, {"ok": False, "error": "Invalid plugin name"})
+                    return
+                cmd = [BESPOK3D_PKG_BIN, "update", name]
+        else:
+            svc_action = str(body.get("action") or "").strip()
+            name = str(body.get("name") or "").strip()
+            if svc_action not in ("start", "stop", "restart", "status") or not PKG_NAME_RE.match(name):
+                self._send_json_status(400, {"ok": False, "error": "Invalid service action or name"})
+                return
+            cmd = [BESPOK3D_PKG_BIN, "service", svc_action, name]
+
+        self.read_pool.invalidate()
+        try:
+            res = subprocess.run(
+                outside_service_cgroup(cmd),
+                capture_output=True,
+                text=True,
+                errors="replace",
+                timeout=360,
+            )
+            output = ((res.stdout or "") + (res.stderr or "")).strip()
+            self._send_json_status(200 if res.returncode == 0 else 500, {
+                "ok": res.returncode == 0,
+                "action": action,
+                "returncode": res.returncode,
+                "output": output,
+            })
+        except subprocess.SubprocessError as e:
+            self._send_json_status(500, {"ok": False, "error": str(e)})
+        finally:
+            self.read_pool.invalidate()
 
     def handle_get_settings(self):
         try:

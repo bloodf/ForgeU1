@@ -1,0 +1,314 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/bloodf/ForgeU1
+
+"""Isolated tests for bespok3d-pkg catalog parsing, verification, placement and removal."""
+
+import hashlib
+import io
+import json
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+
+TEST_DIR = os.path.dirname(os.path.realpath(__file__))
+OVERLAY_DIR = os.path.dirname(TEST_DIR)
+BESPOK3D_PKG = os.path.join(OVERLAY_DIR, "root/usr/local/bin/bespok3d-pkg")
+
+
+def make_b3(dest, manifest, files, extra_zip_entries=None):
+    file_entries = []
+    with zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for rel, content in files.items():
+            raw = content.encode("utf-8") if isinstance(content, str) else content
+            info = zipfile.ZipInfo(rel)
+            info.external_attr = (0o755 if rel.startswith("files/bin/") else 0o644) << 16
+            zf.writestr(info, raw)
+            file_entries.append({
+                "path": rel,
+                "sha256": hashlib.sha256(raw).hexdigest(),
+                "mode": "755" if rel.startswith("files/bin/") else "644",
+            })
+        for info, raw in extra_zip_entries or []:
+            zf.writestr(info, raw)
+        full_manifest = dict(manifest)
+        full_manifest.setdefault("files", file_entries)
+        zf.writestr("manifest.json", json.dumps(full_manifest))
+    return full_manifest
+
+
+class Bespok3dPkgTest(unittest.TestCase):
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.tmp = td.name
+        self.root = os.path.join(self.tmp, "bespok3d")
+        self.nginx = os.path.join(self.tmp, "nginx")
+        self.klipper_cfg = os.path.join(self.tmp, "klipper_cfg")
+        self.moonraker_cfg = os.path.join(self.tmp, "moonraker_cfg")
+        self.klipper_extras = os.path.join(self.tmp, "klipper_extras")
+        self.moonraker_comp = os.path.join(self.tmp, "moonraker_comp")
+        self.ui_modules = os.path.join(self.tmp, "ui_modules")
+        self.cfg = os.path.join(self.tmp, "extended2.cfg")
+        self.downloads = os.path.join(self.tmp, "downloads")
+        for d in (
+            self.nginx,
+            self.klipper_cfg,
+            self.moonraker_cfg,
+            self.klipper_extras,
+            self.moonraker_comp,
+            self.ui_modules,
+            self.downloads,
+        ):
+            os.makedirs(d, exist_ok=True)
+        with open(self.cfg, "w", encoding="utf-8") as f:
+            f.write("[components]\nbespok3d_plugins: true\n")
+
+        self.init_stub = os.path.join(self.tmp, "init-stub")
+        with open(self.init_stub, "w", encoding="utf-8") as f:
+            f.write("#!/bin/sh\necho \"$2: running\"\nexit 0\n")
+        os.chmod(self.init_stub, 0o755)
+
+        self.curl_stub = os.path.join(self.tmp, "curl-stub")
+        with open(self.curl_stub, "w", encoding="utf-8") as f:
+            f.write(
+                "#!/usr/bin/env python3\n"
+                "import os, shutil, sys\n"
+                "args = sys.argv[1:]\n"
+                "out = args[args.index('-o') + 1]\n"
+                "url = args[-1]\n"
+                "src = os.path.join(os.environ['FAKE_DL_DIR'], url.rsplit('/', 1)[-1])\n"
+                "shutil.copyfile(src, out)\n"
+            )
+        os.chmod(self.curl_stub, 0o755)
+
+        self.env = {
+            **os.environ,
+            "BESPOK3D_ROOT": self.root,
+            "BESPOK3D_NGINX_DIR": self.nginx,
+            "BESPOK3D_KLIPPER_CFG_DIR": self.klipper_cfg,
+            "BESPOK3D_MOONRAKER_CFG_DIR": self.moonraker_cfg,
+            "BESPOK3D_KLIPPER_EXTRAS_DIR": self.klipper_extras,
+            "BESPOK3D_MOONRAKER_COMPONENTS_DIR": self.moonraker_comp,
+            "BESPOK3D_UI_MODULES_DIR": self.ui_modules,
+            "BESPOK3D_EXTENDED_CFG": self.cfg,
+            "BESPOK3D_CURL": self.curl_stub,
+            "BESPOK3D_INIT_SCRIPT": self.init_stub,
+            "BESPOK3D_INDEX_URL": "https://example.invalid/index.json",
+            "FAKE_DL_DIR": self.downloads,
+        }
+
+    def run_cli(self, *args):
+        return subprocess.run(
+            [sys.executable, "-B", BESPOK3D_PKG, *args],
+            env=self.env,
+            capture_output=True,
+            text=True,
+        )
+
+    def write_index(self, plugins):
+        with open(os.path.join(self.downloads, "index.json"), "w", encoding="utf-8") as f:
+            json.dump({"schema_version": 1, "name": "Bespok3d", "plugins": plugins}, f)
+
+    def test_refresh_conflict_guard_and_status(self):
+        self.write_index([
+            {
+                "name": "panda-pwr",
+                "title": "Panda PWR",
+                "version": "0.1.0",
+                "tagline": "Power monitoring",
+                "category": "system",
+                "download_url": "https://example.invalid/panda-pwr-0.1.0.b3",
+            },
+            {
+                "name": "fluidd",
+                "title": "Fluidd",
+                "version": "0.3.0",
+                "download_url": "https://example.invalid/fluidd-0.3.0.b3",
+            },
+            {
+                "name": "u1-base-foo",
+                "title": "U1 Base Foo",
+                "version": "0.1.0",
+                "download_url": "https://example.invalid/u1-base-foo.b3",
+            },
+        ])
+        res = self.run_cli("refresh")
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+        st = json.loads(self.run_cli("status", "--json").stdout)
+        by_name = {c["name"]: c for c in st["catalog"]}
+        self.assertEqual(by_name["panda-pwr"]["compatibility"], "compatible")
+        self.assertEqual(by_name["fluidd"]["compatibility"], "included_in_forgeu1")
+        self.assertEqual(by_name["u1-base-foo"]["compatibility"], "included_in_forgeu1")
+
+        bad = self.run_cli("install", "fluidd")
+        self.assertNotEqual(bad.returncode, 0)
+        self.assertIn("already included in ForgeU1", bad.stderr)
+
+    def test_install_update_and_clean_uninstall(self):
+        fp = "a" * 64
+        files = {
+            "files/bin/sample-app": "#!/bin/sh\necho ok\n",
+            "files/etc/nginx/locations/sample.conf": "location /sample/ { alias $BESPOK3D/var/lib/sample/; }\n",
+            "files/klipper/sample.cfg": "# sample $BESPOK3D\n",
+            "files/moonraker/sample.cfg": "[update_manager sample]\n",
+            "files/extras/sample_extra.py": "# extra\n",
+            "files/components/sample_comp.py": "# comp\n",
+            "files/ui/sample.js": "console.log('ok');\n",
+        }
+        make_b3(
+            os.path.join(self.downloads, "sample-0.1.0.b3"),
+            {
+                "name": "sample",
+                "title": "Sample",
+                "version": "0.1.0",
+                "author": "tester",
+                "fingerprint": fp,
+                "endpoints": [{"label": "Sample", "path": "/sample/"}],
+                "install": {
+                    "data": ["sample"],
+                    "place": [
+                        {"class": "system-bin", "src": "files/bin/sample-app"},
+                        {"class": "web-location", "src": "files/etc/nginx/locations/sample.conf"},
+                        {"class": "klipper-config", "src": "files/klipper/sample.cfg"},
+                        {"class": "moonraker-config", "src": "files/moonraker/sample.cfg"},
+                        {"class": "klipper-extra", "src": "files/extras/sample_extra.py"},
+                        {"class": "moonraker-component", "src": "files/components/sample_comp.py"},
+                        {"class": "ui-module", "src": "files/ui/sample.js"},
+                    ],
+                    "service": [
+                        {"name": "sample", "command": "$BESPOK3D/bin/sample-app", "args": ["--port", "9001"], "ports": [9001]}
+                    ],
+                },
+            },
+            files,
+        )
+        self.write_index([{
+            "name": "sample",
+            "title": "Sample",
+            "version": "0.1.0",
+            "fingerprint": fp,
+            "download_url": "https://example.invalid/sample-0.1.0.b3",
+        }])
+        self.assertEqual(self.run_cli("refresh").returncode, 0)
+        res = self.run_cli("install", "sample")
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+        nginx_conf = os.path.join(self.nginx, "bespok3d-sample-sample.conf")
+        self.assertTrue(os.path.islink(nginx_conf))
+        with open(nginx_conf, "r", encoding="utf-8") as f:
+            self.assertIn(self.root, f.read())
+        self.assertTrue(os.path.islink(os.path.join(self.klipper_cfg, "bespok3d-sample-sample.cfg")))
+        self.assertTrue(os.path.islink(os.path.join(self.moonraker_cfg, "bespok3d-sample-sample.cfg")))
+        self.assertTrue(os.path.islink(os.path.join(self.klipper_extras, "sample_extra.py")))
+        self.assertTrue(os.path.islink(os.path.join(self.moonraker_comp, "sample_comp.py")))
+        self.assertTrue(os.path.islink(os.path.join(self.ui_modules, "sample.js")))
+        svc_file = os.path.join(self.root, "services/sample.json")
+        self.assertTrue(os.path.isfile(svc_file))
+        self.assertEqual(stat.S_IMODE(os.stat(os.path.join(self.root, "bin/sample-app")).st_mode), 0o755)
+
+        # Update detection
+        make_b3(
+            os.path.join(self.downloads, "sample-0.2.0.b3"),
+            {
+                "name": "sample",
+                "title": "Sample",
+                "version": "0.2.0",
+                "install": {"place": [{"class": "system-bin", "src": "files/bin/sample-app"}]},
+            },
+            {"files/bin/sample-app": "#!/bin/sh\necho v2\n"},
+        )
+        self.write_index([{
+            "name": "sample",
+            "title": "Sample",
+            "version": "0.2.0",
+            "download_url": "https://example.invalid/sample-0.2.0.b3",
+        }])
+        self.assertEqual(self.run_cli("refresh").returncode, 0)
+        st = json.loads(self.run_cli("status", "--json").stdout)
+        self.assertEqual(st["updates_available"], 1)
+        self.assertEqual(self.run_cli("update", "--all").returncode, 0)
+        self.assertFalse(os.path.lexists(nginx_conf))
+        st2 = json.loads(self.run_cli("status", "--json").stdout)
+        self.assertEqual(st2["installed"][0]["version"], "0.2.0")
+
+        # Clean uninstall removes every placed symlink and service descriptor
+        self.assertEqual(self.run_cli("uninstall", "sample").returncode, 0)
+        self.assertFalse(os.path.lexists(os.path.join(self.root, "bin/sample-app")))
+        self.assertFalse(os.path.lexists(svc_file))
+        self.assertFalse(os.path.exists(os.path.join(self.root, "plugins/sample")))
+
+    def test_refuses_traversal_sha_mismatch_collision_and_instrument(self):
+        # Path traversal
+        bad_zip = os.path.join(self.downloads, "trav.b3")
+        with zipfile.ZipFile(bad_zip, "w") as zf:
+            zf.writestr("../escape", "bad")
+            zf.writestr("manifest.json", json.dumps({"name": "trav", "files": []}))
+        res = self.run_cli("install", "https://example.invalid/trav.b3", "--force-url")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("traversal", res.stderr.lower())
+
+        # SHA mismatch
+        sha_zip = os.path.join(self.downloads, "badsha.b3")
+        with zipfile.ZipFile(sha_zip, "w") as zf:
+            zf.writestr("files/bin/x", "real")
+            zf.writestr("manifest.json", json.dumps({
+                "name": "badsha",
+                "files": [{"path": "files/bin/x", "sha256": "0" * 64}],
+            }))
+        res = self.run_cli("install", "https://example.invalid/badsha.b3", "--force-url")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("SHA-256 mismatch", res.stderr)
+
+        # Instrument refusal
+        inst_zip = os.path.join(self.downloads, "inst.b3")
+        make_b3(
+            inst_zip,
+            {
+                "name": "instplug",
+                "install": {"instrument": [{"class": "klipper-source", "name": "a.py", "diff": "a.patch"}]},
+            },
+            {"a.patch": "--- a\n+++ b\n"},
+        )
+        res = self.run_cli("install", "https://example.invalid/inst.b3", "--force-url")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("unsupported", res.stderr.lower())
+
+        # Kernel module refusal
+        ko_zip = os.path.join(self.downloads, "ko.b3")
+        make_b3(
+            ko_zip,
+            {
+                "name": "koplug",
+                "install": {"place": [{"class": "kernel-module", "src": "files/foo.ko"}]},
+            },
+            {"files/foo.ko": b"ko"},
+        )
+        res = self.run_cli("install", "https://example.invalid/ko.b3", "--force-url")
+        self.assertNotEqual(res.returncode, 0)
+
+        # Collision refusal
+        existing = os.path.join(self.klipper_extras, "taken.py")
+        with open(existing, "w", encoding="utf-8") as f:
+            f.write("# forgeu1\n")
+        col_zip = os.path.join(self.downloads, "col.b3")
+        make_b3(
+            col_zip,
+            {
+                "name": "colplug",
+                "install": {"place": [{"class": "klipper-extra", "src": "files/taken.py"}]},
+            },
+            {"files/taken.py": "# plugin\n"},
+        )
+        res = self.run_cli("install", "https://example.invalid/col.b3", "--force-url")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("collision", res.stderr.lower())
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

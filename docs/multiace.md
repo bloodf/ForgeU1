@@ -42,14 +42,14 @@ both try to provide the same Klipper modules or web port.
 For the adapter tested with the ACE 2 Pro (USB ID `1a86:7523`), add
 `v2_extra_usb_ids: 1a86:7523` under the existing `[ace]` section in
 `/home/lava/printer_data/config/extended/ace.cfg`. The default intentionally
-does not accept every generic serial adapter as an ACE. PAXX installs a
+does not accept every generic serial adapter as an ACE. ForgeU1 installs a
 persistent udev rule for this exact USB ID so the `lava` account can open the
 serial device after boot and USB reconnection. The same rule also covers the
 four-port CH9104 adapter (USB ID `1a86:55d5`) used for daisy chains. Verify
 that behavior after flashing this change; the test printer previously needed a
 one-time manual permission correction before the ACE reached ready state.
 
-When enabling multiACE, PAXX checks whether the installed package differs from
+When enabling multiACE, ForgeU1 checks whether the installed package differs from
 the firmware's reviewed version pin and upgrades it when needed. If multiACE is
 already enabled, the **Upgrade pinned multiACE package** quick action performs
 the same upgrade and reboots afterward.
@@ -60,7 +60,7 @@ subsequent starts and requires the printer to be able to download the package
 and dependencies. The dependencies therefore survive reboot without requiring
 the firmware's debug-persistence mode.
 
-## What PAXX manages
+## What ForgeU1 manages
 
 The firmware owns the integration boundary while the provider owns its ACE
 behavior:
@@ -80,9 +80,9 @@ behavior:
   `/multiace/`; its backend listens only on localhost.
 - The managed provider package disables standalone install, uninstall,
   self-update, and file-copy mode switching. multiACE-to-head runtime mode
-  changes remain available. PAXX owns package upgrades through the reviewed
+  changes remain available. ForgeU1 owns package upgrades through the reviewed
   version and checksum pin.
-- PAXX retains an idempotent cleanup for stale update-wrapper macros in
+- ForgeU1 retains an idempotent cleanup for stale update-wrapper macros in
   persistent configs created by the older test archive; it does not pass the
   legacy update-disable environment flag. The managed provider package ships
   without those wrappers and enforces managed mode itself.
@@ -99,14 +99,14 @@ contract:
 - `MULTIACE_PRINTER_DATA`
 
 The marker and paths let multiACE distinguish a platform-managed install from
-its standalone installation without coupling provider code to PAXX-specific
-paths or names. PAXX passes the five-variable contract to the managed web
+its standalone installation without coupling provider code to firmware-specific
+paths or names. ForgeU1 passes the five-variable contract to the managed web
 service and preserves the provider's default U1 paths for Klipper.
 
 ## Disable or remove it
 
 In Firmware Config, set **multiACE Integration** to **Disabled** and confirm
-the reboot. The PAXX service stops the web UI, removes the provider mounts, and
+the reboot. The ForgeU1 service stops the web UI, removes the provider mounts, and
 removes the downloaded package. Persistent ACE configuration is intentionally
 left in place so it can be inspected or reused if the integration is enabled
 again.
@@ -118,7 +118,7 @@ is treated as an error rather than silently replacing another installation.
 
 ## Current pin and scope
 
-PAXX pins multiACE version `2.01.1` from the
+ForgeU1 pins multiACE version `2.01.1` from the
 [`v2.01.1` pre-release](https://github.com/decay71/multiACE/releases/tag/v2.01.1)
 (hotfix from `release1.99`), built from source commit
 [`ce7017c`](https://github.com/decay71/multiACE/commit/ce7017c39d386ab10eaf2862741d4ef58f736cf5).
@@ -126,10 +126,10 @@ The exact managed archive URL and SHA256 are pinned in the package definition;
 the installer does not follow a moving `latest` release or an unverified
 branch. This release includes the Gen 1 tunnel, the web preflight helper and
 the split Klipper modules (`ace_drivers.py`, `ace_unit.py`, `ace_swap.py` and
-others) as required managed-package files. PAXX bind-mounts each of them into
+others) as required managed-package files. ForgeU1 bind-mounts each of them into
 the Klipper `extras` tree.
 
-The `v2.01.1` managed archive ships `tools/merge_ace_cfg.py`, so PAXX invokes the
+The `v2.01.1` managed archive ships `tools/merge_ace_cfg.py`, so ForgeU1 invokes the
 provider helper during package refresh to merge new template options into an
 existing user `ace.cfg`.
 
@@ -141,7 +141,7 @@ long-print behavior still require testing on a connected printer.
 Report ACE protocol, device detection, and multiACE UI behavior in the
 multiACE issue tracker at https://github.com/decay71/multiACE/issues. Report
 firmware packaging, component selection, device permissions, and activation
-problems in the PAXX firmware issue tracker at
+problems in the ForgeU1 issue tracker at
 https://github.com/bloodf/ForgeU1/issues.
 
 The PR adds `overlays/mods/multiace/` and a separate `extended-multiace`

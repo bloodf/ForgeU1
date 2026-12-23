@@ -4,9 +4,11 @@ import { useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 
 const screenshots = [
-  ["Fluidd", "fluidd", 3108, 2170],
-  ["Firmware Config", "firmware-config", 3108, 2170],
+  ["Firmware Config", "firmware-config", 2880, 1800],
+  ["Updates & Plugins", "firmware-config-updates", 2880, 1800],
+  ["Settings", "firmware-config-settings", 2880, 1800],
   ["Filament Manager", "filament-manager", 1600, 991],
+  ["Fluidd top bar", "firmware-config-topbar", 2880, 700],
   ["Mainsail top bar", "firmware-config-topbar-mainsail", 2880, 700],
 ] as const;
 

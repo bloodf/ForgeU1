@@ -15,7 +15,7 @@ export const CATEGORIES = [
 
 const TAXONOMY = {
   start: ["index", "install", "firmware_config", "data_persistence", "plugins"],
-  updates: ["firmware_upgrade", "modular_updates", "ssh_access", "faulty_toolhead"],
+  updates: ["firmware_upgrade", "modular_updates", "bespok3d", "ssh_access", "faulty_toolhead"],
   tweaks: ["tweaks", "klipper_includes", "klipper_hooks", "panda_breath", "hostname"],
   filament: ["nfc_spoolman_setup", "spoolman", "design/rfid", "filament_feeders", "afc-lite", "multiace"],
   access: [

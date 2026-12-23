@@ -175,6 +175,7 @@ kbd,
   justify-content: center;
 }
 #main-nav {
+  white-space: nowrap;
   gap: clamp(18px, 2.2vw, 34px);
   margin-left: clamp(30px, 4vw, 68px);
   font-size: 14px;
@@ -807,19 +808,23 @@ footer {
 .gallery a:hover .capture-caption span:last-child {
   color: var(--link);
 }
+.plugin-heading {
+  margin: 32px 0 16px;
+}
+.ecosystem h4 {
+  margin-top: 16px;
+  font-size: 19px;
+  font-weight: 600;
+}
 .ecosystem .viewport {
-  grid-column: span 2;
-  aspect-ratio: 1.4;
-  max-height: 420px;
   width: 100%;
+  min-height: 240px;
 }
-.ecosystem .tile {
-  display: flex;
-  flex-direction: column;
-}
-.ecosystem .tile > code {
-  margin-top: auto;
-  padding-top: 18px;
+.ecosystem .viewport + .tile,
+.ecosystem .viewport + .tile + .tile,
+.ecosystem .tile:first-child {
+  background: color-mix(in srgb, var(--accent) 6%, var(--raised));
+  border-top: 2px solid var(--accent);
 }
 .gallery {
   padding: 12px;
@@ -944,6 +949,7 @@ footer {
   .tile-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .ecosystem .viewport,
   .ecosystem .tile:last-child {
     grid-column: span 2;
   }
@@ -1118,6 +1124,10 @@ footer {
   }
   .tool-buttons button {
     padding-inline: 4px;
+  }
+  .gallery [role="group"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .gallery button {
     font-size: 12px;

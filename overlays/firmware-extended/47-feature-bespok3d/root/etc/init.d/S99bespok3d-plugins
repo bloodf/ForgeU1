@@ -1,0 +1,128 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/bloodf/ForgeU1
+
+BESPOK3D_ROOT="${BESPOK3D_ROOT:-/oem/bespok3d}"
+SERVICES_DIR="$BESPOK3D_ROOT/services"
+RUN_DIR="${BESPOK3D_RUN_DIR:-/var/run/bespok3d}"
+LOG_DIR="${BESPOK3D_LOG_DIR:-/var/log/bespok3d}"
+EXTENDED_CFG="${EXTENDED_CFG:-/home/lava/printer_data/config/extended/extended2.cfg}"
+FAKE_SERVICE="/usr/local/bin/fake-service"
+
+[ -f /usr/local/sbin/limits-helper.sh ] && . /usr/local/sbin/limits-helper.sh
+
+bespok3d_enabled() {
+    [ -x /usr/local/bin/extended-config.py ] || return 0
+    val=$(/usr/local/bin/extended-config.py get "$EXTENDED_CFG" components bespok3d_plugins true 2>/dev/null)
+    [ "$val" != "false" ]
+}
+
+list_services() {
+    target="$1"
+    if [ -n "$target" ]; then
+        [ -f "$SERVICES_DIR/$target.json" ] && echo "$SERVICES_DIR/$target.json"
+        return 0
+    fi
+    for f in "$SERVICES_DIR"/*.json; do
+        [ -f "$f" ] && echo "$f"
+    done
+}
+
+start_one() {
+    desc="$1"
+    name=$(basename "$desc" .json)
+    pidfile="$RUN_DIR/$name.pid"
+    logfile="$LOG_DIR/$name.log"
+
+    if [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile" 2>/dev/null)" 2>/dev/null; then
+        echo "$name is already running"
+        return 0
+    fi
+
+    mkdir -p "$RUN_DIR" "$LOG_DIR"
+    autostart=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print("1" if d.get("autostart", True) else "0")' "$desc" 2>/dev/null)
+    if [ -z "$2" ] && [ "$autostart" != "1" ]; then
+        return 0
+    fi
+
+    cmd_sh=$(python3 -c 'import json,shlex,sys; d=json.load(open(sys.argv[1])); print(" ".join(shlex.quote(x) for x in [d["command"], *d.get("args", [])]))' "$desc" 2>/dev/null)
+    if [ -z "$cmd_sh" ]; then
+        echo "Invalid service descriptor: $desc" >&2
+        return 1
+    fi
+
+    command -v limits_enter >/dev/null 2>&1 && limits_enter bespok3d 96M
+    if command -v service_supervisor_enabled >/dev/null 2>&1 && service_supervisor_enabled && [ -x "$FAKE_SERVICE" ]; then
+        start-stop-daemon -S -b -m -p "$pidfile" -x /bin/sh -- -c "exec \"$FAKE_SERVICE\" --retry 5 --max-retry 300 --syslog $cmd_sh >> \"$logfile\" 2>&1"
+    else
+        start-stop-daemon -S -b -m -p "$pidfile" -x /bin/sh -- -c "exec $cmd_sh >> \"$logfile\" 2>&1"
+    fi
+    echo "started $name"
+}
+
+stop_one() {
+    desc="$1"
+    name=$(basename "$desc" .json)
+    pidfile="$RUN_DIR/$name.pid"
+    if [ -f "$pidfile" ]; then
+        pid=$(cat "$pidfile" 2>/dev/null)
+        if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+            kill "$pid" 2>/dev/null || true
+            i=0
+            while [ "$i" -lt 10 ] && kill -0 "$pid" 2>/dev/null; do
+                sleep 1
+                i=$((i + 1))
+            done
+            kill -0 "$pid" 2>/dev/null && kill -9 "$pid" 2>/dev/null || true
+        fi
+        rm -f "$pidfile"
+    fi
+    echo "stopped $name"
+}
+
+status_one() {
+    desc="$1"
+    name=$(basename "$desc" .json)
+    pidfile="$RUN_DIR/$name.pid"
+    if [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile" 2>/dev/null)" 2>/dev/null; then
+        echo "$name: running"
+        return 0
+    fi
+    echo "$name: stopped"
+    return 1
+}
+
+action="$1"
+target="$2"
+
+case "$action" in
+    start)
+        bespok3d_enabled || { echo "bespok3d plugins disabled"; exit 0; }
+        for desc in $(list_services "$target"); do
+            start_one "$desc" "$target"
+        done
+        ;;
+    stop)
+        for desc in $(list_services "$target"); do
+            stop_one "$desc"
+        done
+        ;;
+    restart)
+        bespok3d_enabled || { echo "bespok3d plugins disabled"; exit 0; }
+        for desc in $(list_services "$target"); do
+            stop_one "$desc"
+            start_one "$desc" "$target"
+        done
+        ;;
+    status)
+        rc=0
+        for desc in $(list_services "$target"); do
+            status_one "$desc" || rc=1
+        done
+        exit "$rc"
+        ;;
+    *)
+        echo "Usage: $0 {start|stop|restart|status} [service-name]"
+        exit 1
+        ;;
+esac

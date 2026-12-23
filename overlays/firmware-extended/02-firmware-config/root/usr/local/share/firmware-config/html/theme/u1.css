@@ -12,30 +12,32 @@
 
 html.u1-theme-dark {
   color-scheme: dark;
-  --u1-bg: #101318;
-  --u1-rail: #14181E;
-  --u1-surface: #191F27;
-  --u1-surface-raised: #212833;
-  --u1-inset: #11161D;
-  --u1-well: #212833;
-  --u1-hover: #272E39;
-  --u1-border: rgba(255, 255, 255, 0.085);
+  --u1-shine: #ffffff0f;
+  --u1-bg: #090b0f;
+  --u1-rail: #0c0f15;
+  --u1-surface: #131822;
+  --u1-surface-raised: #171d29;
+  --u1-inset: #0d1118;
+  --u1-well: #0d1118;
+  --u1-hover: #1e2636;
+  --u1-border: #303d52;
   --u1-border-strong: #7C8BA2;
-  --u1-text: #F4F7FB;
+  --u1-text: #f1f4f9;
   --u1-text-secondary: #BEC9D8;
-  --u1-text-muted: #A5B2C5;
-  --u1-accent: #6486FF;
-  --u1-accent-strong: #254DE5;
-  --u1-accent-text: #9AB5FF;
-  --u1-accent-soft: rgba(100, 134, 255, 0.16);
-  --u1-accent-border: rgba(102, 139, 255, 0.48);
-  --u1-focus: #9AB5FF;
+  --u1-text-muted: #acb6c6;
+  --u1-accent: #f97316;
+  --u1-on-accent: #090b0f;
+  --u1-accent-strong: #ea580c;
+  --u1-accent-text: #ff9a52;
+  --u1-accent-soft: #2a190d;
+  --u1-accent-border: #b85312;
+  --u1-focus: #ff9a52;
   --u1-success: #63DCAA;
   --u1-warning: #FFC46B;
   --u1-danger: #FF91A0;
   --u1-stop: #D1173B;
   --u1-stop-hover: #BA1035;
-  --u1-shadow: 0 2px 6px rgba(0, 0, 0, 0.24);
+  --u1-shadow: inset 0 1px var(--u1-shine), 0 2px 6px rgba(0, 0, 0, 0.24);
   --u1-scroll: #53627A;
   --u1-tooltip-bg: #242C39;
   --u1-tooltip-fg: #FFFFFF;
@@ -43,43 +45,47 @@ html.u1-theme-dark {
 
 html.u1-theme-light {
   color-scheme: light;
-  --u1-bg: #F2F5F9;
-  --u1-rail: #F9FAFC;
-  --u1-surface: #FFFFFF;
-  --u1-surface-raised: #F7F9FC;
-  --u1-inset: #EDF1F7;
-  --u1-well: #E5EAF2;
-  --u1-hover: #DCE4F2;
-  --u1-border: rgba(19, 36, 65, 0.12);
+  --u1-shine: #ffffffc9;
+  --u1-bg: #edf0f5;
+  --u1-rail: #f5f7fa;
+  --u1-surface: #f7f8fb;
+  --u1-surface-raised: #ffffff;
+  --u1-inset: #e3e8f0;
+  --u1-well: #e3e8f0;
+  --u1-hover: #e9eef6;
+  --u1-border: #c2ccda;
   --u1-border-strong: #748299;
-  --u1-text: #131B28;
-  --u1-text-secondary: #38475C;
-  --u1-text-muted: #4C5E76;
-  --u1-accent: #254DE5;
-  --u1-accent-strong: #183FCB;
-  --u1-accent-text: #2448CA;
-  --u1-accent-soft: rgba(37, 77, 229, 0.1);
-  --u1-accent-border: rgba(69, 103, 216, 0.36);
-  --u1-focus: #2448CA;
+  --u1-text: #101620;
+  --u1-text-secondary: #39465a;
+  --u1-text-muted: #526278;
+  --u1-accent: #d95308;
+  --u1-on-accent: #080400;
+  --u1-accent-strong: #be4705;
+  --u1-accent-text: #b84405;
+  --u1-accent-soft: #faeae0;
+  --u1-accent-border: #e08a56;
+  --u1-focus: #b84405;
   --u1-success: #086844;
   --u1-warning: #854800;
   --u1-danger: #AE203F;
   --u1-stop: #C61238;
   --u1-stop-hover: #A40D2B;
-  --u1-shadow: 0 2px 6px rgba(20, 32, 50, 0.06);
+  --u1-shadow: inset 0 1px var(--u1-shine), 0 2px 6px rgba(20, 32, 50, 0.06);
   --u1-scroll: #8292AB;
   --u1-tooltip-bg: #1B2432;
   --u1-tooltip-fg: #FFFFFF;
 }
 
 html:is(.u1-theme-dark, .u1-theme-light) {
+  --u1-font: "Avenir Next", "Segoe UI Variable", system-ui, sans-serif;
+  --u1-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --u1-radius-sm: 6px;
-  --u1-radius-md: 10px;
-  --u1-radius-lg: 14px;
-  --u1-t0: #68CCFF;
-  --u1-t1: #BBA4FF;
-  --u1-t2: #5ADAC5;
-  --u1-t3: #F5B76B;
+  --u1-radius-md: 7px;
+  --u1-radius-lg: 10px;
+  --u1-t0: #ff853d;
+  --u1-t1: #57c5f8;
+  --u1-t2: #8cd7a3;
+  --u1-t3: #c4a1ff;
   --u1-stripe: linear-gradient(
     90deg,
     var(--u1-t0) 0 25%,
@@ -98,6 +104,7 @@ html:is(.u1-theme-dark, .u1-theme-light) {
 }
 
 :where(html.u1-theme-dark, html.u1-theme-light) .v-application:is(.theme--dark, .theme--light) {
+  font-family: var(--u1-font);
   background-color: var(--u1-bg);
   color: var(--u1-text);
 }
@@ -152,8 +159,14 @@ html:is(.u1-theme-dark, .u1-theme-light) {
   color: var(--u1-text);
 }
 
-:where(html.u1-theme-dark, html.u1-theme-light) .v-btn.v-btn--text.primary--text:not(.v-btn--disabled) {
-  color: var(--u1-accent-text);
+:where(html.u1-theme-dark, html.u1-theme-light) .v-application .v-btn.v-btn--has-bg.primary:not(.error, .warning, .success, .info, .emergency-button, .v-btn--disabled) {
+  background-color: var(--u1-accent) !important;
+  border-color: var(--u1-accent-border) !important;
+  color: var(--u1-on-accent) !important;
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) .v-application .v-btn.v-btn--text.primary--text:not(.v-btn--disabled) {
+  color: var(--u1-accent-text) !important;
 }
 
 :where(html.u1-theme-dark, html.u1-theme-light) .v-btn-toggle:is(.theme--dark, .theme--light) {
@@ -174,6 +187,7 @@ html:is(.u1-theme-dark, .u1-theme-light) {
 :where(html.u1-theme-dark, html.u1-theme-light) :is(.temperature-table, .temperature-panel-table, ._temp-input) .v-text-field:not(.v-input--is-disabled) .v-text-field__slot input {
   color: var(--u1-text);
   caret-color: var(--u1-accent);
+  font-family: var(--u1-mono);
   font-variant-numeric: tabular-nums;
 }
 

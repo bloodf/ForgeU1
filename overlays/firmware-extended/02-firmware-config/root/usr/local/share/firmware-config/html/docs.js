@@ -101,16 +101,24 @@
   let viewObserver = null;
   let onNavigateToFullDocs = null;
 
+  // Keep original URLs for offline resolution and original values for copying.
+  function displayText(value) {
+    return String(value ?? '')
+      .replace(/paxx12-snapmaker-u1\/SnapmakerU1-Extended-Firmware/gi, 'upstream firmware')
+      .replace(/paxx12(?:-snapmaker-u1)?/gi, 'upstream')
+      .replace(/Updates & backup/gi, 'Updates & Plugins');
+  }
+
   function el(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
-    if (text !== undefined && text !== null) node.textContent = String(text);
+    if (text !== undefined && text !== null) node.textContent = displayText(text);
     return node;
   }
 
   function safeExternalUrl(raw) {
     const value = String(raw || '').trim();
-    if (!value || value.startsWith('//') || value.includes('\\')) return null;
+    if (!/^https?:\/\/[^/]/i.test(value) || value.includes('\\')) return null;
     if (/[\u0000-\u001f\u007f]/.test(value)) return null;
     try {
       const u = new URL(value);
@@ -433,7 +441,7 @@
 
   function appendInline(parent, text, ctx, depth) {
     if (depth > MAX_DEPTH) {
-      parent.appendChild(document.createTextNode(text));
+      parent.appendChild(document.createTextNode(displayText(text)));
       return;
     }
     let i = 0;
@@ -442,7 +450,7 @@
 
     function flush() {
       if (buf) {
-        parent.appendChild(document.createTextNode(buf));
+        parent.appendChild(document.createTextNode(displayText(buf)));
         buf = '';
       }
     }
@@ -501,7 +509,8 @@
           if (codeText.length >= 2 && codeText.startsWith(' ') && codeText.endsWith(' ') && codeText.trim()) {
             codeText = codeText.slice(1, -1);
           }
-          parent.appendChild(el('code', null, codeText));
+          const isDriver = /^(firmware_config|camera_support)$/.test(ctx.slug) && /^paxx12$/i.test(codeText);
+          parent.appendChild(el('code', null, isDriver ? 'Hardware Accelerated' : codeText));
           i = j + cm.index + len;
           continue;
         }
@@ -619,7 +628,7 @@
           } else if (resolved.kind === 'external') {
             parent.appendChild(makeSafeExternalLink(resolved.url, rawUrl));
           } else {
-            parent.appendChild(document.createTextNode(rawUrl));
+            parent.appendChild(document.createTextNode(displayText(rawUrl)));
           }
           buf += trail;
           i += um[0].length;
@@ -663,7 +672,8 @@
     const wrap = el('div', 'doc-code-wrap');
     const bar = el('div', 'doc-code-bar');
     const cleanLang = /^[a-z0-9_+-]+$/i.test(lang || '') ? lang.toLowerCase() : 'text';
-    bar.appendChild(el('span', null, cleanLang));
+    const caption = displayText(codeText) === codeText ? cleanLang : cleanLang + ' · Copy restores original identifiers';
+    bar.appendChild(el('span', null, caption));
     const copyBtn = el('button', 'btn btn-ghost btn-sm', 'Copy');
     copyBtn.type = 'button';
     copyBtn.addEventListener('click', async () => {
@@ -673,7 +683,8 @@
     });
     bar.appendChild(copyBtn);
     const pre = document.createElement('pre');
-    pre.appendChild(el('code', null, codeText));
+    const preview = codeText.replace(/paxx12(?:-snapmaker-u1)?/gi, '[legacy identifier]');
+    pre.appendChild(el('code', null, preview));
     wrap.appendChild(bar);
     wrap.appendChild(pre);
     return wrap;
@@ -1043,7 +1054,7 @@
     if (!currentViewDoc) {
       const h = el('h2', null, 'Quick help');
       article.appendChild(h);
-      article.appendChild(el('p', 'page-subtitle', 'All documentation is bundled offline inside the firmware. Select a topic below or browse the sidebar.'));
+      article.appendChild(el('p', 'page-subtitle', 'Choose a topic or browse the article list.'));
       renderLandingCards(article, (s, a) => {
         if (onNavigateToFullDocs) onNavigateToFullDocs(s, a, true);
         else renderDocsView(s, a);
@@ -1273,7 +1284,7 @@
     }
 
     const doc = docMap.get(slug);
-    titleEl.textContent = doc.title;
+    titleEl.textContent = displayText(doc.title);
 
     if (missingAnchor) {
       body.appendChild(el('div', 'doc-section-warn', 'This section is unavailable in this firmware. Showing the start of the article.'));
@@ -1428,6 +1439,7 @@
   }
 
   window.U1Docs = {
+    displayText,
     loadPrimary,
     loadReference,
     resolveLink,

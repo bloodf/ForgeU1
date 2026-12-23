@@ -649,5 +649,118 @@ class CapabilitiesAndBlockTest(ServerTestCase):
         self.assertEqual(missing, [], f"Missing block_while_printing: {missing}")
 
 
+class UpdatesAndBespok3dApiTest(ServerTestCase):
+    def setUp(self):
+        super().setUp()
+        self.pkg_dir = self.path("extended-pkg")
+        self.ov_dir = self.path("extended-pkg-ov")
+        self.apps_dir = self.path("apps")
+        os.makedirs(self.pkg_dir)
+        os.makedirs(self.ov_dir)
+        os.makedirs(os.path.join(self.apps_dir, "helixscreen", "helixscreen-1.1.4"))
+        os.symlink("helixscreen-1.1.4", os.path.join(self.apps_dir, "helixscreen", "latest"))
+        with open(os.path.join(self.pkg_dir, "helixscreen"), "w", encoding="utf-8") as f:
+            f.write('PKG_LABEL="HelixScreen"\nPKG_VERSION=1.1.5\nPKG_PREFIX="helixscreen"\n')
+
+        self.ext_pkg_bin = self.path("fake-extended-pkg")
+        with open(self.ext_pkg_bin, "w", encoding="utf-8") as f:
+            f.write('#!/bin/sh\necho "ran:$*"\nexit 0\n')
+        os.chmod(self.ext_pkg_bin, 0o755)
+
+        self.b3_bin = self.path("fake-bespok3d-pkg")
+        with open(self.b3_bin, "w", encoding="utf-8") as f:
+            f.write(
+                "#!/usr/bin/env python3\n"
+                "import json, sys\n"
+                "if sys.argv[1:3] == ['status', '--json']:\n"
+                "    print(json.dumps({'available': True, 'enabled': True, 'updates_available': 0, 'installed': [], 'catalog': [{'name': 'panda-pwr', 'version': '0.1.0', 'compatibility': 'compatible'}]}))\n"
+                "else:\n"
+                "    print('b3:' + ' '.join(sys.argv[1:]))\n"
+            )
+        os.chmod(self.b3_bin, 0o755)
+
+        self.patch("EXTENDED_PKG_DIR", self.pkg_dir)
+        self.patch("EXTENDED_PKG_OVERRIDE_DIR", self.ov_dir)
+        self.patch("EXTENDED_PKG_APPS_DIR", self.apps_dir)
+        self.patch("EXTENDED_PKG_BIN", self.ext_pkg_bin)
+        self.patch("BESPOK3D_PKG_BIN", self.b3_bin)
+        self.patch("BASE_VERSION_PATH", self.path("BASE_VERSION"))
+        self.patch("FULLVERSION_PATH", self.path("FULLVERSION"))
+        self.patch("BUILD_PROFILE_PATH", self.path("BUILD_PROFILE"))
+        self.patch("SOURCE_URL_PATH", self.path("SOURCE_URL"))
+        self.patch("ACTIVE_LAYER_LINK", self.path("active"))
+        self.patch("ACTIVE_LAYER_STATUS_PATH", self.path("active.json"))
+        self.patch("PENDING_LAYER_PATH", self.path("pending.json"))
+        with open(self.path("BASE_VERSION"), "w", encoding="utf-8") as f:
+            f.write("2.2.0.262\n")
+        with open(self.path("FULLVERSION"), "w", encoding="utf-8") as f:
+            f.write("2.2.0-forgeu1-1\n")
+        self.serve()
+
+    def test_overview_managed_apps_and_bespok3d_routes(self):
+        ov = self.get("/api/updates/overview")
+        self.assertEqual(ov["firmware"]["base_version"], "2.2.0.262")
+        self.assertEqual(ov["managed_apps"][0]["id"], "helixscreen")
+        self.assertTrue(ov["managed_apps"][0]["installed"])
+        self.assertTrue(ov["managed_apps"][0]["needs_upgrade"])
+        self.assertEqual(ov["bespok3d"]["catalog"][0]["name"], "panda-pwr")
+        ids = {p["id"] for p in ov["companion_plugins"]}
+        self.assertIn("u1control", ids)
+        self.assertIn("spooler", ids)
+        self.assertNotIn("kobracontrol", ids)
+
+        caps = self.get("/api/capabilities")
+        self.assertIn("bespok3d_plugins", caps["features"])
+
+        res = json.loads(self.post("/api/apps/helixscreen/upgrade"))
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["output"], "ran:helixscreen upgrade")
+
+        self.assert_refused(404, "Unknown package", "/api/apps/notreal/upgrade")
+        self.assert_refused(400, "Unsupported action", "/api/apps/helixscreen/rm")
+
+        b3_res = json.loads(self.post(
+            "/api/bespok3d/install",
+            data=json.dumps({"target": "panda-pwr"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        ))
+        self.assertTrue(b3_res["ok"])
+        self.assertEqual(b3_res["output"], "b3:install panda-pwr")
+        self.assert_refused(
+            400,
+            "Invalid plugin name",
+            "/api/bespok3d/install",
+            data=json.dumps({"target": "../evil"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+
+    def test_print_active_blocks_app_and_bespok3d_mutations(self):
+        class PrintingHandler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(b'{"result":{"status":{"print_stats":{"state":"printing"}}}}')
+
+            def log_message(self, *_args):
+                pass
+
+        mr = ThreadingHTTPServer(("127.0.0.1", 0), PrintingHandler)
+        threading.Thread(target=mr.serve_forever, daemon=True).start()
+        self.addCleanup(mr.server_close)
+        self.addCleanup(mr.shutdown)
+        self.patch("MOONRAKER_URL", f"http://127.0.0.1:{mr.server_address[1]}")
+
+        self.assert_refused(409, "print is active", "/api/apps/helixscreen/upgrade")
+        self.assert_refused(
+            409,
+            "print is active",
+            "/api/bespok3d/install",
+            data=json.dumps({"target": "panda-pwr"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
