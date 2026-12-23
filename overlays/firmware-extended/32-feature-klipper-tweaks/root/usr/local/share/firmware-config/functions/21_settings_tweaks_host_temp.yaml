@@ -8,7 +8,7 @@ settings:
       host_temperature_sensor:
         label: Mainboard Temperature Sensor
         description: Shows the main processor temperature as "Mainboard" in Fluidd and Mainsail. Klipper shuts down if it goes above 100°C.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/tweaks#mainboard-temperature-sensor
+        help_url: https://forgeu1.vercel.app/docs/tweaks#mainboard-temperature-sensor
         block_while_printing: true
         get_cmd:
           - bash

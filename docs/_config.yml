@@ -1,6 +1,6 @@
-title: Custom Snapmaker U1 Firmware
-description: Custom firmware for the Snapmaker U1 3D printer
-url: https://snapmakeru1-extended-firmware.pages.dev
+title: ForgeU1
+description: Open-source modular custom firmware for the Snapmaker U1 3D printer
+url: https://forgeu1.vercel.app
 baseurl: ""
 
 theme: jekyll-theme-primer

@@ -9,7 +9,7 @@ settings:
         label: Force Bed Mesh Calibration
         block_while_printing: true
         description: Forces bed mesh calibration before each print.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/tweaks#force-auto-bed-leveling
+        help_url: https://forgeu1.vercel.app/docs/tweaks#force-auto-bed-leveling
         get_cmd:
           - bash
           - -c

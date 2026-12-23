@@ -1,4 +1,4 @@
-# Contributing to Snapmaker U1 Custom Firmware
+# Contributing to ForgeU1
 
 ## License Status
 

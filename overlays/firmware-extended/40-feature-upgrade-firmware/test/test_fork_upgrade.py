@@ -81,26 +81,48 @@ def _make_release_payload(ver: str = "2.2.0-bloodf-4", rolling: bool = False):
 
 class ForkUpgradeTests(unittest.TestCase):
     def test_repo_url_and_api_url_validation(self) -> None:
+        # Accept ForgeU1 releases when device stores legacy bloodf/SnapmakerU1-Extended-Firmware
+        self.assertTrue(
+            fu.is_allowed_download_url(
+                "https://github.com/bloodf/ForgeU1/releases/download/v2.2.0-forgeu1-1/U1_extended_2.2.0-forgeu1-1_upgrade.bin",
+                "bloodf",
+                "SnapmakerU1-Extended-Firmware",
+            )
+        )
+        self.assertFalse(
+            fu.is_allowed_download_url(
+                "https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware/releases/download/v2.2.0-paxx12-1/U1_extended_upgrade.bin",
+                "bloodf",
+                "SnapmakerU1-Extended-Firmware",
+            )
+        )
+        self.assertFalse(
+            fu.is_allowed_download_url(
+                "https://github.com/bloodf/SnapmakerU1-Extended-Firmware/releases/download/v2.2.0-bloodf-1/U1_extended_upgrade.bin",
+                "bloodf",
+                "ForgeU1",
+            )
+        )
         self.assertEqual(
             fu.build_release_api_url(
-                "https://github.com/bloodf/SnapmakerU1-Extended-Firmware\n",
+                "https://github.com/bloodf/ForgeU1\n",
                 "stable",
             ),
-            "https://api.github.com/repos/bloodf/SnapmakerU1-Extended-Firmware/releases/latest",
+            "https://api.github.com/repos/bloodf/ForgeU1/releases/latest",
         )
         self.assertEqual(
             fu.build_release_api_url(
-                "https://github.com/bloodf/SnapmakerU1-Extended-Firmware.git/",
+                "https://github.com/bloodf/ForgeU1.git/",
                 "testing",
             ),
-            "https://api.github.com/repos/bloodf/SnapmakerU1-Extended-Firmware/releases?per_page=10",
+            "https://api.github.com/repos/bloodf/ForgeU1/releases?per_page=10",
         )
         self.assertEqual(
             fu.build_release_api_url(
-                "https://github.com/bloodf/SnapmakerU1-Extended-Firmware.git/",
+                "https://github.com/bloodf/ForgeU1.git/",
                 "rolling",
             ),
-            "https://api.github.com/repos/bloodf/SnapmakerU1-Extended-Firmware/releases/tags/rolling",
+            "https://api.github.com/repos/bloodf/ForgeU1/releases/tags/rolling",
         )
         self.assertEqual(fu.resolve_effective_channel("auto", "2.2.0-bloodf-1"), "stable")
         self.assertEqual(
@@ -108,7 +130,10 @@ class ForkUpgradeTests(unittest.TestCase):
             "rolling",
         )
         self.assertEqual(fu.resolve_effective_channel("testing", "2.2.0-bloodf-1"), "testing")
-        self.assertTrue(fu.resolve_curl_bin())
+        self.assertTrue(fu.is_allowed_download_url(
+            "https://github.com/bloodf/ForgeU1/releases/download/v2.2.0-forgeu1-1/U1_extended_2.2.0-forgeu1-1_upgrade.bin",
+            "bloodf", "ForgeU1"
+        ))
         with self.assertRaises(fu.UpgradeError):
             fu.build_release_api_url("http://github.com/bloodf/repo", "stable")
         with self.assertRaises(fu.UpgradeError):

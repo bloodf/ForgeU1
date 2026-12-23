@@ -8,7 +8,7 @@ settings:
       shaper_graphs:
         label: Input Shaper Graphs
         description: After vibration compensation calibration, also saves a shaper summary and, if matplotlib is installed, PNG graphs in the shaper_calibrate folder.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/tweaks#input-shaper-graphs
+        help_url: https://forgeu1.vercel.app/docs/tweaks#input-shaper-graphs
         block_while_printing: true
         get_cmd:
           - bash

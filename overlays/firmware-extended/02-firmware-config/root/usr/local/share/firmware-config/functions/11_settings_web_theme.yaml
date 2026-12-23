@@ -11,7 +11,7 @@ settings:
           Choose the Snapmaker U1 Studio appearance for Fluidd and Mainsail.
           Reload the web interface after changing. Stock restores the app's
           own theme and saved light/dark preference.
-        help_url: https://github.com/bloodf/SnapmakerU1-Extended-Firmware/blob/develop/docs/firmware_config.md#settings
+        help_url: https://forgeu1.vercel.app/docs/firmware_config#settings
         get_cmd:
           - /usr/local/share/firmware-config/bin/web-theme
           - get

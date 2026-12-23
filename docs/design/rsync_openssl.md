@@ -4,7 +4,7 @@ title: rsync and OpenSSL
 
 # rsync and OpenSSL
 
-Why the extended firmware builds rsync from source instead of shipping
+Why ForgeU1 builds rsync from source instead of shipping
 a prebuilt binary, and what the build must keep true.
 
 ## Where it lives

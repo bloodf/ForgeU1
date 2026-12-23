@@ -8,7 +8,7 @@ settings:
       gcode_arcs:
         label: Arc Resolution
         description: Sets the length of the line segments that Klipper splits G2 and G3 arc moves into. Only affects G-code sliced with arc fitting.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/tweaks#arc-resolution
+        help_url: https://forgeu1.vercel.app/docs/tweaks#arc-resolution
         block_while_printing: true
         get_cmd:
           - bash

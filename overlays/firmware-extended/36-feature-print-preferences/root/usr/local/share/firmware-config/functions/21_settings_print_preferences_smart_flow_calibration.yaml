@@ -8,7 +8,7 @@ settings:
       smart_flow_calibration:
         label: Smart Flow Calibration (Changed Lanes Only)
         description: When a print has Flow Calibration enabled, skips the toolheads whose filament has not changed since their last successful calibration.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/tweaks#smart-flow-calibration
+        help_url: https://forgeu1.vercel.app/docs/tweaks#smart-flow-calibration
         block_while_printing: true
         get_cmd:
           - bash

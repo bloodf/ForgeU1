@@ -6,14 +6,14 @@ title: Fork Changes
 
 # Fork changes
 
-[ForgeU1](https://github.com/bloodf/SnapmakerU1-Extended-Firmware) is a `GPL-3.0-or-later` fork of [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware). It combines stock Snapmaker U1 firmware `2.2.0.262` with community patches. ForgeU1 is not affiliated with Snapmaker.
+[ForgeU1](https://github.com/bloodf/ForgeU1) is a `GPL-3.0-or-later` fork of [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware). It combines stock Snapmaker U1 firmware `2.2.0.262` with community patches and backports from `Snapmaker/u1-klipper` and `Snapmaker/u1-moonraker`. ForgeU1 is not affiliated with Snapmaker.
 
 ## Fork identity and build configuration
 
-- **Repository**: `bloodf/SnapmakerU1-Extended-Firmware` (notices in [README.md](../README.md), [RELEASE.md](../RELEASE.md), and [RELEASE.dev.md](../RELEASE.dev.md)).
+- **Repository**: `bloodf/ForgeU1` (renamed from `bloodf/SnapmakerU1-Extended-Firmware`; notices in [README.md](../README.md), [RELEASE.md](../RELEASE.md), and [RELEASE.dev.md](../RELEASE.dev.md)).
 - **Stock baseline**: `2.2.0.262` (`U1_2.2.0.262_20261207151246_upgrade.bin`, configured in [vars.mk](../vars.mk)).
 - **Version tag codename**: Workflow builds invoke [`scripts/next_version.sh`](../scripts/next_version.sh) with codename `forgeu1`, producing release tags starting at `v2.2.0-forgeu1-1` (and `v2.2.0-forgeu1-develop-<sha>` for rolling builds, `v2.2.0-forgeu1-pr<num>` for pull requests). `v2.2.0-bloodf-1` was the initial pre-rebrand release, and `GET /firmware-config/api/capabilities` keeps `"fork": "bloodf"` and `"codename": "bloodf"` for `u1control` compatibility.
-- **OTA updates**: Every build embeds `https://github.com/bloodf/SnapmakerU1-Extended-Firmware` (`FORK_SOURCE_URL` in [vars.mk](../vars.mk)) into `/etc/FIRMWARE_SOURCE_URL` and refuses upstream `paxx12` upgrade mirrors at build time and boot. **Firmware Upgrade Channel** in Firmware Config defaults to `auto` (`stable` on release builds, `rolling` on rolling builds), supports `testing` and `none`, verifies repository prefix, build profile, size, and SHA-256 checksum before flashing, and uses `/usr/local/bin/curl` with HTTPS-only redirects. USB Local Update in [Installation Guide](install.md) remains available.
+- **OTA updates**: Every build embeds `https://github.com/bloodf/ForgeU1` (`FORK_SOURCE_URL` in [vars.mk](../vars.mk)) into `/etc/FIRMWARE_SOURCE_URL` and refuses upstream `paxx12` upgrade mirrors at build time and boot. Existing printers flashed with `bloodf/SnapmakerU1-Extended-Firmware` remain allowed to download `bloodf/ForgeU1` release assets. **Firmware Upgrade Channel** in Firmware Config defaults to `auto` (`stable` on release builds, `rolling` on rolling builds), supports `testing` and `none`, verifies repository prefix, build profile, size, and SHA-256 checksum before flashing, and uses `/usr/local/bin/curl` with HTTPS-only redirects. USB Local Update in [Installation Guide](install.md) remains available.
 - **Cloudflare Pages guard**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) is restricted to `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` so fork pushes do not run upstream docs deployments.
 - **Upstream sync model**: Upstream changes are integrated via `git merge upstream/develop`, keeping fork identity files and carried PR branches layered on top of upstream commits.
 
@@ -102,6 +102,21 @@ Wave 4 integrates six parallel tracks on top of `develop` (`c3b01c94`):
 ## Wave 7 `u1control` contracts, AI screen independence, and modular APIs
 
 See [ForgeU1 APIs and contracts](u1_apis.md) for exact request/response schemas and Klipper status objects. All Wave 7 additions stay inside `04-modular-updates` paths (`U1_layer_*.tar.gz`).
+
+## Backported fixes from Snapmaker `u1-klipper` and `u1-moonraker`
+
+| Upstream PR | Patch | Summary |
+| --- | --- | --- |
+| `Snapmaker/u1-klipper#39` | `18_filament_feed_phase3_duty_ramp.patch` | Change `max(1.0, duty + 0.05)` to `min(1.0, duty + 0.05)` so phase 3 loading retries ramp `0.85` to `1.0` instead of jumping to `1.0`–`1.20`. |
+| `Snapmaker/u1-klipper#37` | `19_flow_calibrator_keep_file_temp.patch` | Keep the G-code file's validated nozzle temperature in `FLOW_CALIBRATE` even if another speed field is rejected. |
+| `Snapmaker/u1-klipper#36` | `20_toolhead_max_z_status.patch` | Report `max_z_velocity` and `max_z_accel` in `toolhead` status when defined on `self.kin`. |
+| `Snapmaker/u1-klipper#28` | `21_exclude_object_lift_before_travel.patch` | Lift in Z before the first XY travel after leaving a skipped object (stacked on `#24`). |
+| `Snapmaker/u1-klipper#27` | `22_print_task_config_keep_flow_on_runout.patch` | Keep the measured flow factor when the same filament is fed back during a runout pause. |
+| `Snapmaker/u1-moonraker#14` | `09-job-state-copy-initial-print-stats.patch` | Copy `result.get("print_stats", {})` with `dict(...)` so pause/cancel events fire with no WebSocket client connected. |
+| `Snapmaker/u1-moonraker#13` | `10-metadata-base-slicer-u1-parsers.patch` | Add the five missing `BaseSlicer` U1 parser stubs so non-Orca slicers (such as Cura) do not raise `AttributeError`. |
+| `Snapmaker/u1-moonraker#8` | `11-cors-allow-x-request-id.patch` | Add `X-Request-Id` to `Access-Control-Allow-Headers` in Moonraker CORS responses. |
+
+Skipped from Snapmaker upstream: `u1-fluidd` (`1.36.2`, older than ForgeU1's `v1.39.0`), `u1-moonraker#12` (conflicts with `extended-afc` JSON-array `parse_filament_type`; `01_fix_unescaped_quotes.patch` already strips per-entry quotes in `klippy_apis.py`), `u1-moonraker#11` (`192.168.0.0/16` already in stock `2.2.0` `moonraker.conf`), `u1-klipper#19` and `u1-moonraker#16` (marked review-only), `u1-klipper#26` (198-file bulk PR), and `u1-klipper#16` (untested park retry with XY re-home).
 
 - **C1–C4 and F1**: `X-Api-Key`/JWT/cookie/oneshot nginx `auth_request` against `GET /server/info`, complete `block_while_printing: true` across Klipper-restarting/rebooting settings and actions, extended `purifier.get_status()` (`exhaust_manual_lock`, `exhaust_manual_override`, `exhaust_min_speed`), `GET /server/spoollink/status`, and `GET /firmware-config/api/capabilities`.
 - **F2–F10**: Structured RFID API (`/server/rfid/*` with NTAG213 read-only peek decoding), persistent print scheduler (`/server/print_schedule/*`), calibration summary & artifact API (`/server/calibration/*` plus opt-in `phase_stepping_unlocked` and `adaptive_pa_coil`), health telemetry (`/server/u1_health` and `u1_health:alert`), normalized camera controls (`/webcam/api/controls`, `/webcam2/api/controls`, consistent `03_usb_camera.cfg` sync), `CHAMBER_SOAK`, `u1_pause_at_layer`, `U1_QUIET_MODE`, `u1_toolchange_stats`, clean-room `GET /server/print_preflight`, and screen-independent AI defect detection (`/server/ai_detection/*` + `25-ai-detection-guard.sh` + `17_defect_detection_webhooks_reply.patch`).

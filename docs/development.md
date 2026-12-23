@@ -34,11 +34,11 @@ On Windows, use WSL2 with Docker Desktop integration and keep the checkout in th
 
 ## Source Repository
 
-Build from the [ForgeU1 repository](https://github.com/bloodf/SnapmakerU1-Extended-Firmware). The Next.js site for Vercel uses `web/`. The printer's offline **Help & Docs** bundles come from `docs/` via `scripts/build_docs_bundle.py`.
+Build from the [ForgeU1 repository](https://github.com/bloodf/ForgeU1). The Next.js site for Vercel uses `web/` and deploys to [forgeu1.vercel.app](https://forgeu1.vercel.app). The printer's offline **Help & Docs** bundles come from `docs/` via `scripts/build_docs_bundle.py`.
 
 ### Using Codeberg Mirror
 
-To fetch upstream dependencies from [Codeberg](https://codeberg.org/paxx12-snapmaker-u1), configure Git to rewrite the `paxx12` URL prefix.
+To fetch third-party `paxx12` camera and screen dependencies from [Codeberg](https://codeberg.org/paxx12-snapmaker-u1), configure Git to rewrite the `paxx12` URL prefix.
 
 ```bash
 git config --global url."https://codeberg.org/paxx12-snapmaker-u1/".insteadOf "https://github.com/paxx12/"
@@ -121,9 +121,9 @@ Overlays are organized into categories based on their scope and build mods. Each
   - e.g. `./dev.sh make build PROFILE=extended-devel`
 - `extended-qemu` - Add the `qemu` mod overlays from `overlays/mods/qemu/` (eth0 hotplug and virtio-touch hwdb mapping for the QEMU dev environment)
   - e.g. `./dev.sh make build PROFILE=extended-qemu`
-- `extended-afc` - **Experimental.** Add the `afc` mod overlays from `overlays/mods/afc/`, integrating the full [AFC-Klipper-Add-On](https://github.com/AFCProject/AFC-Klipper-Add-On) for physical AFC hardware (hubs, buffers, lane control) over CAN bus. See [Experimental AFC Mod](#experimental-afc-mod) below.
+- `extended-afc` - **Experimental; included in ForgeU1 releases.** Add the `afc` mod overlays from `overlays/mods/afc/`, integrating the full [AFC-Klipper-Add-On](https://github.com/AFCProject/AFC-Klipper-Add-On) for physical AFC hardware (hubs, buffers, lane control) over CAN bus. See [Experimental AFC Mod](#experimental-afc-mod) below.
   - e.g. `./dev.sh make build PROFILE=extended-afc`
-- `extended-multiace` - **Experimental; rolling release only.** Add the maintained `multiace` mod from `overlays/mods/multiace/` for PAXX-managed Anycubic ACE support. This is a separate profile from `extended-afc` and is not included in stable firmware releases.
+- `extended-multiace` - **Experimental; included in ForgeU1 releases.** Add the maintained `multiace` mod from `overlays/mods/multiace/` for Anycubic ACE support. This is a separate profile from `extended-afc`.
   - e.g. `./dev.sh make build PROFILE=extended-multiace`
 
 ### Devel Mod Features
@@ -153,10 +153,10 @@ Once initialized, use `opkg` to install packages from the Entware repository.
 
 ### Experimental AFC Mod
 
-> **Experimental**: The `afc` mod is not maintained by this project (see
+> **Experimental**: The `afc` mod is not maintained by ForgeU1 (see
 > [Mods](mods.md#rules)) and may break or be removed at any point without
-> notice. It does not ship in public releases — it is only available as a
-> `develop`-channel CI build artifact or via a local build from source.
+> notice. It ships in ForgeU1 releases as an optional profile and remains
+> disabled in Firmware Config until explicitly enabled.
 
 Unlike the [AFC-Lite Stub](afc-lite.md), which is a status-reporting-only
 compatibility shim included in the regular `extended` build, the `afc` mod
@@ -168,7 +168,7 @@ over CAN bus. It:
   `/home/lava/AFC-Klipper-Add-On`.
 - Adds udev rules bringing up the onboard CAN bus chip at 1 Mbps so external
   AFC MCUs can be reached — see
-  [`overlays/mods/afc/docs/canbus.md`](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware/blob/develop/overlays/mods/afc/docs/canbus.md)
+  [`overlays/mods/afc/docs/canbus.md`](https://github.com/bloodf/ForgeU1/blob/develop/overlays/mods/afc/docs/canbus.md)
   for wiring and MCU flashing instructions.
 - Patches Moonraker's gcode metadata parser and Klipper's extruder handling
   for compatibility with AFC's virtual lane extruders.
@@ -292,7 +292,7 @@ PASSWORD=mypassword ./dev.sh ./scripts/dev/upgrade-firmware.sh root@192.168.1.10
 The project uses GitHub Actions for automated releases:
 
 1. Changes pushed to `main` trigger a pre-release build
-2. Extended firmware is built
+2. ForgeU1 profiles (`extended`, `extended-afc`, `extended-multiace`) and modular layers are built
 3. Version is auto-incremented using `scripts/next_version.sh`
 4. Release artifacts are published to GitHub Releases
 

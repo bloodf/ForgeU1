@@ -8,7 +8,7 @@ settings:
       klipper_hooks:
         label: Klipper Lifecycle Hooks
         description: Runs custom _PRINT_START_, _PRINT_END_, and _CANCEL_PRINT_ macros in sorted order with per-hook error isolation so a failing hook does not abort print cleanup.
-        help_url: https://snapmakeru1-extended-firmware.pages.dev/tweaks#klipper-lifecycle-hooks
+        help_url: https://forgeu1.vercel.app/docs/tweaks#klipper-lifecycle-hooks
         block_while_printing: true
         get_cmd:
           - bash

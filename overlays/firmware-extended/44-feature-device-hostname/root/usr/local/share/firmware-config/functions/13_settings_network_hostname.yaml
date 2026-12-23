@@ -10,7 +10,7 @@ settings:
       hostname:
         label: Hostname
         description: Name the printer registers with your router (DHCP) and local DNS. Stock keeps U1; Automatic uses the printer name set on the touchscreen or in Fluidd.
-        help_url: https://snapmakeru1-extended-firmware.pages.dev/hostname
+        help_url: https://forgeu1.vercel.app/docs/hostname
         get_cmd:
           - /usr/local/sbin/device-hostname
           - mode

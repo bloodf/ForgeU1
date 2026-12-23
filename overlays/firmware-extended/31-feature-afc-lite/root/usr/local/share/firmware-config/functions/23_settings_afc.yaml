@@ -9,7 +9,7 @@ settings:
         label: AFC Lite via Fluidd/Mainsail
         block_while_printing: true
         description: Multi-lane filament management with CHANGE_TOOL and LANE_UNLOAD macros.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/afc-lite
+        help_url: https://forgeu1.vercel.app/docs/afc-lite
         get_cmd:
           - bash
           - -c

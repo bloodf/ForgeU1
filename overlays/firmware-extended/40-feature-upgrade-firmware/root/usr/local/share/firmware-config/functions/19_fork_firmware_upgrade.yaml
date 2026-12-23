@@ -8,8 +8,8 @@ settings:
       fork-firmware-upgrade:
         label: Firmware Upgrade Channel
         description: >-
-          Update channel for this fork's GitHub Releases (bloodf/SnapmakerU1-Extended-Firmware). Does not require Snapmaker Cloud.
-        help_url: https://github.com/bloodf/SnapmakerU1-Extended-Firmware/blob/develop/docs/firmware_upgrade.md#fork-github-releases-updates
+          Update channel for ForgeU1 GitHub Releases (bloodf/ForgeU1). Does not require Snapmaker Cloud.
+        help_url: https://forgeu1.vercel.app/docs/firmware_upgrade#forgeu1-github-releases-updates
         if_cmd: "[ ! -e /etc/FIRMWARE_UPGRADE_URL ] && [ -s /etc/FIRMWARE_SOURCE_URL ]"
         get_cmd:
           - /usr/local/bin/extended-config.py

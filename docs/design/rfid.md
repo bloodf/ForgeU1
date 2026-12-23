@@ -61,7 +61,7 @@ with JSON (MIME type `application/json`) also works.
 
 **Notes:**
 
-- Custom tags are only readable by the U1 on extended firmware.
+- Custom tags are only readable by the U1 on ForgeU1 (or upstream extended firmware).
 - PrintTag-Web requires Chrome on Android (Web NFC API); it cannot read or
   write tags on iOS, desktop Chrome, or other browsers.
 - Use **NFC Tools** to inspect an existing tag's type and NDEF records.
@@ -365,7 +365,7 @@ Rules:
 - For OpenRFID issues, open Fluidd **Logs** and fetch `openrfid.log`
 
 **NTAG tags not read:**
-- NTAG213/215/216 support requires extended firmware; original firmware only
+- NTAG213/215/216 support requires ForgeU1; original firmware only
   supports Mifare Classic 1K with the Snapmaker proprietary format
 - An NTAG213 has a 144-byte data area. If it holds no record the printer
   reads, the tag still reports its `CARD_UID`

@@ -43,7 +43,7 @@ U1's feeders moved into the station's drawer.
 
 BIQU's setup guide has you SSH in, `touch /oem/.debug`, raise the limit in
 `filament_feed.py` to 2500, and set `preload_length: 2000` in `printer.cfg`.
-Stock firmware updates overwrite these edits. With the extended firmware, skip
+Stock firmware updates overwrite these edits. With ForgeU1, skip
 all of those steps and select **Snapmaker Components → Filament Feeders → BIQU PopStation mini**
 instead.
 

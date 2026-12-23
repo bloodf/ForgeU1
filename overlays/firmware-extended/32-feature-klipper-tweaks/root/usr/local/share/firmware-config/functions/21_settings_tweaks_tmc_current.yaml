@@ -8,7 +8,7 @@ settings:
       tmc_reduce_current:
         label: TMC Reduced Current
         description: Lowers X/Y motor current from 1.2A to 1.0A for quieter operation and less heat. Re-run motor vibration compensation (input shaper) calibration after enabling or disabling.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/tweaks#tmc-reduced-current
+        help_url: https://forgeu1.vercel.app/docs/tweaks#tmc-reduced-current
         if_cmd: test -e /var/run/printer-v1
         block_while_printing: true
         get_cmd:

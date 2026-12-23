@@ -241,6 +241,8 @@ only fires while OrcaSlicer is open.
 
 ## Apps
 
+For OrcaSlicer plugins and companion hardware that pair with ForgeU1 and Spoolman (`u1control`, `spooler`, `orca_print_calculator`, `spoolancer`), see [Companion Plugins and Tools](plugins.md).
+
 Community apps that support SpoolLink, so scanning a tag resolves its spool
 automatically when the filament is loaded. Apps without Spoolman native tags
 are listed separately as [not supported](#not-supported-apps).

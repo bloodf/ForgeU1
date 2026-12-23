@@ -8,7 +8,7 @@ settings:
       panda_wait_cooldown:
         label: Panda Breath Cool-Down Wait
         description: When the chamber is hotter than the target at print start, M191 waits until it cools down. Disable this to start right away.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/panda_breath#waiting-for-cool-down
+        help_url: https://forgeu1.vercel.app/docs/panda_breath#waiting-for-cool-down
         if_cmd: test -f /oem/printer_data/config/extended/klipper/panda_breath.cfg
         block_while_printing: true
         get_cmd:

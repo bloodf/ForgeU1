@@ -9,7 +9,7 @@ settings:
         label: Clear Spool Without Tag
         block_while_printing: true
         description: Empty a slot that holds a spool from a tag or Spoolman when no tag is found on load or at startup. Needs Snapmaker detection.
-        help_url: https://snapmakeru1-extended-firmware.pages.dev/design/rfid.html#clearing-a-spool-without-a-tag
+        help_url: https://forgeu1.vercel.app/docs/design/rfid#clearing-a-spool-without-a-tag
         get_cmd:
           - bash
           - -c

@@ -31,7 +31,7 @@ Do not commit stock firmware binaries, or third-party code with a license incomp
 
 Rules differ between this fork and upstream:
 
-- **Fork (`bloodf/SnapmakerU1-Extended-Firmware`)**: apply verified fixes and carried upstream PRs directly to fork `develop` (and promote `develop` to `main` or open fork PRs when requested) so rolling and release builds run automatically.
+- **Fork (`bloodf/ForgeU1`)**: apply verified fixes and carried upstream PRs directly to fork `develop` (and promote `develop` to `main` or open fork PRs when requested) so rolling and release builds run automatically.
 - **Upstream (`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`)**: never create a pull request against upstream yourself, whether with `gh`, the API or a browser. Push a clean branch based on `upstream/develop` to the fork and ask a human to create the PR by hand in the GitHub repository. Give them:
   - the compare URL, with `develop` as the base branch
   - a title

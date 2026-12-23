@@ -210,6 +210,17 @@ def resolve_effective_channel(channel: str, current_version: str) -> str:
     return channel
 
 
+def allowed_download_prefixes(owner: str, repo: str) -> tuple:
+    prefixes = [f"https://github.com/{owner}/{repo}/releases/download/"]
+    if (owner.lower(), repo.lower()) == ("bloodf", "snapmakeru1-extended-firmware"):
+        prefixes.append("https://github.com/bloodf/ForgeU1/releases/download/")
+    return tuple(prefixes)
+
+
+def is_allowed_download_url(url: str, owner: str, repo: str) -> bool:
+    return any(url.startswith(prefix) for prefix in allowed_download_prefixes(owner, repo))
+
+
 def build_release_api_url(source_url: str, channel: str) -> str:
     owner, repo = parse_github_repo_url(source_url)
     if channel == "stable":
@@ -307,7 +318,7 @@ def curl_fetch_json(url: str):
             "-H",
             "Accept: application/vnd.github+json",
             "-H",
-            "User-Agent: snapmakeru1-extended-firmware",
+            "User-Agent: forgeu1-firmware",
             url,
         ],
         capture_output=True,
@@ -672,7 +683,6 @@ def cmd_check(
     if not source_url:
         raise ModuleError(f"Missing repository URL in {source_url_path}.")
     owner, repo = parse_github_repo_url(source_url)
-    expected_prefix = f"https://github.com/{owner}/{repo}/releases/download/"
 
     profile = _read_text(build_profile_path, "extended")
     if not PROFILE_RE.match(profile):
@@ -697,9 +707,10 @@ def cmd_check(
         m_asset = manifest_assets[0]
         m_name = str(m_asset["name"])
         m_url = validate_github_url(str(m_asset.get("browser_download_url") or ""), allowed_hosts=("github.com",))
-        if not m_url.startswith(expected_prefix):
+        if not is_allowed_download_url(m_url, owner, repo):
             raise ModuleError(
-                f"Refusing apps manifest URL outside configured repository prefix '{expected_prefix}'."
+                "Refusing apps manifest URL outside configured repository prefix "
+                f"'{', '.join(allowed_download_prefixes(owner, repo))}'."
             )
         m_sums = parse_checksums_table(body, m_name)
         if isinstance(m_asset.get("size"), int) and m_asset["size"] != m_sums["size"]:
@@ -745,9 +756,10 @@ def cmd_check(
         str(asset.get("browser_download_url") or ""),
         allowed_hosts=("github.com",),
     )
-    if not download_url.startswith(expected_prefix):
+    if not is_allowed_download_url(download_url, owner, repo):
         raise ModuleError(
-            f"Refusing layer URL outside configured repository prefix '{expected_prefix}'."
+            "Refusing layer URL outside configured repository prefix "
+            f"'{', '.join(allowed_download_prefixes(owner, repo))}'."
         )
     sums = parse_checksums_table(body, asset_name)
     if isinstance(asset.get("size"), int) and asset["size"] != sums["size"]:
@@ -809,7 +821,6 @@ def cmd_install(
     if not source_url:
         raise ModuleError(f"Missing repository URL in {source_url_path}.")
     owner, repo = parse_github_repo_url(source_url)
-    expected_prefix = f"https://github.com/{owner}/{repo}/releases/download/"
 
     try:
         with open(pending_path, "r", encoding="utf-8") as f:
@@ -831,9 +842,10 @@ def cmd_install(
         str(pending.get("download_url") or ""),
         allowed_hosts=("github.com",),
     )
-    if not download_url.startswith(expected_prefix):
+    if not is_allowed_download_url(download_url, owner, repo):
         raise ModuleError(
-            f"Refusing layer URL outside configured repository prefix '{expected_prefix}'."
+            "Refusing layer URL outside configured repository prefix "
+            f"'{', '.join(allowed_download_prefixes(owner, repo))}'."
         )
     expected_sha256 = str(pending.get("sha256") or "").strip().lower()
     if not SHA256_RE.match(expected_sha256):

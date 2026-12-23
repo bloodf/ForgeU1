@@ -1,6 +1,6 @@
 ## Notice
 
-> **Fork notice**: This is a release of **ForgeU1** (`https://forgeu1.vercel.app`), a `GPL-3.0-or-later` fork of `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` hosted at `https://github.com/bloodf/SnapmakerU1-Extended-Firmware` for stock `2.2.0.262` with curated open pull requests and fork hardening. Updates pull directly from `bloodf/SnapmakerU1-Extended-Firmware` GitHub Releases via Firmware Config (default `auto`: tracks `stable` on release builds and `rolling` on rolling builds; USB Local Update also remains available). Upstream Snapmaker and `paxx12` OTA checks remain blocked. Report fork-specific issues to the fork repository, not upstream.
+> **Fork notice**: This is a release of **ForgeU1** (`https://forgeu1.vercel.app`), a `GPL-3.0-or-later` fork of `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` hosted at `https://github.com/bloodf/ForgeU1` for stock `2.2.0.262` with curated open pull requests and fork hardening. Updates pull directly from `bloodf/ForgeU1` GitHub Releases via Firmware Config (default `auto`: tracks `stable` on release builds and `rolling` on rolling builds; USB Local Update also remains available). Printers flashed with the legacy `bloodf/SnapmakerU1-Extended-Firmware` source URL remain compatible with `bloodf/ForgeU1` release downloads. Upstream Snapmaker and `paxx12` OTA checks remain blocked. Report ForgeU1 issues to `bloodf/ForgeU1`, not upstream.
 
 > **Warning**: While installing custom firmware does not automatically void the product warranty, any damage caused by or attributable to the installation or use of custom firmware is not covered under warranty. Use at your own risk. See [Snapmaker Terms of Use](https://www.snapmaker.com/terms-of-use) for details.
 >
@@ -21,6 +21,8 @@
 - Added Wave 7 `u1control` APIs and contracts (`46-feature-u1-apis`, [docs/u1_apis.md](docs/u1_apis.md)): `GET /firmware-config/api/capabilities`, `X-Api-Key`/JWT/cookie/`?token=` auth across nginx checks, complete `block_while_printing`, purifier exhaust and SpoolLink status, `/server/rfid`, persistent print scheduler, calibration summary, `u1_health`, camera controls and USB webcam registration, chamber soak, pause-at-layer, runtime quiet mode, scheduled night mode, screen-independent AI defect detection, pre-print preflight and quick reprint, and Remote Screen view-only mode.
 - Updated bundled apps and RFID/SSH handling: Mainsail `v2.20.0`, HelixScreen `v1.1.5`, `prometheus-klipper-exporter v0.18.0`, NTAG213 tag reads (`#1033`), SpoolLink card clear on missing tag (`#1034`), and SSH host-key symlink hardening.
 - Added ForgeU1 branding and the Next.js documentation site (`https://forgeu1.vercel.app`, `web/`).
+- Backported fixes from `Snapmaker/u1-klipper` (`#39` phase3 duty ramp, `#37` keep flow-calibration file temperature, `#36` `toolhead` Z limit status, `#28` lift before travel after skipped object, `#27` keep measured flow factor after same-filament runout) and `Snapmaker/u1-moonraker` (`#14` copy initial `print_stats` in `job_state`, `#13` missing `BaseSlicer` U1 metadata stubs, `#8` `X-Request-Id` CORS header).
+- Migrated repository references and OTA defaults from `bloodf/SnapmakerU1-Extended-Firmware` to `bloodf/ForgeU1` with legacy download-prefix compatibility for existing installations, and added the [Companion Plugins and Tools](docs/plugins.md) guide (`u1control`, `spooler`, `orca_print_calculator`, `embedder`, `orca_organizer`, `spoolancer`, `peekforge`).
 - See [docs/fork_changes.md](docs/fork_changes.md) for the full table, Firmware Config toggles, known `2.2.0` issues, and printer-safety checklist.
 
 ## Heroes of this release
@@ -57,17 +59,13 @@ Once the base `.bin` is installed, future extended-layer updates can also be app
 
 Join the [Snapmaker Discord](https://discord.com/invite/snapmaker-official-1086575708903571536) and visit the **#u1-printer** channel to connect with other users using the custom firmware, share experiences, and get help.
 
-## Support
+## Support and attribution
 
-If you find this project useful and would like to support its development, you can:
+ForgeU1 is forked from [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware) and retains upstream credit under `GPL-3.0-or-later`. See [HEROES.md](HEROES.md) for upstream and community contributors.
 
-[![Buy Me A Coffee](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://buymeacoffee.com/paxx12)
-
-🖨️ **Buy a Snapmaker U1** — ordering via the link below supports this project. Optionally use code `PAXX12CUSTOM` for $20 off, or any other discount you find online:
-
-  * EU store: [https://snapmaker-eu.myshopify.com?ref=paxx12](https://snapmaker-eu.myshopify.com?ref=paxx12)
-  * US store: [https://snapmaker-us.myshopify.com?ref=paxx12](https://snapmaker-us.myshopify.com?ref=paxx12)
-  * Global store: [https://test-snapmaker.myshopify.com?ref=paxx12](https://test-snapmaker.myshopify.com?ref=paxx12)
+- Documentation: [https://forgeu1.vercel.app/docs](https://forgeu1.vercel.app/docs)
+- Releases and issues: [https://github.com/bloodf/ForgeU1](https://github.com/bloodf/ForgeU1)
+- Companion plugins: [docs/plugins.md](docs/plugins.md) (`u1control`, `spooler`, `orca_print_calculator`, `embedder`, `orca_organizer`, `spoolancer`, `peekforge`)
 
 ## Checksums
 

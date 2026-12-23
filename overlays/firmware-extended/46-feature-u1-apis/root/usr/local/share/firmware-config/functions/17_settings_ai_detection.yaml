@@ -8,7 +8,7 @@ settings:
       ai_defect_detection:
         label: AI Defect Detection (Master)
         description: Enable or disable onboard AI print defect detection regardless of the active touchscreen app (Snapmaker or HelixScreen).
-        help_url: https://snapmakeru1-extended-firmware.pages.dev/u1_apis#screen-independent-ai-defect-detection
+        help_url: https://forgeu1.vercel.app/docs/u1_apis#screen-independent-ai-defect-detection
         get_cmd:
           - /usr/local/share/firmware-config/bin/ai-detection-ctl
           - get

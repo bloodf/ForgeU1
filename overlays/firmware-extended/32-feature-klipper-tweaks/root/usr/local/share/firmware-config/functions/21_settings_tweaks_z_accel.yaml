@@ -8,7 +8,7 @@ settings:
       z_accel:
         label: Z Acceleration
         description: Lowers the Z axis acceleration limit to make Z-hops quieter. Prints with many Z-hops take longer.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/tweaks#z-acceleration
+        help_url: https://forgeu1.vercel.app/docs/tweaks#z-acceleration
         block_while_printing: true
         get_cmd:
           - bash

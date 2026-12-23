@@ -46,7 +46,7 @@ gui_language: pl-PL
 
 Translations are welcome as pull requests. How the feature works and how to add
 or update a language is in the
-[overlay README](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware/blob/develop/overlays/firmware-extended/43-feature-gui-i18n/README.md).
+[overlay README](https://github.com/bloodf/ForgeU1/blob/develop/overlays/firmware-extended/43-feature-gui-i18n/README.md).
 
 ## Credits
 

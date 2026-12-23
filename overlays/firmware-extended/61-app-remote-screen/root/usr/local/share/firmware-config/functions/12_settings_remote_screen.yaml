@@ -51,7 +51,7 @@ settings:
       remote-screen-view-only:
         label: Remote Screen Mode
         description: Block touch input on /screen/ while keeping live screen viewing active.
-        help_url: https://snapmakeru1-extended-firmware.pages.dev/remote_screen#view-only-mode
+        help_url: https://forgeu1.vercel.app/docs/remote_screen#view-only-mode
         get_cmd:
           - /usr/local/bin/extended-config.py
           - get

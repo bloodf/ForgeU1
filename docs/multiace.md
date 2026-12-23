@@ -4,38 +4,36 @@ title: Anycubic ACE via multiACE
 
 # Anycubic ACE via multiACE
 
-This experimental integration is provided by the rolling-only
-`extended-multiace` firmware profile. It is not included in stable firmware
-images. The PAXX-managed multiACE provider package is downloaded only when
-selected in Firmware Config; it is not bundled into the firmware image.
+This experimental integration ships in the `extended-multiace` ForgeU1
+profile (included in both ForgeU1 releases and `rolling` builds). The
+multiACE provider package is downloaded only when selected in Firmware Config;
+it is not bundled into the firmware image.
 
 This integration packages [multiACE](https://github.com/decay71/multiACE), the
 upstream Anycubic ACE implementation created by [Decay (@decay71)](https://github.com/decay71)
-and developed with its contributors. PAXX provides the U1-specific packaging
-and firmware integration; the upstream ACE implementation is the work of the
-multiACE authors.
+and developed with its contributors. Original U1 packaging was created by
+`@paxx12`; the upstream ACE implementation is the work of the multiACE authors.
 
-This draft pins a published multiACE release for hardware validation on the
-rolling `extended-multiace` image only. Initial printer testing confirmed that
-an ACE 2 Pro can reach the ready state after fixing a serial-device permission
-problem; filament operations and reconnect behavior are still being tested.
-The firmware integration remains experimental even though the provider
-version is a regular release.
+This integration pins a published multiACE release for hardware validation on
+the `extended-multiace` image. Initial printer testing confirmed that an ACE 2
+Pro can reach the ready state after fixing a serial-device permission problem;
+filament operations and reconnect behavior are still being tested. The
+integration remains experimental even though the provider version is a regular
+release.
 
-The PAXX integration follows the same general model used by other optional
-third-party applications in this firmware: the provider release is pinned in
-the firmware source, downloaded on demand, and verified with a SHA256 checksum.
+multiACE follows the same general model used by other optional third-party
+applications in ForgeU1: the provider release is pinned in the firmware source,
+downloaded on demand, and verified with a SHA256 checksum.
 
 ## Enable it
 
-1. Install the `extended-multiace` image from the project's rolling release.
+1. Install the `extended-multiace` image from [ForgeU1 Releases](https://github.com/bloodf/ForgeU1/releases).
 2. Open **Firmware Config** and then **Integrations**.
 3. Set **multiACE Integration** to **Enabled**.
 4. Confirm the action and allow the printer to reboot.
 
-For firmware updates, select the `develop` upgrade channel. The rolling
-release includes a matching `extended-multiace` image; stable and testing
-releases do not.
+Both `stable` and `rolling` ForgeU1 channels include a matching
+`extended-multiace` image.
 
 Remove any separately installed or manually started multiACE copy before
 enabling this option. Two copies must not be active at the same time: they can
@@ -144,7 +142,7 @@ Report ACE protocol, device detection, and multiACE UI behavior in the
 multiACE issue tracker at https://github.com/decay71/multiACE/issues. Report
 firmware packaging, component selection, device permissions, and activation
 problems in the PAXX firmware issue tracker at
-https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware/issues.
+https://github.com/bloodf/ForgeU1/issues.
 
 The PR adds `overlays/mods/multiace/` and a separate `extended-multiace`
 rolling image; it does not add multiACE to the stable release workflow or

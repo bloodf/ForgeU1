@@ -8,7 +8,7 @@ settings:
       ace:
         label: multiACE Integration
         description: Experimental support for Anycubic ACE Pro and ACE 2 Pro using multiACE.
-        help_url: https://snapmakeru1-extended-firmware.pages.dev/multiace
+        help_url: https://forgeu1.vercel.app/docs/multiace
         get_cmd:
           - /usr/local/bin/extended-config.py
           - get

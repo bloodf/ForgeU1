@@ -8,7 +8,7 @@ settings:
       pbo_safe_pause:
         label: Print-by-Object Safe Pause
         description: Lowers the bed to clear taller completed objects before parking on pause, and moves XY before raising Z on resume.
-        help_url: https://snapmakeru1-extended-firmware.pages.dev/tweaks#print-by-object-safe-pause
+        help_url: https://forgeu1.vercel.app/docs/tweaks#print-by-object-safe-pause
         block_while_printing: true
         get_cmd:
           - bash
