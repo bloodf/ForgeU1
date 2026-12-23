@@ -1,10 +1,39 @@
 "use client";
 
-import { Check, Copy, PanelLeft, X } from "lucide-react";
+import Link from "next/link";
+import {
+  BookOpen,
+  Camera,
+  Check,
+  ChevronRight,
+  CodeXml,
+  Copy,
+  Disc3,
+  List,
+  PanelLeft,
+  RefreshCcw,
+  Search,
+  Settings2,
+  SquareTerminal,
+  X,
+} from "lucide-react";
+import { docUrl } from "@/lib/site";
 import { useEffect, useRef, useState } from "react";
-import type { Heading } from "@/lib/docs";
+import type { Heading, GuideGroup } from "@/lib/docs";
 
-export function CodeBlock({ children }: { children: React.ReactNode }) {
+export function CategoryIcon({ category }: { category: GuideGroup["category"] }) {
+  const Icon = {
+    start: BookOpen,
+    updates: RefreshCcw,
+    tweaks: Settings2,
+    filament: Disc3,
+    access: Camera,
+    design: CodeXml,
+  }[category];
+  return <Icon size={18} aria-hidden="true" />;
+}
+
+export function CodeBlock({ language, children }: { language: string; children: React.ReactNode }) {
   const pre = useRef<HTMLPreElement>(null);
   const [state, setState] = useState("Copy");
   async function copy() {
@@ -18,10 +47,16 @@ export function CodeBlock({ children }: { children: React.ReactNode }) {
   }
   return (
     <div className="sample">
-      <button onClick={copy} aria-live="polite">
-        {state === "Copied" ? <Check size={14} /> : <Copy size={14} />}
-        {state}
-      </button>
+      <div className="sample-bar">
+        <span>
+          <SquareTerminal size={16} />
+          {language}
+        </span>
+        <button onClick={copy} aria-live="polite">
+          {state === "Copied" ? <Check size={14} /> : <Copy size={14} />}
+          {state}
+        </button>
+      </div>
       <pre ref={pre}>{children}</pre>
     </div>
   );
@@ -33,7 +68,7 @@ export function Contents({ headings }: { headings: Heading[] }) {
   useEffect(() => {
     const nodes = headings.map((h) => document.getElementById(h.id));
     function update() {
-      const visible = nodes.filter((node) => node && node.getBoundingClientRect().top <= 128);
+      const visible = nodes.filter((node) => node && node.getBoundingClientRect().top <= 150);
       setActive(visible.at(-1)?.id ?? "");
     }
     update();
@@ -55,8 +90,10 @@ export function Contents({ headings }: { headings: Heading[] }) {
   }, [active]);
   if (!headings.length) return null;
   return (
-    <nav className="article-toc" ref={nav} aria-label="On this page">
-      <strong>On this page</strong>
+    <nav className="article-toc panel" ref={nav} aria-label="On this page">
+      <strong>
+        <List size={16} /> On this page
+      </strong>
       {headings.map((h) => (
         <a
           key={h.id}
@@ -71,26 +108,89 @@ export function Contents({ headings }: { headings: Heading[] }) {
   );
 }
 
-export function Sidebar({ children }: { children: React.ReactNode }) {
+export function Sidebar({ groups, slug }: { groups: GuideGroup[]; slug: string }) {
   const [open, setOpen] = useState(false);
-  const side = useRef<HTMLElement>(null);
+  const [query, setQuery] = useState("");
+  const nav = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const term = query.trim().toLowerCase();
+  const filtered = groups
+    .map(({ category, label, guides }) => ({
+      category,
+      label,
+      guides: guides.filter((guide) =>
+        [label, category, guide.title, guide.slug, guide.excerpt].some((value) =>
+          value.toLowerCase().includes(term),
+        ),
+      ),
+    }))
+    .filter((group) => group.guides.length);
+
   useEffect(() => {
-    const link = side.current?.querySelector<HTMLElement>("[aria-current]");
-    if (side.current && link) side.current.scrollTop = link.offsetTop - side.current.clientHeight / 2;
-  }, [open]);
+    const link = nav.current?.querySelector<HTMLElement>("[aria-current]");
+    if (nav.current && link && !term) {
+      nav.current.scrollTop = link.offsetTop - nav.current.clientHeight / 2;
+    }
+  }, [open, term]);
+
   return (
-    <aside className="docs-side" ref={side} data-open={open}>
-      <button className="docs-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
-        {open ? <X size={16} /> : <PanelLeft size={16} />} Documentation
-      </button>
-      <nav
-        aria-label="Documentation"
-        onClick={(e) => {
-          if ((e.target as HTMLElement).closest("a")) setOpen(false);
-        }}
+    <aside
+      className="docs-side panel"
+      data-open={open}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && open) {
+          setOpen(false);
+          toggle.current?.focus();
+        }
+      }}
+    >
+      <button
+        className="docs-toggle"
+        ref={toggle}
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-controls="guide-browser"
       >
-        {children}
-      </nav>
+        {open ? <X size={17} /> : <PanelLeft size={17} />} Documentation
+      </button>
+      <div id="guide-browser">
+        <label className="filter-guides">
+          <Search size={16} />
+          <input
+            type="search"
+            aria-label="Filter guides"
+            placeholder="Filter guides…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+        <nav aria-label="Documentation" ref={nav}>
+          {!filtered.length && <p role="status">No matching guides.</p>}
+          {filtered.map(({ category, label, guides }) => (
+            <details
+              key={category + Boolean(term)}
+              open={Boolean(term) || category === "start" || guides.some((guide) => guide.slug === slug)}
+            >
+              <summary>
+                <CategoryIcon category={category} />
+                <span>{label}</span>
+                <span className="guide-count">{guides.length}</span>
+                <ChevronRight size={14} />
+              </summary>
+              {guides.map((guide) => (
+                <Link
+                  href={docUrl(guide.slug)}
+                  key={guide.slug}
+                  aria-current={guide.slug === slug ? "page" : undefined}
+                  onClick={() => setOpen(false)}
+                >
+                  {guide.title}
+                </Link>
+              ))}
+            </details>
+          ))}
+        </nav>
+      </div>
     </aside>
   );
 }
