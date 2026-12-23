@@ -110,7 +110,7 @@ export function Header({ index }: { index: SearchItem[] }) {
         <nav aria-label="Main" id="main-nav" data-open={menu} onClick={() => setMenu(false)}>
           <Link href="/#features">Features</Link>
           <Link href="/#modular">Modular</Link>
-          <Link href="/#plugins">Plugins</Link>
+          <Link href="/#plugins">OrcaSlicer plugins</Link>
           <Link className="mobile-only" href="/#profiles">
             Profiles
           </Link>

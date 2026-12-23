@@ -51,7 +51,7 @@ Displays system information including:
 
 Dynamic links based on current settings:
 - **Web Interface** - Opens Fluidd/Mainsail
-- **Internal Camera** - Camera stream (when paxx12 service is enabled)
+- **Internal Camera** - Camera stream (when Hardware Accelerated `v4l2-mpp` service is enabled)
 - **USB Camera** - USB camera stream (when enabled)
 - **Remote Screen** - Remote screen access (when enabled)
 - **Push Notifications** - Notification settings ([Push Notifications](notifications.md))
@@ -70,11 +70,11 @@ Toggle settings directly from the web interface:
 | Frontend | Fluidd, Mainsail | Switch between web interfaces |
 | Web theme | Snapmaker U1 Dark, Snapmaker U1 Light, Stock (Default) | Choose the Snapmaker U1 Studio theme for Fluidd and Mainsail (`[web] theme`, default `u1-dark`). Reload Fluidd or Mainsail after switching; **Stock** restores native app preferences |
 | Require Login (Fluidd only) | Enabled, Disabled | Require login for Moonraker API access |
-| Internal Camera | Paxx12, Snapmaker, Disabled | Select camera service |
-| Internal Camera Resolution | 1080p30, 1080p25, 1080p15, 1080p5 | Framerate for the internal camera (paxx12 service only; resolution is fixed at 1080p for AI detection) |
+| Internal Camera | Hardware Accelerated (v4l2-mpp), Snapmaker, Disabled | Select camera service (`paxx12` INI value kept for compatibility) |
+| Internal Camera Resolution | 1080p30, 1080p25, 1080p15, 1080p5 | Framerate for the internal camera (`v4l2-mpp` service only; resolution is fixed at 1080p for AI detection) |
 | Camera RTSP Stream | Enabled, Disabled | Enable RTSP streaming |
 | USB Camera | Enabled, Disabled | Enable USB camera support |
-| USB Camera Resolution | 1080p30, 1080p25, 1080p5, 720p30, 720p25, 720p5, 360p30, 360p25, 360p5 | Resolution and framerate for the USB camera (paxx12 service only) |
+| USB Camera Resolution | 1080p30, 1080p25, 1080p5, 720p30, 720p25, 720p5, 360p30, 360p25, 360p5 | Resolution and framerate for the USB camera (`v4l2-mpp` service only) |
 | Remote Screen | Enabled, Disabled | Enable remote screen access |
 | Protect Active Prints | Enabled, Disabled | Refuse Firmware Config changes and Fluidd/Mainsail host reboot/shutdown requests that would stop an active print ([details](#protect-active-prints)) |
 | Extended Config Restore | Enabled, Disabled | Show the backup and restore section ([details](#backup-and-restore)) |
@@ -276,17 +276,17 @@ Note: Remote screen requires additional Moonraker configuration. See [Remote Scr
 - `snapmaker` - Native Snapmaker camera service
 - `none` - Disable internal camera
 
-**internal_resolution** - Internal camera framerate (paxx12 service only; resolution is fixed at 1080p for AI detection)
+**internal_resolution** - Internal camera framerate (`v4l2-mpp` service only; resolution is fixed at 1080p for AI detection)
 - `1080p30`, `1080p25` (default), `1080p15`, `1080p5`
 
 **usb** - USB camera service selection
-- `paxx12` - Enable USB camera with paxx12 service at `http://<printer-ip>/webcam2/`
+- `paxx12` - Enable USB camera with hardware-accelerated `v4l2-mpp` service at `http://<printer-ip>/webcam2/`
 - `none` (default) - USB camera disabled
 
-**usb_resolution** - USB camera resolution and framerate (paxx12 service only)
+**usb_resolution** - USB camera resolution and framerate (`v4l2-mpp` service only)
 - `1080p30`, `1080p25` (default), `1080p5`, `720p30`, `720p25`, `720p5`, `360p30`, `360p25`, `360p5`
 
-**rtsp** - Enable RTSP streaming support (paxx12 service only)
+**rtsp** - Enable RTSP streaming support (`v4l2-mpp` service only)
 - `true` - Enable RTSP streaming at `rtsp://<printer-ip>:8554/stream` (internal) and `rtsp://<printer-ip>:8555/stream` (USB)
 - `false` (default) - RTSP streaming disabled
 

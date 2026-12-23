@@ -3,11 +3,11 @@
 <!-- SPDX-FileCopyrightText: Copyright (c) 2026 @bloodf -->
 <svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 56 56" role="img" aria-labelledby="u1-mark-title">
   <title id="u1-mark-title">U1 four toolheads</title>
-  <rect x="2" y="2" width="52" height="52" rx="13" fill="#141820"/>
-  <path d="M10 13H46" fill="none" stroke="#A9B6CA" stroke-width="2" stroke-linecap="round"/>
-  <path d="M9 17H16V28L12.5 33L9 28Z" fill="#6486FF"/>
-  <path d="M19 17H26V31L22.5 36L19 31Z" fill="#22C5C7"/>
-  <path d="M30 17H37V31L33.5 36L30 31Z" fill="#F7B14B"/>
-  <path d="M40 17H47V28L43.5 33L40 28Z" fill="#A582FF"/>
-  <path d="M12 38V40Q12 44 16 44H40Q44 44 44 40V38" fill="none" stroke="#F0F4FA" stroke-width="2.5" stroke-linecap="round"/>
+  <rect x="1" y="1" width="54" height="54" rx="11" fill="#0f131b" stroke="#303d52" stroke-width="2"/>
+  <path d="M9 13H47" stroke="#acb6c6" stroke-width="3" stroke-linecap="round"/>
+  <path d="M9 18H17V31L13 35L9 31Z" fill="#ff853d"/>
+  <path d="M19 18H27V34L23 38L19 34Z" fill="#57c5f8"/>
+  <path d="M29 18H37V34L33 38L29 34Z" fill="#8cd7a3"/>
+  <path d="M39 18H47V31L43 35L39 31Z" fill="#c4a1ff"/>
+  <path d="M10 40V44H46V40" stroke="#f1f4f9" stroke-width="2.5" fill="none" stroke-linejoin="round"/>
 </svg>

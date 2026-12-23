@@ -13,7 +13,7 @@ ForgeU1 includes hardware-accelerated camera support with WebRTC streaming.
 - MIPI CSI internal camera and USB camera support
 - Low-latency WebRTC streaming (best quality and performance)
 - Hot-plug detection for USB cameras
-- Configurable resolution/framerate presets (paxx12 service only)
+- Configurable resolution/framerate presets (`v4l2-mpp` service only)
 - Web-based camera controls with settings persistence
 - Optional RTSP streaming support
 - Compatible with AI detection and Snapmaker Cloud features
@@ -34,9 +34,9 @@ USB cameras must be enabled first. See [USB Camera Configuration](#usb-camera-co
 
 ## Camera Controls
 
-**Note: Camera controls and RTSP streaming are only available with the paxx12 camera service.**
+**Note: Camera controls and RTSP streaming are only available with the Hardware Accelerated (`v4l2-mpp`) camera service.**
 
-The paxx12 camera service includes a web-based interface for adjusting camera settings in real-time. Available controls depend on your camera hardware capabilities.
+The `v4l2-mpp` camera service includes a web-based interface for adjusting camera settings in real-time. Available controls depend on your camera hardware capabilities.
 
 ### Accessing Camera Controls
 
@@ -44,9 +44,9 @@ Camera controls are accessible at:
 - Internal camera: `http://<printer-ip>/webcam/control`
 - USB camera: `http://<printer-ip>/webcam2/control`
 
-When the corresponding camera is set to `paxx12`, Firmware Config also exposes **Internal Camera Controls** and **USB Camera Controls** quick links alongside the camera stream links.
+When the corresponding camera is set to **Hardware Accelerated (`v4l2-mpp`)** (`paxx12` in `extended2.cfg`), Firmware Config also exposes **Internal Camera Controls** and **USB Camera Controls** quick links alongside the camera stream links.
 
-To restart enabled `paxx12` camera stream services (`S99v4l2-mpp-mipi` and `S99v4l2-mpp-usb`) without rebooting, run **Restart Camera Streams** under **Actions → Services** in Firmware Config.
+To restart enabled `v4l2-mpp` camera stream services (`S99v4l2-mpp-mipi` and `S99v4l2-mpp-usb`) without rebooting, run **Restart Camera Streams** under **Actions → Services** in Firmware Config.
 
 ### Settings Persistence
 
@@ -65,7 +65,7 @@ By default, ForgeU1 uses a custom hardware-accelerated camera service (`paxx12` 
 #### Using firmware-config Web UI (preferred)
 
 Navigate to the [firmware-config](firmware_config.md) web interface, go to the Camera section, and select your preferred internal camera service or disable it:
-- **Paxx12** (`paxx12`) stops `S90lmd`, restarts `S99v4l2-mpp-mipi`, and starts `S90lmd` again so `20-camera-selection.sh` preloads `libv4l2-imposter.so` and keeps the touchscreen active.
+- **Hardware Accelerated (`v4l2-mpp`)** (INI value `paxx12` for compatibility) stops `S90lmd`, restarts `S99v4l2-mpp-mipi`, and starts `S90lmd` again so `20-camera-selection.sh` preloads `libv4l2-imposter.so` and keeps the touchscreen active.
 - **Snapmaker** (`snapmaker`) stops `S99v4l2-mpp-mipi` and restarts `S90lmd` on the stock camera path.
 - **Disabled** (`none`) prompts for confirmation and stops both `S99v4l2-mpp-mipi` and `S90lmd`, which turns off the touchscreen until the printer reboots or the internal camera is re-enabled.
 
@@ -110,7 +110,7 @@ Note: Only one camera service and one streaming mode can be operational at a tim
 
 ### USB Camera Configuration
 
-USB camera support is disabled by default (paxx12 service only).
+USB camera support is disabled by default (`v4l2-mpp` service only).
 
 #### Using firmware-config Web UI (preferred)
 
@@ -155,13 +155,13 @@ Note: Only one streaming mode can be active per camera.
 
 ### Resolution & Framerate
 
-Available for the paxx12 camera service only.
+Available for the Hardware Accelerated (`v4l2-mpp`) camera service only.
 
 The internal camera is fixed at 1080p (required for AI detection); only framerate can be lowered. The USB camera can be lowered in both resolution and framerate to reduce bandwidth/CPU usage.
 
 #### Using firmware-config Web UI (preferred)
 
-Navigate to the [firmware-config](firmware_config.md) web interface, go to the Camera section, and select **Internal Camera Resolution** and/or **USB Camera Resolution**. These options only appear once the corresponding camera is set to the paxx12 service.
+Navigate to the [firmware-config](firmware_config.md) web interface, go to the Camera section, and select **Internal Camera Resolution** and/or **USB Camera Resolution**. These options only appear once the corresponding camera is set to **Hardware Accelerated (`v4l2-mpp`)**.
 
 #### Manual Setup (advanced)
 
@@ -180,7 +180,7 @@ USB camera options: `1080p30`, `1080p25` (default), `1080p5`, `720p30`, `720p25`
 
 ### RTSP Streaming
 
-RTSP streaming is disabled by default (paxx12 service only).
+RTSP streaming is disabled by default (`v4l2-mpp` service only).
 
 #### Using firmware-config Web UI (preferred)
 

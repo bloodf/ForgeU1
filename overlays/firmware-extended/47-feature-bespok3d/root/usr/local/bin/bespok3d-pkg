@@ -1,0 +1,878 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/bloodf/ForgeU1
+
+"""Clean-room manager for compatible Bespok3d (.b3) plugins on ForgeU1."""
+
+import argparse
+import configparser
+import hashlib
+import json
+import os
+import posixpath
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+from urllib.parse import urlparse
+
+DEFAULT_ROOT = "/oem/bespok3d"
+DEFAULT_INDEX_URL = "https://raw.githubusercontent.com/Bespok3d/main-index/main/index.json"
+DEFAULT_CURL = "/usr/local/bin/curl"
+DEFAULT_INIT_SCRIPT = "/etc/init.d/S99bespok3d-plugins"
+DEFAULT_EXTENDED_CFG = "/home/lava/printer_data/config/extended/extended2.cfg"
+
+NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
+SAFE_REL_RE = re.compile(r"^[A-Za-z0-9._/-]+$")
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+
+MAX_ARCHIVE_BYTES = 48 * 1024 * 1024
+MAX_UNPACK_BYTES = 96 * 1024 * 1024
+MAX_MEMBERS = 2000
+MAX_INDEX_BYTES = 8 * 1024 * 1024
+
+# Bespok3d packages already built into ForgeU1 or mutually exclusive with it.
+CONFLICTING_PLUGINS = frozenset({
+    "bespok3d-daemon",
+    "bespok3d-jinni-snapmaker-u1",
+    "fluidd",
+    "mainsail",
+    "camera-hw-accel",
+    "remote-screen",
+    "spoolman",
+    "tailscale",
+    "octoeverywhere",
+    "pushraker",
+    "moonraker-auth",
+    "afc-lite",
+    "panda-breath",
+    "timelapse",
+    "tun-module",
+    "force-bed-mesh",
+    "force-bed-mesh-adaptive",
+    "force-timelapse",
+    "print-prefs-core",
+    "print-scheduler",
+    "u1-base-filament-detect",
+    "u1-base",
+    "rfid-bambu",
+    "rfid-creality",
+    "rfid-elegoo",
+    "rfid-generic-ndef",
+    "rfid-ntag",
+    "rfid-openprinttag",
+    "rfid-opentag",
+    "rfid-tigertag",
+})
+CONFLICTING_PREFIXES = ("u1-base-", "bespok3d-jinni-")
+
+SUPPORTED_CLASSES = frozenset({
+    "system-bin",
+    "web-location",
+    "klipper-config",
+    "moonraker-config",
+    "klipper-extra",
+    "moonraker-component",
+    "ui-module",
+})
+
+
+class PluginError(Exception):
+    """Raised when a catalog or package operation is refused or fails."""
+
+
+def get_paths():
+    root = os.environ.get("BESPOK3D_ROOT", DEFAULT_ROOT)
+    return {
+        "root": root,
+        "plugins": os.path.join(root, "plugins"),
+        "bin": os.path.join(root, "bin"),
+        "data": os.path.join(root, "var", "lib"),
+        "services": os.path.join(root, "services"),
+        "installed": os.path.join(root, "installed"),
+        "catalog": os.path.join(root, "catalog.json"),
+        "nginx": os.environ.get("BESPOK3D_NGINX_DIR", "/etc/nginx/fluidd.d"),
+        "klipper_cfg": os.environ.get(
+            "BESPOK3D_KLIPPER_CFG_DIR", "/home/lava/printer_data/config/extended/klipper"
+        ),
+        "moonraker_cfg": os.environ.get(
+            "BESPOK3D_MOONRAKER_CFG_DIR", "/home/lava/printer_data/config/extended/moonraker"
+        ),
+        "klipper_extras": os.environ.get(
+            "BESPOK3D_KLIPPER_EXTRAS_DIR", "/home/lava/klipper/klippy/extras"
+        ),
+        "moonraker_components": os.environ.get(
+            "BESPOK3D_MOONRAKER_COMPONENTS_DIR", "/home/lava/moonraker/moonraker/components"
+        ),
+        "ui_modules": os.environ.get(
+            "BESPOK3D_UI_MODULES_DIR", "/home/lava/printer_data/config/extended/moonraker/ui-modules"
+        ),
+        "index_url": os.environ.get("BESPOK3D_INDEX_URL", DEFAULT_INDEX_URL),
+        "curl": os.environ.get("BESPOK3D_CURL", DEFAULT_CURL),
+        "init_script": os.environ.get("BESPOK3D_INIT_SCRIPT", DEFAULT_INIT_SCRIPT),
+        "extended_cfg": os.environ.get("BESPOK3D_EXTENDED_CFG", DEFAULT_EXTENDED_CFG),
+    }
+
+
+def is_enabled(paths):
+    cfg = configparser.RawConfigParser(strict=False)
+    try:
+        cfg.read(paths["extended_cfg"], encoding="utf-8")
+    except (configparser.Error, OSError, UnicodeDecodeError):
+        return True
+    return cfg.get("components", "bespok3d_plugins", fallback="true").strip().lower() != "false"
+
+
+def validate_name(name):
+    if not isinstance(name, str) or not NAME_RE.match(name):
+        raise PluginError(f"Invalid plugin name: {name!r}")
+    return name
+
+
+def validate_https_url(url):
+    if not isinstance(url, str):
+        raise PluginError("Invalid URL")
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or not parsed.netloc or any(c.isspace() for c in url):
+        raise PluginError(f"Only HTTPS URLs are allowed: {url}")
+    return url
+
+
+def classify_plugin(name, entry=None):
+    if name in CONFLICTING_PLUGINS or name.startswith(CONFLICTING_PREFIXES):
+        return "included_in_forgeu1"
+    if isinstance(entry, dict):
+        install = entry.get("install")
+        if isinstance(install, dict) and (install.get("instrument") or install.get("kmodule")):
+            return "unsupported"
+        if isinstance(install, dict):
+            for place in install.get("place") or []:
+                if isinstance(place, dict) and place.get("class") == "kernel-module":
+                    return "unsupported"
+    return "compatible"
+
+
+def parse_version(ver):
+    if not isinstance(ver, str):
+        return (0,)
+    parts = []
+    for token in re.split(r"[._-]+", ver.strip()):
+        if token.isdigit():
+            parts.append((1, int(token), ""))
+        elif token:
+            parts.append((0, 0, token.lower()))
+    return tuple(parts) or ((0, 0, ""),)
+
+
+def is_newer_version(candidate, current):
+    if not candidate or not current:
+        return False
+    return candidate != current and parse_version(candidate) >= parse_version(current)
+
+
+def sha256_bytes(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha256_file(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        while True:
+            chunk = f.read(1024 * 1024)
+            if not chunk:
+                break
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def write_json_atomic(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(prefix=".tmp-", dir=os.path.dirname(path))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, sort_keys=True)
+            f.write("\n")
+        os.chmod(tmp_path, 0o644)
+        os.replace(tmp_path, path)
+    except Exception:
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+        raise
+
+
+def read_json(path, default=None):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return default
+
+
+def download_https(paths, url, dest, max_bytes):
+    validate_https_url(url)
+    curl_bin = paths["curl"]
+    if not os.path.isfile(curl_bin) or not os.access(curl_bin, os.X_OK):
+        raise PluginError(f"Download helper is not executable: {curl_bin}")
+    cmd = [
+        curl_bin,
+        "-fSL",
+        "--proto",
+        "=https",
+        "--proto-redir",
+        "=https",
+        "--connect-timeout",
+        "15",
+        "--max-time",
+        "300",
+        "--max-filesize",
+        str(max_bytes),
+        "-o",
+        dest,
+        url,
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode != 0:
+        detail = (res.stderr or res.stdout or "").strip()
+        raise PluginError(f"Download failed for {url}: {detail or f'exit {res.returncode}'}")
+    if not os.path.isfile(dest):
+        raise PluginError("Download produced no file")
+    size = os.path.getsize(dest)
+    if size > max_bytes:
+        os.unlink(dest)
+        raise PluginError(f"Downloaded file exceeds size limit ({size} > {max_bytes} bytes)")
+    return size
+
+
+def normalize_rel_path(raw):
+    if not isinstance(raw, str) or not raw or "\\" in raw:
+        raise PluginError(f"Unsafe archive path: {raw!r}")
+    if raw.startswith("/"):
+        raise PluginError(f"Absolute path refused: {raw!r}")
+    norm = posixpath.normpath(raw)
+    if norm in (".", "..") or norm.startswith("../") or "/../" in norm:
+        raise PluginError(f"Path traversal refused: {raw!r}")
+    return norm
+
+
+def normalize_catalog_entry(raw):
+    if not isinstance(raw, dict):
+        return None
+    name = raw.get("name")
+    if not isinstance(name, str) or not NAME_RE.match(name):
+        return None
+    endpoints = []
+    for ep in raw.get("endpoints") or []:
+        if isinstance(ep, dict) and isinstance(ep.get("path"), str) and ep["path"].startswith("/"):
+            endpoints.append({
+                "label": str(ep.get("label") or name),
+                "path": ep["path"],
+            })
+    download_url = raw.get("download_url") or ""
+    if download_url and not download_url.startswith("https://"):
+        download_url = ""
+    fingerprint = str(raw.get("fingerprint") or "").lower()
+    if fingerprint and not SHA256_RE.match(fingerprint):
+        fingerprint = ""
+    compatibility = classify_plugin(name, raw)
+    return {
+        "name": name,
+        "title": str(raw.get("title") or name),
+        "version": str(raw.get("version") or "0.0.0"),
+        "tagline": str(raw.get("tagline") or ""),
+        "category": str(raw.get("category") or "other"),
+        "channel": str(raw.get("channel") or "stable"),
+        "author": str(raw.get("author") or ""),
+        "download_url": download_url,
+        "fingerprint": fingerprint,
+        "homepage": str(raw.get("homepage") or raw.get("source") or ""),
+        "license_url": str(raw.get("license_url") or raw.get("license") or ""),
+        "endpoints": endpoints,
+        "compatibility": compatibility,
+    }
+
+
+def load_installed(paths):
+    installed = {}
+    inst_dir = paths["installed"]
+    if not os.path.isdir(inst_dir):
+        return installed
+    for entry in sorted(os.listdir(inst_dir)):
+        if not entry.endswith(".json"):
+            continue
+        rec = read_json(os.path.join(inst_dir, entry))
+        if isinstance(rec, dict) and isinstance(rec.get("name"), str):
+            installed[rec["name"]] = rec
+    return installed
+
+
+def build_status(paths):
+    enabled = is_enabled(paths)
+    cached = read_json(paths["catalog"], {}) or {}
+    installed_map = load_installed(paths)
+    catalog_items = []
+    updates_available = 0
+
+    for raw in cached.get("plugins") or []:
+        if not isinstance(raw, dict) or not isinstance(raw.get("name"), str):
+            continue
+        name = raw["name"]
+        rec = installed_map.get(name)
+        item = dict(raw)
+        item["compatibility"] = classify_plugin(name, raw)
+        item["installed"] = rec is not None
+        item["installed_version"] = rec.get("version") if rec else None
+        item["update_available"] = bool(
+            rec and is_newer_version(item.get("version"), rec.get("version"))
+        )
+        if item["update_available"]:
+            updates_available += 1
+        catalog_items.append(item)
+
+    catalog_by_name = {c["name"]: c for c in catalog_items}
+    installed_list = []
+    for name, rec in sorted(installed_map.items()):
+        cat = catalog_by_name.get(name)
+        update_available = bool(
+            cat and is_newer_version(cat.get("version"), rec.get("version"))
+        )
+        installed_list.append({
+            "name": name,
+            "title": rec.get("title") or name,
+            "version": rec.get("version") or "0.0.0",
+            "latest_version": cat.get("version") if cat else rec.get("version"),
+            "update_available": update_available,
+            "author": rec.get("author") or "",
+            "category": rec.get("category") or "other",
+            "tagline": rec.get("tagline") or "",
+            "endpoints": rec.get("endpoints") or [],
+            "services": [s.get("name") for s in rec.get("services") or [] if isinstance(s, dict) and s.get("name")],
+            "service_states": {
+                s["name"]: service_state(paths, s["name"])
+                for s in rec.get("services") or []
+                if isinstance(s, dict) and s.get("name")
+            },
+            "installed_at": rec.get("installed_at"),
+        })
+
+    return {
+        "available": True,
+        "enabled": enabled,
+        "root": paths["root"],
+        "index_url": paths["index_url"],
+        "last_refreshed": cached.get("last_refreshed"),
+        "updates_available": updates_available,
+        "installed": installed_list,
+        "catalog": catalog_items,
+    }
+
+
+def service_state(paths, svc_name):
+    init_script = paths["init_script"]
+    if not os.path.isfile(init_script) or not os.access(init_script, os.X_OK):
+        return "unknown"
+    res = subprocess.run([init_script, "status", svc_name], capture_output=True, text=True)
+    text = (res.stdout or "").strip().lower()
+    if res.returncode == 0 and "running" in text:
+        return "running"
+    if "stopped" in text:
+        return "stopped"
+    return "unknown"
+
+
+def cmd_refresh(paths):
+    with tempfile.TemporaryDirectory(prefix="bespok3d-idx-") as tmp:
+        idx_file = os.path.join(tmp, "index.json")
+        download_https(paths, paths["index_url"], idx_file, MAX_INDEX_BYTES)
+        raw = read_json(idx_file)
+        if not isinstance(raw, dict) or not isinstance(raw.get("plugins"), list):
+            raise PluginError("Invalid Bespok3d catalog index JSON")
+        plugins = []
+        for item in raw["plugins"]:
+            norm = normalize_catalog_entry(item)
+            if norm is not None:
+                plugins.append(norm)
+        plugins.sort(key=lambda p: p["name"])
+        payload = {
+            "schema_version": raw.get("schema_version"),
+            "name": raw.get("name") or "Bespok3d",
+            "index_url": paths["index_url"],
+            "last_refreshed": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "plugins": plugins,
+        }
+        write_json_atomic(paths["catalog"], payload)
+    print(f"Refreshed Bespok3d catalog: {len(plugins)} plugins listed.")
+    return 0
+
+
+def validate_and_extract_b3(archive_path, extract_dir, expected_fingerprint=None):
+    size = os.path.getsize(archive_path)
+    if size > MAX_ARCHIVE_BYTES:
+        raise PluginError(f"Archive exceeds {MAX_ARCHIVE_BYTES} byte limit")
+    if not zipfile.is_zipfile(archive_path):
+        raise PluginError("Package is not a valid .b3 (ZIP) archive")
+
+    with zipfile.ZipFile(archive_path, "r") as zf:
+        infos = zf.infolist()
+        if len(infos) > MAX_MEMBERS:
+            raise PluginError(f"Archive has too many members ({len(infos)} > {MAX_MEMBERS})")
+
+        total_bytes = 0
+        seen = set()
+        for info in infos:
+            norm = normalize_rel_path(info.filename)
+            if info.is_dir():
+                continue
+            mode = (info.external_attr >> 16) & 0o170000
+            if mode == 0o120000:
+                raise PluginError(f"Symlink refused in archive: {info.filename}")
+            if norm in seen:
+                raise PluginError(f"Duplicate entry in archive: {norm}")
+            seen.add(norm)
+            total_bytes += info.file_size
+            if total_bytes > MAX_UNPACK_BYTES:
+                raise PluginError(f"Unpacked package exceeds {MAX_UNPACK_BYTES} byte limit")
+
+        if "manifest.json" not in seen:
+            raise PluginError("Archive is missing manifest.json")
+
+        for info in infos:
+            if info.is_dir():
+                continue
+            norm = normalize_rel_path(info.filename)
+            dest = os.path.join(extract_dir, norm)
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            with zf.open(info, "r") as src, open(dest, "wb") as dst:
+                shutil.copyfileobj(src, dst)
+            mode_bits = (info.external_attr >> 16) & 0o777
+            if mode_bits:
+                os.chmod(dest, mode_bits & 0o755)
+
+    manifest = read_json(os.path.join(extract_dir, "manifest.json"))
+    if not isinstance(manifest, dict):
+        raise PluginError("Invalid manifest.json")
+
+    name = validate_name(manifest.get("name"))
+    compat = classify_plugin(name, manifest)
+    if compat == "included_in_forgeu1":
+        raise PluginError(f"Plugin '{name}' is already included in ForgeU1 or conflicts with built-in services.")
+    if compat == "unsupported":
+        raise PluginError(f"Plugin '{name}' uses unsupported instrument diffs or kernel modules.")
+
+    manifest_fp = str(manifest.get("fingerprint") or "").lower()
+    if expected_fingerprint:
+        exp_fp = expected_fingerprint.lower()
+        if not SHA256_RE.match(exp_fp):
+            raise PluginError("Invalid expected catalog fingerprint")
+        if manifest_fp and manifest_fp != exp_fp:
+            raise PluginError(
+                f"Package fingerprint mismatch (expected {exp_fp}, got {manifest_fp})"
+            )
+
+    files_list = manifest.get("files")
+    if not isinstance(files_list, list):
+        raise PluginError("manifest.json is missing a valid 'files' list")
+
+    verified = set()
+    for entry in files_list:
+        if not isinstance(entry, dict):
+            raise PluginError("Malformed file entry in manifest.json")
+        rel = normalize_rel_path(entry.get("path"))
+        expected_sha = str(entry.get("sha256") or "").lower()
+        if not SHA256_RE.match(expected_sha):
+            raise PluginError(f"Invalid SHA-256 digest for {rel}")
+        full = os.path.join(extract_dir, rel)
+        if not os.path.isfile(full):
+            raise PluginError(f"Listed file missing from archive: {rel}")
+        actual_sha = sha256_file(full)
+        if actual_sha != expected_sha:
+            raise PluginError(f"SHA-256 mismatch for {rel}")
+        verified.add(rel)
+
+    return manifest, verified
+
+
+def expand_vars(text, paths):
+    root = paths["root"]
+    return (
+        text.replace("$BESPOK3D", root)
+        .replace("${BESPOK3D}", root)
+        .replace("/userdata/bespok3d", root)
+    )
+
+
+def place_target_path(paths, plugin_name, dest_class, target_name):
+    if not target_name or "/" in target_name or ".." in target_name or not SAFE_REL_RE.match(target_name):
+        raise PluginError(f"Invalid placement target name: {target_name!r}")
+    if dest_class == "system-bin":
+        return os.path.join(paths["bin"], target_name)
+    if dest_class == "web-location":
+        return os.path.join(paths["nginx"], f"bespok3d-{plugin_name}-{target_name}")
+    if dest_class == "klipper-config":
+        return os.path.join(paths["klipper_cfg"], f"bespok3d-{plugin_name}-{target_name}")
+    if dest_class == "moonraker-config":
+        return os.path.join(paths["moonraker_cfg"], f"bespok3d-{plugin_name}-{target_name}")
+    if dest_class == "klipper-extra":
+        return os.path.join(paths["klipper_extras"], target_name)
+    if dest_class == "moonraker-component":
+        return os.path.join(paths["moonraker_components"], target_name)
+    if dest_class == "ui-module":
+        return os.path.join(paths["ui_modules"], target_name)
+    raise PluginError(f"Unsupported placement class: {dest_class}")
+
+
+def run_init(paths, action, svc_name):
+    init_script = paths["init_script"]
+    if not os.path.isfile(init_script) or not os.access(init_script, os.X_OK):
+        return 0
+    res = subprocess.run([init_script, action, svc_name], capture_output=True, text=True)
+    return res.returncode
+
+
+def install_from_archive(paths, archive_path, expected_fingerprint=None, source_url=None):
+    with tempfile.TemporaryDirectory(prefix="bespok3d-stage-") as stage:
+        manifest, _verified = validate_and_extract_b3(
+            archive_path, stage, expected_fingerprint=expected_fingerprint
+        )
+        plugin_name = manifest["name"]
+        install_spec = manifest.get("install") or {}
+        if not isinstance(install_spec, dict):
+            raise PluginError("manifest.json 'install' must be an object")
+        if install_spec.get("instrument"):
+            raise PluginError("install.instrument diffs are not supported on ForgeU1")
+        if install_spec.get("kmodule"):
+            raise PluginError("install.kmodule is not supported on ForgeU1")
+
+        places = install_spec.get("place") or []
+        if not isinstance(places, list):
+            raise PluginError("install.place must be a list")
+
+        existing = load_installed(paths).get(plugin_name)
+        owned_paths = set(existing.get("placed_paths") or []) if existing else set()
+
+        planned_places = []
+        for entry in places:
+            if not isinstance(entry, dict):
+                raise PluginError("Malformed install.place entry")
+            if entry.get("variants"):
+                raise PluginError("Variant placements are not supported by bespok3d-pkg")
+            dest_class = entry.get("class")
+            if dest_class == "kernel-module":
+                raise PluginError("kernel-module placements are not supported on ForgeU1")
+            if dest_class not in SUPPORTED_CLASSES:
+                raise PluginError(f"Unsupported placement class: {dest_class!r}")
+            src_rel = normalize_rel_path(entry.get("src"))
+            target_name = entry.get("name") or posixpath.basename(src_rel)
+            dest = place_target_path(paths, plugin_name, dest_class, target_name)
+            if os.path.lexists(dest) and dest not in owned_paths:
+                raise PluginError(f"Destination collision refused: {dest}")
+            src_full = os.path.join(stage, src_rel)
+            if not os.path.isfile(src_full):
+                raise PluginError(f"Placement source missing: {src_rel}")
+            planned_places.append((dest_class, src_rel, dest, bool(entry.get("render"))))
+
+        services_spec = install_spec.get("service") or []
+        if not isinstance(services_spec, list):
+            raise PluginError("install.service must be a list")
+        planned_services = []
+        for svc in services_spec:
+            if not isinstance(svc, dict):
+                raise PluginError("Malformed install.service entry")
+            svc_name = validate_name(svc.get("name"))
+            command = svc.get("command")
+            if not isinstance(command, str) or not command.strip():
+                raise PluginError(f"Service '{svc_name}' has no command")
+            args = svc.get("args") or []
+            if not isinstance(args, list) or not all(isinstance(a, str) for a in args):
+                raise PluginError(f"Service '{svc_name}' has invalid args")
+            planned_services.append({
+                "name": svc_name,
+                "plugin": plugin_name,
+                "command": expand_vars(command, paths),
+                "args": [expand_vars(a, paths) for a in args],
+                "autostart": bool(svc.get("autostart", True)),
+                "ports": [int(p) for p in svc.get("ports") or [] if isinstance(p, int)],
+            })
+
+        data_dirs = []
+        for rel_data in install_spec.get("data") or []:
+            if not isinstance(rel_data, str) or "/" in rel_data or ".." in rel_data or not NAME_RE.match(rel_data):
+                raise PluginError(f"Invalid data directory name: {rel_data!r}")
+            data_dirs.append(os.path.join(paths["data"], rel_data))
+
+        # Stop previous services before replacing files.
+        if existing:
+            for svc in existing.get("services") or []:
+                if isinstance(svc, dict) and svc.get("name"):
+                    run_init(paths, "stop", svc["name"])
+
+        plugin_dir = os.path.join(paths["plugins"], plugin_name)
+        new_dir = plugin_dir + ".new"
+        old_dir = plugin_dir + ".old"
+        shutil.rmtree(new_dir, ignore_errors=True)
+        shutil.rmtree(old_dir, ignore_errors=True)
+        os.makedirs(os.path.dirname(plugin_dir), exist_ok=True)
+        shutil.copytree(stage, new_dir, symlinks=False)
+
+        # Expand $BESPOK3D / /userdata/bespok3d only in text config/nginx placements.
+        for dest_class, src_rel, _dest, render in planned_places:
+            target_file = os.path.join(new_dir, src_rel)
+            if dest_class in ("web-location", "klipper-config", "moonraker-config") or render:
+                with open(target_file, "r", encoding="utf-8") as f:
+                    content = f.read()
+                updated = expand_vars(content, paths)
+                if updated != content:
+                    with open(target_file, "w", encoding="utf-8") as f:
+                        f.write(updated)
+            if dest_class == "system-bin":
+                os.chmod(target_file, 0o755)
+
+        if os.path.exists(plugin_dir):
+            os.replace(plugin_dir, old_dir)
+        os.replace(new_dir, plugin_dir)
+
+        placed_paths = []
+        created_services = []
+        try:
+            # Remove stale paths owned by the previous version.
+            new_dest_set = {dest for _c, _s, dest, _r in planned_places}
+            for stale in owned_paths - new_dest_set:
+                if os.path.islink(stale) or os.path.isfile(stale):
+                    os.unlink(stale)
+
+            for dest_class, src_rel, dest, _render in planned_places:
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                src_live = os.path.join(plugin_dir, src_rel)
+                tmp_link = dest + ".b3new"
+                if os.path.lexists(tmp_link):
+                    os.unlink(tmp_link)
+                os.symlink(src_live, tmp_link)
+                os.replace(tmp_link, dest)
+                placed_paths.append(dest)
+
+            for ddir in data_dirs:
+                os.makedirs(ddir, exist_ok=True)
+
+            os.makedirs(paths["services"], exist_ok=True)
+            for svc in planned_services:
+                svc_path = os.path.join(paths["services"], f"{svc['name']}.json")
+                write_json_atomic(svc_path, svc)
+                created_services.append(svc_path)
+
+            old_services = set(existing.get("service_files") or []) if existing else set()
+            for stale_svc in old_services - set(created_services):
+                if isinstance(stale_svc, str) and os.path.lexists(stale_svc):
+                    os.unlink(stale_svc)
+
+            record = {
+                "name": plugin_name,
+                "title": str(manifest.get("title") or plugin_name),
+                "version": str(manifest.get("version") or "0.0.0"),
+                "author": str(manifest.get("author") or ""),
+                "category": str(manifest.get("category") or "other"),
+                "tagline": str(manifest.get("tagline") or ""),
+                "source": source_url or str(manifest.get("source") or ""),
+                "fingerprint": str(manifest.get("fingerprint") or expected_fingerprint or "").lower(),
+                "endpoints": manifest.get("endpoints") or [],
+                "placed_paths": placed_paths,
+                "services": planned_services,
+                "service_files": created_services,
+                "data_dirs": data_dirs,
+                "installed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            }
+            write_json_atomic(os.path.join(paths["installed"], f"{plugin_name}.json"), record)
+        except Exception:
+            for p in placed_paths:
+                if os.path.islink(p):
+                    os.unlink(p)
+            for sp in created_services:
+                if os.path.isfile(sp):
+                    os.unlink(sp)
+            shutil.rmtree(plugin_dir, ignore_errors=True)
+            if os.path.exists(old_dir):
+                os.replace(old_dir, plugin_dir)
+            raise
+        else:
+            shutil.rmtree(old_dir, ignore_errors=True)
+
+        if is_enabled(paths):
+            for svc in planned_services:
+                if svc.get("autostart", True):
+                    run_init(paths, "restart", svc["name"])
+
+        print(f"Installed {plugin_name} {record['version']}.")
+        return 0
+
+
+def cmd_install(paths, target, force_url=False):
+    if target.startswith("https://") or force_url:
+        validate_https_url(target)
+        with tempfile.TemporaryDirectory(prefix="bespok3d-dl-") as tmp:
+            archive = os.path.join(tmp, "plugin.b3")
+            download_https(paths, target, archive, MAX_ARCHIVE_BYTES)
+            return install_from_archive(paths, archive, expected_fingerprint=None, source_url=target)
+
+    name = validate_name(target)
+    if classify_plugin(name) == "included_in_forgeu1":
+        raise PluginError(
+            f"Plugin '{name}' is already included in ForgeU1 or conflicts with built-in services."
+        )
+    catalog = read_json(paths["catalog"], {}) or {}
+    entry = next((p for p in catalog.get("plugins") or [] if p.get("name") == name), None)
+    if entry is None:
+        raise PluginError(f"Plugin '{name}' not found in cached catalog. Run refresh first.")
+    if entry.get("compatibility") != "compatible":
+        raise PluginError(f"Plugin '{name}' is marked '{entry.get('compatibility')}' and cannot be installed.")
+    dl_url = entry.get("download_url")
+    if not dl_url:
+        raise PluginError(f"Plugin '{name}' has no HTTPS download URL in catalog.")
+
+    with tempfile.TemporaryDirectory(prefix="bespok3d-dl-") as tmp:
+        archive = os.path.join(tmp, f"{name}.b3")
+        download_https(paths, dl_url, archive, MAX_ARCHIVE_BYTES)
+        return install_from_archive(
+            paths,
+            archive,
+            expected_fingerprint=entry.get("fingerprint") or None,
+            source_url=dl_url,
+        )
+
+
+def cmd_uninstall(paths, name, purge_data=False):
+    validate_name(name)
+    rec_path = os.path.join(paths["installed"], f"{name}.json")
+    rec = read_json(rec_path)
+    if not isinstance(rec, dict):
+        raise PluginError(f"Plugin '{name}' is not installed.")
+
+    for svc in rec.get("services") or []:
+        if isinstance(svc, dict) and svc.get("name"):
+            run_init(paths, "stop", svc["name"])
+
+    for sp in rec.get("service_files") or []:
+        if isinstance(sp, str) and os.path.lexists(sp):
+            os.unlink(sp)
+
+    for placed in rec.get("placed_paths") or []:
+        if isinstance(placed, str) and (os.path.islink(placed) or os.path.isfile(placed)):
+            os.unlink(placed)
+
+    plugin_dir = os.path.join(paths["plugins"], name)
+    shutil.rmtree(plugin_dir, ignore_errors=True)
+
+    if purge_data:
+        for ddir in rec.get("data_dirs") or []:
+            if isinstance(ddir, str) and ddir.startswith(paths["data"] + os.sep):
+                shutil.rmtree(ddir, ignore_errors=True)
+
+    if os.path.exists(rec_path):
+        os.unlink(rec_path)
+    print(f"Uninstalled {name}.")
+    return 0
+
+
+def cmd_update(paths, target):
+    status = build_status(paths)
+    if target == "--all":
+        to_update = [p["name"] for p in status["installed"] if p.get("update_available")]
+        if not to_update:
+            print("All installed Bespok3d plugins are up to date.")
+            return 0
+        for name in to_update:
+            cmd_install(paths, name)
+        return 0
+    return cmd_install(paths, target)
+
+
+def cmd_service(paths, action, svc_name):
+    validate_name(svc_name)
+    if action not in ("start", "stop", "restart", "status"):
+        raise PluginError(f"Unsupported service action: {action}")
+    svc_file = os.path.join(paths["services"], f"{svc_name}.json")
+    if not os.path.isfile(svc_file):
+        raise PluginError(f"Unknown Bespok3d service: {svc_name}")
+    init_script = paths["init_script"]
+    if not os.path.isfile(init_script) or not os.access(init_script, os.X_OK):
+        raise PluginError(f"Init script missing: {init_script}")
+    res = subprocess.run([init_script, action, svc_name], capture_output=True, text=True)
+    if res.stdout:
+        print(res.stdout.rstrip())
+    if res.stderr:
+        print(res.stderr.rstrip(), file=sys.stderr)
+    return res.returncode
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Manage compatible Bespok3d (.b3) plugins on ForgeU1.")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("refresh", help="Fetch the Bespok3d catalog index.")
+
+    cat = sub.add_parser("catalog", help="List cached Bespok3d catalog entries.")
+    cat.add_argument("--json", action="store_true")
+
+    st = sub.add_parser("status", help="Show installed plugins and catalog status.")
+    st.add_argument("--json", action="store_true")
+
+    inst = sub.add_parser("install", help="Install a compatible Bespok3d plugin.")
+    inst.add_argument("target")
+    inst.add_argument("--force-url", action="store_true")
+
+    uninst = sub.add_parser("uninstall", help="Uninstall an installed Bespok3d plugin.")
+    uninst.add_argument("name")
+    uninst.add_argument("--purge-data", action="store_true")
+
+    upd = sub.add_parser("update", help="Update one plugin or --all.")
+    upd.add_argument("target", nargs="?")
+    upd.add_argument("--all", action="store_true", dest="update_all")
+
+    svc = sub.add_parser("service", help="Control a Bespok3d plugin service.")
+    svc.add_argument("action", choices=("start", "stop", "restart", "status"))
+    svc.add_argument("name")
+
+    args = parser.parse_args(argv)
+    paths = get_paths()
+
+    try:
+        if args.command == "refresh":
+            return cmd_refresh(paths)
+        if args.command == "catalog":
+            data = build_status(paths)["catalog"]
+            if args.json:
+                print(json.dumps(data, indent=2))
+            else:
+                for p in data:
+                    print(f"{p['name']}\t{p['version']}\t{p['compatibility']}\t{p['tagline']}")
+            return 0
+        if args.command == "status":
+            data = build_status(paths)
+            if args.json:
+                print(json.dumps(data, indent=2))
+            else:
+                print(f"Enabled: {data['enabled']}")
+                print(f"Installed: {len(data['installed'])}")
+                print(f"Catalog: {len(data['catalog'])}")
+                print(f"Updates: {data['updates_available']}")
+            return 0
+        if args.command == "install":
+            return cmd_install(paths, args.target, force_url=args.force_url)
+        if args.command == "uninstall":
+            return cmd_uninstall(paths, args.name, purge_data=args.purge_data)
+        if args.command == "update":
+            if args.update_all:
+                return cmd_update(paths, "--all")
+            if not args.target:
+                raise PluginError("Specify a plugin name or --all")
+            return cmd_update(paths, args.target)
+        if args.command == "service":
+            return cmd_service(paths, args.action, args.name)
+    except PluginError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

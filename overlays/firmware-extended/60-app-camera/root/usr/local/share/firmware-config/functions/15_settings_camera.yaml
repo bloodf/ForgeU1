@@ -64,7 +64,7 @@ actions:
               restarted=1
             fi
             if [ "$restarted" -eq 0 ]; then
-              echo "No paxx12 camera streams are enabled."
+              echo "No hardware-accelerated camera streams are enabled."
             fi
         message: "Restarting camera streams..."
 
@@ -83,7 +83,7 @@ settings:
           - paxx12
         options:
           paxx12:
-            label: Paxx12
+            label: Hardware Accelerated (v4l2-mpp)
             cmd:
               - bash
               - -xc
@@ -226,7 +226,7 @@ settings:
           - none
         options:
           paxx12:
-            label: Paxx12
+            label: Hardware Accelerated (v4l2-mpp)
             cmd:
               - bash
               - -xc
@@ -288,7 +288,7 @@ settings:
 
       camera-usb-resolution:
         label: USB Camera Resolution
-        description: Resolution and framerate for the USB camera stream. Only supported by the paxx12 USB camera driver.
+        description: Resolution and framerate for the USB camera stream. Only supported by the hardware-accelerated (v4l2-mpp) USB camera driver.
         if_cmd: test "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg camera usb none)" = "paxx12"
         get_cmd:
           - /usr/local/bin/extended-config.py
@@ -373,8 +373,8 @@ settings:
         default: 1080p25
 
       camera-rtsp:
-        label: RTSP Stream (paxx12 only)
-        description: Enable RTSP stream output for the internal camera (paxx12 driver only).
+        label: RTSP Stream (v4l2-mpp only)
+        description: Enable RTSP stream output for the internal camera (hardware-accelerated v4l2-mpp driver only).
         get_cmd:
           - /usr/local/bin/extended-config.py
           - get

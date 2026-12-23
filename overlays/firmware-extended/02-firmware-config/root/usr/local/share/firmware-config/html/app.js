@@ -10,6 +10,7 @@
 
   const $ = id => document.getElementById(id);
 
+  const displayText = window.U1Docs?.displayText || (value => String(value ?? ''));
   const VALID_TABS = new Set(['overview', 'settings', 'actions', 'upgrade', 'docs']);
   const DANGER_GROUPS = new Set(['recovery', 'system']);
   const THEME_KEY = 'fwcfg-theme';
@@ -63,9 +64,11 @@
 
   const state = {
     view: 'overview',
+    updateSection: 'layer',
+    updates: null,
     docSlug: null,
     docAnchor: null,
-    theme: 'auto',
+    theme: 'dark',
     status: {},
     settings: {},
     actions: {},
@@ -114,15 +117,16 @@
   }
 
   function formatRichText(value) {
-    return esc(value).replace(/`([^`\n]+)`/g, '<code>$1</code>');
+    return esc(displayText(value)).replace(/`([^`\n]+)`/g, '<code>$1</code>');
   }
 
   function safeUrl(url) {
     const raw = String(url ?? '').trim();
-    if (!raw || raw.startsWith('//')) return '';
+    if (!/^(?:https?:\/\/[^/]|\/(?!\/))/i.test(raw) || /[\\\s\u0000-\u001f\u007f]/.test(raw)) return '';
     if (raw.startsWith('/')) return raw;
     try {
       const parsed = new URL(raw);
+      if (parsed.username || parsed.password) return '';
       if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return raw;
     } catch {
       return '';
@@ -188,7 +192,7 @@
   function getStoredTheme() {
     try {
       const saved = localStorage.getItem(THEME_KEY);
-      return THEME_MODES.includes(saved) ? saved : 'auto';
+      return THEME_MODES.includes(saved) ? saved : 'dark';
     } catch {
       return state.theme || 'auto';
     }
@@ -201,7 +205,7 @@
     const effective = state.theme === 'auto' ? (prefersLight ? 'light' : 'dark') : state.theme;
     document.documentElement.dataset.theme = effective;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = effective === 'light' ? '#F2F5F9' : '#101318';
+    if (meta) meta.content = effective === 'light' ? '#edf0f5' : '#090b0f';
 
     const label = state.theme === 'auto' ? `Auto · ${effective === 'light' ? 'Light' : 'Dark'}` : (state.theme === 'light' ? 'U1 Light' : 'U1 Dark');
     const iconId = state.theme === 'auto' ? 'i-auto' : (state.theme === 'light' ? 'i-sun' : 'i-moon');
@@ -283,6 +287,10 @@
       updateNotices();
       throw new Error(msg || `HTTP ${resp.status}`);
     }
+    if (!resp.ok && !errorKey && resp.headers.get('content-type')?.includes('application/json')) {
+      const result = await resp.json();
+      throw new Error(result.error || result.output || 'HTTP ' + resp.status);
+    }
     if (resp.status === 502) {
       if (errorKey) state.errors.set(errorKey, { code: 502, message: 'Service unavailable' });
       updateNotices();
@@ -334,7 +342,9 @@
   function navigate(tab, opts = {}) {
     if (tab === 'help') tab = 'docs';
     if (!VALID_TABS.has(tab)) tab = 'overview';
+    if (tab !== state.view) window.scrollTo(0, 0);
     state.view = tab;
+    if (tab === 'upgrade') selectUpdates(opts.item ? 'layer' : state.updateSection);
     if (tab === 'docs') {
       state.docSlug = opts.doc || null;
       state.docAnchor = opts.section || null;
@@ -359,7 +369,7 @@
       overview: 'Overview',
       settings: 'Settings',
       actions: 'Actions',
-      upgrade: 'Updates & backup',
+      upgrade: 'Updates & Plugins',
       docs: 'Help & Docs'
     };
     document.title = `${titles[tab]} · Firmware Config`;
@@ -391,7 +401,7 @@
         }
       }
     }
-    const row = document.querySelector(`[data-setting-row="${CSS.escape(itemId)}"], [data-action-row="${CSS.escape(itemId)}"]`);
+    const row = $('panel-' + tab).querySelector(`[data-setting-row="${CSS.escape(itemId)}"], [data-action-row="${CSS.escape(itemId)}"]`);
     if (row) {
       row.scrollIntoView({ behavior: 'smooth', block: 'center' });
       row.classList.add('row-highlight');
@@ -525,12 +535,7 @@
       <div><dt>Base firmware</dt><dd>${esc(base)}</dd></div>
     `;
 
-    $('installed-versions').innerHTML = `
-      <dl class="version-strip">
-        <div><dt>Installed firmware</dt><dd>${esc(ver)}</dd></div>
-        <div><dt>Active layer</dt><dd>${esc(layerDisplay)}</dd></div>
-        <div><dt>Base firmware</dt><dd>${esc(base)}</dd></div>
-      </dl>`;
+    renderVersions();
   }
 
   function renderTelemetry() {
@@ -644,24 +649,27 @@
       container.innerHTML = '<div class="empty-state"><p>No quick links available for the current configuration.</p></div>';
       return;
     }
-    container.innerHTML = state.links.map(link => {
+    container.replaceChildren();
+    for (const link of state.links) {
       const href = safeUrl(link.url);
-      if (!href) return '';
-      const mappedIcon = LINK_ICONS[href];
-      const iconHtml = mappedIcon ? svgIcon(mappedIcon, 'icon-sm') : esc(link.icon || '↗');
-      return `<a class="launcher" href="${esc(href)}" target="_blank" rel="noopener">
-        <span class="launcher-icon" aria-hidden="true">${iconHtml}</span>
-        <span class="launcher-label">${esc(link.label)}</span>
-        ${svgIcon('i-external', 'launcher-arrow')}
-        <span class="sr-only">Opens in a new tab</span>
-      </a>`;
-    }).join('');
+      if (!href) continue;
+      const launcher = element('a', 'launcher');
+      launcher.href = href;
+      launcher.target = '_blank';
+      launcher.rel = 'noopener noreferrer';
+      const mark = element('span', 'launcher-icon');
+      mark.append(icon(LINK_ICONS[href] || 'i-web'));
+      launcher.append(mark, element('span', 'launcher-label', link.label), icon('i-external', 'launcher-arrow'),
+        element('span', 'sr-only', 'Opens in a new tab'));
+      container.append(launcher);
+    }
   }
 
   // ── Actions & Quick Actions Rendering ──────────────────────────────
 
   function actionVerb(action) {
     if (ACTION_VERBS[action.id]) return ACTION_VERBS[action.id];
+    if (/refresh/i.test(action.id)) return 'Refresh';
     if (/restart/i.test(action.id)) return 'Restart';
     if (/reboot/i.test(action.id)) return 'Reboot';
     if (/collect|export/i.test(action.id)) return 'Export';
@@ -676,7 +684,7 @@
     const isExport = action.id === 'export-extended-config';
     const btnClass = isDanger ? 'btn-danger-tonal' : (isExport ? 'btn-secondary' : 'btn-tonal');
     const helpBtn = action.help_url
-      ? `<button type="button" class="help-trigger" data-help-url="${esc(action.help_url)}" aria-label="Help for ${esc(action.label)}" aria-haspopup="dialog">?</button>`
+      ? `<button type="button" class="help-trigger" data-row-help aria-label="Help for ${esc(action.label)}" aria-haspopup="dialog">?</button>`
       : '';
     const badges = [];
     if (action.block_while_printing) badges.push('<span class="badge badge-idle">Idle only</span>');
@@ -705,11 +713,6 @@
     const upgradeHost = $('upgrade-quick-actions-container');
     const allItems = entries.flatMap(([gk, g]) => visibleActionsOf(g).map(a => ({ a, gk })));
 
-    const installableCount = allItems.filter(({ a }) => /(install|upgrade)$/i.test(a.id) && !/check/i.test(a.id)).length;
-    const updBadge = $('count-updates');
-    updBadge.hidden = installableCount === 0;
-    updBadge.textContent = String(installableCount);
-
     if (!allItems.length) {
       overviewCard.hidden = true;
       upgradeCard.hidden = true;
@@ -722,6 +725,10 @@
     $('quick-actions-more').hidden = allItems.length <= 3;
 
     upgradeCard.hidden = false;
+    // Keep layer actions together ahead of full-image and app updates.
+    const priority = ['modular-update-check', 'modular-layer-install', 'modular-layer-rollback', 'bespok3d-catalog-refresh'];
+    const rank = id => priority.includes(id) ? priority.indexOf(id) : priority.length;
+    allItems.sort((left, right) => rank(left.a.id) - rank(right.a.id));
     upgradeHost.innerHTML = allItems.map(({ a, gk }) => renderActionRow(a, gk)).join('');
   }
 
@@ -766,7 +773,7 @@
       return '<div class="holder-map"><div class="error-state">Could not read the RFID holder mapping. Refresh to try again.</div></div>';
     }
     const heads = current.split(',').map(Number);
-    const helpBtn = `<button type="button" class="help-trigger" data-help-url="${esc(setting.help_url || 'https://forgeu1.vercel.app/docs/design/rfid#rfid-holder-mapping')}" aria-label="Help for RFID holder mapping" aria-haspopup="dialog">?</button>`;
+    const helpBtn = `<button type="button" class="help-trigger" data-row-help aria-label="Help for RFID holder mapping" aria-haspopup="dialog">?</button>`;
     return `<section class="holder-map" data-holder-map data-setting-row="rfid_holder_mapping" tabindex="-1" aria-labelledby="holder-map-title">
       <header class="row-heading">
         <h3 id="holder-map-title">RFID holder mapping</h3>
@@ -865,7 +872,7 @@
     const hasCurrentInputs = Boolean(setting.options?.[setting.current]?.inputs?.length);
 
     const helpBtn = setting.help_url
-      ? `<button type="button" class="help-trigger" data-help-url="${esc(setting.help_url)}" aria-label="Help for ${esc(setting.label)}" aria-haspopup="dialog">?</button>`
+      ? `<button type="button" class="help-trigger" data-row-help aria-label="Help for ${esc(setting.label)}" aria-haspopup="dialog">?</button>`
       : `<button type="button" class="help-trigger" data-help-doc="firmware_config" data-help-section="settings" aria-label="Help for ${esc(setting.label)}" aria-haspopup="dialog">?</button>`;
 
     const meta = [];
@@ -1003,6 +1010,324 @@
     $('count-actions').textContent = String(aCount);
   }
 
+  // Updates use the same authenticated, printer-relative API as settings.
+  const updateTabs = [...document.querySelectorAll('.update-tabs [role="tab"]')];
+  const updateGuides = { layer: 'firmware_upgrade', apps: 'firmware_config', b3: 'bespok3d', tools: 'plugins' };
+  const fallbackTools = [
+    ['u1control', 'U1 Control', 'Map toolheads, view cameras and manage ForgeU1 settings.'],
+    ['spooler', 'Spooler', 'Sync filament profiles and printer slots with Spoolman.'],
+    ['orca_print_calculator', 'Orca Print Calculator', 'Estimate filament, energy and labor costs per plate.'],
+    ['embedder', 'Embedder', 'Add magnet and NFC pockets with print pauses.'],
+    ['orca_organizer', 'Orca Organizer', 'Arrange parts on the build plate by shape.'],
+    ['spoolancer', 'Spoolancer', 'Weigh filament and track spools with an ESP32-S3 scale.', 'companion'],
+    ['peekforge', 'PeekForge', 'Preview CAD and 3D printing files in macOS Quick Look.', 'companion']
+  ].map(([id, title, summary, category = 'orcaslicer']) => ({
+    title, summary, category, repo: 'https://github.com/bloodf/' + id
+  }));
+
+  function selectUpdates(section) {
+    state.updateSection = Object.hasOwn(updateGuides, section) ? section : 'layer';
+    $('updates-help').dataset.helpDoc = updateGuides[state.updateSection];
+    for (const tab of updateTabs) {
+      const selected = tab.id === 'tab-' + state.updateSection;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      $(tab.getAttribute('aria-controls')).hidden = !selected;
+    }
+  }
+
+  function element(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = displayText(text);
+    return node;
+  }
+
+  function externalLink(url, label) {
+    const href = safeUrl(url);
+    if (!href) return null;
+    const link = element('a', 'btn btn-secondary', label);
+    link.href = href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.append(icon('i-external'));
+    return link;
+  }
+
+  function icon(id, cls = 'icon-sm') {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', cls);
+    svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS(svg.namespaceURI, 'use');
+    use.setAttribute('href', '#' + id);
+    svg.append(use);
+    return svg;
+  }
+
+  function renderVersions() {
+    const fw = state.updates?.firmware || {};
+    const strip = element('dl', 'version-strip');
+    const fields = [
+      ['Base firmware', fw.base_version || findStatusValue('version', /^base$/i)],
+      ['Build version', fw.build_version || fw.full_version || findStatusValue('version', /^version$/i)],
+      ['Profile', fw.profile || findStatusValue('version', /^profile$/i)],
+      ['Active layer', fw.active_layer || findStatusValue('version', /active layer/i) || 'base'],
+      ['Update channel', fw.upgrade_channel]
+    ];
+    for (const [label, value] of fields) {
+      const field = element('div');
+      field.append(element('dt', null, label), element('dd', null, value || 'Unknown'));
+      strip.append(field);
+    }
+    const host = $('installed-versions');
+    host.replaceChildren(strip);
+    if (fw.pending_layer) {
+      host.append(element('span', 'badge badge-accent', 'Pending layer · ' + (fw.pending_layer.version || 'Ready to install')));
+    } else if (fw.modular_enabled === false) {
+      host.append(element('span', 'badge badge-count', 'Modular updates disabled'));
+    }
+  }
+
+  function renderUpdateCounts() {
+    const apps = state.updates?.managed_apps || [];
+    const layer = state.updates?.firmware?.pending_layer ? 1 : 0;
+    const appCount = apps.filter(app => app.needs_upgrade).length;
+    const b3 = state.updates?.bespok3d;
+    const plugins = b3?.available && b3.enabled ? Number(b3.updates_available) || 0 : 0;
+    for (const [id, count] of [['layer-count', layer], ['apps-count', appCount], ['b3-count', plugins],
+      ['count-updates', layer + appCount + plugins]]) {
+      $(id).hidden = !count;
+      $(id).textContent = String(count);
+      $(id).title = count === 1 ? '1 update available' : count + ' updates available';
+    }
+  }
+
+  async function runPackage(title, path, body) {
+    if (state.operationRunning) return;
+    showActionModal(title, 'Waiting for the printer…');
+    setStages(['Running', 'Complete'], 0);
+    const controls = document.querySelectorAll('#updates-apps button:enabled, #updates-b3 button:enabled');
+    controls.forEach(button => { button.disabled = true; });
+    try {
+      const response = await apiFetch('api/' + path, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+      });
+      const result = await response.json();
+      appendLog(result.output || '');
+      if (!result.ok) throw new Error(result.error || 'The operation failed. Check the log.');
+      setStages(['Running', 'Complete'], 2);
+      finishActionModal('Operation complete.', 'success', 'Completed');
+    } catch (e) {
+      appendLog('\n' + e.message);
+      finishActionModal(e.message, 'error', 'Failed');
+    } finally {
+      flushLog();
+      controls.forEach(button => { button.disabled = false; });
+      refreshAll();
+    }
+  }
+
+  function packageButton(label, name, path, body, tone = 'secondary') {
+    const button = element('button', 'btn btn-' + tone, label);
+    button.type = 'button';
+    const title = label + ' ' + name;
+    const run = () => runPackage(title, path, body);
+    button.addEventListener('click', () => {
+      if (tone === 'danger-tonal') {
+        showConfirmModal({
+          title, danger: true, confirmLabel: label, onConfirm: run,
+          message: body.purge_data === false ? 'Uninstall this plugin and keep its data?' : 'Remove this app and its downloaded files from the printer?'
+        });
+      } else run();
+    });
+    return button;
+  }
+
+  function packageCard(title, badge, tone) {
+    const card = element('article', 'card package-card');
+    const header = element('header', 'package-header');
+    header.append(element('h3', null, title));
+    if (badge) header.append(element('span', 'badge badge-' + tone, badge));
+    card.append(header);
+    return card;
+  }
+
+  function renderApps(apps) {
+    const host = $('apps-grid');
+    host.replaceChildren();
+    if (!apps.length) {
+      host.append(element('p', 'empty-state span-full', 'No managed apps reported by the printer.'));
+    }
+    for (const app of apps) {
+      if (typeof app.id !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(app.id)) continue;
+      const name = app.label || app.id;
+      const status = app.needs_upgrade ? 'Update available' : app.installed ? 'Installed' : 'Not installed';
+      const card = packageCard(name, status, app.needs_upgrade ? 'accent' : app.installed ? 'success' : 'count');
+      const versions = element('dl', 'app-versions');
+      versions.append(element('dt', null, 'Installed'), element('dd', null, app.installed_version || (app.installed ? 'Unknown' : '—')),
+        element('dt', null, 'Pinned'), element('dd', null, app.pinned_version || 'Unknown'));
+      const actions = element('div', 'package-actions');
+      const path = 'apps/' + app.id + '/';
+      if (!app.installed) actions.append(packageButton('Install', name, path + 'download', {}, 'primary'));
+      if (app.installed && app.needs_upgrade) actions.append(packageButton('Update', name, path + 'upgrade', {}, 'primary'));
+      if (app.can_clean) actions.append(packageButton('Remove', name, path + 'clean', {}, 'danger-tonal'));
+      card.append(versions, actions);
+      host.append(card);
+    }
+  }
+
+  function pluginCard(plugin, installed) {
+    const { name, compatibility } = plugin;
+    const title = plugin.title || name;
+    const compatible = compatibility === 'compatible';
+    const included = compatibility === 'included_in_forgeu1';
+    const status = compatible ? 'Compatible' : included ? 'Included in ForgeU1' : compatibility ? 'Unsupported' : 'Local package';
+    const card = packageCard(title, plugin.category, 'count');
+    const meta = element('div', 'package-actions');
+    meta.append(element('span', 'badge badge-' + (compatible ? 'success' : 'count'), status));
+    if (installed) meta.append(element('span', 'badge badge-accent', plugin.update_available ? 'Update available' : 'Installed'));
+    const version = installed?.version || plugin.installed_version || plugin.version || 'Unknown';
+    const latest = plugin.update_available ? ' → ' + (plugin.latest_version || plugin.version) : '';
+    card.append(element('div', 'page-meta', [version + latest, plugin.author].filter(Boolean).join(' · ')),
+      meta, element('p', 'compare-desc', plugin.tagline));
+    const actions = element('div', 'package-actions');
+    if (installed) {
+      if (installed.services?.length) {
+        const services = element('div', 'service-controls');
+        for (const service of installed.services) {
+          const status = installed.service_states?.[service] || 'unknown';
+          services.append(element('span', 'service-state' + (status === 'running' ? ' running' : ''), service + ' · ' + status));
+        }
+        const controls = element('div', 'package-actions');
+        for (const label of ['Start', 'Stop', 'Restart']) {
+          controls.append(packageButton(label, title, 'bespok3d/service', { name, action: label.toLowerCase() }, 'ghost btn-sm'));
+        }
+        services.append(controls);
+        card.append(services);
+      }
+      if (compatible && plugin.update_available) actions.append(packageButton('Update', title, 'bespok3d/update', { name }, 'primary'));
+      const endpoints = installed.endpoints?.length ? installed.endpoints : plugin.endpoints || [];
+      for (const endpoint of endpoints) {
+        const link = externalLink(endpoint.path || endpoint, endpoints.length > 1 && endpoint.label ? 'Open ' + endpoint.label : 'Open');
+        if (link) actions.append(link);
+      }
+      actions.append(packageButton('Uninstall', title, 'bespok3d/uninstall', { name, purge_data: false }, 'danger-tonal'));
+    } else {
+      const button = packageButton('Install', title, 'bespok3d/install', { target: name }, 'primary');
+      if (!compatible) {
+        button.disabled = true;
+        button.title = status;
+      }
+      actions.append(button);
+    }
+    card.append(actions);
+    return card;
+  }
+
+  function renderPlugins() {
+    const b3 = state.updates?.bespok3d;
+    const grid = $('plugins-grid');
+    const notice = $('b3-notice');
+    grid.replaceChildren();
+    const available = b3?.available && b3.enabled;
+    $('b3-controls').hidden = !available;
+    notice.hidden = !b3;
+    if (!b3) return;
+    if (!available) {
+      notice.textContent = b3.available ? 'Bespok3d is disabled. Enable it in Settings to manage plugins.' : 'This firmware does not include bespok3d-pkg.';
+      return;
+    }
+    const refreshed = Date.parse(b3.last_refreshed);
+    $('catalog-time').textContent = Number.isFinite(refreshed) ? 'Refreshed ' + new Date(refreshed).toLocaleString() : 'Catalog not refreshed';
+    $('catalog-update').hidden = !(b3.updates_available > 0);
+    const catalog = new Map((b3.catalog || []).map(p => [p.name, p]));
+    const installed = new Map((b3.installed || []).map(p => [p.name, p]));
+    notice.hidden = catalog.size > 0;
+    notice.textContent = 'No cached catalog. Refresh the catalog when the printer has internet access.';
+    const filter = $('plugin-filters').querySelector('[aria-pressed="true"]').dataset.filter;
+    const query = $('plugin-search').value.trim().toLowerCase();
+    for (const name of new Set([...catalog.keys(), ...installed.keys()])) {
+      if (typeof name !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(name)) continue;
+      const plugin = catalog.get(name) || installed.get(name);
+      const local = installed.get(name) || (plugin.installed ? { version: plugin.installed_version } : null);
+      if (filter === 'installed' && !local) continue;
+      if (filter === 'compatible' && catalog.has(name) && plugin.compatibility !== 'compatible') continue;
+      if (filter === 'included_in_forgeu1' && plugin.compatibility !== filter) continue;
+      if (![name, plugin.title, plugin.tagline, plugin.category, plugin.author].join(' ').toLowerCase().includes(query)) continue;
+      grid.append(pluginCard(plugin, local));
+    }
+    if (!grid.childElementCount && (catalog.size || installed.size)) {
+      grid.append(element('p', 'empty-state span-full', 'No plugins match this filter.'));
+    }
+  }
+
+  function renderTools(tools) {
+    for (const category of ['orcaslicer', 'companion']) {
+      const grid = $(category + '-grid');
+      grid.replaceChildren();
+      for (const tool of tools) {
+        if (tool.category !== category) continue;
+        const card = packageCard(tool.title);
+        card.append(element('p', 'compare-desc', tool.summary));
+        const link = externalLink(tool.repo, 'GitHub');
+        if (link) card.append(link);
+        grid.append(card);
+      }
+    }
+  }
+
+  function renderUpdates(data) {
+    state.updates = data;
+    $('updates-notice').hidden = Boolean(data);
+    renderVersions();
+    renderUpdateCounts();
+    renderApps(data?.managed_apps || []);
+    renderPlugins();
+    renderTools(data?.companion_plugins?.length ? data.companion_plugins : fallbackTools);
+  }
+
+  function bindUpdates() {
+    updateTabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => selectUpdates(tab.id.slice(4)));
+      tab.addEventListener('keydown', event => {
+        const n = updateTabs.length;
+        const next = { ArrowRight: (index + 1) % n, ArrowLeft: (index + n - 1) % n, Home: 0, End: n - 1 }[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        updateTabs[next].click();
+        updateTabs[next].focus();
+      });
+    });
+    $('plugin-search').addEventListener('input', renderPlugins);
+    $('plugin-filters').addEventListener('click', event => {
+      const filter = event.target.closest('[data-filter]');
+      if (!filter) return;
+      for (const button of $('plugin-filters').children) button.setAttribute('aria-pressed', String(button === filter));
+      renderPlugins();
+    });
+    $('catalog-refresh').addEventListener('click', () => runPackage('Refresh catalog', 'bespok3d/refresh', {}));
+    $('catalog-update').addEventListener('click', () => showConfirmModal({
+      title: 'Update all plugins', message: 'Install all available Bespok3d updates?', confirmLabel: 'Update all',
+      onConfirm: () => runPackage('Update all plugins', 'bespok3d/update', { all: true })
+    }));
+    const url = $('plugin-url');
+    url.addEventListener('input', () => url.setCustomValidity(''));
+    $('plugin-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const target = url.value.trim();
+      if (!target.startsWith('https://') || !safeUrl(target) || !/\.b3$/i.test(new URL(target).pathname)) {
+        url.setCustomValidity('Enter an HTTPS URL for a .b3 file.');
+        url.reportValidity();
+        return;
+      }
+      showConfirmModal({
+        title: 'Install plugin from URL', message: target, literal: true, danger: true, confirmLabel: 'Install',
+        warning: 'This package can run code on your printer. Install only from a source you trust.',
+        onConfirm: () => runPackage('Install plugin', 'bespok3d/install', { target })
+      });
+    });
+  }
+
   // ── Data Loading ───────────────────────────────────────────────────
 
   function rebuildAllActions() {
@@ -1029,6 +1354,13 @@
     const icon = refreshBtn.querySelector('.refresh-icon');
     icon.innerHTML = '<span class="spinner"></span>';
 
+    const updatesTask = apiFetch('api/updates/overview', { signal, cache: 'no-store' })
+      .then(r => r.json())
+      .catch(() => null)
+      .then(data => {
+        if (signal === state.activeRefresh?.signal) renderUpdates(data);
+      });
+
     const settingsTask = apiFetch('api/settings', { signal, cache: 'no-store' }, 'settings')
       .then(r => r.json())
       .then(data => {
@@ -1047,7 +1379,7 @@
       .catch(e => {
         if (signal === state.activeRefresh?.signal) {
           $('settings-filter-bar').hidden = true;
-          $('settings-container').innerHTML = `<div class="error-state">Failed to load settings: ${esc(e.message)}</div>`;
+          $('settings-container').replaceChildren(element('div', 'error-state', `Failed to load settings: ${e.message}`));
         }
         return false;
       });
@@ -1065,7 +1397,7 @@
       })
       .catch(e => {
         if (signal === state.activeRefresh?.signal) {
-          $('status-container').innerHTML = `<div class="error-state span-full">Failed to load status: ${esc(e.message)}</div>`;
+          $('status-container').replaceChildren(element('div', 'error-state span-full', `Failed to load status: ${e.message}`));
         }
       });
 
@@ -1078,7 +1410,7 @@
       })
       .catch(e => {
         if (signal === state.activeRefresh?.signal) {
-          $('links-container').innerHTML = `<div class="error-state">Failed to load quick links: ${esc(e.message)}</div>`;
+          $('links-container').replaceChildren(element('div', 'error-state', `Failed to load quick links: ${e.message}`));
         }
       });
 
@@ -1092,8 +1424,12 @@
       })
       .catch(e => {
         if (signal === state.activeRefresh?.signal) {
-          $('quick-actions-card').hidden = false;
-          $('quick-actions-container').innerHTML = `<div class="error-state">Failed to load quick actions: ${esc(e.message)}</div>`;
+          state.quickActions = {};
+          rebuildAllActions();
+          for (const prefix of ['', 'upgrade-']) {
+            $(prefix + 'quick-actions-card').hidden = false;
+            $(prefix + 'quick-actions-container').replaceChildren(element('div', 'error-state', 'Failed to load quick actions: ' + e.message));
+          }
         }
       });
 
@@ -1108,11 +1444,11 @@
       })
       .catch(e => {
         if (signal === state.activeRefresh?.signal) {
-          $('actions-container').innerHTML = `<div class="error-state">Failed to load actions: ${esc(e.message)}</div>`;
+          $('actions-container').replaceChildren(element('div', 'error-state', `Failed to load actions: ${e.message}`));
         }
       });
 
-    await Promise.allSettled([settingsTask, statusTask, linksTask, quickTask, actionsTask]);
+    await Promise.allSettled([settingsTask, statusTask, linksTask, quickTask, actionsTask, updatesTask]);
     clearTimeout(timeout);
     if (ctrl === state.activeRefresh) {
       refreshBtn.disabled = false;
@@ -1141,6 +1477,7 @@
 
   function highlightEl(text, query) {
     const span = document.createElement('span');
+    text = displayText(text);
     if (!query) { span.textContent = text; return span; }
     const low = text.toLowerCase();
     const ql = query.toLowerCase();
@@ -1167,7 +1504,7 @@
         ['overview', 'Overview', 'Identity, health, links, and telemetry'],
         ['settings', 'Settings', 'Firmware options and Klipper tweaks'],
         ['actions', 'Actions', 'Diagnostics, services, and recovery'],
-        ['upgrade', 'Updates & backup', 'Modular layer, images, and restore'],
+        ['upgrade', 'Updates & Plugins', 'Firmware, managed apps, Bespok3d and OrcaSlicer'],
         ['docs', 'Help & Docs', 'Offline firmware documentation']
       ];
       if (scope === 'all') {
@@ -1260,12 +1597,12 @@
       title.appendChild(highlightEl(item.title, query));
       const sub = document.createElement('div');
       sub.className = 'palette-option-sub';
-      sub.textContent = item.sub ? `${item.group} — ${item.sub}` : item.group;
+      sub.textContent = displayText(item.sub ? `${item.group} — ${item.sub}` : item.group);
       main.appendChild(title);
       main.appendChild(sub);
       const meta = document.createElement('span');
       meta.className = 'palette-option-meta';
-      meta.textContent = item.meta || '';
+      meta.textContent = displayText(item.meta);
       opt.appendChild(main);
       opt.appendChild(meta);
       opt.addEventListener('click', () => activateSearchResult(idx));
@@ -1345,8 +1682,14 @@
   }
 
   function showConfirmModal(opts) {
-    $('confirm-title').textContent = opts.title || 'Confirm change';
-    $('confirm-message').innerHTML = formatRichText(opts.message || '');
+    $('confirm-title').textContent = displayText(opts.title || 'Confirm change');
+    const message = $('confirm-message');
+    message.replaceChildren();
+    const content = String(opts.message || '');
+    const parts = opts.literal ? [content] : displayText(content).split(/`([^`\n]+)`/g);
+    parts.forEach((part, i) => {
+      message.append(i % 2 ? element('code', null, part) : part);
+    });
     const diff = $('confirm-diff');
     if (opts.diffFrom !== undefined && opts.diffTo !== undefined) {
       diff.hidden = false;
@@ -1428,8 +1771,8 @@
     state.pendingLogText = '';
     state.followLog = true;
 
-    $('action-title').textContent = title;
-    $('action-message').textContent = message;
+    $('action-title').textContent = displayText(title);
+    $('action-message').textContent = displayText(message);
     $('action-status-badge').textContent = badgeText;
     $('action-status-badge').className = 'modal-status-pill';
     $('action-elapsed').textContent = '00:00';
@@ -1457,7 +1800,7 @@
     clearInterval(state.operationTimer);
     state.operationTimer = null;
     updateElapsed();
-    $('action-message').textContent = message;
+    $('action-message').textContent = displayText(message);
     const badge = $('action-status-badge');
     badge.textContent = badgeText;
     badge.className = `modal-status-pill${tone ? ` ${tone}` : ''}`;
@@ -1475,7 +1818,7 @@
     if (combined.length > MAX_RENDERED_LOG_BYTES) {
       combined = combined.slice(combined.length - MAX_RENDERED_LOG_BYTES);
     }
-    el.textContent = combined;
+    el.textContent = displayText(combined);
     if (state.followLog) el.scrollTop = el.scrollHeight;
   }
 
@@ -1670,12 +2013,7 @@
 
   function validateUrl() {
     const val = $('url-input').value.trim();
-    try {
-      const ok = Boolean(val) && ['http:', 'https:'].includes(new URL(val).protocol);
-      $('download-btn').disabled = !ok;
-    } catch {
-      $('download-btn').disabled = true;
-    }
+    $('download-btn').disabled = !safeUrl(val) || val.startsWith('/');
   }
 
   function bindDropzone(zoneId, inputId, onFile) {
@@ -1781,9 +2119,10 @@
 
   function downloadUpgrade() {
     const url = $('url-input').value.trim();
-    if (!url) return;
+    if (!safeUrl(url) || url.startsWith('/')) return;
     showConfirmModal({
       title: 'Download and install firmware',
+      literal: true,
       message: `Download and install firmware from:\n${url}\n\nKeep power connected during installation.`,
       confirmLabel: 'Download & upgrade',
       danger: true,
@@ -1857,6 +2196,13 @@
   // ── Init & Event Binding ───────────────────────────────────────────
 
   function init() {
+    bindUpdates();
+    renderTools(fallbackTools);
+    $('quick-actions-more').addEventListener('click', event => {
+      event.preventDefault();
+      selectUpdates('layer');
+      navigate('upgrade', { push: true, focusHeading: true });
+    });
     applyTheme(getStoredTheme());
     if (window.matchMedia) {
       window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
@@ -1900,7 +2246,7 @@
         overview: ['firmware_config', null],
         settings: ['firmware_config', 'settings'],
         actions: ['firmware_config', 'troubleshooting'],
-        upgrade: ['firmware_upgrade', null],
+        upgrade: [updateGuides[state.updateSection], null],
         docs: [null, null]
       };
       const [slug, section] = docMapByView[state.view] || [null, null];
@@ -1909,7 +2255,7 @@
 
     $('mobile-help-btn').addEventListener('click', () => {
       closePopovers();
-      window.U1Docs?.openDrawer(state.view === 'upgrade' ? 'firmware_upgrade' : 'firmware_config', null, $('more-btn'));
+      window.U1Docs?.openDrawer(state.view === 'upgrade' ? updateGuides[state.updateSection] : 'firmware_config', null, $('more-btn'));
     });
 
     $('theme-btn').addEventListener('click', e => {
@@ -2066,9 +2412,11 @@
         return;
       }
 
-      const helpUrlBtn = e.target.closest('[data-help-url]');
+      const helpUrlBtn = e.target.closest('[data-row-help]');
       if (helpUrlBtn) {
-        window.U1Docs?.openHelpUrl(helpUrlBtn.dataset.helpUrl, helpUrlBtn);
+        const row = helpUrlBtn.closest('[data-setting-row], [data-action-row]');
+        const help = row.dataset.actionRow ? findAction(row.dataset.actionRow) : findSetting(row.dataset.settingRow);
+        window.U1Docs?.openHelpUrl(help?.help_url || 'https://forgeu1.vercel.app/docs/design/rfid#rfid-holder-mapping', helpUrlBtn);
         return;
       }
 

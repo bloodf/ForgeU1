@@ -52,6 +52,7 @@ TAXONOMY = {
     "updates": (
         "firmware_upgrade",
         "modular_updates",
+        "bespok3d",
         "ssh_access",
         "faulty_toolhead",
     ),

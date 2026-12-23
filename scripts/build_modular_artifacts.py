@@ -42,6 +42,7 @@ BIND_FILES = (
     "usr/local/bin/rfid_reader_mapping.py",
     "usr/local/bin/spoollink_migrate.py",
     "usr/local/bin/extended-pkg",
+    "usr/local/bin/bespok3d-pkg",
     "usr/local/sbin/extended-diag",
     "usr/local/sbin/octoeverywhered",
 )
