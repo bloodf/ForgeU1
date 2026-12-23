@@ -132,7 +132,7 @@ asset baked in at build time:
 `unisrv` verifies the downloaded firmware's MD5 against `md5`, failing the
 update on a mismatch, so it must be real — but hashing the ~300MB `.bin` on
 every device request would be far too slow. Instead, each CI workflow that
-publishes a release (`.github/workflows/develop.yaml`, `pre_release.yaml`)
+publishes a release (`.github/workflows/develop.yaml`, `release.yaml`)
 hashes every `.bin` it just built, once, and passes them all in one call to
 `.github/scripts/append_checksums.js`, which fills the
 `<!-- CHECKSUMS_PLACEHOLDER -->` in that workflow's release-notes file

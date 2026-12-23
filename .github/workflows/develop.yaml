@@ -2,17 +2,9 @@
 # SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
 # SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
 
-name: Develop Release
+name: Rolling Preview
 
 on:
-  push:
-    branches:
-      - develop
-    paths-ignore:
-      - '*.md'
-      - 'docs/**'
-      - 'web/**'
-      - .github/workflows/*.yaml
   workflow_dispatch:
 
 concurrency:
@@ -24,7 +16,6 @@ jobs:
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: write
-      pull-requests: read
     steps:
     - name: Checkout
       uses: actions/checkout@v3
@@ -87,8 +78,11 @@ jobs:
     - name: Set GIT_VERSION
       shell: bash
       run: |
-        nextVer=$(./scripts/next_version.sh forgeu1 "develop-$(git describe --abbrev --always)")
-        echo "GIT_VERSION=${nextVer#v}" | tee -a $GITHUB_ENV
+        nextVer=$(./scripts/next_version.sh dev "$(git rev-parse --short HEAD)")
+        {
+          echo "RELEASE_TAG=${nextVer}"
+          echo "GIT_VERSION=${nextVer#v}"
+        } | tee -a "$GITHUB_ENV"
 
     - name: Download firmware
       run: ./dev.sh make firmware
@@ -112,73 +106,31 @@ jobs:
           --output "U1_apps_manifest_${{ env.GIT_VERSION }}.json"
 
     - name: Generate rolling release notes
-      uses: actions/github-script@v7
-      with:
-        script: |
-          const fs = require('fs');
-          const { execSync } = require('child_process');
-
-          const mainCommits = new Set(
-            execSync('git log origin/main --format=%H', { encoding: 'utf8' })
-              .trim().split('\n').filter(Boolean)
-          );
-
-          const { data: prs } = await github.rest.pulls.list({
-            owner: context.repo.owner,
-            repo: context.repo.repo,
-            state: 'closed',
-            base: 'develop',
-            sort: 'updated',
-            direction: 'desc',
-            per_page: 100
-          });
-
-          const includedPrs = [];
-          for (const pr of prs) {
-            if (!pr.merged_at) continue;
-            if (pr.merge_commit_sha && !mainCommits.has(pr.merge_commit_sha)) {
-              includedPrs.push({
-                number: pr.number,
-                title: pr.title,
-                author: pr.user.login,
-                mergedAt: new Date(pr.merged_at)
-              });
-            }
-          }
-          includedPrs.sort((a, b) => b.mergedAt - a.mergedAt);
-
-          let changelog;
-          if (includedPrs.length > 0) {
-            changelog = includedPrs.map(pr => `- #${pr.number}: ${pr.title} (@${pr.author})`).join('\n');
-          } else {
-            let commits = execSync('git log --first-parent origin/main..HEAD --merges --format="- %s (%h)"', { encoding: 'utf8' }).trim();
-            if (!commits) {
-              commits = execSync('git log --first-parent origin/main..HEAD --no-merges --format="- %s (%h)"', { encoding: 'utf8' }).trim();
-            }
-            changelog = commits || '- No changes queued yet — `develop` matches the last release.';
-          }
-
-          const template = fs.readFileSync('RELEASE.dev.md', 'utf8');
-          fs.writeFileSync('RELEASE.dev.md', template.replace('<!-- CHANGELOG_PLACEHOLDER -->', changelog));
+      run: |
+        PYTHONDONTWRITEBYTECODE=1 python3 -B scripts/generate_changelog.py \
+          --version "${{ env.RELEASE_TAG }}" \
+          --range "origin/main..HEAD" \
+          --template RELEASE.dev.md \
+          --output release-notes.md
 
     - name: Append checksums to release notes
-      run: node .github/scripts/append_checksums.js RELEASE.dev.md U1_*_${{ env.GIT_VERSION }}_upgrade.bin U1_layer_*_${{ env.GIT_VERSION }}.tar.gz U1_apps_manifest_${{ env.GIT_VERSION }}.json
+      run: node .github/scripts/append_checksums.js release-notes.md U1_*_${{ env.GIT_VERSION }}_upgrade.bin U1_layer_*_${{ env.GIT_VERSION }}.tar.gz U1_apps_manifest_${{ env.GIT_VERSION }}.json
 
     - name: Move `rolling` tag to this build
       run: |
         git tag -f rolling
         git push origin rolling --force
 
-    - name: 'Update rolling release'
+    - name: Update rolling release
       uses: ncipollo/release-action@v1
       with:
         tag: "rolling"
-        name: "Rolling: v${{ env.GIT_VERSION }}"
+        name: "Rolling: ${{ env.RELEASE_TAG }}"
         allowUpdates: true
         removeArtifacts: true
         prerelease: true
         makeLatest: false
-        bodyFile: RELEASE.dev.md
+        bodyFile: release-notes.md
         artifacts: "U1_*_upgrade.bin,U1_layer_*.tar.gz,U1_apps_manifest_*.json"
 
     - name: Save Firmwares Cache

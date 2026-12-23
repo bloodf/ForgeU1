@@ -1,13 +1,30 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
-# SPDX-FileCopyrightText: Copyright (c) 2025 @paxx12, @horzadome
+# SPDX-PackageHomePage: https://github.com/bloodf/ForgeU1
+# SPDX-FileCopyrightText: Copyright (c) 2026 Heitor Ramon Ribeiro
+
+name: Release
 
 on:
   push:
-    branches:
-      - main
-      - 'stable-*'
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-*'
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g. v1.0.0 or 1.0.0)'
+        required: true
+        type: string
+      draft:
+        description: 'Publish as draft release'
+        required: false
+        default: false
+        type: boolean
+      prerelease:
+        description: 'Mark release as prerelease'
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -74,11 +91,41 @@ jobs:
         restore-keys: |
           downloads-${{ runner.os }}-${{ runner.arch }}-
 
-    - name: Set GIT_VERSION
+    - name: Set RELEASE_TAG and GIT_VERSION
       shell: bash
+      env:
+        EVENT_NAME: ${{ github.event_name }}
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_DRAFT: ${{ inputs.draft }}
+        INPUT_PRERELEASE: ${{ inputs.prerelease }}
       run: |
-        nextVer=$(./scripts/next_version.sh forgeu1)
-        echo "GIT_VERSION=${nextVer#v}" | tee -a $GITHUB_ENV
+        set -euo pipefail
+        if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+          raw_ver="$INPUT_VERSION"
+          is_draft="${INPUT_DRAFT:-false}"
+          is_prerelease="${INPUT_PRERELEASE:-false}"
+        else
+          raw_ver="${GITHUB_REF_NAME}"
+          is_draft="false"
+          is_prerelease="false"
+        fi
+        release_tag="$(./scripts/next_version.sh "$raw_ver")"
+        git_ver="${release_tag#v}"
+        if [[ "$git_ver" == *-* ]]; then
+          is_prerelease="true"
+        fi
+        if [[ "$is_draft" == "false" && "$is_prerelease" == "false" ]]; then
+          make_latest="true"
+        else
+          make_latest="false"
+        fi
+        {
+          echo "RELEASE_TAG=${release_tag}"
+          echo "GIT_VERSION=${git_ver}"
+          echo "IS_DRAFT=${is_draft}"
+          echo "IS_PRERELEASE=${is_prerelease}"
+          echo "MAKE_LATEST=${make_latest}"
+        } | tee -a "$GITHUB_ENV"
 
     - name: Download firmware
       run: ./dev.sh make firmware
@@ -101,24 +148,30 @@ jobs:
           --source-url "${{ github.server_url }}/${{ github.repository }}" \
           --output "U1_apps_manifest_${{ env.GIT_VERSION }}.json"
 
-    - name: Generate Changelog
-      run: make changelog >> RELEASE.md
+    - name: Generate release notes
+      run: |
+        PYTHONDONTWRITEBYTECODE=1 python3 -B scripts/generate_changelog.py \
+          --version "${{ env.RELEASE_TAG }}" \
+          --changelog CHANGELOG.md \
+          --template RELEASE.md \
+          --output release-notes.md
 
     - name: Append checksums to release notes
-      run: node .github/scripts/append_checksums.js RELEASE.md U1_*_${{ env.GIT_VERSION }}_upgrade.bin U1_layer_*_${{ env.GIT_VERSION }}.tar.gz U1_apps_manifest_${{ env.GIT_VERSION }}.json
+      run: node .github/scripts/append_checksums.js release-notes.md U1_*_${{ env.GIT_VERSION }}_upgrade.bin U1_layer_*_${{ env.GIT_VERSION }}.tar.gz U1_apps_manifest_${{ env.GIT_VERSION }}.json
 
-    - name: 'Release debian files'
+    - name: Publish GitHub Release
       uses: ncipollo/release-action@v1
       with:
-        tag: "v${{ env.GIT_VERSION }}"
-        name: "v${{ env.GIT_VERSION }}"
+        tag: "${{ env.RELEASE_TAG }}"
+        name: "${{ env.RELEASE_TAG }}"
         commit: "${{ github.sha }}"
         allowUpdates: true
         removeArtifacts: true
-        updateOnlyUnreleased: true
         artifactErrorsFailBuild: true
-        draft: true
-        bodyFile: RELEASE.md
+        draft: ${{ env.IS_DRAFT == 'true' }}
+        prerelease: ${{ env.IS_PRERELEASE == 'true' }}
+        makeLatest: ${{ env.MAKE_LATEST == 'true' }}
+        bodyFile: release-notes.md
         artifacts: "U1_*_upgrade.bin,U1_layer_*.tar.gz,U1_apps_manifest_*.json"
 
     - name: Save Firmwares Cache

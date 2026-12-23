@@ -1,5 +1,6 @@
 FIRMWARE_FILE=U1_2.2.0.262_20261207151246_upgrade.bin
 FIRMWARE_VERSION=2.2.0
+FORGEU1_VERSION=1.0.0
 FIRMWARE_SHA256=6e892f47564f5b08a43d0ba4c90fa380e43f283fbfa12d1a2767418252dcdcb5
 FORK_SOURCE_URL=https://github.com/bloodf/ForgeU1
 KERNEL_GIT_URL=https://github.com/rockchip-linux/kernel.git

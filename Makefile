@@ -89,8 +89,7 @@ test-build-guards:
 
 .PHONY: changelog
 changelog:
-	@echo "## Changes since last release\n"
-	@git log --first-parent $$(git describe --tags --abbrev=0 --match 'v[0-9]*')..HEAD --pretty=format:"- %s (%h) by %an"
+	@PYTHONDONTWRITEBYTECODE=1 python3 -B scripts/generate_changelog.py
 
 .PHONY: FORCE
 FORCE:

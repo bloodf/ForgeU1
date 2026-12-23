@@ -446,6 +446,49 @@ class ForkUpgradeTests(unittest.TestCase):
             self.assertEqual(pathlib.Path(bin_path).read_bytes(), good_bytes)
             self.assertFalse(os.path.exists(pending_path))
 
+    def test_extract_release_notes_reads_categorized_semver_sections(self) -> None:
+        body = "\n".join([
+            "## Notice",
+            "",
+            "> ForgeU1 v1.0.0",
+            "",
+            "## Features",
+            "",
+            "- Split modular updates",
+            "",
+            "## Bug Fixes",
+            "",
+            "- Fix Moonraker ready race",
+            "",
+            "## Improvements",
+            "",
+            "- Harden SSH key checks",
+            "",
+            "## Contributors",
+            "",
+            "- Alice",
+            "",
+            "## Install",
+            "",
+            "- Download the .bin",
+        ])
+        self.assertEqual(
+            fu.extract_release_notes(body),
+            [
+                "Split modular updates",
+                "Fix Moonraker ready race",
+                "Harden SSH key checks",
+            ],
+        )
+        self.assertEqual(
+            fu.extract_release_version(
+                {"tag_name": "v1.0.0", "name": "v1.0.0"},
+                "U1_extended_1.0.0_upgrade.bin",
+                "extended",
+            ),
+            "1.0.0",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
