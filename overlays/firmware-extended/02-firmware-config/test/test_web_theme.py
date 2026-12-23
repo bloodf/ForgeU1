@@ -99,6 +99,23 @@ class WebThemeTest(unittest.TestCase):
             )
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
 
+    def test_nginx_and_topbar_avoid_vuetify_data_app_collision(self):
+        nginx_conf = os.path.join(OVERLAY_DIR, "root/etc/nginx/fluidd.d/firmware-config.conf")
+        topbar_js = os.path.join(OVERLAY_DIR, "root/usr/local/share/firmware-config/html/topbar.js")
+        with open(nginx_conf, "r", encoding="utf-8") as f:
+            conf_text = f.read()
+        self.assertIn('data-u1-app="fluidd"', conf_text)
+        self.assertIn('data-u1-app="mainsail"', conf_text)
+        self.assertNotIn("data-app=", conf_text)
+
+        with open(topbar_js, "r", encoding="utf-8") as f:
+            js_text = f.read()
+        self.assertIn("getAttribute('data-u1-app')", js_text)
+        self.assertNotIn("getAttribute('data-app')", js_text)
+        if shutil.which("node"):
+            res = subprocess.run(["node", "--check", topbar_js], capture_output=True, text=True)
+            self.assertEqual(res.returncode, 0, res.stderr)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

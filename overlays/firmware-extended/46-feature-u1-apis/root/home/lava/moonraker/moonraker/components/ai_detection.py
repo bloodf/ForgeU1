@@ -93,7 +93,7 @@ class AiDetection:
         is_detected = False
         cfg_data: Dict[str, Any] = {}
         try:
-            res = await self.klippy_apis.run_klippy_request("defect_detection/status", {})
+            res = await self.klippy_apis._send_klippy_request("defect_detection/status", {})
             if isinstance(res, dict):
                 cfg_data = dict(res.get("config") or {})
                 mqtt_ready = bool(res.get("mqtt_ready", False))
@@ -148,7 +148,7 @@ class AiDetection:
 
         if not params:
             raise self.server.error("No AI detection settings specified", 400)
-        res = await self.klippy_apis.run_klippy_request("defect_detection/config", params)
+        res = await self.klippy_apis._send_klippy_request("defect_detection/config", params)
         if isinstance(res, dict) and res.get("state") == "error":
             raise self.server.error(res.get("message", "AI detection config failed"), 400)
         return res if isinstance(res, dict) else {"state": "success"}

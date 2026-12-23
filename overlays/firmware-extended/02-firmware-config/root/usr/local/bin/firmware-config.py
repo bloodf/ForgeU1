@@ -402,8 +402,240 @@ def replace_config_dir(new_dir, config_dir):
 READ_WORKERS = 4
 READ_TIMEOUT = 5
 
+_SAFE_PATH_RE = r"[A-Za-z0-9_./:+-]+"
+_EXT_CFG_BIN = "/usr/local/bin/extended-config.py"
+_WEB_THEME_BIN = "/usr/local/share/firmware-config/bin/web-theme"
+_AI_CTL_BIN = "/usr/local/share/firmware-config/bin/ai-detection-ctl"
+_SECTION_HEADER_RE_CACHE = {}
+
+_TEST_SINGLE_RE = re.compile(rf"^test\s+-([efdxLs])\s+({_SAFE_PATH_RE})$")
+_TEST_FILE_AND_NOT_RE = re.compile(
+    rf"^test\s+-f\s+({_SAFE_PATH_RE})\s+-a\s+!\s+-f\s+({_SAFE_PATH_RE})$"
+)
+_BRACKET_SINGLE_RE = re.compile(rf"^\[\s*-(s|L|e|f|d)\s+({_SAFE_PATH_RE})\s*\]$")
+_BRACKET_NOT_E_AND_S_RE = re.compile(
+    rf"^\[\s*!\s+-e\s+({_SAFE_PATH_RE})\s*\]\s*&&\s*\[\s*-s\s+({_SAFE_PATH_RE})\s*\]$"
+)
+_BRACKET_FORK_CHECK_RE = re.compile(
+    rf"^\[\s*!\s+-e\s+({_SAFE_PATH_RE})\s*\]\s*&&\s*\[\s*-s\s+({_SAFE_PATH_RE})\s*\]\s*"
+    rf'&&\s*\[\s*"\$\({_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)(?:\s+([^\s")]+))?(?:\s+2>/dev/null)?\)"\s*(=|!=)\s*"([^"]*)"\s*\]$'
+)
+_TEST_N_EXT_GET_RE = re.compile(
+    rf'^test\s+-n\s+"\$\({_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)(?:\s+(?:\'\'|""|[^\s")]+))?(?:\s+2>/dev/null)?\)"$'
+)
+_TEST_CMP_EXT_GET_RE = re.compile(
+    rf'^test\s+"\$\({_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)(?:\s+([^\s")]+))?(?:\s+2>/dev/null)?\)"\s*(=|!=)\s*"([^"]*)"$'
+)
+_BASH_TEST_ECHO_RE = re.compile(
+    rf'^test\s+-([fe])\s+({_SAFE_PATH_RE})\s*&&\s*echo\s+"([^"]*)"\s*\|\|\s*echo\s+"([^"]*)"$'
+)
+_BASH_EXT_GET_ONLY_RE = re.compile(
+    rf"^{_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)(?:\s+([^\s]+))?(?:\s+2>/dev/null)?$"
+)
+_BASH_EXT_GET_IF_RE = re.compile(
+    rf'^([A-Za-z_][A-Za-z0-9_]*)=\$\({_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)(?:\s+([^\s")]+))?(?:\s+2>/dev/null)?\)\s*\n'
+    rf'\s*if\s+\[\s*"\$\1"\s*=\s*"([^"]*)"\s*\];\s*then\s+echo\s+"([^"]*)";\s*else\s+echo\s+"([^"]*)";\s*fi$'
+)
+_BASH_EXT_GET_NONEMPTY_RE = re.compile(
+    rf'^([A-Za-z_][A-Za-z0-9_]*)=\$\({_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)(?:\s+(?:\'\'|""|[^\s")]+))?(?:\s+2>/dev/null)?\)\s*\n'
+    rf'\s*\[\s*-n\s+"\$\1"\s*\]\s*&&\s*echo\s+"([^"]*)"\s*\|\|\s*echo\s+"([^"]*)"$'
+)
+
+_AI_DEFAULTS = {
+    "main_enable": True,
+    "noodle": True,
+    "clean_bed": True,
+    "wraphead": False,
+}
+
+
+class _IniCache:
+    """Thread-safe INI cache keyed by realpath, mtime_ns, size, and inode."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._entries = {}
+
+    def clear(self):
+        with self._lock:
+            self._entries.clear()
+
+    def get_config(self, path):
+        real = os.path.realpath(path)
+        st = os.stat(real)
+        sig = (st.st_mtime_ns, st.st_size, st.st_ino)
+        with self._lock:
+            cached = self._entries.get(real)
+            if cached is not None and cached[0] == sig:
+                return cached[1]
+        cfg = configparser.RawConfigParser(strict=False)
+        cfg.read(real, encoding="utf-8")
+        with self._lock:
+            self._entries[real] = (sig, cfg)
+        return cfg
+
+
+_ini_cache = _IniCache()
+
+
+def _unquote_default(raw):
+    if raw is None:
+        return None
+    if raw in ("''", '""'):
+        return ""
+    if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in ("'", '"'):
+        return raw[1:-1]
+    return raw
+
+
+def _fast_ext_get(cfg_file, section, key, default=None):
+    try:
+        cfg = _ini_cache.get_config(cfg_file)
+    except (configparser.Error, OSError, UnicodeDecodeError):
+        if default is None:
+            return 1, ""
+        return 0, default.strip()
+    if default is None:
+        if not cfg.has_section(section) or not cfg.has_option(section, key):
+            return 1, ""
+    return 0, cfg.get(section, key, fallback=default).strip()
+
+
+def _fast_ext_has(cfg_file, section):
+    if not os.path.exists(cfg_file):
+        return 1, ""
+    sec_re = _SECTION_HEADER_RE_CACHE.get(section)
+    if sec_re is None:
+        sec_re = re.compile(rf"^\s*\[\s*{re.escape(section)}\s*\]\s*([#;].*)?$")
+        _SECTION_HEADER_RE_CACHE[section] = sec_re
+    try:
+        with open(cfg_file, "r", encoding="utf-8", errors="surrogateescape") as f:
+            if any(sec_re.match(line) for line in f):
+                return 0, "yes"
+    except OSError:
+        return 1, ""
+    return 1, "no"
+
+
+def _fast_path_test(flag, path):
+    if flag == "e":
+        return os.path.exists(path)
+    if flag == "f":
+        return os.path.isfile(path)
+    if flag == "d":
+        return os.path.isdir(path)
+    if flag == "x":
+        return os.access(path, os.X_OK)
+    if flag == "L":
+        return os.path.islink(path)
+    if flag == "s":
+        try:
+            return os.path.getsize(path) > 0
+        except OSError:
+            return False
+    return False
+
+
+def _fast_web_theme_get():
+    cfg_path = os.environ.get("WEB_THEME_CFG", "/home/lava/printer_data/config/extended/extended2.cfg")
+    rc, raw = _fast_ext_get(cfg_path, "web", "theme", "u1-dark")
+    val = raw.lower() if rc == 0 else "u1-dark"
+    return 0, val if val in ("u1-dark", "u1-light", "stock") else "u1-dark"
+
+
+def _fast_ai_detection_get(key):
+    if key not in _AI_DEFAULTS:
+        return None
+    path = os.environ.get("U1_DEFECT_JSON", "/home/lava/printer_data/config/snapmaker/defect_detection.json")
+    default = _AI_DEFAULTS[key]
+    value = default
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict):
+            if key == "main_enable":
+                value = bool(data.get("main_enable", default))
+            else:
+                section = data.get(key)
+                if isinstance(section, dict):
+                    value = bool(section.get("enable", default))
+    except (OSError, ValueError):
+        value = default
+    return 0, "enabled" if value else "disabled"
+
+
+def _try_fast_read_cmd(cmd):
+    """Evaluate common read-only commands in-process; return None to fall back to subprocess."""
+    if isinstance(cmd, (list, tuple)):
+        if len(cmd) in (5, 6) and cmd[0] == _EXT_CFG_BIN and cmd[1] == "get":
+            default = cmd[5] if len(cmd) == 6 else None
+            return _fast_ext_get(cmd[2], cmd[3], cmd[4], default)
+        if len(cmd) == 4 and cmd[0] == _EXT_CFG_BIN and cmd[1] == "has":
+            return _fast_ext_has(cmd[2], cmd[3])
+        if len(cmd) == 2 and cmd[0] == _WEB_THEME_BIN and cmd[1] == "get":
+            return _fast_web_theme_get()
+        if len(cmd) == 3 and cmd[0] == _AI_CTL_BIN and cmd[1] == "get":
+            return _fast_ai_detection_get(cmd[2])
+        if len(cmd) == 3 and cmd[0] == "bash" and cmd[1] == "-c" and isinstance(cmd[2], str):
+            script = cmd[2].strip()
+            m = _BASH_TEST_ECHO_RE.match(script)
+            if m:
+                ok = _fast_path_test(m.group(1), m.group(2))
+                return 0, m.group(3) if ok else m.group(4)
+            m = _BASH_EXT_GET_ONLY_RE.match(script)
+            if m:
+                rc, val = _fast_ext_get(m.group(1), m.group(2), m.group(3), _unquote_default(m.group(4)))
+                return rc, val
+            m = _BASH_EXT_GET_IF_RE.match(script)
+            if m:
+                _, val = _fast_ext_get(m.group(2), m.group(3), m.group(4), _unquote_default(m.group(5)))
+                return 0, m.group(7) if val == m.group(6) else m.group(8)
+            m = _BASH_EXT_GET_NONEMPTY_RE.match(script)
+            if m:
+                _, val = _fast_ext_get(m.group(2), m.group(3), m.group(4), "")
+                return 0, m.group(5) if val else m.group(6)
+        return None
+
+    if isinstance(cmd, str):
+        text = cmd.strip()
+        m = _TEST_SINGLE_RE.match(text)
+        if m:
+            return (0, "") if _fast_path_test(m.group(1), m.group(2)) else (1, "")
+        m = _TEST_FILE_AND_NOT_RE.match(text)
+        if m:
+            ok = os.path.isfile(m.group(1)) and not os.path.isfile(m.group(2))
+            return (0, "") if ok else (1, "")
+        m = _BRACKET_SINGLE_RE.match(text)
+        if m:
+            return (0, "") if _fast_path_test(m.group(1), m.group(2)) else (1, "")
+        m = _BRACKET_NOT_E_AND_S_RE.match(text)
+        if m:
+            ok = (not os.path.exists(m.group(1))) and _fast_path_test("s", m.group(2))
+            return (0, "") if ok else (1, "")
+        m = _BRACKET_FORK_CHECK_RE.match(text)
+        if m:
+            if os.path.exists(m.group(1)) or not _fast_path_test("s", m.group(2)):
+                return 1, ""
+            _, val = _fast_ext_get(m.group(3), m.group(4), m.group(5), _unquote_default(m.group(6)))
+            ok = (val == m.group(8)) if m.group(7) == "=" else (val != m.group(8))
+            return (0, "") if ok else (1, "")
+        m = _TEST_N_EXT_GET_RE.match(text)
+        if m:
+            _, val = _fast_ext_get(m.group(1), m.group(2), m.group(3), "")
+            return (0, "") if val else (1, "")
+        m = _TEST_CMP_EXT_GET_RE.match(text)
+        if m:
+            _, val = _fast_ext_get(m.group(1), m.group(2), m.group(3), _unquote_default(m.group(4)))
+            ok = (val == m.group(6)) if m.group(5) == "=" else (val != m.group(6))
+            return (0, "") if ok else (1, "")
+    return None
+
+
 def run_read_cmd(cmd):
     """Run a command and return (exit code, stripped stdout), or None if it failed to run or timed out."""
+    fast = _try_fast_read_cmd(cmd)
+    if fast is not None:
+        return fast
     try:
         with subprocess.Popen(
             cmd, shell=isinstance(cmd, str), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
@@ -445,6 +677,7 @@ class ReadPool:
 
     def invalidate(self):
         """Stop later requests from sharing commands that started before a change."""
+        _ini_cache.clear()
         with self._lock:
             self._inflight.clear()
 

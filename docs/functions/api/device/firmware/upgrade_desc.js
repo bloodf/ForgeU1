@@ -5,7 +5,7 @@
 import {
   cached,
   extractChecksums,
-  extractSection,
+  extractReleaseNotes,
   getReleaseById,
   jsonResponse,
 } from "../../../_lib/github-releases.js";
@@ -80,7 +80,7 @@ export async function onRequestGet(context) {
     md5: checksums.md5,
     sha256: checksums.sha256,
     release_notes: {
-      "en-GB": extractSection(release.body, "New Features and Key Changes"),
+      "en-GB": extractReleaseNotes(release.body),
     },
   };
 

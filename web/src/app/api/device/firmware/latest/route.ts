@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-PackageHomePage: https://github.com/bloodf/ForgeU1
+// SPDX-FileCopyrightText: Copyright (c) 2026 Heitor Ramon Ribeiro
+
+import {
+  CHANNELS,
+  type FirmwareChannel,
+  findReleaseAsset,
+  getErrorStatus,
+  getPublicOrigin,
+  isNoAssetError,
+  jsonResponse,
+  toApiTimestamp,
+} from "@/lib/firmware-releases";
+
+export const dynamic = "force-dynamic";
+
+const BIN_ASSET_PREFIX = "U1_";
+const BIN_ASSET_SUFFIX = "_upgrade.bin";
+
+function upToDate(origin: string, fullversion: string, buildProfile: string) {
+  const noteUrl = new URL("/api/device/firmware/current", origin);
+  noteUrl.searchParams.set("fullversion", fullversion);
+  const now = toApiTimestamp(new Date().toISOString());
+
+  return {
+    code: 200,
+    msg: "success",
+    data: {
+      id: 0,
+      name: fullversion,
+      note: noteUrl.toString(),
+      url: new URL("/firmware_upgrade", origin).toString(),
+      status: 200,
+      version: fullversion,
+      createDate: now,
+      modifiedDate: now,
+    },
+    notice: `No '${buildProfile}' build is published by this project, so no upgrade is offered for it.`,
+  };
+}
+
+export async function GET(request: Request): Promise<Response> {
+  const url = new URL(request.url);
+  const origin = getPublicOrigin(request);
+  const channel = (url.searchParams.get("channel") || "stable").toLowerCase();
+  const fullversion = url.searchParams.get("fullversion") || "";
+  const buildProfile = url.searchParams.get("build_profile") || "extended";
+
+  if (!CHANNELS.includes(channel as FirmwareChannel)) {
+    return jsonResponse(
+      {
+        code: 400,
+        msg: `invalid channel '${channel}', expected one of: ${CHANNELS.join(", ")}`,
+        data: null,
+      },
+      400,
+    );
+  }
+
+  let release;
+  let binAsset;
+  let resolvedChannel: FirmwareChannel;
+  try {
+    ({ release, asset: binAsset, channel: resolvedChannel } = await findReleaseAsset(
+      channel as FirmwareChannel,
+      `${BIN_ASSET_PREFIX}${buildProfile}_`,
+      BIN_ASSET_SUFFIX,
+    ));
+  } catch (err) {
+    if (isNoAssetError(err) && fullversion) {
+      return jsonResponse(upToDate(origin, fullversion, buildProfile));
+    }
+    const status = getErrorStatus(err);
+    return jsonResponse(
+      {
+        code: status,
+        msg: String(err instanceof Error ? err.message : err),
+        data: null,
+      },
+      status,
+    );
+  }
+
+  const newVersion = (release.name || release.tag_name).replace(/^(?:Rolling:\s*)?v/i, "");
+  const noteUrl = new URL("/api/device/firmware/upgrade_desc", origin);
+  noteUrl.searchParams.set("id", String(release.id));
+  noteUrl.searchParams.set("asset_id", String(binAsset.id));
+
+  const body: Record<string, unknown> = {
+    code: 200,
+    msg: "success",
+    data: {
+      id: release.id,
+      name: release.name || release.tag_name,
+      note: noteUrl.toString(),
+      url: binAsset.browser_download_url,
+      status: 200,
+      version: newVersion,
+      createDate: toApiTimestamp(release.created_at),
+      modifiedDate: toApiTimestamp(release.published_at || release.created_at),
+    },
+  };
+
+  if (resolvedChannel !== channel) {
+    body.notice = `No '${buildProfile}' build is published on the '${channel}' channel; offering the '${resolvedChannel}' build instead.`;
+  }
+
+  return jsonResponse(body);
+}

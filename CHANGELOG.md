@@ -5,6 +5,27 @@ All notable changes to ForgeU1 are documented in this file.
 Releases follow [Semantic Versioning](https://semver.org/): `vMAJOR.MINOR.PATCH` (`v1.0.0`, `v1.0.1`, `v1.1.0`, `v2.0.0`).
 Upstream Snapmaker U1 base firmware version (`2.2.0.262`) is tracked in `vars.mk` as `FIRMWARE_VERSION`.
 
+## [1.0.1] - 2026-12-23
+
+Bug-fix release addressing issues found during live printer verification of `v1.0.0`.
+
+### Bug Fixes
+
+- **Mainsail and Fluidd topbar menus broken (`data-app` collision)**: rename the injected `<script>` attribute from `data-app` to `data-u1-app` in `firmware-config.conf` and `topbar.js`. Vuetify 2 mounted dialogs and menus into the first `[data-app]` element (`<script>` in `<head>` at `0x0` px), which broke the Settings gear, Notification bell, and Power menus.
+- **Mainsail virtual tool buttons (`T4-T31`)**: hide virtual toolchange buttons beyond the physical extruder count (`T0-T3` on U1) in Mainsail when no multi-color addon (`AFC`, `mmu`, `multiace`, `ace_`) is loaded, leaving Klipper macros untouched.
+- **Mainsail temperature chart ceiling (`1,009 °C`)**: clamp sentinel `temperature_sensor` `max_temp` values (`390 < max_temp < 1000`, such as stock `[temperature_sensor cavity]` `999`) to `1000` in Mainsail browser state so Mainsail's built-in filter excludes them and scales the chart to `310 °C` without changing Klipper thermal limits.
+- **Moonraker AI Detection and RFID API requests**: replace non-existent `klippy_apis.run_klippy_request(...)` calls with `klippy_apis._send_klippy_request(...)` in `ai_detection.py` and `rfid_api.py` (matching stock `2.2.0` Moonraker), fixing HTTP `500` errors when toggling AI defect detection and `klippy_error` in `/server/rfid/status`.
+- **Touchscreen GUI firmware update checks**: add `/api/device/firmware/latest`, `/api/device/firmware/upgrade_desc`, and `/api/device/firmware/current` Next.js API routes in `web/`, sync categorized release-note parsing in `docs/functions/`, and update `10-firmware-imposter.sh` to default to `https://forgeu1.vercel.app/api/device/firmware/latest` and read `[components] fork_upgrade` (`auto`, `stable`, `testing`, `rolling`, `none`).
+- **Clean `BUILD_VERSION` on tagged builds**: update `01_store_version.sh` to omit unrelated git tag prefixes (such as `wave-6.1-47-`) from `BUILD_VERSION`.
+
+### Improvements
+
+- **Faster Firmware Config `/api/settings`**: add a thread-safe mtime/size/inode INI cache and in-process fast paths in `firmware-config.py` for `extended-config.py get/has`, `web-theme get`, `ai-detection-ctl get`, and simple `if_cmd`/`bash -c` wrappers, reducing settings load time from spawning ~100 subprocesses per refresh, and raise the `S99firmware-config` cgroup memory limit from `64M` to `96M`.
+
+### Contributors
+
+- Heitor Ramon Ribeiro
+
 ## [1.0.0] - 2026-12-23
 
 Initial versioned release of ForgeU1, built on stock Snapmaker U1 firmware `2.2.0.262` (`U1_2.2.0.262_20261207151246_upgrade.bin`).

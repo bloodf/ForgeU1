@@ -11,6 +11,8 @@ import io
 import json
 import os
 import socket
+import subprocess
+import sys
 import tarfile
 import tempfile
 import threading
@@ -760,6 +762,106 @@ class UpdatesAndBespok3dApiTest(ServerTestCase):
             headers={"Content-Type": "application/json"},
         )
 
+
+class FastReadCmdTest(unittest.TestCase):
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.addCleanup(self.td.cleanup)
+        self.cfg = os.path.join(self.td.name, "extended2.cfg")
+        self.flag = os.path.join(self.td.name, "present.cfg")
+        self.absent = os.path.join(self.td.name, "absent.cfg")
+        self.defect = os.path.join(self.td.name, "defect_detection.json")
+        with open(self.cfg, "w", encoding="utf-8") as f:
+            f.write("[web]\ntheme: u1-light\n[spoolman]\nhost: http://example.local:7912\n[components]\nfork_upgrade: auto\n")
+        with open(self.flag, "w", encoding="utf-8") as f:
+            f.write("ok\n")
+        with open(self.defect, "w", encoding="utf-8") as f:
+            json.dump({"main_enable": False, "noodle": {"enable": True}}, f)
+        self._old_env = {k: os.environ.get(k) for k in ("WEB_THEME_CFG", "U1_DEFECT_JSON")}
+        os.environ["WEB_THEME_CFG"] = self.cfg
+        os.environ["U1_DEFECT_JSON"] = self.defect
+        fc._ini_cache.clear()
+        self.addCleanup(self._restore_env)
+
+    def _restore_env(self):
+        for k, v in self._old_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        fc._ini_cache.clear()
+
+    def test_fast_read_commands_match_expected_outputs(self):
+        self.assertEqual(fc._try_fast_read_cmd(["/usr/local/bin/extended-config.py", "get", self.cfg, "web", "theme", "u1-dark"]), (0, "u1-light"))
+        self.assertEqual(fc._try_fast_read_cmd(["/usr/local/bin/extended-config.py", "get", self.cfg, "web", "missing", "fallback"]), (0, "fallback"))
+        self.assertEqual(fc._try_fast_read_cmd(["/usr/local/bin/extended-config.py", "get", self.cfg, "web", "missing"]), (1, ""))
+        self.assertEqual(fc._try_fast_read_cmd(["/usr/local/bin/extended-config.py", "has", self.cfg, "spoolman"]), (0, "yes"))
+        self.assertEqual(fc._try_fast_read_cmd(["/usr/local/bin/extended-config.py", "has", self.cfg, "nope"]), (1, "no"))
+        self.assertEqual(fc._try_fast_read_cmd(["/usr/local/share/firmware-config/bin/web-theme", "get"]), (0, "u1-light"))
+        self.assertEqual(fc._try_fast_read_cmd(["/usr/local/share/firmware-config/bin/ai-detection-ctl", "get", "main_enable"]), (0, "disabled"))
+        self.assertEqual(fc._try_fast_read_cmd(["/usr/local/share/firmware-config/bin/ai-detection-ctl", "get", "noodle"]), (0, "enabled"))
+        self.assertEqual(fc._try_fast_read_cmd(["/usr/local/share/firmware-config/bin/ai-detection-ctl", "get", "wraphead"]), (0, "disabled"))
+
+        self.assertEqual(fc._try_fast_read_cmd(f"test -f {self.flag}"), (0, ""))
+        self.assertEqual(fc._try_fast_read_cmd(f"test -f {self.absent}"), (1, ""))
+        self.assertEqual(fc._try_fast_read_cmd(f"test -f {self.flag} -a ! -f {self.absent}"), (0, ""))
+        self.assertEqual(fc._try_fast_read_cmd(f"[ ! -e {self.absent} ] && [ -s {self.flag} ]"), (0, ""))
+        self.assertEqual(fc._try_fast_read_cmd(f"[ -s {self.flag} ]"), (0, ""))
+        self.assertEqual(
+            fc._try_fast_read_cmd(
+                f'[ ! -e {self.absent} ] && [ -s {self.flag} ] && [ "$(/usr/local/bin/extended-config.py get {self.cfg} components fork_upgrade auto)" != "none" ]'
+            ),
+            (0, ""),
+        )
+        self.assertEqual(
+            fc._try_fast_read_cmd(
+                f'test -n "$(/usr/local/bin/extended-config.py get {self.cfg} spoolman host \'\' 2>/dev/null)"'
+            ),
+            (0, ""),
+        )
+        self.assertEqual(
+            fc._try_fast_read_cmd(
+                f'test "$(/usr/local/bin/extended-config.py get {self.cfg} components fork_upgrade auto)" = "auto"'
+            ),
+            (0, ""),
+        )
+
+        self.assertEqual(fc._try_fast_read_cmd(["bash", "-c", f'test -f {self.flag} && echo "enabled" || echo "disabled"']), (0, "enabled"))
+        self.assertEqual(
+            fc._try_fast_read_cmd(["bash", "-c", f"/usr/local/bin/extended-config.py get {self.cfg} web theme u1-dark 2>/dev/null"]),
+            (0, "u1-light"),
+        )
+        self.assertEqual(
+            fc._try_fast_read_cmd([
+                "bash", "-c",
+                f'VALUE=$(/usr/local/bin/extended-config.py get {self.cfg} components fork_upgrade auto 2>/dev/null)\nif [ "$VALUE" = "auto" ]; then echo "enabled"; else echo "disabled"; fi',
+            ]),
+            (0, "enabled"),
+        )
+        self.assertEqual(
+            fc._try_fast_read_cmd([
+                "bash", "-c",
+                f'val=$(/usr/local/bin/extended-config.py get {self.cfg} spoolman host "")\n[ -n "$val" ] && echo "true" || echo "false"',
+            ]),
+            (0, "true"),
+        )
+
+        # Unknown commands must return None so run_read_cmd falls back to subprocess.
+        self.assertIsNone(fc._try_fast_read_cmd(["uname", "-a"]))
+        self.assertIsNone(fc._try_fast_read_cmd("test -d /sys/bus/mmc/devices/mmc0:*"))
+        self.assertIsNone(fc._try_fast_read_cmd(["bash", "-c", "echo custom | tr a-z A-Z"]))
+
+    def test_fast_ext_get_matches_real_script_and_invalidates_on_replace(self):
+        script = os.path.join(OVERLAY_DIR, "root/usr/local/bin/extended-config.py")
+        real = subprocess.run([sys.executable, "-B", script, "get", self.cfg, "web", "theme", "u1-dark"], capture_output=True, text=True)
+        fast = fc._try_fast_read_cmd(["/usr/local/bin/extended-config.py", "get", self.cfg, "web", "theme", "u1-dark"])
+        self.assertEqual(fast, (real.returncode, real.stdout.strip()))
+
+        tmp = self.cfg + ".new"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write("[web]\ntheme: stock\n")
+        os.replace(tmp, self.cfg)
+        self.assertEqual(fc._try_fast_read_cmd(["/usr/local/bin/extended-config.py", "get", self.cfg, "web", "theme", "u1-dark"]), (0, "stock"))
 
 
 if __name__ == "__main__":

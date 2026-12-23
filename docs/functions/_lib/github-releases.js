@@ -133,6 +133,17 @@ export function extractSection(body, heading) {
   return items;
 }
 
+export function extractReleaseNotes(body) {
+  const legacy = extractSection(body, "New Features and Key Changes");
+  if (legacy.length > 0) return legacy;
+
+  const combined = [];
+  for (const heading of ["Features", "Bug Fixes", "Improvements"]) {
+    combined.push(...extractSection(body, heading));
+  }
+  return combined;
+}
+
 // Reads back the `md5`/`sha256`/`size` row `.github/scripts/append_checksums.js`
 // fills into the `## Checksums` table at build time (once — hashing the
 // ~300MB `.bin` itself on every device request would be far too slow). One
