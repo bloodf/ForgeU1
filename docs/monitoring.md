@@ -21,7 +21,7 @@ You can create custom metrics collection using the Moonraker API.
 
 ### Klipper Metrics Exporter
 
-Exposes [Klipper metrics](https://github.com/scross01/prometheus-klipper-exporter) via HTTP endpoint for [OpenMetrics/Prometheus](https://github.com/prometheus/OpenMetrics) systems.
+Exposes [Klipper metrics](https://github.com/scross01/prometheus-klipper-exporter) via HTTP endpoint for [OpenMetrics/Prometheus](https://github.com/prometheus/OpenMetrics) systems. The bundled `prometheus-klipper-exporter` (`v0.18.0`) includes the optional `snapmaker_purifier` module for Snapmaker U1 top cover metrics (`purifier` Klipper object).
 
 Disabled by default.
 

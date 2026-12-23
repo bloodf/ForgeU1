@@ -11,7 +11,7 @@ fi
 set -e
 
 GIT_URL=https://github.com/scross01/prometheus-klipper-exporter.git
-GIT_SHA=7c0c8206da0a344628c92b2a59701d0ec30aa3de
+GIT_SHA=61658f12f56f0d40ac689853122a042f7b9081dd
 
 TARGET_DIR="$CACHE_DIR/prometheus-klipper-exporter"
 
