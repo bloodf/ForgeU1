@@ -65,7 +65,7 @@ start() {
     detect_printer_version
 
     . /usr/local/sbin/limits-helper.sh
-    limits_enter firmware-config 64M
+    limits_enter firmware-config 96M
 
     set -- "$DAEMON" --bind "$BIND" --port "$PORT" \
         --html-dir "$SHAREDIR/html" \

@@ -80,7 +80,7 @@ class FakeKlippyApis:
             },
         }
 
-    async def run_klippy_request(self, method, args):
+    async def _send_klippy_request(self, method, args):
         self.calls.append((method, args))
         resp = self.responses.get(method)
         if isinstance(resp, Exception):

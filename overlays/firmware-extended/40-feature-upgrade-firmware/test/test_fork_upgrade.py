@@ -489,6 +489,78 @@ class ForkUpgradeTests(unittest.TestCase):
             "1.0.0",
         )
 
+    def test_lmd_imposter_hook_resolves_channels_and_default_url(self) -> None:
+        import subprocess
+        hook = OVERLAY_DIR / "root" / "etc" / "hooks" / "lmd.d" / "10-firmware-imposter.sh"
+        repo_root = OVERLAY_DIR.parents[2]
+        ext_cfg_py = repo_root / "overlays" / "firmware-extended" / "02-firmware-config" / "root" / "usr" / "local" / "bin" / "extended-config.py"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pathlib.Path(tmp)
+            cfg = p / "extended2.cfg"
+            src = p / "SOURCE_URL"
+            ver = p / "VERSION"
+            full = p / "FULLVERSION"
+            bver = p / "BUILD_VERSION"
+            prof = p / "BUILD_PROFILE"
+            missing_url = p / "NO_UPGRADE_URL"
+            bad_url = p / "BAD_UPGRADE_URL"
+
+            src.write_text("https://github.com/bloodf/ForgeU1\n", encoding="utf-8")
+            ver.write_text("2.2.0\n", encoding="utf-8")
+            full.write_text("1.0.0\n", encoding="utf-8")
+            bver.write_text("1.0.0\n", encoding="utf-8")
+            prof.write_text("extended\n", encoding="utf-8")
+            bad_url.write_text("https://snapmakeru1-extended-firmware.pages.dev/api/device/firmware/latest\n", encoding="utf-8")
+
+            def run_hook(cfg_text: str, full_text: str = "1.0.0\n", url_file=missing_url):
+                cfg.write_text(cfg_text, encoding="utf-8")
+                full.write_text(full_text, encoding="utf-8")
+                env = {
+                    **os.environ,
+                    "EXTENDED_CFG": str(cfg),
+                    "EXTENDED_CONFIG_PY": str(ext_cfg_py),
+                    "FIRMWARE_UPGRADE_URL_FILE": str(url_file),
+                    "FIRMWARE_SOURCE_URL_FILE": str(src),
+                    "VERSION_FILE": str(ver),
+                    "FULLVERSION_FILE": str(full),
+                    "BUILD_VERSION_FILE": str(bver),
+                    "BUILD_PROFILE_FILE": str(prof),
+                }
+                proc = subprocess.run(
+                    [
+                        "sh",
+                        "-c",
+                        f'set -- start; . "{hook}"; printf "%s|%s" "${{FW_UPDATE_REWRITE_URL:-}}" "${{FW_UPDATE_BLOCK:-}}"',
+                    ],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                return proc.stdout.splitlines()[-1]
+
+            # auto on stable build -> stable channel with ForgeU1 Vercel API
+            out = run_hook("[components]\n")
+            self.assertTrue(out.startswith("https://forgeu1.vercel.app/api/device/firmware/latest?channel=stable&"))
+            self.assertTrue(out.endswith("|"))
+
+            # auto on develop build -> develop channel
+            out = run_hook("[components]\nfork_upgrade: auto\n", full_text="1.0.1-develop-abc1234\n")
+            self.assertIn("channel=develop&", out)
+
+            # rolling maps to develop
+            out = run_hook("[components]\nfork_upgrade: rolling\n")
+            self.assertIn("channel=develop&", out)
+
+            # none blocks checks
+            out = run_hook("[components]\nfork_upgrade: none\n")
+            self.assertEqual(out, "|1")
+
+            # upstream paxx12 mirror is refused on fork build
+            out = run_hook("[components]\nfork_upgrade: stable\n", url_file=bad_url)
+            self.assertEqual(out, "|1")
+
 
 if __name__ == "__main__":
     unittest.main()

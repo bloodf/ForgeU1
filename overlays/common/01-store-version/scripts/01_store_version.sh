@@ -8,23 +8,30 @@ if [[ -z "$CREATE_FIRMWARE" ]]; then
   exit 1
 fi
 
-ABBRV=$(git describe --abbrev --always)
+SHORT_SHA=$(git rev-parse --short HEAD 2>/dev/null || echo "")
+EXACT_TAG=$(git describe --tags --exact-match HEAD 2>/dev/null || echo "")
 
 mv "$ROOTFS_DIR/etc/FULLVERSION" "$ROOTFS_DIR/etc/BASE_VERSION"
 
-if [[ "$GIT_VERSION" == *"-$ABBRV" ]]; then
-  # 0.9.0-paxx12-1-gabcdef0
-  echo "${GIT_VERSION#v}" > "$ROOTFS_DIR/etc/FULLVERSION"
-  echo "${GIT_VERSION#v}" > "$ROOTFS_DIR/etc/BUILD_VERSION"
-elif [[ -n "$GIT_VERSION" ]]; then
-  # 0.9.0-paxx12-1-gabcdef0
-  echo "${GIT_VERSION#v}" > "$ROOTFS_DIR/etc/FULLVERSION"
-  echo "${GIT_VERSION#v}-${ABBRV}" > "$ROOTFS_DIR/etc/BUILD_VERSION"
+if [[ -n "$GIT_VERSION" ]]; then
+  CLEAN_VERSION="${GIT_VERSION#v}"
+  echo "$CLEAN_VERSION" > "$ROOTFS_DIR/etc/FULLVERSION"
+  if [[ -n "$SHORT_SHA" && ( "$CLEAN_VERSION" == *"-g$SHORT_SHA" || "$CLEAN_VERSION" == *"-$SHORT_SHA" ) ]]; then
+    echo "$CLEAN_VERSION" > "$ROOTFS_DIR/etc/BUILD_VERSION"
+  elif [[ "$EXACT_TAG" == "v$CLEAN_VERSION" || -z "$SHORT_SHA" ]]; then
+    echo "$CLEAN_VERSION" > "$ROOTFS_DIR/etc/BUILD_VERSION"
+  else
+    echo "${CLEAN_VERSION}-g${SHORT_SHA}" > "$ROOTFS_DIR/etc/BUILD_VERSION"
+  fi
 else
-  # <git-branch-name>-<abbr>
+  # <git-branch-name>-g<sha>
   GIT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
   echo "${GIT_BRANCH}" > "$ROOTFS_DIR/etc/FULLVERSION"
-  echo "${GIT_BRANCH}-${ABBRV}" > "$ROOTFS_DIR/etc/BUILD_VERSION"
+  if [[ -n "$SHORT_SHA" ]]; then
+    echo "${GIT_BRANCH}-g${SHORT_SHA}" > "$ROOTFS_DIR/etc/BUILD_VERSION"
+  else
+    echo "${GIT_BRANCH}" > "$ROOTFS_DIR/etc/BUILD_VERSION"
+  fi
 fi
 
 if [[ -n "$PROFILE" ]]; then

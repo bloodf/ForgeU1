@@ -64,7 +64,7 @@ class RfidApi:
             payload["state"] = "offline"
             return payload
         try:
-            res = await self.klippy_apis.run_klippy_request(method, args)
+            res = await self.klippy_apis._send_klippy_request(method, args)
         except Exception as exc:
             msg = str(exc)
             lower = msg.lower()

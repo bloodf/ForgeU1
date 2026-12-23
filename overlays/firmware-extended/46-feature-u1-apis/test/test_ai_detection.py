@@ -54,7 +54,7 @@ class FakeApis:
         self.gcodes = []
         self.offline = False
 
-    async def run_klippy_request(self, method, args):
+    async def _send_klippy_request(self, method, args):
         self.calls.append((method, args))
         if self.offline:
             raise RuntimeError("offline")

@@ -13,7 +13,7 @@
 
   var root = document.documentElement;
   var currentScript = document.currentScript;
-  var injectedApp = currentScript && currentScript.getAttribute('data-app');
+  var injectedApp = currentScript && currentScript.getAttribute('data-u1-app');
   var app = (injectedApp === 'fluidd' || injectedApp === 'mainsail') ? injectedApp : null;
 
   var reqMode = '';
@@ -177,9 +177,95 @@
       (location.protocol === 'https:' ? '; Secure' : '');
   }
 
+  function getVueStore() {
+    try {
+      var vueApp = document.getElementById('app');
+      return vueApp && vueApp.__vue__ && vueApp.__vue__.$store;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function clampSentinelSensorMaxTemp() {
+    if (app !== 'mainsail') return;
+    var store = getVueStore();
+    var settings = store && store.state && store.state.printer &&
+      store.state.printer.configfile && store.state.printer.configfile.settings;
+    if (!settings) return;
+    Object.keys(settings).forEach(function (key) {
+      if (key.indexOf('temperature_sensor ') !== 0) return;
+      var sec = settings[key];
+      if (sec && typeof sec.max_temp === 'number' && sec.max_temp > 390 && sec.max_temp < 1000) {
+        sec.max_temp = 1000;
+      }
+    });
+  }
+
+  function pruneVirtualTools() {
+    if (app !== 'mainsail') return;
+    var store = getVueStore();
+    var printer = store && store.state && store.state.printer;
+    if (!printer) return;
+    var keys = Object.keys(printer);
+    var hasMultiColorAddon = keys.some(function (k) {
+      return /^(?:AFC|afc|mmu|multiace|ace_)/i.test(k);
+    });
+    if (hasMultiColorAddon) return;
+    var physicalCount = keys.filter(function (k) {
+      return /^extruder\d*$/.test(k);
+    }).length;
+    if (!physicalCount) return;
+
+    var groups = document.querySelectorAll('.v-card.panel ._btn-group');
+    groups.forEach(function (group) {
+      var btns = Array.prototype.slice.call(group.querySelectorAll('button'));
+      if (!btns.length) return;
+      var allToolBtns = btns.every(function (b) {
+        return /^T\d+$/.test((b.textContent || '').trim());
+      });
+      if (!allToolBtns) return;
+      var hiddenCount = 0;
+      btns.forEach(function (b) {
+        var idx = parseInt((b.textContent || '').trim().slice(1), 10);
+        if (idx >= physicalCount) {
+          if (b.style.display !== 'none') b.style.display = 'none';
+          b.dataset.u1HiddenTool = '1';
+          hiddenCount++;
+        } else if (b.dataset.u1HiddenTool === '1') {
+          b.style.display = '';
+          delete b.dataset.u1HiddenTool;
+        }
+      });
+      var row = group.closest('.row') || group.parentElement;
+      if (row) {
+        if (hiddenCount === btns.length) {
+          if (row.style.display !== 'none') row.style.display = 'none';
+          row.dataset.u1HiddenToolRow = '1';
+        } else if (row.dataset.u1HiddenToolRow === '1') {
+          row.style.display = '';
+          delete row.dataset.u1HiddenToolRow;
+        }
+      }
+    });
+  }
+
+  function ensureMainsailStoreHook() {
+    if (app !== 'mainsail') return;
+    var store = getVueStore();
+    if (!store || store.__u1Patched || typeof store.subscribe !== 'function') return;
+    store.__u1Patched = true;
+    store.subscribe(function () {
+      clampSentinelSensorMaxTemp();
+      requestAnimationFrame(pruneVirtualTools);
+    });
+  }
+
   function mount() {
     detectAppFallback();
     syncVuetifyTheme();
+    ensureMainsailStoreHook();
+    clampSentinelSensorMaxTemp();
+    pruneVirtualTools();
     var s = slot();
     if (!s) return;
     if (!thisPrinter()) {
