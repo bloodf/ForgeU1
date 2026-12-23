@@ -289,12 +289,12 @@ PASSWORD=mypassword ./dev.sh ./scripts/dev/upgrade-firmware.sh root@192.168.1.10
 
 ## Release Process
 
-The project uses GitHub Actions for automated releases:
+The project uses GitHub Actions and Semantic Versioning (`vMAJOR.MINOR.PATCH`) for releases:
 
-1. Changes pushed to `main` trigger a pre-release build
-2. ForgeU1 profiles (`extended`, `extended-afc`, `extended-multiace`) and modular layers are built
-3. Version is auto-incremented using `scripts/next_version.sh`
-4. Release artifacts are published to GitHub Releases
+1. Add a section for the release in [CHANGELOG.md](../CHANGELOG.md) (or let `scripts/generate_changelog.py` classify commits since the previous SemVer tag)
+2. Push a version tag such as `v1.0.0` on `main` (or dispatch `.github/workflows/release.yaml` manually)
+3. ForgeU1 profiles (`extended`, `extended-afc`, `extended-multiace`), modular layers, and the apps manifest are built
+4. Categorized release notes and checksums are generated and published to GitHub Releases
 
 ## Tools
 

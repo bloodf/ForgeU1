@@ -480,6 +480,50 @@ class ExtendedModuleTests(unittest.TestCase):
         )
         self.assertFalse((self.ext_dir / "active").exists())
 
+    def test_extract_release_notes_reads_categorized_semver_sections(self):
+        body = "\n".join([
+            "## Notice",
+            "",
+            "> ForgeU1 v1.0.0",
+            "",
+            "## Features",
+            "",
+            "- Split modular updates",
+            "",
+            "## Bug Fixes",
+            "",
+            "- Fix Moonraker ready race",
+            "",
+            "## Improvements",
+            "",
+            "- Harden SSH key checks",
+            "",
+            "## Contributors",
+            "",
+            "- Alice",
+            "",
+            "## Checksums",
+            "",
+            "- Ignored",
+        ])
+        self.assertEqual(
+            em.extract_release_notes(body),
+            [
+                "Split modular updates",
+                "Fix Moonraker ready race",
+                "Harden SSH key checks",
+            ],
+        )
+        self.assertEqual(
+            em.extract_release_version(
+                {"tag_name": "v1.0.0", "name": "v1.0.0"},
+                "U1_layer_extended_1.0.0.tar.gz",
+                "U1_layer_extended_",
+                ".tar.gz",
+            ),
+            "1.0.0",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

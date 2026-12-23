@@ -248,6 +248,19 @@ def extract_release_notes(body: str) -> list:
             if items:
                 return items
 
+    categorized = ("## features", "## bug fixes", "## improvements")
+    categorized_items = []
+    current = None
+    for line in lines:
+        if line.startswith("## "):
+            heading = line.lower()
+            current = heading if heading in categorized else None
+            continue
+        if current and line.startswith("- "):
+            categorized_items.append(line[2:].strip())
+    if categorized_items:
+        return categorized_items
+
     # Fallback: collect top-level bullets outside the checksums section.
     items = []
     in_checksums = False

@@ -38,6 +38,7 @@ jobs:
         for t in \
           scripts/tests/build_guard_test.py \
           scripts/tests/cache_file_test.py \
+          scripts/tests/generate_changelog_test.py \
           overlays/firmware-extended/13-patch-rfid/test/test_rfid_reader_mapping.py \
           overlays/firmware-extended/02-firmware-config/test/test_usb_enable_ssh.py \
           overlays/firmware-extended/02-firmware-config/test/test_extended_config.py \
@@ -141,8 +142,8 @@ jobs:
       shell: bash
       if: github.event_name == 'pull_request'
       run: |
-        nextVer=$(./scripts/next_version.sh forgeu1 pr${{ github.event.pull_request.number }})
-        echo "GIT_VERSION=${nextVer//v/}" | tee -a $GITHUB_ENV
+        nextVer=$(./scripts/next_version.sh pr "${{ github.event.pull_request.number }}")
+        echo "GIT_VERSION=${nextVer#v}" | tee -a $GITHUB_ENV
         echo "SHA_VERSION=$(git describe --abbrev --always)" | tee -a $GITHUB_ENV
 
     - name: Download firmware
