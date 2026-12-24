@@ -211,8 +211,8 @@ def build_notes_from_commits(
 
     if compare_range and ".." in compare_range:
         left, right = compare_range.split("..", 1)
-        left = left.lstrip("^").strip()
-        right = right.strip()
+        left = re.sub(r"^origin/", "", left.lstrip("^").strip())
+        right = re.sub(r"^origin/", "", right.strip())
         if left and right:
             sections.append(
                 f"**Full Changelog**: {repo_url.rstrip('/')}/compare/{left}...{right}"
@@ -298,6 +298,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 compare_range = f"{prev_tag}..{right_ref}"
         else:
             compare_range = rev_range
+            if args.version and rev_range.endswith("..HEAD"):
+                compare_range = f"{rev_range[:-6]}..v{normalize_version(args.version)}"
         commits = read_git_commits(repo_dir, rev_range)
         notes = build_notes_from_commits(commits, args.repo_url, compare_range)
 

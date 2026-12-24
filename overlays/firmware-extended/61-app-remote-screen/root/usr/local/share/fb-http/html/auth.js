@@ -33,9 +33,12 @@ async function checkAuth() {
     }
 
     try {
-        const response = await fetch('/access/oneshot_token', {
+        let response = await fetch('/access/oneshot_token', {
             headers: headers
         });
+        if (response.status === 401 && jwt) {
+            response = await fetch('/access/oneshot_token');
+        }
 
         if (!response.ok) {
             // If 401, redirect to login

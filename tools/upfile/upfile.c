@@ -67,7 +67,7 @@ static const char *FILE_NAMES[UPFILE_FILE_COUNT] = {
   "MCU_DESC"
 };
 
-static int read_ext(FILE *fp, const UPFILE_HEADER *header, void (*file_fnc)(const char *filename, void *data, size_t size), uint64_t *data_end) {
+static int read_ext(FILE *fp, const UPFILE_HEADER *header, int (*file_fnc)(const char *filename, void *data, size_t size), uint64_t *data_end) {
   uint32_t ext_size = be_to_host32(header->ext_size);
   if (ext_size < sizeof(UPFILE_EXT_ENTRY) || ext_size > sizeof(UPFILE_EXT_ENTRY) + UPFILE_EXT_NAME_MAX) {
     fprintf(stderr, "Invalid ext entry size: %u\n", ext_size);
@@ -150,14 +150,16 @@ static int read_ext(FILE *fp, const UPFILE_HEADER *header, void (*file_fnc)(cons
   if (file_fnc) {
     char ext_info[UPFILE_EXT_NAME_MAX + 16];
     int ext_info_len = snprintf(ext_info, sizeof(ext_info), "%u %s\n", be_to_host16(ext->type), name);
-    file_fnc("UPFILE_EXT", ext_info, ext_info_len);
-    file_fnc(name, data, size);
+    if (file_fnc("UPFILE_EXT", ext_info, ext_info_len) != 0 || file_fnc(name, data, size) != 0) {
+      free(data);
+      return -1;
+    }
   }
   free(data);
   return 0;
 }
 
-static int info(const char *infile, const char *outdir, void (*file_fnc)(const char *filename, void *data, size_t size)) {
+static int info(const char *infile, const char *outdir, int (*file_fnc)(const char *filename, void *data, size_t size)) {
   FILE *fp = fopen(infile, "rb");
   if (!fp) {
     perror("fopen");
@@ -190,18 +192,20 @@ static int info(const char *infile, const char *outdir, void (*file_fnc)(const c
   printf("UPFILE Header:\n");
   printf("  Magic:\t0x%08x\n", header.magic);
   printf("  Magic Ver:\t0x%04x\n", be_to_host16(header.magic_ver));
-  printf("  Version:\t%*s\n", sizeof(header.version), header.version);
-  printf("  Build Date:\t%*s\n", sizeof(header.build_date), header.build_date);
+  printf("  Version:\t%.*s\n", (int)sizeof(header.version), header.version);
+  printf("  Build Date:\t%.*s\n", (int)sizeof(header.build_date), header.build_date);
   printf("  Checksum:\t0x%04x\n", be_to_host16(header.checksum));
   printf("  Files:\t%u\n", be_to_host16(header.files));
 
   if (file_fnc) {
     char magic_ver[8];
     int magic_ver_len = snprintf(magic_ver, sizeof(magic_ver), "%u", be_to_host16(header.magic_ver));
-    file_fnc("UPFILE_MAGIC_VER", magic_ver, magic_ver_len);
-    file_fnc("UPFILE_RESERVED", header.reserved, sizeof(header.reserved));
-    file_fnc("UPFILE_VERSION", header.version, trim_right(header.version, sizeof(header.version)));
-    file_fnc("UPFILE_BUILD_DATE", header.build_date, trim_right(header.build_date, sizeof(header.build_date)));
+    if (file_fnc("UPFILE_MAGIC_VER", magic_ver, magic_ver_len) != 0 ||
+        file_fnc("UPFILE_RESERVED", header.reserved, sizeof(header.reserved)) != 0 ||
+        file_fnc("UPFILE_VERSION", header.version, trim_right(header.version, sizeof(header.version))) != 0 ||
+        file_fnc("UPFILE_BUILD_DATE", header.build_date, trim_right(header.build_date, sizeof(header.build_date))) != 0) {
+      goto error;
+    }
   }
 
   uint16_t files = be_to_host16(header.files);
@@ -264,8 +268,9 @@ static int info(const char *infile, const char *outdir, void (*file_fnc)(const c
       goto error;
     }
 
-    if (file_fnc) {
-      file_fnc(FILE_NAMES[i], data, be_to_host32(entry.size));
+    if (file_fnc && file_fnc(FILE_NAMES[i], data, be_to_host32(entry.size)) != 0) {
+      free(data);
+      goto error;
     }
     free(data);
   }
@@ -307,7 +312,10 @@ static int info(const char *infile, const char *outdir, void (*file_fnc)(const c
         free(trailing_data);
         goto error;
       }
-      file_fnc("UPFILE_TRAILING", trailing_data, trailing_size);
+      if (file_fnc("UPFILE_TRAILING", trailing_data, trailing_size) != 0) {
+        free(trailing_data);
+        goto error;
+      }
       free(trailing_data);
     }
   }
@@ -320,18 +328,24 @@ error:
   return -1;
 }
 
-static void unpack_file(const char *filename, void *data, size_t size) {
+static int unpack_file(const char *filename, void *data, size_t size) {
   FILE *outfp = fopen(filename, "wb");
   if (!outfp) {
     perror("fopen");
-    return;
+    return -1;
   }
+  int rc = 0;
   if (fwrite(data, 1, size, outfp) != size) {
     fprintf(stderr, "Failed to write to %s\n", filename);
+    rc = -1;
   } else {
     printf("Extracted %s (%zu bytes)\n", filename, size);
   }
-  fclose(outfp);
+  if (fclose(outfp) != 0) {
+    perror("fclose");
+    rc = -1;
+  }
+  return rc;
 }
 
 static int unpack(const char *infile, const char *outdir) {
@@ -482,6 +496,17 @@ static int read_string_from_file(const char *filename, char *buffer, size_t buff
   return 0;
 }
 
+static int read_cstring_from_file(const char *filename, char *buffer, size_t buffer_size) {
+  if (buffer_size == 0) {
+    return -1;
+  }
+  int rc = read_string_from_file(filename, buffer, buffer_size - 1);
+  if (rc == 0) {
+    buffer[buffer_size - 1] = '\0';
+  }
+  return rc;
+}
+
 static int read_fixed_metadata(const char *filename, void *buffer, size_t size,
                                const void *default_value) {
   FILE *fp = fopen(filename, "rb");
@@ -560,7 +585,7 @@ static int pack(const char *outfile, const char *indir) {
   header.magic = UPFILE_MAGIC;
   header.magic_ver = host_to_be16(UPFILE_MAGIC_VER_DEFAULT);
   char magic_ver[8];
-  if (read_string_from_file("UPFILE_MAGIC_VER", magic_ver, sizeof(magic_ver)) == 0) {
+  if (read_cstring_from_file("UPFILE_MAGIC_VER", magic_ver, sizeof(magic_ver)) == 0) {
     header.magic_ver = host_to_be16((uint16_t)strtoul(magic_ver, NULL, 10));
   }
   char default_reserved[sizeof(header.reserved)] = {0};
@@ -590,7 +615,7 @@ static int pack(const char *outfile, const char *indir) {
   }
 
   char ext_info[UPFILE_EXT_NAME_MAX + 16];
-  if (read_string_from_file("UPFILE_EXT", ext_info, sizeof(ext_info)) == 0) {
+  if (read_cstring_from_file("UPFILE_EXT", ext_info, sizeof(ext_info)) == 0) {
     if (pack_ext(outfp, &header, ext_info, &data_offset) != 0) {
       goto error;
     }

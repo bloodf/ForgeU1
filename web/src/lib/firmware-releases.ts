@@ -2,11 +2,40 @@
 // SPDX-PackageHomePage: https://github.com/bloodf/ForgeU1
 // SPDX-FileCopyrightText: Copyright (c) 2026 Heitor Ramon Ribeiro
 
+import { siteUrl } from "@/lib/site";
+
 export const DEFAULT_REPO = "bloodf/ForgeU1";
 export const CACHE_SECONDS = 60;
 export const DEVELOP_RELEASE_TAG = "rolling";
 export const CHANNELS = ["stable", "testing", "develop"] as const;
 export type FirmwareChannel = (typeof CHANNELS)[number];
+
+const NUMERIC_ID_RE = /^\d+$/;
+const PROFILE_RE = /^[A-Za-z0-9-]{1,64}$/;
+
+interface CacheEntry {
+  expiresAt: number;
+  data?: unknown;
+  error?: { message: string; status: number };
+}
+
+const apiCache = new Map<string, CacheEntry>();
+
+export function isValidNumericId(value: string): boolean {
+  return NUMERIC_ID_RE.test(value);
+}
+
+export function isValidBuildProfile(value: string): boolean {
+  return PROFILE_RE.test(value);
+}
+
+export function resolveReleaseVersion(release: GitHubRelease): string {
+  const tag = (release.tag_name || "").trim();
+  if (tag && tag.toLowerCase() !== DEVELOP_RELEASE_TAG) {
+    return tag.replace(/^v/i, "");
+  }
+  return (release.name || tag).replace(/^(?:Rolling:\s*)?v/i, "");
+}
 
 export interface GitHubAsset {
   id: number;
@@ -45,14 +74,19 @@ class HttpError extends Error {
 }
 
 export function getPublicOrigin(request: Request): string {
-  const fwdHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
-  const host = fwdHost || request.headers.get("host")?.trim();
-  if (host) {
-    const fwdProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
-    const proto = fwdProto || (host.startsWith("localhost") || host.startsWith("127.0.0.1") ? "http" : "https");
-    return `${proto}://${host}`;
+  const configured = process.env.PUBLIC_ORIGIN?.trim();
+  if (configured) {
+    return configured.replace(/\/+$/, "");
   }
-  return new URL(request.url).origin;
+  try {
+    const reqUrl = new URL(request.url);
+    if (reqUrl.hostname === "localhost" || reqUrl.hostname === "127.0.0.1") {
+      return reqUrl.origin;
+    }
+  } catch {
+    // Fall back to canonical siteUrl below.
+  }
+  return siteUrl.replace(/\/+$/, "");
 }
 
 export function toApiTimestamp(iso: string): string {
@@ -60,6 +94,15 @@ export function toApiTimestamp(iso: string): string {
 }
 
 async function githubApi<T>(path: string): Promise<T> {
+  const now = Date.now();
+  const cached = apiCache.get(path);
+  if (cached && cached.expiresAt > now) {
+    if (cached.error) {
+      throw new HttpError(cached.error.message, cached.error.status);
+    }
+    return cached.data as T;
+  }
+
   const headers: Record<string, string> = {
     "User-Agent": "forgeu1-firmware-api",
     Accept: "application/vnd.github+json",
@@ -73,30 +116,48 @@ async function githubApi<T>(path: string): Promise<T> {
     headers,
     next: { revalidate: CACHE_SECONDS },
   });
+  const expiresAt = Date.now() + CACHE_SECONDS * 1000;
   if (!res.ok) {
-    throw new HttpError(`GitHub API ${path} returned ${res.status}`, res.status);
+    const message = `GitHub API ${path} returned ${res.status}`;
+    apiCache.set(path, { expiresAt, error: { message, status: res.status } });
+    throw new HttpError(message, res.status);
   }
-  return (await res.json()) as T;
+  const data = (await res.json()) as T;
+  apiCache.set(path, { expiresAt, data });
+  return data;
 }
 
-export async function getReleaseById(id: string): Promise<GitHubRelease> {
+export async function getReleaseByNumericId(id: string): Promise<GitHubRelease> {
+  if (!isValidNumericId(id)) {
+    throw new HttpError("invalid release id", 400);
+  }
   const repo = process.env.GITHUB_REPO?.trim() || DEFAULT_REPO;
   return githubApi<GitHubRelease>(`/repos/${repo}/releases/${id}`);
+}
+
+export async function getLatestRelease(): Promise<GitHubRelease> {
+  const repo = process.env.GITHUB_REPO?.trim() || DEFAULT_REPO;
+  return githubApi<GitHubRelease>(`/repos/${repo}/releases/latest`);
+}
+
+async function getReleaseByTag(tag: string): Promise<GitHubRelease> {
+  const repo = process.env.GITHUB_REPO?.trim() || DEFAULT_REPO;
+  return githubApi<GitHubRelease>(`/repos/${repo}/releases/tags/${encodeURIComponent(tag)}`);
 }
 
 export async function findRelease(channel: FirmwareChannel): Promise<GitHubRelease> {
   const repo = process.env.GITHUB_REPO?.trim() || DEFAULT_REPO;
 
   if (channel === "stable") {
-    return getReleaseById("latest");
+    return getLatestRelease();
   }
 
   if (channel === "develop") {
     try {
-      return await getReleaseById(`tags/${DEVELOP_RELEASE_TAG}`);
+      return await getReleaseByTag(DEVELOP_RELEASE_TAG);
     } catch (err) {
       if (err instanceof HttpError && err.status === 404) {
-        return getReleaseById("latest");
+        return getLatestRelease();
       }
       throw err;
     }
@@ -209,7 +270,7 @@ export function jsonResponse(body: unknown, status = 200): Response {
     status,
     headers: {
       "content-type": "application/json",
-      "cache-control": `public, max-age=${CACHE_SECONDS}`,
+      "cache-control": `public, max-age=${CACHE_SECONDS}, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=30`,
     },
   });
 }

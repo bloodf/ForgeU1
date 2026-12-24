@@ -27,7 +27,7 @@ Core boot, SSH (`S50dropbear`), `S49extended-config`, `S49modular-layer`, `exten
 3. On boot, `S49modular-layer` runs `extended-module boot-activate` after `S49extended-config` and before `S49nginx_conf`, `S50dropbear`, `S60klipper`, `S61moonraker`, and `S90lmd`.
    - Read-only bind mounts replace `bind_dirs` and `bind_files`.
    - `overlay_dirs` (`klippy`, `moonraker`, `origin_printer_data/config`) try read-only `overlayfs` first and fall back to per-file read-only bind mounts if `overlayfs` is unavailable.
-4. `S99firmware-config` runs `extended-module confirm-boot` once startup succeeds.
+4. `S99modular-confirm` polls `http://127.0.0.1:7125/server/info` in the background (up to ~90 s) and runs `extended-module confirm-boot` once Moonraker answers HTTP `200` or `401`.
 
 ## Safety and recovery
 

@@ -81,14 +81,20 @@ function initializeWebSocket() {
     ws = new WebSocket(`${protocol}//${location.host}/websocket`);
 
     ws.onopen = () => {
-        const identifyPayload = {
+        const identifyBase = {
             client_name: 'filament-manager',
             version: '1.0.0',
             type: 'web',
             url: location.href,
-            ...(jwt && { access_token: jwt })
         };
-        sendRPC('server.connection.identify', identifyPayload)
+        const identifyWithAuth = jwt ? { ...identifyBase, access_token: jwt } : identifyBase;
+        sendRPC('server.connection.identify', identifyWithAuth)
+            .catch(error => {
+                if (jwt && isAuthError(error)) {
+                    return sendRPC('server.connection.identify', identifyBase);
+                }
+                throw error;
+            })
             .then(() => {
                 wsReady = true;
                 setConnectionStatus(true);
@@ -660,20 +666,25 @@ function createChannelCard(channel) {
         if (spoolmanActive) {
             let spoolIdHtml = na;
             if (spoolId != null) {
-                spoolIdHtml = `#${spoolId}`;
-                if (spoolmanUrl) spoolIdHtml += ` <a href="${spoolmanUrl}/spool/show/${spoolId}" target="_blank" rel="noopener">↗</a>`;
+                const safeSpoolId = escHtml(spoolId);
+                spoolIdHtml = `#${safeSpoolId}`;
+                if (spoolmanUrl && /^https?:\/\//i.test(spoolmanUrl)) {
+                    const safeUrl = escHtml(spoolmanUrl.replace(/\/+$/, ''));
+                    spoolIdHtml += ` <a href="${safeUrl}/spool/show/${encodeURIComponent(String(spoolId))}" target="_blank" rel="noopener">↗</a>`;
+                }
             }
             addRow('Spool ID', spoolIdHtml);
             addRow('Remaining', filament.remaining_weight != null
-                ? `<span class="spool-remaining">${filament.remaining_weight} g</span>`
+                ? `<span class="spool-remaining">${escHtml(filament.remaining_weight)} g</span>`
                 : na);
         }
 
         if (filament.first_color) {
             const alphaStr = filament.alpha < 0xFF ? ` ${(filament.alpha / 255 * 100).toFixed(0)}%` : '';
-            const colorHtml = [filament.first_color, ...filament.additional_colors].map(h =>
-                `<span class="color-swatch" style="background:#${h}" title="#${h}"></span><span>#${h}</span>`
-            ).join(' ') + alphaStr;
+            const colorHtml = [filament.first_color, ...filament.additional_colors].map(h => {
+                const sh = escHtml(h);
+                return `<span class="color-swatch" style="background:#${sh}" title="#${sh}"></span><span>#${sh}</span>`;
+            }).join(' ') + alphaStr;
             addRow('Color', colorHtml);
         } else {
             addRow('Color', na);
@@ -683,7 +694,7 @@ function createChannelCard(channel) {
             ? uid.map(b => b.toString(16).padStart(2, '0').toUpperCase()).join(':')
             : null;
         const uidDisplay = uidHex
-            ? `<span class="uid-value">${uidHex}</span>${card_type ? ` (${card_type})` : ''}`
+            ? `<span class="uid-value">${uidHex}</span>${card_type ? ` (${escHtml(card_type)})` : ''}`
             : na;
         addRow('Card UID', uidDisplay);
 
@@ -971,7 +982,7 @@ function findUidOwners(spools, uidValue) {
 function escHtml(str) {
     return String(str)
         .replace(/&/g, '&amp;').replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 // navigator.clipboard requires a secure context, which this UI may not have

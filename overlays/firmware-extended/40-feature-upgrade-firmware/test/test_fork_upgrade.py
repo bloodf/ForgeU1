@@ -561,6 +561,74 @@ class ForkUpgradeTests(unittest.TestCase):
             out = run_hook("[components]\nfork_upgrade: stable\n", url_file=bad_url)
             self.assertEqual(out, "|1")
 
+    def test_semver_downgrade_skipped_and_failed_upgrade_cleans_bin(self) -> None:
+        rel, blobs = _make_release_payload(ver="1.0.0", rolling=False)
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pathlib.Path(tmp)
+            src = p / "SRC"
+            ver = p / "FULL"
+            prof = p / "PROF"
+            cfg = p / "cfg"
+            pend = p / "pending.json"
+            active = p / "active.json"
+            bin_path = p / "firmware_upgrade.bin"
+            mod_log = p / "mod.log"
+            mod_stub = p / "extended-module"
+            src.write_text("https://github.com/bloodf/SnapmakerU1-Extended-Firmware\n", encoding="utf-8")
+            ver.write_text("1.0.2\n", encoding="utf-8")
+            prof.write_text("extended\n", encoding="utf-8")
+            cfg.write_text("[components]\nfork_upgrade: stable\n", encoding="utf-8")
+            mod_stub.write_text(f"#!/bin/sh\necho \"$@\" >> \"{mod_log}\"\n", encoding="utf-8")
+            os.chmod(mod_stub, 0o755)
+
+            # Older release 1.0.0 is not offered when running 1.0.2.
+            buf = io.StringIO()
+            rc = fu.check_upgrade(
+                source_url_path=str(src),
+                fullversion_path=str(ver),
+                build_profile_path=str(prof),
+                cfg_path=str(cfg),
+                pending_path=str(pend),
+                active_layer_path=str(active),
+                fetch_json=lambda u: rel,
+                out=buf,
+            )
+            self.assertEqual(rc, 0)
+            self.assertFalse(pend.exists())
+            self.assertIn("Already up to date", buf.getvalue())
+
+            # Active layer newer than base FULLVERSION becomes effective version.
+            ver.write_text("0.9.0\n", encoding="utf-8")
+            active.write_text(json.dumps({"version": "1.0.0"}), encoding="utf-8")
+            self.assertEqual(fu.read_effective_version(str(ver), str(active)), "1.0.0")
+
+            # install_upgrade calls extended-module reset and removes bin_path on failed upgrade.
+            asset_name = "U1_extended_1.0.0_upgrade.bin"
+            good_bytes = blobs[asset_name]
+            pend.write_text(json.dumps({
+                "channel": "stable",
+                "profile": "extended",
+                "version": "1.0.0",
+                "asset_name": asset_name,
+                "download_url": rel["assets"][0]["browser_download_url"],
+                "sha256": hashlib.sha256(good_bytes).hexdigest(),
+                "md5": hashlib.md5(good_bytes).hexdigest(),
+                "size": len(good_bytes),
+            }), encoding="utf-8")
+            rc_fail = fu.install_upgrade(
+                source_url_path=str(src),
+                pending_path=str(pend),
+                bin_path=str(bin_path),
+                build_profile_path=str(prof),
+                module_bin=str(mod_stub),
+                download_fn=lambda url, dest: (pathlib.Path(dest).write_bytes(good_bytes) and 0) or 0,
+                upgrade_fn=lambda path, out=None: 1,
+                out=io.StringIO(),
+            )
+            self.assertEqual(rc_fail, 1)
+            self.assertEqual(mod_log.read_text(encoding="utf-8").strip(), "reset")
+            self.assertFalse(bin_path.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

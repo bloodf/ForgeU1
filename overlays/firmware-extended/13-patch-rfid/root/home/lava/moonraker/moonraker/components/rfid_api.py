@@ -68,7 +68,7 @@ class RfidApi:
         except Exception as exc:
             msg = str(exc)
             lower = msg.lower()
-            if "unknown" in lower or "not found" in lower or "missing" in lower:
+            if any(tok in lower for tok in ("unknown endpoint", "no handler", "not registered", "method not found")):
                 return _disabled_payload(channel=channel)
             payload = _disabled_payload(channel=channel, message=msg)
             payload["writer_enabled"] = True
@@ -87,7 +87,7 @@ class RfidApi:
             return []
         fd = (data or {}).get("filament_detect") or {}
         ptc = (data or {}).get("print_task_config") or {}
-        infos = fd.get("filament_info") or []
+        infos = fd.get("info") if isinstance(fd.get("info"), list) else (fd.get("filament_info") or [])
         vendors = ptc.get("filament_vendor") or []
         types = ptc.get("filament_type") or []
         sub_types = ptc.get("filament_sub_type") or []

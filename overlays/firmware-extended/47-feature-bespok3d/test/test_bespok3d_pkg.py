@@ -309,6 +309,97 @@ class Bespok3dPkgTest(unittest.TestCase):
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("collision", res.stderr.lower())
 
+    def test_relink_fingerprint_name_binding_semver_and_ro_preflight(self):
+        fp = "b" * 64
+        make_b3(
+            os.path.join(self.downloads, "demo-1.0.0.b3"),
+            {
+                "name": "demo",
+                "title": "Demo",
+                "version": "1.0.0",
+                "fingerprint": fp,
+                "install": {
+                    "place": [
+                        {"class": "klipper-extra", "src": "files/extras/demo.py"},
+                        {"class": "web-location", "src": "files/nginx/demo.conf"},
+                    ]
+                },
+            },
+            {
+                "files/extras/demo.py": "# demo\n",
+                "files/nginx/demo.conf": "location /demo/ {}\n",
+            },
+        )
+        # Catalog fingerprint missing in archive manifest must fail.
+        make_b3(
+            os.path.join(self.downloads, "nofp-1.0.0.b3"),
+            {"name": "nofp", "version": "1.0.0", "install": {"place": []}},
+            {},
+        )
+        # Catalog name mismatch must fail.
+        make_b3(
+            os.path.join(self.downloads, "evil-1.0.0.b3"),
+            {"name": "other", "version": "1.0.0", "fingerprint": fp, "install": {"place": []}},
+            {},
+        )
+        self.write_index([
+            {
+                "name": "demo",
+                "version": "1.0.0",
+                "fingerprint": fp,
+                "download_url": "https://example.invalid/demo-1.0.0.b3",
+            },
+            {
+                "name": "nofp",
+                "version": "1.0.0",
+                "fingerprint": fp,
+                "download_url": "https://example.invalid/nofp-1.0.0.b3",
+            },
+            {
+                "name": "evil",
+                "version": "1.0.0",
+                "fingerprint": fp,
+                "download_url": "https://example.invalid/evil-1.0.0.b3",
+            },
+        ])
+        self.assertEqual(self.run_cli("refresh").returncode, 0)
+        self.assertNotEqual(self.run_cli("install", "nofp").returncode, 0)
+        bad_name = self.run_cli("install", "evil")
+        self.assertNotEqual(bad_name.returncode, 0)
+        self.assertIn("does not match", bad_name.stderr)
+
+        # Valid install records placed_links; relink recreates wiped symlinks.
+        self.assertEqual(self.run_cli("install", "demo").returncode, 0)
+        extra_link = os.path.join(self.klipper_extras, "demo.py")
+        nginx_link = os.path.join(self.nginx, "bespok3d-demo-demo.conf")
+        os.unlink(extra_link)
+        os.unlink(nginx_link)
+        relink = self.run_cli("relink")
+        self.assertEqual(relink.returncode, 0, relink.stderr)
+        self.assertTrue(os.path.islink(extra_link))
+        self.assertTrue(os.path.islink(nginx_link))
+
+        # Pre-release sorting: 1.0.0-beta is NOT newer than 1.0.0; 1.0.0 IS newer than 1.0.0-beta.
+        self.write_index([{
+            "name": "demo",
+            "version": "1.0.0-beta",
+            "download_url": "https://example.invalid/demo-1.0.0-beta.b3",
+        }])
+        self.assertEqual(self.run_cli("refresh").returncode, 0)
+        st = json.loads(self.run_cli("status", "--json").stdout)
+        self.assertEqual(st["updates_available"], 0)
+
+        # Read-only destination aborts uninstall before removing record (skipped when running as root).
+        if os.geteuid() != 0:
+            os.chmod(self.klipper_extras, 0o555)
+            try:
+                ro = self.run_cli("uninstall", "demo")
+                self.assertNotEqual(ro.returncode, 0)
+                self.assertIn("not writable", ro.stderr)
+                self.assertTrue(os.path.isfile(os.path.join(self.root, "installed/demo.json")))
+            finally:
+                os.chmod(self.klipper_extras, 0o755)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

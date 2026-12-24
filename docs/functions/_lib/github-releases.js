@@ -55,11 +55,11 @@ export async function findRelease(channel, env) {
   const repo = env.GITHUB_REPO || DEFAULT_REPO;
 
   if (channel === "stable") {
-    return getReleaseById("latest", env);
+    return getLatestRelease(env);
   }
 
   if (channel === "develop") {
-    return getReleaseById(`tags/${DEVELOP_RELEASE_TAG}`, env);
+    return getReleaseByTag(DEVELOP_RELEASE_TAG, env);
   }
 
   const releases = await githubApi(`/repos/${repo}/releases?per_page=5`, env);
@@ -72,7 +72,22 @@ export async function findRelease(channel, env) {
   return release;
 }
 
-export async function getReleaseById(id, env) {
+export async function getLatestRelease(env) {
+  const repo = env.GITHUB_REPO || DEFAULT_REPO;
+  return githubApi(`/repos/${repo}/releases/latest`, env);
+}
+
+async function getReleaseByTag(tag, env) {
+  const repo = env.GITHUB_REPO || DEFAULT_REPO;
+  return githubApi(`/repos/${repo}/releases/tags/${encodeURIComponent(tag)}`, env);
+}
+
+export async function getReleaseByNumericId(id, env) {
+  if (!/^\d+$/.test(String(id))) {
+    const err = new Error("invalid release id");
+    err.status = 400;
+    throw err;
+  }
   const repo = env.GITHUB_REPO || DEFAULT_REPO;
   return githubApi(`/repos/${repo}/releases/${id}`, env);
 }

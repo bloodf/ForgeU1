@@ -59,7 +59,7 @@ class U1Health:
         self.server.register_endpoint(
             "/server/u1_health", RequestType.GET, self._handle_health
         )
-        self.server.register_notification("u1_health:alert")
+        self.server.register_notification("u1_health:alert", "u1_health_alert")
         self.server.register_event_handler("server:klippy_ready", self._schedule_poll)
 
     def _schedule_poll(self, *args: Any) -> None:

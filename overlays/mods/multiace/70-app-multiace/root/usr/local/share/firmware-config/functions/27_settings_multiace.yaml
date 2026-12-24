@@ -9,6 +9,7 @@ settings:
         label: multiACE Integration
         description: Experimental support for Anycubic ACE Pro and ACE 2 Pro using multiACE.
         help_url: https://forgeu1.vercel.app/docs/multiace
+        block_while_printing: true
         get_cmd:
           - /usr/local/bin/extended-config.py
           - get
@@ -31,7 +32,7 @@ settings:
                 (sleep 3; /sbin/reboot) >/dev/null 2>&1 &
           multiace:
             label: Enabled
-            confirm: "Enable experimental multiACE support? This requires ACE Pro or ACE 2 Pro hardware. PAXX will download and verify the provider version pinned to this firmware build, preserve stock Klipper files, and reboot to activate. Remove any standalone multiACE installation first to avoid conflicts."
+            confirm: "Enable experimental multiACE support? This requires ACE Pro or ACE 2 Pro hardware. ForgeU1 will download and verify the provider version pinned to this firmware build, preserve stock Klipper files, and reboot to activate. Remove any standalone multiACE installation first to avoid conflicts."
             cmd:
               - bash
               - -xec
@@ -50,7 +51,7 @@ settings:
                 /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg components ace multiace
                 sync
                 echo ""
-                echo ">> PAXX-managed multiACE selected. Rebooting to activate it..."
+                echo ">> ForgeU1-managed multiACE selected. Rebooting to activate it..."
                 (sleep 3; /sbin/reboot) >/dev/null 2>&1 &
         default: none
 
@@ -60,6 +61,7 @@ quick_actions:
       multiace-upgrade:
         label: Upgrade pinned multiACE package
         description: Install the newer multiACE release pinned by this firmware build.
+        block_while_printing: true
         if_cmd: >-
           test "$(/usr/local/bin/extended-config.py get
           /home/lava/printer_data/config/extended/extended2.cfg components ace none)"

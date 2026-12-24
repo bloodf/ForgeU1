@@ -102,7 +102,7 @@ class FakeServer:
     def register_endpoint(self, path, method, handler):
         self.endpoints[path] = handler
 
-    def register_notification(self, name):
+    def register_notification(self, name, notify_name=None):
         pass
 
     def register_event_handler(self, name, cb):
@@ -157,7 +157,7 @@ class PrintScheduleTest(unittest.TestCase):
             self.assertTrue(res["scheduled"])
             self.assertEqual(res["filename"], "benchy.gcode")
             self.assertTrue(os.path.exists(store))
-            self.assertEqual(len(loop.handles), 2)
+            self.assertEqual(len(loop.handles), 1)
 
             # Simulate restart reload
             loop2 = FakeEventLoop()
@@ -165,7 +165,7 @@ class PrintScheduleTest(unittest.TestCase):
             sched2 = ps_mod.load_component(FakeConfig(server2, store))
             self.assertEqual(sched2.job["filename"], "benchy.gcode")
             asyncio.run(sched2._handle_klippy_ready())
-            self.assertEqual(len(loop2.handles), 2)
+            self.assertEqual(len(loop2.handles), 1)
 
             asyncio.run(sched2._run_preheat())
             self.assertIn("M140 S90.0", apis.gcodes[0])

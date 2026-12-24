@@ -234,16 +234,23 @@
 
   // ── Auth & API Transport ───────────────────────────────────────────
 
+  function parseJwt(raw) {
+    if (!raw) return null;
+    let v = raw;
+    try { v = JSON.parse(raw); } catch { /* plain string */ }
+    return (typeof v === 'string' && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(v)) ? v : null;
+  }
+
   function getJWT() {
     try {
       const instanceKey = `user-token-${window.location.host.replace(/[^a-zA-Z0-9]/g, '_')}`;
-      let token = localStorage.getItem(instanceKey);
-      if (token) return token;
+      const direct = parseJwt(localStorage.getItem(instanceKey));
+      if (direct) return direct;
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
         if (key && key.startsWith('user-token-')) {
-          token = localStorage.getItem(key);
-          if (token) return token;
+          const found = parseJwt(localStorage.getItem(key));
+          if (found) return found;
         }
       }
     } catch {
@@ -272,8 +279,15 @@
   }
 
   async function apiFetch(url, options = {}, errorKey = null) {
-    options.headers = { ...getAuthHeaders(), ...options.headers };
-    const resp = await fetch(url, options);
+    const baseHeaders = { ...options.headers };
+    const authHeaders = getAuthHeaders();
+    const injectedAuth = Boolean(authHeaders.Authorization && !baseHeaders.Authorization);
+    options.headers = { ...authHeaders, ...baseHeaders };
+    let resp = await fetch(url, options);
+    if (resp.status === 401 && injectedAuth) {
+      options.headers = baseHeaders;
+      resp = await fetch(url, options);
+    }
     if (errorKey) state.errors.delete(errorKey);
 
     if (resp.status === 401) {

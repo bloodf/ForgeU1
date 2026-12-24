@@ -155,10 +155,12 @@ def ndef_parse(data_buf, strict=True):
 
 def parse_color_hex(value):
     try:
-        hex_str = str(value)
+        hex_str = str(value).strip()
         if hex_str.startswith('#'):
             hex_str = hex_str[1:]
-        return int(hex_str, 16)
+        if len(hex_str) == 8:
+            hex_str = hex_str[:6]
+        return int(hex_str, 16) & 0xFFFFFF
     except (ValueError, TypeError):
         return 0xFFFFFF
 

@@ -868,7 +868,13 @@ class FilamentTagWriter:
                 if fields[key] is not None and not 0 < len(fields[key]) <= 32:
                     raise ValueError("%s must be 1 to 32 characters" % key)
             pages = tlv_to_pages(encode_ndef_tlv(build_openspool_payload(fields)))
-            overwrite = bool(web_request.get('overwrite', False))
+            raw_overwrite = web_request.get('overwrite', False)
+            if isinstance(raw_overwrite, bool):
+                overwrite = raw_overwrite
+            elif isinstance(raw_overwrite, int):
+                overwrite = raw_overwrite != 0
+            else:
+                overwrite = str(raw_overwrite).strip().lower() in ('1', 'true', 'yes', 'on')
         except (ValueError, TagError) as e:
             web_request.send({'channel': -1 if channel is None else channel,
                               'state': 'failed', 'uid': '', 'chip': '',

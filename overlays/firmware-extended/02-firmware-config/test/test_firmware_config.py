@@ -864,5 +864,89 @@ class FastReadCmdTest(unittest.TestCase):
         self.assertEqual(fc._try_fast_read_cmd(["/usr/local/bin/extended-config.py", "get", self.cfg, "web", "theme", "u1-dark"]), (0, "stock"))
 
 
+class AuditGuardsTest(ServerTestCase):
+    def test_print_protection_forwards_cookie_and_query_token(self):
+        seen = []
+
+        class FakeMoonraker(BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append((self.path, self.headers.get("Authorization")))
+                body = json.dumps({"result": {"status": {"print_stats": {"state": "printing"}}}}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        mr = ThreadingHTTPServer(("127.0.0.1", 0), FakeMoonraker)
+        threading.Thread(target=mr.serve_forever, daemon=True).start()
+        self.addCleanup(mr.server_close)
+        self.addCleanup(mr.shutdown)
+        self.patch("MOONRAKER_URL", f"http://127.0.0.1:{mr.server_address[1]}")
+        with open(self.cfg, "w", encoding="utf-8") as f:
+            f.write("[web]\nprotect_active_print: true\n")
+        self.serve(
+            upgrade_url={"shell": "true"},
+            settings={"g": {"items": {"k": {"label": "K", "block_while_printing": True, "options": {"on": {"label": "On", "cmd": ["true"]}}}}}},
+        )
+
+        # Cookie auth forwards Bearer header to Moonraker and blocks with 409.
+        req = urllib.request.Request(
+            self.url + "/api/settings/k/on",
+            data=b"{}",
+            method="POST",
+            headers={"Cookie": "moonraker_token=abc.def.ghi", "Content-Type": "application/json"},
+        )
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            urllib.request.urlopen(req, timeout=10)
+        self.assertEqual(ctx.exception.code, 409)
+        self.assertEqual(seen[-1][1], "Bearer abc.def.ghi")
+
+        # ?token= query param forwards token to Moonraker and rejects bad URL scheme with 400.
+        req2 = urllib.request.Request(
+            self.url + "/api/upgrade/url?token=oneshot123",
+            data=json.dumps({"url": "https://example.invalid/fw.bin"}).encode(),
+            method="POST",
+            headers={"Content-Type": "application/json"},
+        )
+        with self.assertRaises(urllib.error.HTTPError) as ctx2:
+            urllib.request.urlopen(req2, timeout=10)
+        self.assertEqual(ctx2.exception.code, 409)
+        self.assertIn("token=oneshot123", seen[-1][0])
+
+        req_bad = urllib.request.Request(
+            self.url + "/api/upgrade/url",
+            data=json.dumps({"url": "file:///etc/passwd"}).encode(),
+            method="POST",
+            headers={"Content-Type": "application/json"},
+        )
+        with self.assertRaises(urllib.error.HTTPError) as ctx3:
+            urllib.request.urlopen(req_bad, timeout=10)
+        self.assertEqual(ctx3.exception.code, 400)
+
+    def test_truncated_multipart_upload_rejected(self):
+        self.serve(upgrade_upload={"upload_path": self.path("up.bin"), "shell": "true"})
+        boundary = "----testbound"
+        body = (
+            f"--{boundary}\r\n"
+            'Content-Disposition: form-data; name="file"; filename="fw.bin"\r\n'
+            "Content-Type: application/octet-stream\r\n\r\n"
+            "partial-content-no-closing-boundary"
+        ).encode()
+        req = urllib.request.Request(
+            self.url + "/api/upgrade/upload",
+            data=body,
+            method="POST",
+            headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+        )
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            urllib.request.urlopen(req, timeout=10)
+        self.assertEqual(ctx.exception.code, 400)
+        self.assertFalse(os.path.exists(self.path("up.bin")))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

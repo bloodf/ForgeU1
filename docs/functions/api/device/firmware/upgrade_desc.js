@@ -6,7 +6,7 @@ import {
   cached,
   extractChecksums,
   extractReleaseNotes,
-  getReleaseById,
+  getReleaseByNumericId,
   jsonResponse,
 } from "../../../_lib/github-releases.js";
 
@@ -20,9 +20,9 @@ export async function onRequestGet(context) {
   const hit = await cache.match(request);
   if (hit) return hit;
 
-  if (!releaseId || !assetId) {
+  if (!/^\d+$/.test(releaseId) || !/^\d+$/.test(assetId)) {
     return cached(cache, waitUntil, request, jsonResponse(
-      { error: "missing required 'id'/'asset_id' query params" },
+      { error: "invalid or missing numeric 'id'/'asset_id' query params" },
       400,
     ));
   }
@@ -32,7 +32,7 @@ export async function onRequestGet(context) {
   // resolution (see that endpoint for why).
   let release;
   try {
-    release = await getReleaseById(releaseId, env);
+    release = await getReleaseByNumericId(releaseId, env);
   } catch (err) {
     const status = err.status || 502;
     return cached(cache, waitUntil, request, jsonResponse({ error: String(err.message || err) }, status));

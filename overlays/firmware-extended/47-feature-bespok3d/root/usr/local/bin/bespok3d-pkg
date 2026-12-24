@@ -157,20 +157,31 @@ def classify_plugin(name, entry=None):
 
 def parse_version(ver):
     if not isinstance(ver, str):
-        return (0,)
-    parts = []
-    for token in re.split(r"[._-]+", ver.strip()):
-        if token.isdigit():
-            parts.append((1, int(token), ""))
-        elif token:
-            parts.append((0, 0, token.lower()))
-    return tuple(parts) or ((0, 0, ""),)
+        return ((0,), 0, ())
+    text = ver.strip().lstrip("vV")
+    if "-" in text:
+        core_str, pre_str = text.split("-", 1)
+        is_final = 0
+    else:
+        core_str, pre_str = text, ""
+        is_final = 1
+    core = tuple(int(t) if t.isdigit() else 0 for t in core_str.split(".") if t)
+    if not core:
+        core = (0,)
+    pre = []
+    if pre_str:
+        for token in re.split(r"[._-]+", pre_str):
+            if token.isdigit():
+                pre.append((0, int(token), ""))
+            elif token:
+                pre.append((1, 0, token.lower()))
+    return (core, is_final, tuple(pre))
 
 
 def is_newer_version(candidate, current):
-    if not candidate or not current:
+    if not candidate or not current or candidate == current:
         return False
-    return candidate != current and parse_version(candidate) >= parse_version(current)
+    return parse_version(candidate) > parse_version(current)
 
 
 def sha256_bytes(data):
@@ -407,7 +418,7 @@ def cmd_refresh(paths):
     return 0
 
 
-def validate_and_extract_b3(archive_path, extract_dir, expected_fingerprint=None):
+def validate_and_extract_b3(archive_path, extract_dir, expected_fingerprint=None, expected_name=None):
     size = os.path.getsize(archive_path)
     if size > MAX_ARCHIVE_BYTES:
         raise PluginError(f"Archive exceeds {MAX_ARCHIVE_BYTES} byte limit")
@@ -455,6 +466,10 @@ def validate_and_extract_b3(archive_path, extract_dir, expected_fingerprint=None
         raise PluginError("Invalid manifest.json")
 
     name = validate_name(manifest.get("name"))
+    if expected_name is not None and name != expected_name:
+        raise PluginError(
+            f"Catalog plugin '{expected_name}' does not match archive manifest name '{name}'"
+        )
     compat = classify_plugin(name, manifest)
     if compat == "included_in_forgeu1":
         raise PluginError(f"Plugin '{name}' is already included in ForgeU1 or conflicts with built-in services.")
@@ -466,7 +481,11 @@ def validate_and_extract_b3(archive_path, extract_dir, expected_fingerprint=None
         exp_fp = expected_fingerprint.lower()
         if not SHA256_RE.match(exp_fp):
             raise PluginError("Invalid expected catalog fingerprint")
-        if manifest_fp and manifest_fp != exp_fp:
+        if not manifest_fp:
+            raise PluginError(
+                f"Package is missing manifest fingerprint required by catalog (expected {exp_fp})"
+            )
+        if manifest_fp != exp_fp:
             raise PluginError(
                 f"Package fingerprint mismatch (expected {exp_fp}, got {manifest_fp})"
             )
@@ -531,10 +550,36 @@ def run_init(paths, action, svc_name):
     return res.returncode
 
 
-def install_from_archive(paths, archive_path, expected_fingerprint=None, source_url=None):
+def _check_writable_dirs(dest_paths):
+    checked = set()
+    for dest in dest_paths:
+        parent = os.path.dirname(os.path.abspath(dest))
+        while parent and not os.path.exists(parent):
+            next_parent = os.path.dirname(parent)
+            if next_parent == parent:
+                break
+            parent = next_parent
+        if not parent or parent in checked:
+            continue
+        checked.add(parent)
+        probe = os.path.join(parent, f".b3-write-test.{os.getpid()}")
+        try:
+            fd = os.open(probe, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            os.close(fd)
+            os.unlink(probe)
+        except OSError as exc:
+            raise PluginError(
+                f"Destination directory '{parent}' is not writable (possibly mounted read-only): {exc}"
+            ) from exc
+
+
+def install_from_archive(paths, archive_path, expected_fingerprint=None, source_url=None, expected_name=None):
     with tempfile.TemporaryDirectory(prefix="bespok3d-stage-") as stage:
         manifest, _verified = validate_and_extract_b3(
-            archive_path, stage, expected_fingerprint=expected_fingerprint
+            archive_path,
+            stage,
+            expected_fingerprint=expected_fingerprint,
+            expected_name=expected_name,
         )
         plugin_name = manifest["name"]
         install_spec = manifest.get("install") or {}
@@ -602,13 +647,43 @@ def install_from_archive(paths, archive_path, expected_fingerprint=None, source_
                 raise PluginError(f"Invalid data directory name: {rel_data!r}")
             data_dirs.append(os.path.join(paths["data"], rel_data))
 
+        plugin_dir = os.path.join(paths["plugins"], plugin_name)
+        service_targets = [
+            os.path.join(paths["services"], f"{svc['name']}.json") for svc in planned_services
+        ]
+        # Preflight writeability before stopping running services or changing disk state.
+        _check_writable_dirs(
+            [plugin_dir, os.path.join(paths["installed"], f"{plugin_name}.json")]
+            + [dest for _c, _s, dest, _r in planned_places]
+            + list(owned_paths)
+            + service_targets
+            + list(existing.get("service_files") or [] if existing else [])
+            + data_dirs
+        )
+
+        # Snapshot existing symlinks and service descriptors for rollback if install fails mid-way.
+        prev_links = {}
+        for p in owned_paths:
+            if os.path.islink(p):
+                try:
+                    prev_links[p] = os.readlink(p)
+                except OSError:
+                    pass
+        prev_services = {}
+        for sp in (existing.get("service_files") or [] if existing else []):
+            if isinstance(sp, str) and os.path.isfile(sp):
+                try:
+                    with open(sp, "rb") as f:
+                        prev_services[sp] = f.read()
+                except OSError:
+                    pass
+
         # Stop previous services before replacing files.
         if existing:
             for svc in existing.get("services") or []:
                 if isinstance(svc, dict) and svc.get("name"):
                     run_init(paths, "stop", svc["name"])
 
-        plugin_dir = os.path.join(paths["plugins"], plugin_name)
         new_dir = plugin_dir + ".new"
         old_dir = plugin_dir + ".old"
         shutil.rmtree(new_dir, ignore_errors=True)
@@ -634,6 +709,7 @@ def install_from_archive(paths, archive_path, expected_fingerprint=None, source_
         os.replace(new_dir, plugin_dir)
 
         placed_paths = []
+        placed_links = []
         created_services = []
         try:
             # Remove stale paths owned by the previous version.
@@ -651,6 +727,7 @@ def install_from_archive(paths, archive_path, expected_fingerprint=None, source_
                 os.symlink(src_live, tmp_link)
                 os.replace(tmp_link, dest)
                 placed_paths.append(dest)
+                placed_links.append({"class": dest_class, "src": src_rel, "dest": dest})
 
             for ddir in data_dirs:
                 os.makedirs(ddir, exist_ok=True)
@@ -677,6 +754,7 @@ def install_from_archive(paths, archive_path, expected_fingerprint=None, source_
                 "fingerprint": str(manifest.get("fingerprint") or expected_fingerprint or "").lower(),
                 "endpoints": manifest.get("endpoints") or [],
                 "placed_paths": placed_paths,
+                "placed_links": placed_links,
                 "services": planned_services,
                 "service_files": created_services,
                 "data_dirs": data_dirs,
@@ -686,13 +764,36 @@ def install_from_archive(paths, archive_path, expected_fingerprint=None, source_
         except Exception:
             for p in placed_paths:
                 if os.path.islink(p):
-                    os.unlink(p)
+                    try:
+                        os.unlink(p)
+                    except OSError:
+                        pass
             for sp in created_services:
                 if os.path.isfile(sp):
-                    os.unlink(sp)
+                    try:
+                        os.unlink(sp)
+                    except OSError:
+                        pass
             shutil.rmtree(plugin_dir, ignore_errors=True)
             if os.path.exists(old_dir):
                 os.replace(old_dir, plugin_dir)
+            for p, target in prev_links.items():
+                try:
+                    os.makedirs(os.path.dirname(p), exist_ok=True)
+                    tmp_restore = p + ".b3restore"
+                    if os.path.lexists(tmp_restore):
+                        os.unlink(tmp_restore)
+                    os.symlink(target, tmp_restore)
+                    os.replace(tmp_restore, p)
+                except OSError:
+                    pass
+            for sp, raw_bytes in prev_services.items():
+                try:
+                    os.makedirs(os.path.dirname(sp), exist_ok=True)
+                    with open(sp, "wb") as f:
+                        f.write(raw_bytes)
+                except OSError:
+                    pass
             raise
         else:
             shutil.rmtree(old_dir, ignore_errors=True)
@@ -737,7 +838,79 @@ def cmd_install(paths, target, force_url=False):
             archive,
             expected_fingerprint=entry.get("fingerprint") or None,
             source_url=dl_url,
+            expected_name=name,
         )
+
+
+def _links_for_record(paths, name, rec):
+    links = []
+    if isinstance(rec.get("placed_links"), list):
+        for entry in rec["placed_links"]:
+            if (
+                isinstance(entry, dict)
+                and isinstance(entry.get("src"), str)
+                and isinstance(entry.get("dest"), str)
+            ):
+                links.append((entry.get("class"), entry["src"], entry["dest"]))
+        return links
+    manifest = read_json(os.path.join(paths["plugins"], name, "manifest.json"), {}) or {}
+    install_spec = manifest.get("install") if isinstance(manifest, dict) else {}
+    places = install_spec.get("place") if isinstance(install_spec, dict) else []
+    for entry in places or []:
+        if not isinstance(entry, dict):
+            continue
+        dest_class = entry.get("class")
+        if dest_class not in SUPPORTED_CLASSES:
+            continue
+        try:
+            src_rel = normalize_rel_path(entry.get("src"))
+            target_name = entry.get("name") or posixpath.basename(src_rel)
+            dest = place_target_path(paths, name, dest_class, target_name)
+        except PluginError:
+            continue
+        links.append((dest_class, src_rel, dest))
+    return links
+
+
+def cmd_relink(paths):
+    if not is_enabled(paths):
+        print("Bespok3d plugins disabled; skipping relink.")
+        return 0
+    installed = load_installed(paths)
+    linked = 0
+    for name, rec in sorted(installed.items()):
+        plugin_dir = os.path.join(paths["plugins"], name)
+        for _dest_class, src_rel, dest in _links_for_record(paths, name, rec):
+            try:
+                norm_src = normalize_rel_path(src_rel)
+            except PluginError as exc:
+                print(f"WARNING: skipping invalid link for {name}: {exc}", file=sys.stderr)
+                continue
+            src_live = os.path.join(plugin_dir, norm_src)
+            if not os.path.exists(src_live):
+                print(f"WARNING: missing plugin file for {name}: {src_live}", file=sys.stderr)
+                continue
+            if os.path.exists(dest) and not os.path.islink(dest):
+                print(f"WARNING: refusing to overwrite non-symlink {dest} for {name}", file=sys.stderr)
+                continue
+            if os.path.islink(dest):
+                try:
+                    if os.readlink(dest) == src_live:
+                        continue
+                except OSError:
+                    pass
+            try:
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                tmp_link = dest + ".b3relink"
+                if os.path.lexists(tmp_link):
+                    os.unlink(tmp_link)
+                os.symlink(src_live, tmp_link)
+                os.replace(tmp_link, dest)
+                linked += 1
+            except OSError as exc:
+                print(f"WARNING: failed to relink {dest} -> {src_live}: {exc}", file=sys.stderr)
+    print(f"Relinked {linked} Bespok3d plugin placement(s).")
+    return 0
 
 
 def cmd_uninstall(paths, name, purge_data=False):
@@ -746,6 +919,12 @@ def cmd_uninstall(paths, name, purge_data=False):
     rec = read_json(rec_path)
     if not isinstance(rec, dict):
         raise PluginError(f"Plugin '{name}' is not installed.")
+
+    _check_writable_dirs(
+        [rec_path, os.path.join(paths["plugins"], name)]
+        + [p for p in rec.get("placed_paths") or [] if isinstance(p, str)]
+        + [sp for sp in rec.get("service_files") or [] if isinstance(sp, str)]
+    )
 
     for svc in rec.get("services") or []:
         if isinstance(svc, dict) and svc.get("name"):
@@ -828,6 +1007,8 @@ def main(argv=None):
     upd.add_argument("target", nargs="?")
     upd.add_argument("--all", action="store_true", dest="update_all")
 
+    sub.add_parser("relink", help="Recreate symlinks for installed plugins.")
+
     svc = sub.add_parser("service", help="Control a Bespok3d plugin service.")
     svc.add_argument("action", choices=("start", "stop", "restart", "status"))
     svc.add_argument("name")
@@ -866,9 +1047,11 @@ def main(argv=None):
             if not args.target:
                 raise PluginError("Specify a plugin name or --all")
             return cmd_update(paths, args.target)
+        if args.command == "relink":
+            return cmd_relink(paths)
         if args.command == "service":
             return cmd_service(paths, args.action, args.name)
-    except PluginError as exc:
+    except (PluginError, OSError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
     return 1

@@ -232,8 +232,6 @@ settings:
               - -xc
               - |
                 /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg camera usb paxx12 &&
-                /usr/local/bin/extended-config.py uncomment /home/lava/printer_data/config/extended/moonraker/03_usb_camera.cfg "webcam usb" &&
-                /usr/local/bin/extended-config.py update /home/lava/printer_data/config/extended/moonraker/03_usb_camera.cfg "webcam usb" enabled true &&
                 /etc/init.d/S99v4l2-mpp-usb restart &&
                 /etc/init.d/S61moonraker restart
           none:
@@ -243,7 +241,6 @@ settings:
               - -xc
               - |
                 /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg camera usb none &&
-                /usr/local/bin/extended-config.py comment /home/lava/printer_data/config/extended/moonraker/03_usb_camera.cfg "webcam usb" &&
                 /etc/init.d/S99v4l2-mpp-usb stop &&
                 /etc/init.d/S61moonraker restart
         default: none

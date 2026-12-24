@@ -18,8 +18,8 @@ OUT="$(realpath -m "$2")"
 ROOT_DIR="$(realpath "$(dirname "$0")/../..")"
 shift 2
 
-TMP_DIR="$ROOT_DIR/tmp"
-rm -rf "$TMP_DIR/"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/u1-repack.XXXXXX")"
+trap 'rm -rf "$TMP_DIR"' EXIT
 
 echo ">> Unpacking firmware..."
 "$ROOT_DIR/scripts/helpers/unpack_firmware.sh" "$IN" "$TMP_DIR"

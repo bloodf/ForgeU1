@@ -22,4 +22,9 @@ The build needs network access for Google Fonts. It generates the homepage and 3
 
 ## Deploy to Vercel
 
-Import the full Git repository. Select the Next.js framework preset and set **Root Directory** to `web`. Enable **Include source files outside of the Root Directory in the Build Step** so the build can read `../docs/`. Use `pnpm install --frozen-lockfile` and `pnpm build`. Leave the output directory at its Next.js default. No environment variables are required.
+Import the full Git repository. Select the Next.js framework preset and set **Root Directory** to `web`. Enable **Include source files outside of the Root Directory in the Build Step** so the build can read `../docs/`. Use `pnpm install --frozen-lockfile` and `pnpm build`. Leave the output directory at its Next.js default.
+
+### Optional environment variables
+
+- `GITHUB_TOKEN` — public-read fine-grained PAT to raise the GitHub API rate limit for `/api/device/firmware/*`.
+- `PUBLIC_ORIGIN` — canonical origin used when building OTA callback URLs (defaults to `https://forgeu1.vercel.app`).

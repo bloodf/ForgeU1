@@ -47,12 +47,12 @@
     }
     if (root.dataset.u1Theme !== mode) root.dataset.u1Theme = mode;
     var wantDark = mode === 'dark';
-    if (wantDark && !root.classList.contains('theme--dark')) {
-      root.classList.remove('theme--light');
-      root.classList.add('theme--dark');
-    } else if (!wantDark && !root.classList.contains('theme--light')) {
-      root.classList.remove('theme--dark');
-      root.classList.add('theme--light');
+    if (wantDark) {
+      if (root.classList.contains('theme--light')) root.classList.remove('theme--light');
+      if (!root.classList.contains('theme--dark')) root.classList.add('theme--dark');
+    } else {
+      if (root.classList.contains('theme--dark')) root.classList.remove('theme--dark');
+      if (!root.classList.contains('theme--light')) root.classList.add('theme--light');
     }
   }
 
@@ -195,8 +195,8 @@
     Object.keys(settings).forEach(function (key) {
       if (key.indexOf('temperature_sensor ') !== 0) return;
       var sec = settings[key];
-      if (sec && typeof sec.max_temp === 'number' && sec.max_temp > 390 && sec.max_temp < 1000) {
-        sec.max_temp = 1000;
+      if (sec && typeof sec.max_temp === 'number' && sec.max_temp > 390 && sec.max_temp < 10000) {
+        sec.max_temp = 10000;
       }
     });
   }
@@ -210,7 +210,17 @@
     var hasMultiColorAddon = keys.some(function (k) {
       return /^(?:AFC|afc|mmu|multiace|ace_)/i.test(k);
     });
-    if (hasMultiColorAddon) return;
+    if (hasMultiColorAddon) {
+      document.querySelectorAll('[data-u1-hidden-tool="1"]').forEach(function (b) {
+        b.style.display = '';
+        delete b.dataset.u1HiddenTool;
+      });
+      document.querySelectorAll('[data-u1-hidden-tool-row="1"]').forEach(function (r) {
+        r.style.display = '';
+        delete r.dataset.u1HiddenToolRow;
+      });
+      return;
+    }
     var physicalCount = keys.filter(function (k) {
       return /^extruder\d*$/.test(k);
     }).length;
@@ -254,9 +264,15 @@
     var store = getVueStore();
     if (!store || store.__u1Patched || typeof store.subscribe !== 'function') return;
     store.__u1Patched = true;
+    var pruneQueued = false;
     store.subscribe(function () {
       clampSentinelSensorMaxTemp();
-      requestAnimationFrame(pruneVirtualTools);
+      if (pruneQueued) return;
+      pruneQueued = true;
+      requestAnimationFrame(function () {
+        pruneQueued = false;
+        pruneVirtualTools();
+      });
     });
   }
 
@@ -284,7 +300,7 @@
         '<span class="t">Firmware Config <span aria-hidden="true">↗</span></span>';
     }
     var before = s.querySelector(':scope > .ask-ai-tb') || s.lastElementChild;
-    if (link.parentNode === s && link.nextElementSibling === before) return;
+    if (before === link || (link.parentNode === s && link.nextElementSibling === before)) return;
     s.insertBefore(link, before);
   }
 

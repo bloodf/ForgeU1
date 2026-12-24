@@ -49,8 +49,10 @@ The upgrade is performed by the firmware being upgraded from, so enabling the op
 
 See [`overlays/firmware-extended/45-feature-skip-current-mcu`](https://github.com/bloodf/ForgeU1/tree/develop/overlays/firmware-extended/45-feature-skip-current-mcu) for the implementation.
 
-## Upstream Snapmaker Cloud mirror (disabled in ForgeU1)
+## Touchscreen GUI OTA endpoint
 
-Stock firmware periodically asks `https://id.snapmaker.com/api/device/firmware/latest` whether a new build is available while signed in to Snapmaker Cloud. Upstream `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` redirects that `unisrv` check via `/etc/FIRMWARE_UPGRADE_URL` and `[components] upgrade` (`none`, `stable`, `testing`, `develop`).
+Stock firmware periodically asks `https://id.snapmaker.com/api/device/firmware/latest` whether a new build is available while signed in to Snapmaker Cloud.
 
-ForgeU1 intentionally omits `/etc/FIRMWARE_UPGRADE_URL`, hides `components.upgrade` in Firmware Config, and rejects `paxx12` / `snapmakeru1-extended-firmware.pages.dev` mirror URLs at both build time and boot. `unisrv`'s update check stays blocked locally with no network I/O and no Snapmaker account credentials forwarded.
+ForgeU1 redirects `unisrv` update checks through `libfirmware-imposter.so` (`10-firmware-imposter.sh`) to `https://forgeu1.vercel.app/api/device/firmware/latest` (unless `[components] fork_upgrade` is `none`), sending only non-personal build parameters: `channel`, `version`, `fullversion` (or active modular layer version when present), `build_version`, and `build_profile`. `libfirmware-imposter.so` strips the `Authorization` header on both the rewritten `/latest` request and follow-up requests to the same origin (such as `/api/device/firmware/upgrade_desc` and `/api/device/firmware/current`).
+
+ForgeU1 omits `/etc/FIRMWARE_UPGRADE_URL`, hides legacy `components.upgrade` in Firmware Config, and rejects `paxx12` / `snapmakeru1-extended-firmware.pages.dev` mirror URLs at both build time and boot.

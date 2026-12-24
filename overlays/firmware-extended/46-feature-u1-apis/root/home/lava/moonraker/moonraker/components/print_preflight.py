@@ -111,6 +111,7 @@ class PrintPreflight:
         loaded_colors = ptc.get("filament_color_rgba") or []
         loaded_exists = ptc.get("filament_exist")
         fallback_nozzles = ptc.get("extruder_nozzle_diameter") or []
+        extruder_map = ptc.get("extruder_map_table") or []
 
         req_types = _split_list(meta.get("filament_type"))
         req_colors = _split_list(
@@ -129,18 +130,47 @@ class PrintPreflight:
         count = max(len(req_types), len(req_colors), 0)
         count = min(max(count, 4), 4)
         for idx in range(count):
+            phys_idx = idx
+            if isinstance(extruder_map, list) and idx < len(extruder_map):
+                try:
+                    mapped = int(extruder_map[idx])
+                    if 0 <= mapped < 4:
+                        phys_idx = mapped
+                except (TypeError, ValueError):
+                    phys_idx = idx
+            label = f"T{idx}" if phys_idx == idx else f"T{idx}->T{phys_idx}"
+
+            weight_g = req_weights[idx] if idx < len(req_weights) else None
+            if req_weights and weight_g is not None:
+                try:
+                    if float(weight_g) <= 0.0:
+                        tools.append({
+                            "tool": idx,
+                            "mapped_tool": phys_idx,
+                            "status": "unused",
+                            "expected_type": _norm_type(req_types[idx]) if idx < len(req_types) else None,
+                            "actual_type": None,
+                            "expected_color": None,
+                            "actual_color": None,
+                            "actual_nozzle": None,
+                            "weight_g": weight_g,
+                        })
+                        continue
+                except (TypeError, ValueError):
+                    pass
+
             expected_type = _norm_type(req_types[idx]) if idx < len(req_types) else ""
             expected_color = _norm_color(req_colors[idx]) if idx < len(req_colors) else ""
-            raw_type = _norm_type(loaded_types[idx]) if idx < len(loaded_types) else ""
+            raw_type = _norm_type(loaded_types[phys_idx]) if phys_idx < len(loaded_types) else ""
             slot_present = True
-            if isinstance(loaded_exists, list) and idx < len(loaded_exists):
-                slot_present = bool(loaded_exists[idx])
+            if isinstance(loaded_exists, list) and phys_idx < len(loaded_exists):
+                slot_present = bool(loaded_exists[phys_idx])
             actual_type = "" if (not slot_present or raw_type == "NONE") else raw_type
-            actual_color = _norm_color(loaded_colors[idx]) if idx < len(loaded_colors) else ""
-            ext_name = "extruder" if idx == 0 else f"extruder{idx}"
+            actual_color = _norm_color(loaded_colors[phys_idx]) if phys_idx < len(loaded_colors) else ""
+            ext_name = "extruder" if phys_idx == 0 else f"extruder{phys_idx}"
             actual_nozzle = (data.get(ext_name) or {}).get("nozzle_diameter")
-            if actual_nozzle is None and idx < len(fallback_nozzles):
-                actual_nozzle = fallback_nozzles[idx]
+            if actual_nozzle is None and phys_idx < len(fallback_nozzles):
+                actual_nozzle = fallback_nozzles[phys_idx]
             req_nozzle = req_nozzle_scalar
             if isinstance(req_nozzle_list, list) and idx < len(req_nozzle_list):
                 req_nozzle = req_nozzle_list[idx]
@@ -149,29 +179,32 @@ class PrintPreflight:
             if expected_type and not actual_type:
                 mismatches.append({
                     "tool": idx,
+                    "mapped_tool": phys_idx,
                     "field": "filament_type",
                     "expected": expected_type,
                     "actual": "",
-                    "message": f"T{idx} has no loaded filament",
+                    "message": f"{label} has no loaded filament",
                 })
                 tool_status = "mismatch"
             elif expected_type and actual_type and expected_type != actual_type:
                 mismatches.append({
                     "tool": idx,
+                    "mapped_tool": phys_idx,
                     "field": "filament_type",
                     "expected": expected_type,
                     "actual": actual_type,
-                    "message": f"T{idx} expects {expected_type}, loaded {actual_type}",
+                    "message": f"{label} expects {expected_type}, loaded {actual_type}",
                 })
                 tool_status = "mismatch"
 
             if expected_color and actual_color and expected_color != actual_color:
                 warnings.append({
                     "tool": idx,
+                    "mapped_tool": phys_idx,
                     "field": "color",
                     "expected": f"#{expected_color}",
                     "actual": f"#{actual_color}",
-                    "message": f"T{idx} color #{actual_color} differs from #{expected_color}",
+                    "message": f"{label} color #{actual_color} differs from #{expected_color}",
                 })
                 if tool_status == "ok":
                     tool_status = "warning"
@@ -181,10 +214,11 @@ class PrintPreflight:
                     if abs(float(req_nozzle) - float(actual_nozzle)) > 0.01:
                         mismatches.append({
                             "tool": idx,
+                            "mapped_tool": phys_idx,
                             "field": "nozzle_diameter",
                             "expected": float(req_nozzle),
                             "actual": float(actual_nozzle),
-                            "message": f"T{idx} nozzle {actual_nozzle}mm != {req_nozzle}mm",
+                            "message": f"{label} nozzle {actual_nozzle}mm != {req_nozzle}mm",
                         })
                         tool_status = "mismatch"
                 except (TypeError, ValueError):
@@ -192,13 +226,14 @@ class PrintPreflight:
 
             tools.append({
                 "tool": idx,
+                "mapped_tool": phys_idx,
                 "status": tool_status,
                 "expected_type": expected_type or None,
                 "actual_type": actual_type or None,
                 "expected_color": f"#{expected_color}" if expected_color else None,
                 "actual_color": f"#{actual_color}" if actual_color else None,
                 "actual_nozzle": actual_nozzle,
-                "weight_g": req_weights[idx] if idx < len(req_weights) else None,
+                "weight_g": weight_g,
             })
 
         return {

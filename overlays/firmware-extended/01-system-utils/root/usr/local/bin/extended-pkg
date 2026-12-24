@@ -310,7 +310,7 @@ download() {
     mkdir -p "$TMP_DIR"
 
     echo "Downloading $PKG_LABEL $PKG_VERSION..."
-    if ! "$PKG_CURL" -fSL --connect-timeout 15 --max-time 600 --retry 2 --retry-delay 3 \
+    if ! "$PKG_CURL" -fSL --proto =https --proto-redir =https --connect-timeout 15 --max-time 600 --retry 2 --retry-delay 3 \
         -o "$archive" "$PKG_URL"; then
         echo "Download failed"
         return 1

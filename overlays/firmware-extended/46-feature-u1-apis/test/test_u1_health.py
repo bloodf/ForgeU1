@@ -73,7 +73,7 @@ class FakeServer:
     def register_endpoint(self, path, method, handler):
         self.endpoints[path] = handler
 
-    def register_notification(self, _name):
+    def register_notification(self, _name, _notify_name=None):
         pass
 
     def register_event_handler(self, _name, _cb):

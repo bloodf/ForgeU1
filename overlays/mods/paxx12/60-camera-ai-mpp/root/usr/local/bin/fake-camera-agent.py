@@ -4,6 +4,7 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
 
 import os
+import re
 import sys
 import json
 import signal
@@ -400,6 +401,9 @@ def handle_get_status(request_id, params):
 
 def delete_timelapse_instance(date_index):
     errors = []
+    if not re.fullmatch(r"\d{14}", str(date_index)):
+        errors.append(f"Invalid date_index: {date_index!r}")
+        return errors
     tl_dir = Path(args.timelapse_dir) / date_index
 
     current_link = Path(args.timelapse_dir) / "current"
@@ -479,6 +483,12 @@ def handle_take_photo(request_id, params):
 
     if not filepath:
         filepath = "/tmp/snapshot.jpg"
+    elif reason != "printing":
+        resolved = os.path.realpath(filepath)
+        if not resolved.startswith("/tmp" + os.sep):
+            send_error(request_id, -32602, "Snapshot filepath must be inside /tmp/")
+            return
+        filepath = resolved
 
     if not take_snapshot(filepath):
         send_error(request_id, -1, "Failed to take photo")

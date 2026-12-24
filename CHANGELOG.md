@@ -5,6 +5,38 @@ All notable changes to ForgeU1 are documented in this file.
 Releases follow [Semantic Versioning](https://semver.org/): `vMAJOR.MINOR.PATCH` (`v1.0.0`, `v1.0.1`, `v1.1.0`, `v2.0.0`).
 Upstream Snapmaker U1 base firmware version (`2.2.0.262`) is tracked in `vars.mk` as `FIRMWARE_VERSION`.
 
+## [1.0.2] - 2026-12-23
+
+Security, stability, and correctness fixes from the full `v1.0.1` audit.
+
+### Bug Fixes
+
+- **Bespok3d symlinks lost on reboot (`47-feature-bespok3d`)**: record `placed_links` in `installed/<name>.json`, add `bespok3d-pkg relink`, and restore symlinks at boot via `S49zbespok3d-relink` before nginx, Klipper, and Moonraker start.
+- **Bespok3d verification and read-only safety**: enforce catalog `name` matching `manifest.json`, require `manifest.fingerprint` when the catalog specifies one, preflight destination writability before stopping services, restore old links/service files on install rollback, catch `OSError` cleanly, fix pre-release SemVer sorting (`1.0.0-beta` < `1.0.0`), and isolate/kill per-service cgroups in `S99bespok3d-plugins`.
+- **Modular layer lifecycle (`04-modular-updates`)**: clear active layers equal to or older than `/etc/FULLVERSION` on boot, skip downgrade offers in `check`, decouple `confirm-boot` from `S99firmware-config` into `S99modular-confirm` polling Moonraker `/server/info` (`200`/`401`), sync `ALLOWED_BIND_FILES`/`BIND_FILES` (`usr/local/bin/extended-diag` and `etc/init.d/S99firmware-config`), reject symlinked parent escapes during extraction, try writable tmpfs overlays for `etc/nginx/fluidd.d` and `overlay_dirs` (with read-only fallbacks), and seed missing config defaults after activation.
+- **Firmware upgrades (`40-feature-upgrade-firmware`)**: report effective active-layer version in `fork-firmware-upgrade.py` and `10-firmware-imposter.sh`, skip SemVer downgrades, catch `configparser.Error`, call `extended-module reset` before flashing a full `.bin`, delete `/userdata/firmware_upgrade.bin` on failure, and strip `Authorization` on follow-up requests to the rewrite origin in `libfirmware-imposter.so`.
+- **Vercel OTA API and Cloudflare functions**: validate numeric `id`/`asset_id` and `build_profile`, split `getReleaseByNumericId`, cache non-200 GitHub API responses for `60 s` with `s-maxage=60`, use `PUBLIC_ORIGIN`/`siteUrl` instead of trusting `x-forwarded-host`/`x-forwarded-proto`, and derive versions from `tag_name` except on `rolling`.
+- **Mainsail temperature chart and topbar (`topbar.js`)**: raise the sentinel `max_temp` clamp threshold from `1000` to `10000` to match Mainsail `v2.20.0` (`Zu = 1e4`), enforce `theme--dark`/`theme--light` exclusivity, guard `insertBefore` when `before === link`, debounce `pruneVirtualTools` with rAF, and restore hidden tool buttons if a multi-color addon appears late.
+- **Web Authentication and camera mods**: poll Moonraker `/server/info` and roll back `authorization.cfg` on admin creation failure in `15_settings_security.yaml`, forward `moonraker_token` cookies and `?token=` in `_is_print_protected()`, send JWT with expired-token retry in `camera-mods.js`, `camera-overlay.js`, `app.js`, `auth.js`, and `filament-ui`, escape `'` and Spoolman/card fields in `filament-ui`, and remove broken `03_usb_camera.cfg` edits from `15_settings_camera.yaml`.
+- **Wave 7 APIs (`46-feature-u1-apis`)**: cancel `u1_chamber_soak` safely when a print starts, switch timer calls to `run_script`, guard and restore `idle_timeout` across soak and `print_schedule` preheat, replace long monotonic sleeps in `print_schedule` with 60 s wall-clock ticks, register explicit notification names (`notify_print_schedule_changed`, `notify_night_mode_changed`, `notify_u1_health_alert`), read live `snapmaker/input_shaper.json` in `calibration_api`, skip 0 g slots and apply `extruder_map_table` in `print_preflight`, persist `_saved_backlight` and reconcile `u1_quiet_mode` on `klippy_ready` in `night_mode`, and validate numeric fields in `ai_detection`.
+- **RFID, toolhead simulator, and hardware v2**: read `filament_detect.info` and narrow unregistered-endpoint matching in `rfid_api.py`, mask 8-digit OpenSpool hex colors with `& 0xFFFFFF` in `filament_protocol_ndef.py`, parse `overwrite` strictly in `filament_tag_writer.py`, add `PC4 digital 1` for `printer_v2.cfg` (`gd32h757`) in `pins.conf`, and match hook prefixes case-insensitively in `print_hooks.py`.
+- **System, mods, and tooling**: fix `99-usbmount.rules` matching, switch `S59toolhead-sim` and `S98multiace-web` to `-c lava`, add `block_while_printing: true` to `26_enable_afc.yaml` and `27_settings_multiace.yaml`, add `auth_request /auth_check` to `detect-http.conf`, validate `date_index` and `/tmp/` paths in `fake-camera-agent.py`, use `mktemp -d` in `repack_firmware.sh`, and fix `%.*s`, NUL-termination, and write-error propagation in `tools/upfile/upfile.c`.
+
+### Improvements
+
+- **Security and input hardening**: add `--proto =https --proto-redir =https` to `extended-pkg`, `--proto '=http,https'` and URL scheme validation to Firmware Config URL upgrades, 64 KB JSON body caps and closing-boundary checks in `firmware-config.py`, `webhook` redaction and `argv[0]` logging in `extended-diag`, and exact tag matching via `git tag --points-at HEAD` in `01_store_version.sh`.
+- **CI and changelog reliability**: add `test_bespok3d_pkg.py` and `test_u1_moonraker_fixes.py` to `pull_request.yaml` and fail on missing listed tests, support `workflow_dispatch` version generation, add `permissions: contents: read` to `web.yaml`, guard `makeLatest` against older tag rebuilds in `release.yaml`, and normalize `origin/`/`HEAD` compare links in `scripts/generate_changelog.py`.
+
+### Documentation
+
+- Update `docs/firmware_upgrade.md`, `docs/modular_updates.md`, `docs/u1_apis.md`, `docs/firmware_config.md`, `overlays/firmware-extended/04-modular-updates/README.md`, and `web/README.md` to match the updated OTA, auth, modular confirmation, and Wave 7 contracts.
+
+### Contributors
+
+- Heitor Ramon Ribeiro
+
+**Full Changelog**: https://github.com/bloodf/ForgeU1/compare/v1.0.1...v1.0.2
+
 ## [1.0.1] - 2026-12-23
 
 Bug-fix release addressing issues found during live printer verification of `v1.0.0`.

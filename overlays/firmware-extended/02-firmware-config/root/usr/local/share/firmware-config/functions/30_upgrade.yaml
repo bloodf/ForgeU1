@@ -15,7 +15,7 @@ upgrade_url:
     esac
 
     echo "Downloading upgrade..."
-    if ! /usr/local/bin/curl -L -f -o /userdata/url_upgrade.bin "$1"; then
+    if ! /usr/local/bin/curl --proto '=http,https' --proto-redir '=http,https' -L -f -o /userdata/url_upgrade.bin -- "$1"; then
       echo "Failed to download upgrade file."
       exit 1
     fi

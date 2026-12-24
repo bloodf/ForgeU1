@@ -73,11 +73,15 @@ jobs:
           overlays/firmware-extended/65-app-cloud/test/test_octoeverywhered_auth.py \
           overlays/firmware-extended/63-app-mainsail/test/test_nginx_camera_auth.py \
           overlays/firmware-extended/44-feature-device-hostname/test/test_device_hostname.py \
-          overlays/firmware-extended/45-feature-skip-current-mcu/test/test_skip_mcu_config.py; do
-          if [ -f "$t" ]; then
-            echo "=== Running $t ==="
-            PYTHONDONTWRITEBYTECODE=1 python3 -B "$t"
+          overlays/firmware-extended/45-feature-skip-current-mcu/test/test_skip_mcu_config.py \
+          overlays/firmware-extended/47-feature-bespok3d/test/test_bespok3d_pkg.py \
+          overlays/firmware-extended/12-patch-moonraker/test/test_u1_moonraker_fixes.py; do
+          if [ ! -f "$t" ]; then
+            echo "Missing test: $t" >&2
+            exit 1
           fi
+          echo "=== Running $t ==="
+          PYTHONDONTWRITEBYTECODE=1 python3 -B "$t"
         done
         if [ -f overlays/firmware-extended/13-patch-rfid/test/tag_writer_test.py ]; then
           echo "=== Running overlays/firmware-extended/13-patch-rfid/test/tag_writer_test.py ==="
@@ -138,11 +142,15 @@ jobs:
           downloads-${{ runner.os }}-${{ runner.arch }}-${{ github.head_ref || github.ref_name }}-
           downloads-${{ runner.os }}-${{ runner.arch }}-
 
-    - name: Set GIT_VERSION (for Pull Request)
+    - name: Set GIT_VERSION
       shell: bash
-      if: github.event_name == 'pull_request'
+      if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
       run: |
-        nextVer=$(./scripts/next_version.sh pr "${{ github.event.pull_request.number }}")
+        if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+          nextVer=$(./scripts/next_version.sh pr "${{ github.event.pull_request.number }}")
+        else
+          nextVer="$(./scripts/next_version.sh)-dispatch"
+        fi
         echo "GIT_VERSION=${nextVer#v}" | tee -a $GITHUB_ENV
         echo "SHA_VERSION=$(git describe --abbrev --always)" | tee -a $GITHUB_ENV
 

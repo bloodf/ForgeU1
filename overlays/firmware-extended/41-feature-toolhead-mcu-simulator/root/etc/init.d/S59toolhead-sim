@@ -36,7 +36,7 @@ start() {
             continue
         fi
 
-        start-stop-daemon -S -b -m -u lava -p "$pidfile" -x "$DAEMON" \
+        start-stop-daemon -S -b -m -c lava -p "$pidfile" -x "$DAEMON" \
             -- -I "$sock" -c "$PINS_CONF"
         echo "OK"
     done

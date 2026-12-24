@@ -9,7 +9,6 @@ if [[ -z "$CREATE_FIRMWARE" ]]; then
 fi
 
 SHORT_SHA=$(git rev-parse --short HEAD 2>/dev/null || echo "")
-EXACT_TAG=$(git describe --tags --exact-match HEAD 2>/dev/null || echo "")
 
 mv "$ROOTFS_DIR/etc/FULLVERSION" "$ROOTFS_DIR/etc/BASE_VERSION"
 
@@ -18,7 +17,7 @@ if [[ -n "$GIT_VERSION" ]]; then
   echo "$CLEAN_VERSION" > "$ROOTFS_DIR/etc/FULLVERSION"
   if [[ -n "$SHORT_SHA" && ( "$CLEAN_VERSION" == *"-g$SHORT_SHA" || "$CLEAN_VERSION" == *"-$SHORT_SHA" ) ]]; then
     echo "$CLEAN_VERSION" > "$ROOTFS_DIR/etc/BUILD_VERSION"
-  elif [[ "$EXACT_TAG" == "v$CLEAN_VERSION" || -z "$SHORT_SHA" ]]; then
+  elif git tag --points-at HEAD 2>/dev/null | grep -Fxq "v$CLEAN_VERSION" || [[ -z "$SHORT_SHA" ]]; then
     echo "$CLEAN_VERSION" > "$ROOTFS_DIR/etc/BUILD_VERSION"
   else
     echo "${CLEAN_VERSION}-g${SHORT_SHA}" > "$ROOTFS_DIR/etc/BUILD_VERSION"
