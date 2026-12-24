@@ -16,6 +16,7 @@ MOONRAKER_HEALTH_URL="http://127.0.0.1:7125/server/info"
 FIRMWARE_CONFIG_HEALTH_URL="http://127.0.0.1:9091/api/enabled"
 EXTENDED_CFG="${EXTENDED_CFG:-/home/lava/printer_data/config/extended/extended2.cfg}"
 EXTENDED_CONFIG_PY="${EXTENDED_CONFIG_PY:-/usr/local/bin/extended-config.py}"
+FLUIDD_MARKER="${FLUIDD_MARKER:-/oem/printer_data/.fluidd}"
 KLIPPER_PIDFILE="${KLIPPER_PIDFILE:-/var/run/klipper.pid}"
 PROC_DIR="${PROC_DIR:-/proc}"
 MAX_TRIES="${MAX_TRIES:-30}"
@@ -42,6 +43,7 @@ moonraker_ok() {
 firmware_config_ok() {
     enabled=$("$EXTENDED_CONFIG_PY" get "$EXTENDED_CFG" web firmware_config true 2>/dev/null)
     [ "$enabled" = "false" ] && return 0
+    [ ! -f "$FLUIDD_MARKER" ] && return 0
     [ "$(http_code "$FIRMWARE_CONFIG_HEALTH_URL")" = "200" ]
 }
 

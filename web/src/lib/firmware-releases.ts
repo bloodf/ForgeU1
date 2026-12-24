@@ -47,13 +47,16 @@ interface SemverKey {
 }
 
 const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)(?:-([A-Za-z0-9._-]+))?(?:\+[A-Za-z0-9._-]+)?$/;
+const LEGACY_FORK_RE = /^2\.2\.0-(?:bloodf|forgeu1|paxx12)(?:[-._]|$)/i;
 const STABLE_RANK = 4;
 const PRERELEASE_RANKS = new Map<unknown, number>([["rc", 3], ["beta", 2], ["alpha", 1]]);
 
 // Keep in sync with `docs/functions/_lib/github-releases.js`, `fork-firmware-upgrade.py`,
 // `extended-module`, `extended-pkg` and `18_firmware_upgrade.yaml`.
 export function parseSemverKey(ver: string): SemverKey | null {
-  const m = (ver || "").trim().replace(/^v/i, "").match(SEMVER_RE);
+  const stripped = (ver || "").trim().replace(/^v/i, "");
+  if (LEGACY_FORK_RE.test(stripped)) return null;
+  const m = stripped.match(SEMVER_RE);
   if (!m) return null;
   const core = [Number(m[1]), Number(m[2]), Number(m[3])];
   if (!m[4]) return { core, rank: STABLE_RANK, tokens: [] };

@@ -24,9 +24,12 @@ quick_actions:
 
             # Keep in sync with `parse_semver_key` in `fork-firmware-upgrade.py`.
             def parse_semver_key(ver):
+                stripped = re.sub(r"^[vV]", "", str(ver or "").strip())
+                if re.match(r"^2\.2\.0-(?:bloodf|forgeu1|paxx12)(?:[-._]|$)", stripped, re.IGNORECASE):
+                    return None
                 m = re.fullmatch(
                     r"([0-9]+)\.([0-9]+)\.([0-9]+)(?:-([A-Za-z0-9._-]+))?(?:\+[A-Za-z0-9._-]+)?",
-                    re.sub(r"^[vV]", "", str(ver or "").strip()),
+                    stripped,
                 )
                 if not m:
                     return None

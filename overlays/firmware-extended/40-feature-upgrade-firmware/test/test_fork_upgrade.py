@@ -693,8 +693,10 @@ class ForkUpgradeTests(unittest.TestCase):
             (p / "PROF").write_text("extended\n")
             (p / "cfg").write_text("[components]\nfork_upgrade: stable\n")
             for current, offered in (
-                ("1.0.4-develop-abc1234", False), ("1.0.4-hotfix1", False), ("1.0.3", False),
-                ("1.0.3-develop-abc1234", True), ("1.0.3-rc1", True), ("2.2.0.262", True), ("", True), ("my-branch", True),
+                ("1.0.4-develop-abc1234", False), ("1.0.4-hotfix1", False), ("1.0.5", False), ("1.0.3", False),
+                ("1.0.3-develop-abc1234", True), ("1.0.3-rc1", True), ("2.2.0.262", True),
+                ("2.2.0-bloodf-wave6-123", True), ("2.2.0-forgeu1-1", True), ("2.2.0-paxx12-1", True),
+                ("", True), ("my-branch", True),
             ):
                 with self.subTest(current):
                     (p / "FULL").write_text(current + "\n")

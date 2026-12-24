@@ -361,7 +361,7 @@ def is_local_host(netloc):
         return True
     except ValueError:
         pass
-    return host == "localhost" or host.endswith((".local", ".lan")) or host in printer_hostnames()
+    return host == "localhost" or host.endswith((".local", ".lan", ".ts.net")) or host in printer_hostnames()
 
 ACTIONS_CGROUP = os.path.join(os.environ.get("CGROUP_ROOT", "/sys/fs/cgroup"), "ext", "actions")
 

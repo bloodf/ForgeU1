@@ -65,6 +65,7 @@ def resolve_curl_bin() -> str:
 SEMVER_RE = re.compile(
     r"([0-9]+)\.([0-9]+)\.([0-9]+)(?:-([A-Za-z0-9._-]+))?(?:\+[A-Za-z0-9._-]+)?"
 )
+LEGACY_FORK_RE = re.compile(r"^2\.2\.0-(?:bloodf|forgeu1|paxx12)(?:[-._]|$)", re.IGNORECASE)
 STABLE_RANK = 4
 PRERELEASE_RANKS = {"rc": 3, "beta": 2, "alpha": 1}
 
@@ -73,7 +74,10 @@ def parse_semver_key(ver: str):
     """Sort key of a semantic version, or None. Any other suffix ranks below `alpha`."""
     if not isinstance(ver, str):
         return None
-    m = SEMVER_RE.fullmatch(re.sub(r"^[vV]", "", ver.strip()))
+    stripped = re.sub(r"^[vV]", "", ver.strip())
+    if LEGACY_FORK_RE.match(stripped):
+        return None
+    m = SEMVER_RE.fullmatch(stripped)
     if not m:
         return None
     core = tuple(int(part) for part in m.group(1, 2, 3))

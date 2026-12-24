@@ -796,17 +796,23 @@ class ExtendedModuleTests(unittest.TestCase):
         stub("sleep", "exit 0")
         for path in (self.root / "pending", self.root / "active.json"):
             path.write_text("0\n")
-        for moonraker, web, web_enabled, klipper, confirmed in (
-            ("200", "200", "true", "pid", True),
-            ("401", "200", "true", "cmdline", True),
-            ("200", "000", "false", "pid", True),
-            ("500", "200", "true", "pid", False),
-            ("200", "404", "true", "pid", False),
-            ("200", "000", "true", "pid", False),
-            ("200", "200", "true", "none", False),
+        for moonraker, web, web_enabled, fluidd_marker, klipper, confirmed in (
+            ("200", "200", "true", True, "pid", True),
+            ("401", "200", "true", True, "cmdline", True),
+            ("200", "000", "false", True, "pid", True),
+            ("200", "000", "true", False, "pid", True),
+            ("500", "200", "true", True, "pid", False),
+            ("200", "404", "true", True, "pid", False),
+            ("200", "000", "true", True, "pid", False),
+            ("200", "200", "true", True, "none", False),
         ):
-            with self.subTest(moonraker=moonraker, web=web, web_enabled=web_enabled, klipper=klipper):
+            with self.subTest(moonraker=moonraker, web=web, web_enabled=web_enabled, fluidd_marker=fluidd_marker, klipper=klipper):
                 log.unlink(missing_ok=True)
+                marker_path = self.root / ".fluidd"
+                if fluidd_marker:
+                    marker_path.write_text("")
+                else:
+                    marker_path.unlink(missing_ok=True)
                 (proc / "cmdline").write_bytes(b"python3\0/x/klippy.py\0-a" if klipper == "cmdline" else b"init\0")
                 pidfile = self.root / "klipper.pid"
                 pidfile.write_text(f"{os.getpid()}\n" if klipper == "pid" else "99999999\n")
@@ -816,6 +822,7 @@ class ExtendedModuleTests(unittest.TestCase):
                     CURL_BIN=stub("curl", f'for u; do :; done\ncase "$u" in *:7125/server/info) printf {moonraker} ;;'
                                           f' *:9091/api/enabled) printf {web} ;; esac'),
                     EXTENDED_CONFIG_PY=stub("cfg", f"echo {web_enabled}"),
+                    FLUIDD_MARKER=str(marker_path),
                     BOOT_PENDING=str(self.root / "pending"), ACTIVE_LAYER=str(self.root / "active.json"),
                     KLIPPER_PIDFILE=str(pidfile), PROC_DIR=str(self.root / "proc"),
                 )

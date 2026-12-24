@@ -280,13 +280,13 @@ class RequestGuardTest(ServerTestCase):
         with open(self.path("dhcp-domain/eth0"), "w") as f:
             f.write("home.example\n")
         self.serve(actions=action(["touch", ran]))
-        for host in ("evil.example", "evil.example:80", "forge.evil.example", "local", "true", "127.0.0.1.evil.example",
+        for host in ("evil.example", "evil.example:80", "forge.evil.example", "evil.ts.net.example", "local", "true", "127.0.0.1.evil.example",
                      "[::1", ""):
             with self.subTest(host):
                 self.assert_refused(403, "Cross-origin", "/api/action/run", b"{}", {"Origin": f"http://{host}", "Host": host})
         self.assertFalse(os.path.exists(ran))
-        for host in ("192.0.2.1", "192.0.2.1:8080", "[2001:db8::1]:80", "localhost", "u1.local", "u1.lan", "forge",
-                     "workshop:80", "forge.home.example"):
+        for host in ("192.0.2.1", "192.0.2.1:8080", "[2001:db8::1]:80", "localhost", "u1.local", "u1.lan",
+                     "printer.tail1234.ts.net", "forge", "workshop:80", "forge.home.example"):
             with self.subTest(host):
                 self.assertIn("SUCCESS:", self.post("/api/action/run", None, {"Origin": f"http://{host}", "Host": host}))
         # Clients other than browsers send no Origin, and may use any name.
@@ -678,11 +678,26 @@ HELPER_PATH_RE = re.compile(r"/usr/local/[A-Za-z0-9_./-]+")
 
 def load_repo_functions():
     merged = fc.load_functions_from_dir("/nonexistent")
-    pattern = os.path.join(os.path.dirname(OVERLAY_DIR), "*/root/usr/local/share/firmware-config/functions/*.yaml")
-    for path in sorted(glob.glob(pattern)):
-        with open(path, encoding="utf-8") as f:
-            fc.deep_merge(merged, yaml.safe_load(f) or {})
+    ext_root = os.path.dirname(OVERLAY_DIR)
+    overlays_root = os.path.dirname(ext_root)
+    patterns = (
+        os.path.join(ext_root, "*/root/usr/local/share/firmware-config/functions/*.yaml"),
+        os.path.join(overlays_root, "mods/*/*/root/usr/local/share/firmware-config/functions/*.yaml"),
+    )
+    for pattern in patterns:
+        for path in sorted(glob.glob(pattern)):
+            with open(path, encoding="utf-8") as f:
+                fc.deep_merge(merged, yaml.safe_load(f) or {})
     return merged
+
+
+def repo_helper_roots():
+    ext_root = os.path.dirname(OVERLAY_DIR)
+    overlays_root = os.path.dirname(ext_root)
+    return sorted(
+        glob.glob(os.path.join(ext_root, "*/root"))
+        + glob.glob(os.path.join(overlays_root, "mods/*/*/root"))
+    )
 
 
 def is_risky_script(text, helper_roots=(), visited=frozenset()):
@@ -807,7 +822,15 @@ class CapabilitiesAndBlockTest(ServerTestCase):
         self.assertEqual(self.get("/api/enabled"), {"enabled": True})
 
     def test_all_klipper_restart_and_reboot_yamls_block_while_printing(self):
-        missing = missing_print_blocks(load_repo_functions())
+        # Read-only `check` subcommands share helper binaries with `install`, which reboots.
+        read_only_helper_actions = {
+            "quick_actions.upgrades.modular-update-check",
+            "quick_actions.upgrades.fork-firmware-upgrade-check",
+        }
+        missing = [
+            item for item in missing_print_blocks(load_repo_functions(), repo_helper_roots())
+            if item not in read_only_helper_actions
+        ]
         self.assertEqual(missing, [], f"Missing block_while_printing: {missing}")
 
     def test_helper_scripts_that_restart_klipper_are_detected(self):
