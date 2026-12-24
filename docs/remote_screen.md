@@ -76,4 +76,4 @@ Toggle **Remote Screen Mode** in [firmware-config](firmware_config.md) under **W
 
 ## Technical Details
 
-The remote screen uses a lightweight Python HTTP server (`fb-http-server.py`) that captures framebuffer snapshots and processes touch input, served through nginx. For implementation details, see [overlay README](../overlays/firmware-extended/61-app-remote-screen/README.md).
+The remote screen uses a lightweight Python HTTP server (`fb-http.py`) that captures framebuffer snapshots and processes touch input, served through nginx. For implementation details, see [overlay README](../overlays/firmware-extended/61-app-remote-screen/README.md).
