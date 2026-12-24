@@ -48,7 +48,7 @@ settings:
                 /etc/init.d/S60klipper restart
           bypass_mcu:
             label: Bypass MCU (Disconnected)
-            confirm: "Apply the MCU bypass to Toolhead 2? Use this only if Toolhead 2's board is dead or its cable is disconnected. This makes Toolhead 2's stepper and heater fully inert - it cannot move, extrude, or heat at all - but lets the printer boot and keep using the other toolheads."
+            confirm: "Apply the MCU bypass to Toolhead 2? Use this only if Toolhead 2's board is dead or its cable is disconnected. This makes Toolhead 2's stepper and heater fully inert - it cannot move, extrude, or heat at all - but lets the printer boot and keep using the other toolheads. Before enabling, seat the toolhead in its dock or remove it from the printer. With this bypass Klipper always reads it as parked."
             cmd:
               - bash
               - -xc

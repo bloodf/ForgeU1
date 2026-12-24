@@ -92,11 +92,14 @@ class FakeServer:
         self.apis = apis
         self.endpoints = {}
         self.events = []
+        self.file_manager = None
 
     def get_event_loop(self):
         return self.loop
 
     def lookup_component(self, name, default=None):
+        if name == "file_manager" and self.file_manager is not None:
+            return self.file_manager
         return self.apis if name == "klippy_apis" else default
 
     def register_endpoint(self, path, method, handler):
@@ -110,6 +113,16 @@ class FakeServer:
 
     def send_event(self, name, payload):
         self.events.append((name, payload))
+
+
+class FakeFileManager:
+    """Same signature as `FileManager.check_file_exists` in Moonraker."""
+
+    def __init__(self, files):
+        self.files = set(files)
+
+    def check_file_exists(self, root, filename, modified=None):
+        return root == "gcodes" and filename in self.files
 
 
 class FakeConfig:
@@ -437,6 +450,139 @@ class PrintScheduleTest(unittest.TestCase):
             self.assertEqual(cres["state"], "cancelled")
             self.assertEqual(calls[0], "M140 S0")
             self.assertIn("SET_IDLE_TIMEOUT", calls[1])
+
+    async def _start_in_flight(self, tmp):
+        """Run a tick for job A and return while `start_print` is still waiting."""
+        loop = FakeEventLoop()
+        apis = FakeKlippyApis()
+        server = FakeServer(loop, apis)
+        sched = ps_mod.load_component(FakeConfig(server, os.path.join(tmp, "print_schedule.json")))
+        await server.endpoints["/server/print_schedule/set"](FakeRequest({
+            "filename": "a.gcode", "start_at": time.time() + 60,
+        }))
+        sched.job["start_at"] = time.time() - 1
+        entered, release = asyncio.Event(), asyncio.Event()
+
+        async def slow_start(filename):
+            entered.set()
+            await release.wait()
+            apis.started.append(filename)
+
+        apis.start_print = slow_start
+        tick = asyncio.create_task(sched._tick())
+        await asyncio.wait_for(entered.wait(), 5)
+        return loop, apis, server, sched, tick, release
+
+    def test_set_during_in_flight_start_keeps_new_job(self):
+        async def scenario(tmp):
+            loop, apis, server, sched, tick, release = await self._start_in_flight(tmp)
+            loop.handles.clear()
+            set_b = asyncio.create_task(server.endpoints["/server/print_schedule/set"](FakeRequest({
+                "filename": "b.gcode", "start_at": time.time() + 600,
+            })))
+            ready = asyncio.create_task(sched._handle_klippy_ready())
+            await asyncio.sleep(0.01)
+            release.set()
+            _, res, _ = await asyncio.wait_for(asyncio.gather(tick, set_b, ready), 5)
+            self.assertEqual(apis.started, ["a.gcode"])
+            self.assertTrue(res["scheduled"])
+            self.assertEqual(res["filename"], "b.gcode")
+            self.assertEqual(sched.job["filename"], "b.gcode")
+            self.assertEqual(sched._state, "scheduled")
+            with open(sched.store_path, encoding="utf-8") as f:
+                self.assertEqual(json.load(f)["filename"], "b.gcode")
+            live = [h for h in loop.handles if not h.cancelled]
+            self.assertEqual(live, [sched._tick_handle])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            asyncio.run(scenario(tmp))
+
+    def test_cancel_during_in_flight_start_reports_started(self):
+        async def scenario(tmp):
+            loop, apis, server, sched, tick, release = await self._start_in_flight(tmp)
+            loop.handles.clear()
+            cancel = asyncio.create_task(
+                server.endpoints["/server/print_schedule/cancel"](FakeRequest())
+            )
+            await asyncio.sleep(0.01)
+            self.assertFalse(cancel.done())
+            release.set()
+            _, res = await asyncio.wait_for(asyncio.gather(tick, cancel), 5)
+            # The print is running, so the reply must not claim it was cancelled.
+            self.assertEqual(apis.started, ["a.gcode"])
+            self.assertFalse(res["scheduled"])
+            self.assertEqual(res["state"], "started")
+            self.assertIsNone(sched.job)
+            self.assertFalse(os.path.exists(sched.store_path))
+            self.assertEqual(loop.handles, [])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            asyncio.run(scenario(tmp))
+
+    def test_late_tick_leaves_one_live_timer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            loop = FakeEventLoop()
+            server = FakeServer(loop, FakeKlippyApis())
+            sched = ps_mod.load_component(FakeConfig(server, os.path.join(tmp, "print_schedule.json")))
+            asyncio.run(server.endpoints["/server/print_schedule/set"](FakeRequest({
+                "filename": "a.gcode", "start_at": time.time() + 600,
+            })))
+            # A tick from a replaced timer runs after `set` armed a new one.
+            asyncio.run(sched._tick())
+            self.assertEqual([h for h in loop.handles if not h.cancelled], [sched._tick_handle])
+
+    def test_preference_validation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            apis = FakeKlippyApis()
+            server = FakeServer(FakeEventLoop(), apis)
+            sched = ps_mod.load_component(FakeConfig(server, os.path.join(tmp, "print_schedule.json")))
+
+            def set_prefs(prefs):
+                return asyncio.run(server.endpoints["/server/print_schedule/set"](FakeRequest({
+                    "filename": "a.gcode", "start_at": time.time() + 600, "preferences": prefs,
+                })))
+
+            for bad in (
+                {"bed_level\n": 1}, {"unknown_key": 1}, {"": 1},
+                {"bed_level": 2}, {"bed_level": -1}, {"bed_level": 1.0}, {"bed_level": float("nan")},
+                {"bed_level": "1"}, {"bed_level": "1\n"}, {"bed_level": None}, {"bed_level": [1]},
+                {"filament_entangle_sen": "low\n"}, {"filament_entangle_sen": "max"},
+                {"filament_entangle_sen": 1},
+            ):
+                with self.subTest(bad=bad), self.assertRaises(FakeError) as caught:
+                    set_prefs(bad)
+                self.assertEqual(caught.exception.status_code, 400)
+                self.assertIsNone(sched.job)
+
+            flags = {k: 1 for k in ps_mod.PREFERENCE_KEY_MAP if k != "filament_entangle_sen"}
+            self.assertEqual(set_prefs(flags)["preferences"], flags)
+
+            res = set_prefs({
+                "Auto_Bed_Leveling": False, "FLOW_CALIBRATE": 1,
+                "filament_entangle_sen": "high", "end_unload_filament": True,
+            })
+            self.assertEqual(res["preferences"], {
+                "auto_bed_leveling": False, "flow_calibrate": 1,
+                "filament_entangle_sen": "high", "end_unload_filament": True,
+            })
+            asyncio.run(sched._run_start())
+            self.assertEqual(
+                apis.gcodes[-1],
+                "SET_PRINT_PREFERENCES BED_LEVEL=0 FLOW_CALIBRATE=1"
+                " FILAMENT_ENTANGLE_SEN=high END_UNLOAD_FILAMENT=[1,1,1,1]",
+            )
+
+    def test_set_checks_file_exists(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            server = FakeServer(FakeEventLoop(), FakeKlippyApis())
+            server.file_manager = FakeFileManager({"sub/ok.gcode"})
+            sched = ps_mod.load_component(FakeConfig(server, os.path.join(tmp, "print_schedule.json")))
+            handler = server.endpoints["/server/print_schedule/set"]
+            asyncio.run(handler(FakeRequest({"filename": "sub/ok.gcode", "start_at": time.time() + 600})))
+            with self.assertRaises(FakeError) as caught:
+                asyncio.run(handler(FakeRequest({"filename": "gone.gcode", "start_at": time.time() + 600})))
+            self.assertEqual(caught.exception.status_code, 404)
+            self.assertEqual(sched.job["filename"], "sub/ok.gcode")
 
 
 if __name__ == "__main__":

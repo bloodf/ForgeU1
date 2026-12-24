@@ -16,6 +16,7 @@ if [ "${1:-}" = "start" ]; then
     fi
     if [ ! -f "$_u1_ai_defect_json" ]; then
         mkdir -p "$(dirname "$_u1_ai_defect_json")"
+        chown lava:lava "$(dirname "$_u1_ai_defect_json")" 2>/dev/null || true
         cat > "$_u1_ai_defect_json" <<'EOF'
 {
   "main_enable": true,

@@ -3,6 +3,21 @@
 
 """Runtime quiet/night mode without restarting Klipper."""
 
+import math
+
+# Stock [printer] limits. night_mode.py enforces the same bounds.
+MAX_VELOCITY = 500.0
+MAX_ACCEL = 20000.0
+MAX_Z_ACCEL = 500.0
+
+
+def _get_finite(gcmd, name, default, **limits):
+    # NaN passes the range checks in get_float.
+    value = gcmd.get_float(name, default, **limits)
+    if not math.isfinite(value):
+        raise gcmd.error("%s must be a finite number" % name)
+    return value
+
 
 class _CappedFanProxy:
     def __init__(self, fan, cap):
@@ -44,6 +59,18 @@ class U1QuietMode:
         self.gcode.run_script_from_command("SET_LED LED=cavity_led WHITE=%.2f" % value)
 
     def _enable(self, gcmd):
+        # Read every value before changing state, so a rejected command has no effect.
+        velocity = _get_finite(gcmd, 'VELOCITY', 200.0, above=0.0, maxval=MAX_VELOCITY)
+        accel = _get_finite(gcmd, 'ACCEL', 4000.0, above=0.0, maxval=MAX_ACCEL)
+        z_accel = _get_finite(gcmd, 'Z_ACCEL', 150.0, above=0.0, maxval=MAX_Z_ACCEL)
+        cavity_fan_cap = _get_finite(gcmd, 'CAVITY_FAN_CAP', 0.5, minval=0.0, maxval=1.0)
+        led = _get_finite(gcmd, 'LED', 0.2, minval=0.0, maxval=1.0)
+        self.velocity = velocity
+        self.accel = accel
+        self.z_accel = z_accel
+        self.cavity_fan_cap = cavity_fan_cap
+        self.led = led
+
         toolhead = self.printer.lookup_object('toolhead', None)
         kin = toolhead.get_kinematics() if toolhead is not None and hasattr(toolhead, 'get_kinematics') else None
         cavity_fan = self.printer.lookup_object('fan_generic cavity_fan', None)
@@ -67,12 +94,6 @@ class U1QuietMode:
                         self._saved['led'] = float(color_data[0][3])
                 except Exception:
                     pass
-
-        self.velocity = gcmd.get_float('VELOCITY', 200.0, above=0.0)
-        self.accel = gcmd.get_float('ACCEL', 4000.0, above=0.0)
-        self.z_accel = gcmd.get_float('Z_ACCEL', 150.0, above=0.0)
-        self.cavity_fan_cap = gcmd.get_float('CAVITY_FAN_CAP', 0.5, minval=0.0, maxval=1.0)
-        self.led = gcmd.get_float('LED', 0.2, minval=0.0, maxval=1.0)
 
         if toolhead is not None:
             self.gcode.run_script_from_command(

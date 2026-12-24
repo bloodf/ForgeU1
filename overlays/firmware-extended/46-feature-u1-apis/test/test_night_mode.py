@@ -7,6 +7,7 @@
 import asyncio
 import datetime
 import importlib.util
+import json
 import os
 import pathlib
 import sys
@@ -190,6 +191,33 @@ class NightModeTest(unittest.TestCase):
                 with self.assertRaises(FakeError) as caught:
                     asyncio.run(server.endpoints["/server/night_mode/config"](FakeRequest(bad)))
                 self.assertEqual(caught.exception.status_code, 400)
+
+    def test_motion_limits_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = os.path.join(tmp, "night_mode.json")
+            server = FakeServer(FakeApis())
+            nm = nm_mod.NightMode(FakeConfig(server, {"store_path": store, "poll_interval": 0}))
+            handler = server.endpoints["/server/night_mode/config"]
+            nan, inf = float("nan"), float("inf")
+            for key, top in (("velocity", 500), ("accel", 20000), ("z_accel", 500)):
+                for bad in (nan, inf, -inf, "nan", "inf", "-inf", 0, -1, top + 1, 10 ** 400):
+                    with self.subTest(key=key, bad=str(bad)[:8]), self.assertRaises(FakeError) as caught:
+                        asyncio.run(handler(FakeRequest({key: bad})))
+                    self.assertEqual(caught.exception.status_code, 400)
+                self.assertEqual(asyncio.run(handler(FakeRequest({key: top})))[key], top)
+            for key in ("cavity_fan_cap", "led", "backlight_pct"):
+                for bad in (nan, inf, -inf):
+                    with self.subTest(key=key, bad=bad), self.assertRaises(FakeError):
+                        asyncio.run(handler(FakeRequest({key: bad})))
+            self.assertEqual(nm.cfg["velocity"], 500)
+
+    def test_stored_motion_limits_fall_back_to_defaults(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = os.path.join(tmp, "night_mode.json")
+            with open(store, "w", encoding="utf-8") as f:
+                json.dump({"velocity": float("nan"), "accel": 10 ** 6, "z_accel": 120}, f)
+            nm = nm_mod.NightMode(FakeConfig(FakeServer(FakeApis()), {"store_path": store, "poll_interval": 0}))
+            self.assertEqual((nm.cfg["velocity"], nm.cfg["accel"], nm.cfg["z_accel"]), (200.0, 4000.0, 120.0))
 
 
 if __name__ == "__main__":

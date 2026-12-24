@@ -54,6 +54,8 @@ class FakeGcode:
 
 
 class FakeGcmd:
+    error = ValueError
+
     def __init__(self, **params):
         self.params = params
         self.responses = []
@@ -65,7 +67,17 @@ class FakeGcmd:
         return int(self.params[key]) if key in self.params else default
 
     def get_float(self, key, default=None, minval=None, maxval=None, above=None):
-        return float(self.params[key]) if key in self.params else default
+        if key not in self.params:
+            return default
+        # Same comparisons as Klipper `GCodeCommand.get`, which let NaN through.
+        value = float(self.params[key])
+        if minval is not None and value < minval:
+            raise self.error(f"{key} must have minimum of {minval}")
+        if maxval is not None and value > maxval:
+            raise self.error(f"{key} must have maximum of {maxval}")
+        if above is not None and value <= above:
+            raise self.error(f"{key} must be above {above}")
+        return value
 
     def respond_info(self, msg):
         self.responses.append(msg)
@@ -247,6 +259,25 @@ class KlipperExtrasTest(unittest.TestCase):
         self.assertEqual(st["tools"]["extruder3"]["switches"], 50)
         self.assertEqual(st["tools"]["extruder3"]["park_errors"], 2)
         self.assertEqual(st["tools"]["extruder3"]["last_duration_s"], 4.5)
+
+    def test_quiet_mode_rejects_bad_values_without_side_effects(self):
+        mod = load_extra("u1_quiet_mode")
+        printer = FakePrinter({"toolhead": type("Toolhead", (), {"max_velocity": 500.0, "max_accel": 10000.0})()})
+        qm = mod.load_config(FakeConfig(printer))
+        before = qm.get_status()
+        limits = {"VELOCITY": 500, "ACCEL": 20000, "Z_ACCEL": 500, "CAVITY_FAN_CAP": 1, "LED": 1}
+        for key, top in limits.items():
+            bad_values = ["nan", "inf", "-inf", -1, top + 1]
+            if key not in ("CAVITY_FAN_CAP", "LED"):
+                bad_values.append(0)
+            for bad in bad_values:
+                with self.subTest(key=key, bad=bad), self.assertRaises(ValueError):
+                    qm.cmd_U1_QUIET_MODE(FakeGcmd(ENABLE=1, **{key: bad}))
+                self.assertEqual(qm.get_status(), before)
+                self.assertEqual(printer.gcode.scripts, [])
+        qm.cmd_U1_QUIET_MODE(FakeGcmd(ENABLE=1, **limits))
+        self.assertTrue(qm.get_status()["enabled"])
+        self.assertEqual(printer.gcode.scripts, ["SET_VELOCITY_LIMIT VELOCITY=500.0 ACCEL=10000.0"])
 
 
 if __name__ == "__main__":
