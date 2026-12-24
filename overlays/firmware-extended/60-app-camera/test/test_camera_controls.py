@@ -212,7 +212,7 @@ class CameraControlsTest(unittest.TestCase):
             ):
                 with open(ext_cfg, "w", encoding="utf-8") as f:
                     f.write(f"[camera]\nusb: paxx12\nusb_stream_mode: {mode}\n")
-                r = subprocess.run(["sh", "-c", f'. "{HOOK_PATH}" start'], env=env, capture_output=True, text=True)
+                r = subprocess.run(["sh", "-c", f'set -- start; . "{HOOK_PATH}"'], env=env, capture_output=True, text=True)
                 self.assertEqual(r.returncode, 0, r.stderr)
                 with open(mr_cfg, encoding="utf-8") as f:
                     content = f.read()
@@ -222,7 +222,7 @@ class CameraControlsTest(unittest.TestCase):
 
             with open(ext_cfg, "w", encoding="utf-8") as f:
                 f.write("[camera]\nusb: none\n")
-            subprocess.run(["sh", "-c", f'. "{HOOK_PATH}" start'], env=env, check=True)
+            subprocess.run(["sh", "-c", f'set -- start; . "{HOOK_PATH}"'], env=env, check=True)
             with open(mr_cfg, encoding="utf-8") as f:
                 self.assertNotIn("[webcam ", f.read())
 
