@@ -12,6 +12,10 @@ case "$1" in
     start)
         if [ -x "$MOD_BIN" ]; then
             "$MOD_BIN" boot-activate || true
+            if [ -f /run/modular-layer/active.json ] && [ -d /usr/local/share/firmware-config/extended ]; then
+                cp -rn /usr/local/share/firmware-config/extended/. /home/lava/printer_data/config/extended/ 2>/dev/null || true
+                chown -R lava:lava /home/lava/printer_data/config/extended 2>/dev/null || true
+            fi
         fi
         ;;
     stop|restart|reload)

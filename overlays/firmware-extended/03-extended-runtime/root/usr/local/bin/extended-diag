@@ -85,7 +85,7 @@ proc_cgroups() {
         _found=0
         for _pid in $(pids_of "$_name"); do
             _found=1
-            echo "pid $_pid: $(tr '\0' ' ' < /proc/$_pid/cmdline 2>/dev/null | cut -c1-120)"
+            echo "pid $_pid: $(tr '\0' '\n' < /proc/$_pid/cmdline 2>/dev/null | head -n 1 | cut -c1-120)"
             cat "/proc/$_pid/cgroup" 2>&1
         done
         [ "$_found" = 1 ] || echo "not running"
@@ -127,7 +127,7 @@ redact_cfg() {
     awk '
         /^[ \t]/ && cont { next }
         { cont = 0 }
-        tolower($0) ~ /pass|token|key|secret|auth/ {
+        tolower($0) ~ /pass|token|key|secret|auth|webhook/ {
             if (match($0, /[:=]/)) {
                 print substr($0, 1, RSTART) " [redacted]"
             } else {

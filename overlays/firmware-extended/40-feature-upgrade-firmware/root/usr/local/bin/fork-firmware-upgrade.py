@@ -20,11 +20,13 @@ from urllib.parse import urlparse
 
 SOURCE_URL_PATH = "/etc/FIRMWARE_SOURCE_URL"
 FULLVERSION_PATH = "/etc/FULLVERSION"
+ACTIVE_LAYER_STATUS_PATH = "/run/modular-layer/active.json"
 BUILD_PROFILE_PATH = "/etc/BUILD_PROFILE"
 EXTENDED_CFG_PATH = "/home/lava/printer_data/config/extended/extended2.cfg"
 PENDING_JSON_PATH = "/run/fork-upgrade/pending.json"
 UPGRADE_BIN_PATH = "/userdata/firmware_upgrade.bin"
 SYSTEM_UPGRADE_SCRIPT = "/home/lava/bin/systemUpgrade.sh"
+EXTENDED_MODULE_BIN = "/usr/local/bin/extended-module"
 
 VALID_CHANNELS = ("none", "auto", "stable", "testing", "rolling")
 REPO_SEGMENT_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
@@ -59,10 +61,56 @@ def resolve_curl_bin() -> str:
     return shutil.which("curl") or "curl"
 
 
+def parse_semver_key(ver: str):
+    if not isinstance(ver, str):
+        return None
+    text = ver.strip().lstrip("vV")
+    m = re.match(r"^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)(?:[._-]?(\d+))?)?$", text, re.IGNORECASE)
+    if not m:
+        return None
+    core = (int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    tag = (m.group(4) or "").lower()
+    if not tag:
+        return (core, 3, 0)
+    rank = {"alpha": 0, "beta": 1, "rc": 2}[tag]
+    num = int(m.group(5)) if m.group(5) is not None else 0
+    return (core, rank, num)
+
+
+def compare_versions(a: str, b: str):
+    ka = parse_semver_key(a)
+    kb = parse_semver_key(b)
+    if ka is None or kb is None:
+        return None
+    if ka < kb:
+        return -1
+    if ka > kb:
+        return 1
+    return 0
+
+
+def read_effective_version(fullversion_path: str, active_layer_path: str = ACTIVE_LAYER_STATUS_PATH) -> str:
+    base = read_text_file(fullversion_path, default="unknown")
+    try:
+        with open(active_layer_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        layer_ver = str(data.get("version") or "").strip() if isinstance(data, dict) else ""
+    except (OSError, json.JSONDecodeError):
+        layer_ver = ""
+    if layer_ver:
+        cmp_res = compare_versions(layer_ver, base)
+        if cmp_res is None or cmp_res > 0:
+            return layer_ver
+    return base
+
+
 def read_fork_upgrade_channel(cfg_path: str = EXTENDED_CFG_PATH) -> str:
     cfg = configparser.RawConfigParser(strict=False)
     if os.path.isfile(cfg_path):
-        cfg.read(cfg_path, encoding="utf-8")
+        try:
+            cfg.read(cfg_path, encoding="utf-8")
+        except (configparser.Error, OSError, UnicodeDecodeError):
+            return "auto"
     channel = cfg.get("components", "fork_upgrade", fallback="auto").strip().lower()
     if channel not in VALID_CHANNELS:
         raise UpgradeError(
@@ -332,6 +380,7 @@ def check_upgrade(
     build_profile_path: str = BUILD_PROFILE_PATH,
     cfg_path: str = EXTENDED_CFG_PATH,
     pending_path: str = PENDING_JSON_PATH,
+    active_layer_path: str = ACTIVE_LAYER_STATUS_PATH,
     fetch_json=curl_fetch_json,
     out=sys.stdout,
 ) -> int:
@@ -348,7 +397,7 @@ def check_upgrade(
     owner, repo = parse_github_repo_url(source_url)
 
     profile = read_text_file(build_profile_path, default="extended")
-    current_version = read_text_file(fullversion_path, default="unknown")
+    current_version = read_effective_version(fullversion_path, active_layer_path)
     effective_channel = resolve_effective_channel(channel, current_version)
 
     api_url = build_release_api_url(source_url, effective_channel)
@@ -382,7 +431,8 @@ def check_upgrade(
         )
 
     version = extract_release_version(release, asset_name, profile)
-    if version == current_version:
+    cmp_ver = compare_versions(version, current_version) if effective_channel != "rolling" else None
+    if version == current_version or (cmp_ver is not None and cmp_ver <= 0):
         print(f"Already up to date ({current_version}).", file=out)
         return 0
 
@@ -490,6 +540,7 @@ def install_upgrade(
     pending_path: str = PENDING_JSON_PATH,
     bin_path: str = UPGRADE_BIN_PATH,
     build_profile_path: str = BUILD_PROFILE_PATH,
+    module_bin: str = EXTENDED_MODULE_BIN,
     download_fn=curl_download_file,
     upgrade_fn=run_system_upgrade,
     out=sys.stdout,
@@ -555,11 +606,21 @@ def install_upgrade(
     os.replace(tmp_file, bin_path)
     remove_quiet(pending_path)
 
+    if module_bin and os.path.isfile(module_bin) and os.access(module_bin, os.X_OK):
+        subprocess.run([module_bin, "reset"], capture_output=True, text=True)
+
     print(
         f"Starting upgrade ({expected_size // (1024 * 1024)} MB)...",
         file=out,
     )
-    return upgrade_fn(bin_path, out=out)
+    try:
+        rc = upgrade_fn(bin_path, out=out)
+    except BaseException:
+        remove_quiet(bin_path)
+        raise
+    if rc != 0:
+        remove_quiet(bin_path)
+    return rc
 
 
 def main(argv=None) -> int:

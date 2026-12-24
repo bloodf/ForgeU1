@@ -48,9 +48,42 @@
 
   const nameOf = (obj) => obj.split(' ').slice(1).join(' ');
 
+  function getJWT() {
+    try {
+      const parse = (raw) => {
+        if (!raw) return '';
+        let v = raw;
+        try { v = JSON.parse(raw); } catch (e) { /* plain token */ }
+        return (typeof v === 'string' && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(v)) ? v : '';
+      };
+      const hostKey = 'user-token-' + location.host.replace(/[^a-zA-Z0-9]/g, '_');
+      const direct = parse(localStorage.getItem(hostKey));
+      if (direct) return direct;
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith('user-token-')) {
+          const found = parse(localStorage.getItem(key));
+          if (found) return found;
+        }
+      }
+    } catch (e) { /* storage unavailable */ }
+    return '';
+  }
+
+  function authFetch(url, opts) {
+    const base = Object.assign({}, opts);
+    const jwt = getJWT();
+    if (!jwt) return fetch(url, base);
+    const headers = Object.assign({}, base.headers, { Authorization: 'Bearer ' + jwt });
+    return fetch(url, Object.assign({}, base, { headers })).then((resp) => {
+      if (resp.status === 401) return fetch(url, base);
+      return resp;
+    });
+  }
+
   // ---- object detection ----
   async function detect() {
-    const r = await fetch('/printer/objects/list', { cache: 'no-store' });
+    const r = await authFetch('/printer/objects/list', { cache: 'no-store' });
     const objs = ((await r.json()).result || {}).objects || [];
     const has = (o) => objs.includes(o);
 
@@ -82,7 +115,7 @@
   }
 
   function gcode(script) {
-    return fetch('/printer/gcode/script?script=' + encodeURIComponent(script), { method: 'POST' });
+    return authFetch('/printer/gcode/script?script=' + encodeURIComponent(script), { method: 'POST' });
   }
 
   function setLight(on) {
@@ -120,7 +153,7 @@
   async function loadMeta(fn) {
     meta = { file: fn, est: 0 };
     try {
-      const r = await fetch('/server/files/metadata?filename=' + encodeURIComponent(fn), { cache: 'no-store' });
+      const r = await authFetch('/server/files/metadata?filename=' + encodeURIComponent(fn), { cache: 'no-store' });
       const j = await r.json();
       if (meta.file === fn) meta.est = (j.result && j.result.estimated_time) || 0;
     } catch (e) { /* no metadata */ }
@@ -173,7 +206,7 @@
     light.addEventListener('change', () => setLight(light.checked));
 
     ov.querySelector('[data-k="stop"]').addEventListener('click', () => {
-      if (confirm('Cancel the current print?')) fetch('/printer/print/cancel', { method: 'POST' });
+      if (confirm('Cancel the current print?')) authFetch('/printer/print/cancel', { method: 'POST' });
     });
 
     const vid = container.querySelector('video');
@@ -251,7 +284,7 @@
   async function poll() {
     try {
       if (!cfg) await detect();
-      const r = await fetch('/printer/objects/query?' + cfg.query.map(encodeURIComponent).join('&'), { cache: 'no-store' });
+      const r = await authFetch('/printer/objects/query?' + cfg.query.map(encodeURIComponent).join('&'), { cache: 'no-store' });
       st = ((await r.json()).result || {}).status || {};
       const fn = st.print_stats && st.print_stats.filename;
       if (fn && fn !== meta.file) loadMeta(fn);

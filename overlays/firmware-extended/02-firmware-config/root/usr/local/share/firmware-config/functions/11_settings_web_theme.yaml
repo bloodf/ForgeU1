@@ -29,7 +29,7 @@ settings:
               - set
               - u1-light
           stock:
-            label: Stock (Default)
+            label: Stock
             cmd:
               - /usr/local/share/firmware-config/bin/web-theme
               - set

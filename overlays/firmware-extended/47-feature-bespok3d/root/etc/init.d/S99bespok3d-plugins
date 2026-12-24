@@ -51,7 +51,7 @@ start_one() {
         return 1
     fi
 
-    command -v limits_enter >/dev/null 2>&1 && limits_enter bespok3d 96M
+    command -v limits_enter >/dev/null 2>&1 && limits_enter "bespok3d-$name" 96M
     if command -v service_supervisor_enabled >/dev/null 2>&1 && service_supervisor_enabled && [ -x "$FAKE_SERVICE" ]; then
         start-stop-daemon -S -b -m -p "$pidfile" -x /bin/sh -- -c "exec \"$FAKE_SERVICE\" --retry 5 --max-retry 300 --syslog $cmd_sh >> \"$logfile\" 2>&1"
     else
@@ -73,7 +73,10 @@ stop_one() {
                 sleep 1
                 i=$((i + 1))
             done
-            kill -0 "$pid" 2>/dev/null && kill -9 "$pid" 2>/dev/null || true
+            if kill -0 "$pid" 2>/dev/null; then
+                echo 1 > "/sys/fs/cgroup/ext/bespok3d-$name/cgroup.kill" 2>/dev/null || true
+                kill -9 "$pid" 2>/dev/null || true
+            fi
         fi
         rm -f "$pidfile"
     fi

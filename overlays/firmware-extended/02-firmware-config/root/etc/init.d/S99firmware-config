@@ -76,7 +76,6 @@ start() {
     else
         start-stop-daemon -S -b -m -p "$PIDFILE" -x /usr/bin/python3 -- "$@"
     fi
-    [ -x /usr/local/bin/extended-module ] && /usr/local/bin/extended-module confirm-boot >/dev/null 2>&1 || true
     echo "OK"
 }
 

@@ -160,6 +160,14 @@ class GenerateChangelogTests(unittest.TestCase):
             self.assertEqual(len(commits), 1)
             self.assertEqual(commits[0]["subject"], "fix: patch bug")
 
+    def test_compare_link_strips_origin_prefix(self):
+        notes = gc.build_notes_from_commits(
+            [{"hash": "abc1234", "subject": "fix: test", "author": "Alice", "coauthors": []}],
+            "https://github.com/bloodf/ForgeU1",
+            "origin/main..origin/v1.0.2",
+        )
+        self.assertIn("**Full Changelog**: https://github.com/bloodf/ForgeU1/compare/main...v1.0.2", notes)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -43,8 +43,9 @@ BIND_FILES = (
     "usr/local/bin/spoollink_migrate.py",
     "usr/local/bin/extended-pkg",
     "usr/local/bin/bespok3d-pkg",
-    "usr/local/sbin/extended-diag",
+    "usr/local/bin/extended-diag",
     "usr/local/sbin/octoeverywhered",
+    "etc/init.d/S99firmware-config",
 )
 
 SKIP_DIR_NAMES = {"__pycache__", ".omc"}

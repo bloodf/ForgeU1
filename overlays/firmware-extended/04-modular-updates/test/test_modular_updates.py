@@ -524,6 +524,78 @@ class ExtendedModuleTests(unittest.TestCase):
             "1.0.0",
         )
 
+    def test_allowlist_sync_and_older_layer_cleared(self):
+        self.assertEqual(em.ALLOWED_BIND_DIRS, bm.BIND_DIRS)
+        self.assertEqual(em.ALLOWED_OVERLAY_DIRS, bm.OVERLAY_DIRS)
+        self.assertEqual(em.ALLOWED_BIND_FILES, bm.BIND_FILES)
+        self.assertIn("usr/local/bin/extended-diag", em.ALLOWED_BIND_FILES)
+        self.assertIn("etc/init.d/S99firmware-config", em.ALLOWED_BIND_FILES)
+
+        # Older layer (1.0.0) must be cleared when FULLVERSION is newer (1.0.2).
+        v_old = self.ext_dir / "layer-1.0.0"
+        v_old.mkdir(parents=True)
+        (v_old / "manifest.json").write_text(json.dumps({
+            "schema": 1,
+            "type": "extended-layer",
+            "version": "1.0.0",
+            "base_version": "2.2.0.262_20261207151246",
+            "profile": "extended",
+            "bind_dirs": [],
+            "overlay_dirs": [],
+            "bind_files": [],
+        }))
+        os.symlink("layer-1.0.0", self.ext_dir / "active")
+        (self.ext_dir / ".boot-pending").write_text("0\n")
+        self.full.write_text("1.0.2\n")
+        em.cmd_boot_activate(
+            extended_dir=str(self.ext_dir),
+            root_prefix=str(self.mount_root),
+            cfg_path=str(self.cfg),
+            fullversion_path=str(self.full),
+            base_version_path=str(self.base),
+            build_profile_path=str(self.prof),
+            active_status_path=str(self.active_status),
+            run_cmd=lambda args: subprocess.CompletedProcess(args, 0, "", ""),
+            out=io.StringIO(),
+        )
+        self.assertFalse((self.ext_dir / "active").exists())
+        self.assertFalse((self.ext_dir / ".boot-pending").exists())
+
+        # Symlink parent directory escape in archive must be rejected.
+        bad_tar = self.root / "sym-parent.tar.gz"
+        with tarfile.open(bad_tar, "w:gz") as tar:
+            mbytes = json.dumps({
+                "schema": 1, "type": "extended-layer", "version": "1.0.3",
+                "base_version": "2.2.0.262_20261207151246", "profile": "extended",
+            }).encode()
+            mi = tarfile.TarInfo("manifest.json"); mi.size = len(mbytes)
+            tar.addfile(mi, io.BytesIO(mbytes))
+            si = tarfile.TarInfo("home/lava/fluidd/sub")
+            si.type = tarfile.SYMTYPE; si.linkname = "../../../../tmp"
+            tar.addfile(si)
+        with self.assertRaises(em.ModuleError):
+            em._safe_extract_layer(str(bad_tar), str(self.root / "stage-bad"))
+
+        # Check does not offer downgrade when remote version is older than current.
+        old_rel = _make_release("1.0.0", {"U1_layer_extended_1.0.0.tar.gz": b"x"})
+        self.full.write_text("1.0.2\n")
+        rc = em.cmd_check(
+            source_url_path=str(self.src),
+            fullversion_path=str(self.full),
+            base_version_path=str(self.base),
+            build_profile_path=str(self.prof),
+            cfg_path=str(self.cfg),
+            extended_dir=str(self.ext_dir),
+            pkg_share_dir=str(self.pkg_share),
+            pkg_override_dir=str(self.pkg_over),
+            pending_path=str(self.pending),
+            fetch_json=lambda u: old_rel,
+            download_fn=lambda u, d: 0,
+            out=io.StringIO(),
+        )
+        self.assertEqual(rc, 0)
+        self.assertFalse(self.pending.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

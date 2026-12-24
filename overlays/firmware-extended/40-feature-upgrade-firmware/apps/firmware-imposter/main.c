@@ -47,6 +47,7 @@ static bool g_block = false;
 static int cfg_debug = 0;
 static char cfg_url_match[256] = "";
 static char cfg_rewrite_url[2048] = "";
+static char cfg_rewrite_origin[256] = "";
 static struct curl_slist *g_strip_headers = NULL;
 
 static void init_once(void)
@@ -95,6 +96,15 @@ static void init_once(void)
         g_active = true;
         LOG_INFO("Active: blocking requests matching '%s'", cfg_url_match);
     } else if (g_active) {
+        const char *scheme_end = strstr(cfg_rewrite_url, "://");
+        if (scheme_end != NULL) {
+            const char *path_start = strchr(scheme_end + 3, '/');
+            size_t origin_len = path_start ? (size_t)(path_start - cfg_rewrite_url) + 1 : strlen(cfg_rewrite_url);
+            if (origin_len < sizeof(cfg_rewrite_origin)) {
+                memcpy(cfg_rewrite_origin, cfg_rewrite_url, origin_len);
+                cfg_rewrite_origin[origin_len] = '\0';
+            }
+        }
         g_strip_headers = real_slist_append(NULL, "Authorization:");
         LOG_INFO("Active: rewriting URLs matching '%s' to '%s'", cfg_url_match, cfg_rewrite_url);
     } else {
@@ -121,6 +131,10 @@ CURLcode curl_easy_perform(CURL *handle)
         }
         LOG_INFO("Rewriting %s -> %s (Authorization stripped)", url, cfg_rewrite_url);
         real_setopt(handle, CURLOPT_URL, cfg_rewrite_url);
+        real_setopt(handle, CURLOPT_HTTPHEADER, g_strip_headers);
+    } else if (url && !g_block && cfg_rewrite_origin[0] != '\0' &&
+               strncmp(url, cfg_rewrite_origin, strlen(cfg_rewrite_origin)) == 0) {
+        LOG_INFO("Stripping Authorization for follow-up request to %s", url);
         real_setopt(handle, CURLOPT_HTTPHEADER, g_strip_headers);
     }
 

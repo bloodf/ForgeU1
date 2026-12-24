@@ -34,6 +34,7 @@ DEFAULT_ARTIFACT_DIRS = (
 )
 DEFAULT_KLIPPER_EXTENDED_DIR = "/oem/printer_data/config/extended/klipper"
 DEFAULT_FLOW_CONFIG_PATH = "/home/lava/printer_data/config/snapmaker/flow_calibrator.json"
+DEFAULT_INPUT_SHAPER_JSON = "/home/lava/printer_data/config/snapmaker/input_shaper.json"
 MAX_ARTIFACT_BYTES = 8 * 1024 * 1024
 
 
@@ -51,6 +52,9 @@ class CalibrationApi:
         )
         self.flow_config_path = Path(
             config.get("flow_config_path", DEFAULT_FLOW_CONFIG_PATH)
+        )
+        self.input_shaper_json_path = Path(
+            config.get("input_shaper_json", DEFAULT_INPUT_SHAPER_JSON)
         )
         self.server.register_endpoint(
             "/server/calibration/summary", RequestType.GET, self._handle_summary
@@ -119,12 +123,34 @@ class CalibrationApi:
             pass
         return {}
 
+    def _read_input_shaper_json(self) -> Dict[str, Any]:
+        try:
+            data = json.loads(self.input_shaper_json_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return {}
+        if not isinstance(data, dict):
+            return {}
+        out: Dict[str, Any] = {}
+        for axis in ("x", "y"):
+            t_key = f"shaper_type_{axis}"
+            f_key = f"shaper_freq_{axis}"
+            if t_key in data:
+                out[t_key] = data[t_key]
+            if f_key in data:
+                out[f_key] = data[f_key]
+            nested = data.get(axis)
+            if isinstance(nested, dict):
+                out.setdefault(t_key, nested.get("shaper_type") or nested.get("type"))
+                out.setdefault(f_key, nested.get("shaper_freq") or nested.get("freq"))
+        return out
+
     async def _handle_summary(self, web_request: WebRequest) -> Dict[str, Any]:
         status: Dict[str, Any] = {}
         try:
             status = await self.klippy_apis.query_objects({
                 "save_variables": None,
                 "flow_calibrator": None,
+                "input_shaper": None,
                 "extruder": ["pressure_advance"],
                 "extruder1": ["pressure_advance"],
                 "extruder2": ["pressure_advance"],
@@ -140,7 +166,14 @@ class CalibrationApi:
         variables = ((status.get("save_variables") or {}).get("variables")) or {}
         flow_obj = status.get("flow_calibrator") or {}
         settings = ((status.get("configfile") or {}).get("settings")) or {}
-        shaper = settings.get("input_shaper") or {}
+        cfg_shaper = settings.get("input_shaper") or {}
+        live_shaper = status.get("input_shaper") or {}
+        json_shaper = self._read_input_shaper_json()
+        shaper = {
+            **cfg_shaper,
+            **{k: v for k, v in live_shaper.items() if v is not None},
+            **{k: v for k, v in json_shaper.items() if v is not None},
+        }
         ps_cal = status.get("phase_stepping_calibrate") or {}
 
         current_k: Dict[str, Any] = dict(flow_obj.get("current_k") or {})

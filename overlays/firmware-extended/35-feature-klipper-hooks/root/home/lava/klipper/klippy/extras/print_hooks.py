@@ -32,11 +32,11 @@ class PrintHooks:
         if not self.enabled:
             return
 
-        section_prefix = "gcode_macro " + prefix
+        section_prefix = ("gcode_macro " + prefix).lower()
         macros = sorted(
             section_name[len("gcode_macro "):].strip()
             for section_name, _ in self.printer.lookup_objects("gcode_macro")
-            if section_name.startswith(section_prefix)
+            if section_name.lower().startswith(section_prefix)
         )
 
         for macro_name in macros:

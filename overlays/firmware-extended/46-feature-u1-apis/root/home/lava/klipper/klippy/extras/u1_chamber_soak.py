@@ -29,6 +29,7 @@ class U1ChamberSoak:
         self.heater_name = None
         self._start_time = 0.0
         self._hold_start_time = None
+        self._saved_idle_timeout = None
         self._timer = self.reactor.register_timer(self._poll)
 
         self.gcode.register_command(
@@ -62,26 +63,46 @@ class U1ChamberSoak:
         except Exception:
             return None
 
-    def _apply_outputs(self, bed_temp, heater_temp, purifier_mode, inner_fan):
+    def _run_gcode(self, script, from_command):
+        if from_command:
+            self.gcode.run_script_from_command(script)
+        else:
+            self.gcode.run_script(script)
+
+    def _restore_idle_timeout(self, from_command):
+        if self._saved_idle_timeout is None:
+            return
+        saved = self._saved_idle_timeout
+        self._saved_idle_timeout = None
+        try:
+            self._run_gcode("SET_IDLE_TIMEOUT TIMEOUT=%.0f" % saved, from_command)
+        except Exception as exc:
+            logging.warning("[u1_chamber_soak] restore idle_timeout error: %s", exc)
+
+    def _apply_outputs(self, bed_temp, heater_temp, purifier_mode, inner_fan, from_command=True):
         if self.printer.lookup_object('heater_bed', None) is not None:
-            self.gcode.run_script_from_command(
-                "SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=%.1f" % bed_temp)
+            self._run_gcode(
+                "SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=%.1f" % bed_temp,
+                from_command)
         if self.heater_name is not None:
             if heater_temp > 0.0:
-                self.gcode.run_script_from_command(
+                self._run_gcode(
                     "SET_HEATER_TEMPERATURE HEATER=%s TARGET=%.1f" % (
-                        self.heater_name.split()[-1], heater_temp))
+                        self.heater_name.split()[-1], heater_temp),
+                    from_command)
             else:
-                self.gcode.run_script_from_command(
+                self._run_gcode(
                     "SET_HEATER_TEMPERATURE HEATER=%s TARGET=0" % (
-                        self.heater_name.split()[-1],))
+                        self.heater_name.split()[-1],),
+                    from_command)
         if self.printer.lookup_object('purifier', None) is not None:
             if purifier_mode in (2, 3):
-                self.gcode.run_script_from_command(
+                self._run_gcode(
                     "SET_PURIFIER_MODE MODE=%d FAN_SPEED=%.2f DESIRE_TEMP=%.1f" % (
-                        purifier_mode, inner_fan, self.target_temp))
+                        purifier_mode, inner_fan, self.target_temp),
+                    from_command)
             else:
-                self.gcode.run_script_from_command("SET_PURIFIER_MODE MODE=0")
+                self._run_gcode("SET_PURIFIER_MODE MODE=0", from_command)
 
     def cmd_CHAMBER_SOAK(self, gcmd):
         target = gcmd.get_float('TARGET', minval=25.0, maxval=65.0)
@@ -109,7 +130,22 @@ class U1ChamberSoak:
         temp = self._read_temp(now)
         if temp is not None:
             self.current_temp = temp
-        self._apply_outputs(bed, heater, 2, inner_fan)
+        idle_obj = self.printer.lookup_object('idle_timeout', None)
+        orig_timeout = getattr(idle_obj, 'idle_timeout', None) if idle_obj is not None else None
+        try:
+            if isinstance(orig_timeout, (int, float)) and orig_timeout > 0:
+                if self._saved_idle_timeout is None:
+                    self._saved_idle_timeout = float(orig_timeout)
+                needed = max(float(orig_timeout), timeout + 60.0)
+                if needed > float(orig_timeout):
+                    self._run_gcode("SET_IDLE_TIMEOUT TIMEOUT=%.0f" % needed, True)
+            self._apply_outputs(bed, heater, 2, inner_fan, from_command=True)
+        except Exception:
+            self.active = False
+            self.stage = 'error'
+            self.hold_remaining_s = 0.0
+            self._restore_idle_timeout(True)
+            raise
         self.reactor.update_timer(self._timer, now + POLL_INTERVAL)
         gcmd.respond_info(
             "CHAMBER_SOAK started: target=%.1fC hold=%.0fs bed=%.1fC heater=%s" % (
@@ -122,9 +158,10 @@ class U1ChamberSoak:
         self.stage = 'cancelled'
         self.hold_remaining_s = 0.0
         self._hold_start_time = None
+        self._restore_idle_timeout(True)
         if was_active:
             try:
-                self._apply_outputs(0.0, 0.0, 0, 0.0)
+                self._apply_outputs(0.0, 0.0, 0, 0.0, from_command=True)
             except Exception as exc:
                 logging.warning("[u1_chamber_soak] cancel output error: %s", exc)
         gcmd.respond_info("CHAMBER_SOAK cancelled")
@@ -132,6 +169,19 @@ class U1ChamberSoak:
     def _poll(self, eventtime):
         if not self.active:
             return self.reactor.NEVER
+        print_stats = self.printer.lookup_object('print_stats', None)
+        if print_stats is not None:
+            try:
+                ps_state = (print_stats.get_status(eventtime) or {}).get('state')
+            except Exception:
+                ps_state = None
+            if ps_state in ('printing', 'paused'):
+                self.active = False
+                self.stage = 'cancelled_by_print'
+                self.hold_remaining_s = 0.0
+                self._hold_start_time = None
+                self._restore_idle_timeout(False)
+                return self.reactor.NEVER
         self.elapsed_s = max(0.0, eventtime - self._start_time)
         temp = self._read_temp(eventtime)
         if temp is not None:
@@ -140,8 +190,9 @@ class U1ChamberSoak:
             self.active = False
             self.stage = 'timeout'
             self.hold_remaining_s = 0.0
+            self._restore_idle_timeout(False)
             try:
-                self._apply_outputs(0.0, 0.0, 0, 0.0)
+                self._apply_outputs(0.0, 0.0, 0, 0.0, from_command=False)
             except Exception as exc:
                 logging.warning("[u1_chamber_soak] timeout output error: %s", exc)
             return self.reactor.NEVER
@@ -149,7 +200,7 @@ class U1ChamberSoak:
             self.stage = 'holding'
             self._hold_start_time = eventtime
             try:
-                self._apply_outputs(self.bed_temp, self.heater_temp, 3, self.inner_fan)
+                self._apply_outputs(self.bed_temp, self.heater_temp, 3, self.inner_fan, from_command=False)
             except Exception as exc:
                 logging.warning("[u1_chamber_soak] holding output error: %s", exc)
         if self.stage == 'holding' and self._hold_start_time is not None:
@@ -158,6 +209,7 @@ class U1ChamberSoak:
             if self.hold_remaining_s <= 0.0:
                 self.active = False
                 self.stage = 'complete'
+                self._restore_idle_timeout(False)
                 return self.reactor.NEVER
         return eventtime + POLL_INTERVAL
 

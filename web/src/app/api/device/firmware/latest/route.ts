@@ -9,7 +9,9 @@ import {
   getErrorStatus,
   getPublicOrigin,
   isNoAssetError,
+  isValidBuildProfile,
   jsonResponse,
+  resolveReleaseVersion,
   toApiTimestamp,
 } from "@/lib/firmware-releases";
 
@@ -57,6 +59,16 @@ export async function GET(request: Request): Promise<Response> {
       400,
     );
   }
+  if (!isValidBuildProfile(buildProfile)) {
+    return jsonResponse(
+      {
+        code: 400,
+        msg: `invalid build_profile '${buildProfile}'`,
+        data: null,
+      },
+      400,
+    );
+  }
 
   let release;
   let binAsset;
@@ -82,7 +94,7 @@ export async function GET(request: Request): Promise<Response> {
     );
   }
 
-  const newVersion = (release.name || release.tag_name).replace(/^(?:Rolling:\s*)?v/i, "");
+  const newVersion = resolveReleaseVersion(release);
   const noteUrl = new URL("/api/device/firmware/upgrade_desc", origin);
   noteUrl.searchParams.set("id", String(release.id));
   noteUrl.searchParams.set("asset_id", String(binAsset.id));

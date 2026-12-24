@@ -1,0 +1,24 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/bloodf/ForgeU1
+
+# Restore Bespok3d plugin symlinks after S49extended-config, S49modular-layer,
+# and S49nginx_conf, and before S50nginx, S60klipper, and S61moonraker start.
+
+PKG_BIN="/usr/local/bin/bespok3d-pkg"
+
+case "$1" in
+    start|restart|reload)
+        if [ -x "$PKG_BIN" ]; then
+            "$PKG_BIN" relink || true
+        fi
+        ;;
+    stop)
+        ;;
+    *)
+        echo "Usage: $0 {start|stop|restart|reload}"
+        exit 1
+        ;;
+esac
+
+exit 0

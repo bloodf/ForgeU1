@@ -26,7 +26,7 @@ import yaml
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, unquote, urlencode, urlparse
 
 def deep_merge(base, override):
     """Deep merge override into base, modifying base in place."""
@@ -294,7 +294,7 @@ def web_flag(key):
 ACTIONS_CGROUP = os.path.join(os.environ.get("CGROUP_ROOT", "/sys/fs/cgroup"), "ext", "actions")
 
 def outside_service_cgroup(cmd):
-    """Wrap a command to run in `ext/actions`, without the 64M limit that `S99firmware-config` sets.
+    """Wrap a command to run in `ext/actions`, without the 96M limit that `S99firmware-config` sets.
 
     A shell joins the cgroup, because `preexec_fn` is not safe in a threaded server.
     """
@@ -418,27 +418,27 @@ _BRACKET_NOT_E_AND_S_RE = re.compile(
 )
 _BRACKET_FORK_CHECK_RE = re.compile(
     rf"^\[\s*!\s+-e\s+({_SAFE_PATH_RE})\s*\]\s*&&\s*\[\s*-s\s+({_SAFE_PATH_RE})\s*\]\s*"
-    rf'&&\s*\[\s*"\$\({_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)(?:\s+([^\s")]+))?(?:\s+2>/dev/null)?\)"\s*(=|!=)\s*"([^"]*)"\s*\]$'
+    rf'&&\s*\[\s*"\$\({_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)(?:\s+(?!2>/dev/null)([^\s")]+))?(?:\s+2>/dev/null)?\)"\s*(=|!=)\s*"([^"]*)"\s*\]$'
 )
 _TEST_N_EXT_GET_RE = re.compile(
-    rf'^test\s+-n\s+"\$\({_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)(?:\s+(?:\'\'|""|[^\s")]+))?(?:\s+2>/dev/null)?\)"$'
+    rf'^test\s+-n\s+"\$\({_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)(?:\s+(?!2>/dev/null)(?:\'\'|""|[^\s")]+))?(?:\s+2>/dev/null)?\)"$'
 )
 _TEST_CMP_EXT_GET_RE = re.compile(
-    rf'^test\s+"\$\({_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)(?:\s+([^\s")]+))?(?:\s+2>/dev/null)?\)"\s*(=|!=)\s*"([^"]*)"$'
+    rf'^test\s+"\$\({_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)(?:\s+(?!2>/dev/null)([^\s")]+))?(?:\s+2>/dev/null)?\)"\s*(=|!=)\s*"([^"]*)"$'
 )
 _BASH_TEST_ECHO_RE = re.compile(
-    rf'^test\s+-([fe])\s+({_SAFE_PATH_RE})\s*&&\s*echo\s+"([^"]*)"\s*\|\|\s*echo\s+"([^"]*)"$'
+    rf'^test\s+-([fe])\s+({_SAFE_PATH_RE})\s*&&\s*echo\s+"([^"$`\\]*)"\s*\|\|\s*echo\s+"([^"$`\\]*)"$'
 )
 _BASH_EXT_GET_ONLY_RE = re.compile(
-    rf"^{_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)(?:\s+([^\s]+))?(?:\s+2>/dev/null)?$"
+    rf"^{_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)(?:\s+(?!2>/dev/null)([^\s]+))?(?:\s+2>/dev/null)?$"
 )
 _BASH_EXT_GET_IF_RE = re.compile(
-    rf'^([A-Za-z_][A-Za-z0-9_]*)=\$\({_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)(?:\s+([^\s")]+))?(?:\s+2>/dev/null)?\)\s*\n'
-    rf'\s*if\s+\[\s*"\$\1"\s*=\s*"([^"]*)"\s*\];\s*then\s+echo\s+"([^"]*)";\s*else\s+echo\s+"([^"]*)";\s*fi$'
+    rf'^([A-Za-z_][A-Za-z0-9_]*)=\$\({_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)(?:\s+(?!2>/dev/null)([^\s")]+))?(?:\s+2>/dev/null)?\)\s*\n'
+    rf'\s*if\s+\[\s*"\$\1"\s*=\s*"([^"]*)"\s*\];\s*then\s+echo\s+"([^"$`\\]*)";\s*else\s+echo\s+"([^"$`\\]*)";\s*fi$'
 )
 _BASH_EXT_GET_NONEMPTY_RE = re.compile(
-    rf'^([A-Za-z_][A-Za-z0-9_]*)=\$\({_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)(?:\s+(?:\'\'|""|[^\s")]+))?(?:\s+2>/dev/null)?\)\s*\n'
-    rf'\s*\[\s*-n\s+"\$\1"\s*\]\s*&&\s*echo\s+"([^"]*)"\s*\|\|\s*echo\s+"([^"]*)"$'
+    rf'^([A-Za-z_][A-Za-z0-9_]*)=\$\({_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)(?:\s+(?!2>/dev/null)(?:\'\'|""|[^\s")]+))?(?:\s+2>/dev/null)?\)\s*\n'
+    rf'\s*\[\s*-n\s+"\$\1"\s*\]\s*&&\s*echo\s+"([^"$`\\]*)"\s*\|\|\s*echo\s+"([^"$`\\]*)"$'
 )
 
 _AI_DEFAULTS = {
@@ -838,13 +838,36 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             return True
         return urlparse(origin).netloc.lower() == self.headers.get("Host", "").lower()
 
+    def _moonraker_auth_context(self):
+        """Extract Authorization (header or moonraker_token cookie), X-Api-Key, and ?token=."""
+        headers = {}
+        auth_header = self.headers.get("Authorization", "").strip()
+        if not auth_header:
+            for part in self.headers.get("Cookie", "").split(";"):
+                name, sep, cookie_val = part.partition("=")
+                if sep and name.strip() == "moonraker_token" and cookie_val.strip():
+                    token = unquote(cookie_val.strip())
+                    if token:
+                        auth_header = f"Bearer {token}"
+                    break
+        if auth_header:
+            headers["Authorization"] = auth_header
+        api_key = self.headers.get("X-Api-Key", "").strip()
+        if api_key:
+            headers["X-Api-Key"] = api_key
+        query_token = (parse_qs(urlparse(self.path).query).get("token") or [""])[0].strip()
+        return headers, query_token
+
     def _is_print_protected(self):
         """Return the print state if a print is active and protected, otherwise None."""
         if not web_flag("protect_active_print"):
             return None
         # With Web Authentication on, Moonraker wants the login of the user even from localhost.
-        headers = {name: self.headers[name] for name in ("Authorization", "X-Api-Key") if self.headers.get(name)}
-        request = urllib.request.Request(f"{MOONRAKER_URL}/printer/objects/query?print_stats", headers=headers)
+        headers, query_token = self._moonraker_auth_context()
+        url = f"{MOONRAKER_URL}/printer/objects/query?print_stats"
+        if query_token:
+            url += "&" + urlencode({"token": query_token})
+        request = urllib.request.Request(url, headers=headers)
         try:
             with urllib.request.urlopen(request, timeout=MOONRAKER_TIMEOUT) as response:
                 state = json.load(response)["result"]["status"]["print_stats"]["state"]
@@ -1534,6 +1557,9 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
 
             input_values = {}
             content_length = self._content_length()
+            if content_length > 64 * 1024:
+                self._reject(413, "Request body too large")
+                return
             if content_length > 0:
                 try:
                     parsed = json.loads(self.rfile.read(content_length))
@@ -1565,18 +1591,11 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                 return
 
             cmd_env = {**os.environ, **valid_inputs}
-            auth_header = self.headers.get("Authorization", "").strip()
-            if not auth_header:
-                for part in self.headers.get("Cookie", "").split(";"):
-                    name, sep, cookie_val = part.partition("=")
-                    if sep and name.strip() == "moonraker_token" and cookie_val.strip():
-                        auth_header = f"Bearer {cookie_val.strip()}"
-                        break
-            api_key = self.headers.get("X-Api-Key", "").strip()
-            if auth_header:
-                cmd_env["MOONRAKER_AUTH_HEADER"] = auth_header
-            if api_key:
-                cmd_env["MOONRAKER_API_KEY"] = api_key
+            mr_headers, _ = self._moonraker_auth_context()
+            if "Authorization" in mr_headers:
+                cmd_env["MOONRAKER_AUTH_HEADER"] = mr_headers["Authorization"]
+            if "X-Api-Key" in mr_headers:
+                cmd_env["MOONRAKER_API_KEY"] = mr_headers["X-Api-Key"]
 
             log(f"Updating setting {setting_key} to {value}")
 
@@ -1633,6 +1652,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
         try:
             fcntl.flock(tf, fcntl.LOCK_EX)
             in_file_content = False
+            found_closing = False
             file_size = 0
             buf = b""
             chunk_size = 64 * 1024
@@ -1661,6 +1681,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                             data = data[:-2]
                         tf.write(data)
                         file_size += len(data)
+                        found_closing = True
                         break
                     else:
                         safe_len = len(buf) - len(boundary_bytes) - 4
@@ -1669,6 +1690,12 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                             file_size += safe_len
                             buf = buf[safe_len:]
             tf.close()
+            if not in_file_content or not found_closing:
+                try:
+                    os.unlink(target_path)
+                except OSError:
+                    pass
+                raise ValueError("Incomplete multipart upload")
             return target_path, file_size
         except Exception:
             tf.close()
@@ -1737,6 +1764,9 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             if content_length == 0:
                 self.send_error(400, "Empty request body")
                 return
+            if content_length > 64 * 1024:
+                self._reject(413, "Request body too large")
+                return
 
             body = self.rfile.read(content_length).decode('utf-8')
             try:
@@ -1748,6 +1778,15 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
 
             if not url:
                 self.send_error(400, "Missing 'url' parameter")
+                return
+
+            parsed_url = urlparse(url)
+            if (
+                parsed_url.scheme not in ("http", "https")
+                or not parsed_url.netloc
+                or any(c.isspace() or ord(c) < 32 for c in url)
+            ):
+                self.send_error(400, "Invalid upgrade URL scheme")
                 return
 
             if self._refuse_while_printing(body_read=True):
@@ -1801,7 +1840,11 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             if self._refuse_while_printing():
                 return
 
-            file_path, file_size = self.stream_multipart_to_file("file", upload_path)
+            try:
+                file_path, file_size = self.stream_multipart_to_file("file", upload_path)
+            except ValueError as ve:
+                self._reject(400, str(ve), body_read=True)
+                return
             if not file_path:
                 self.send_error(400, "No file in request")
                 return

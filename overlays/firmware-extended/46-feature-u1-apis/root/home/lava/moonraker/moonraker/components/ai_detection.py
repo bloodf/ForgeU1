@@ -126,7 +126,10 @@ class AiDetection:
             raw = web_request.get(key, None)
             if raw is None:
                 continue
-            val = int(bool(raw)) if isinstance(raw, bool) else int(raw)
+            try:
+                val = int(bool(raw)) if isinstance(raw, bool) else int(raw)
+            except (TypeError, ValueError):
+                raise self.server.error(f"{key} must be an integer", 400)
             if key.endswith("_check_window") and not 1 <= val <= 20:
                 raise self.server.error(f"{key} must be between 1 and 20", 400)
             params[key] = val

@@ -70,7 +70,7 @@ class FakeKlippyApis:
         self.calls = []
         self.responses = {}
         self.objects = {
-            "filament_detect": {"filament_info": [{"CARD_UID": [0x04, 0xAA, 0xBB], "CARD_TYPE": "NTAG215"}]},
+            "filament_detect": {"info": [{"CARD_UID": [0x04, 0xAA, 0xBB], "CARD_TYPE": "NTAG215"}]},
             "print_task_config": {
                 "filament_vendor": ["Snapmaker"],
                 "filament_type": ["PLA"],
@@ -169,6 +169,11 @@ class RfidApiTest(unittest.TestCase):
         sres = asyncio.run(server.endpoints[("/server/rfid/status", "GET")](FakeRequest()))
         self.assertFalse(sres["writer_enabled"])
         self.assertEqual(sres["error_code"], "writer_disabled")
+
+        apis.responses["filament_tag_writer/status"] = RuntimeError("Tag UID missing in request")
+        eres = asyncio.run(server.endpoints[("/server/rfid/status", "GET")](FakeRequest()))
+        self.assertTrue(eres["writer_enabled"])
+        self.assertEqual(eres["error_code"], "klippy_error")
 
         conn._connected = False
         ores = asyncio.run(server.endpoints[("/server/rfid/peek", "POST")](FakeRequest({"channel": 0})))

@@ -68,7 +68,7 @@ Toggle settings directly from the web interface:
 | Setting | Options | Description |
 |---------|---------|-------------|
 | Frontend | Fluidd, Mainsail | Switch between web interfaces |
-| Web theme | Snapmaker U1 Dark, Snapmaker U1 Light, Stock (Default) | Choose the Snapmaker U1 Studio theme for Fluidd and Mainsail (`[web] theme`, default `u1-dark`). Reload Fluidd or Mainsail after switching; **Stock** restores native app preferences |
+| Web theme | Snapmaker U1 Dark, Snapmaker U1 Light, Stock | Choose the Snapmaker U1 Studio theme for Fluidd and Mainsail (`[web] theme`, default `u1-dark`). Reload Fluidd or Mainsail after switching; **Stock** restores native app preferences |
 | Require Login (Fluidd only) | Enabled, Disabled | Require login for Moonraker API access |
 | Internal Camera | Hardware Accelerated (v4l2-mpp), Snapmaker, Disabled | Select camera service (`paxx12` INI value kept for compatibility) |
 | Internal Camera Resolution | 1080p30, 1080p25, 1080p15, 1080p5 | Framerate for the internal camera (`v4l2-mpp` service only; resolution is fixed at 1080p for AI detection) |

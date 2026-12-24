@@ -6,8 +6,10 @@ import {
   extractChecksums,
   extractReleaseNotes,
   getErrorStatus,
-  getReleaseById,
+  getReleaseByNumericId,
+  isValidNumericId,
   jsonResponse,
+  resolveReleaseVersion,
 } from "@/lib/firmware-releases";
 
 export const dynamic = "force-dynamic";
@@ -17,16 +19,16 @@ export async function GET(request: Request): Promise<Response> {
   const releaseId = url.searchParams.get("id") || "";
   const assetId = url.searchParams.get("asset_id") || "";
 
-  if (!releaseId || !assetId) {
+  if (!isValidNumericId(releaseId) || !isValidNumericId(assetId)) {
     return jsonResponse(
-      { error: "missing required 'id'/'asset_id' query params" },
+      { error: "invalid or missing numeric 'id'/'asset_id' query params" },
       400,
     );
   }
 
   let release;
   try {
-    release = await getReleaseById(releaseId);
+    release = await getReleaseByNumericId(releaseId);
   } catch (err) {
     return jsonResponse(
       { error: String(err instanceof Error ? err.message : err) },
@@ -52,7 +54,7 @@ export async function GET(request: Request): Promise<Response> {
     );
   }
 
-  const version = (release.name || release.tag_name).replace(/^(?:Rolling:\s*)?v/i, "");
+  const version = resolveReleaseVersion(release);
   return jsonResponse({
     name: release.name || release.tag_name,
     version,

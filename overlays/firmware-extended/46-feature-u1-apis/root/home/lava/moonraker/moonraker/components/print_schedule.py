@@ -8,7 +8,9 @@ from __future__ import annotations
 import asyncio
 import datetime
 import json
+import logging
 import os
+import re
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
@@ -20,9 +22,13 @@ if TYPE_CHECKING:
     from ..confighelper import ConfigHelper
     from .klippy_apis import KlippyAPI as APIComp
 
+LOG = logging.getLogger(__name__)
 DEFAULT_STORE_PATH = "/oem/printer_data/config/extended/print_schedule.json"
 MAX_OVERDUE_SECONDS = 300.0
 MAX_PREHEAT_LEAD_SECONDS = 7200.0
+TICK_MAX_SECONDS = 60.0
+SAFE_KEY_RE = re.compile(r"^[A-Za-z0-9_]+$")
+SAFE_VAL_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 ACTIVE_PRINT_STATES = ("printing", "paused")
 PREFERENCE_KEY_MAP = {
     "bed_leveling": "BED_LEVEL",
@@ -75,6 +81,7 @@ class PrintSchedule:
         self.job: Optional[Dict[str, Any]] = self._load()
         self._start_handle: Any = None
         self._preheat_handle: Any = None
+        self._tick_handle: Any = None
         self._last_error: str = ""
         self._state: str = "scheduled" if self.job else "idle"
 
@@ -87,7 +94,7 @@ class PrintSchedule:
         self.server.register_endpoint(
             "/server/print_schedule/cancel", RequestType.POST, self._handle_cancel
         )
-        self.server.register_notification("print_schedule:changed")
+        self.server.register_notification("print_schedule:changed", "print_schedule_changed")
         self.server.register_event_handler("server:klippy_ready", self._handle_klippy_ready)
 
     def _load(self) -> Optional[Dict[str, Any]]:
@@ -111,20 +118,20 @@ class PrintSchedule:
         _atomic_write_json(self.store_path, self.job)
 
     def _cancel_timers(self) -> None:
-        for attr in ("_preheat_handle", "_start_handle"):
+        for attr in ("_tick_handle", "_preheat_handle", "_start_handle"):
             hdl = getattr(self, attr)
             if hdl is not None:
                 try:
                     hdl.cancel()
-                except Exception:
-                    pass
+                except Exception as exc:
+                    LOG.warning("print_schedule cancel timer failed: %s", exc)
                 setattr(self, attr, None)
 
     def _notify(self) -> None:
         try:
             self.server.send_event("print_schedule:changed", self._status_payload())
-        except Exception:
-            pass
+        except Exception as exc:
+            LOG.warning("print_schedule notify failed: %s", exc)
 
     def _status_payload(self) -> Dict[str, Any]:
         now = time.time()
@@ -172,15 +179,42 @@ class PrintSchedule:
             self._save()
             self._notify()
             return
-        self._state = "scheduled"
-        delay = max(0.1, start_at - now)
+        if not self.job.get("preheat_started"):
+            self._state = "scheduled"
+        next_due = start_at
         if lead > 0 and not self.job.get("preheat_started"):
-            preheat_at = start_at - lead
-            preheat_delay = max(0.1, preheat_at - now)
-            self._preheat_handle = self.eventloop.delay_callback(
-                preheat_delay, self._run_preheat
-            )
-        self._start_handle = self.eventloop.delay_callback(delay, self._run_start)
+            next_due = min(next_due, start_at - lead)
+        delay = max(0.1, min(next_due - now, TICK_MAX_SECONDS))
+        self._tick_handle = self.eventloop.delay_callback(delay, self._tick)
+
+    async def _tick(self) -> None:
+        self._tick_handle = None
+        if self.job is None:
+            return
+        now = time.time()
+        start_at = float(self.job["start_at"])
+        lead = float(self.job.get("preheat_lead_s", 0.0))
+        if now - start_at > MAX_OVERDUE_SECONDS:
+            await self._restore_idle_timeout(self.job.get("orig_idle_timeout"))
+            self._state = "missed_schedule_window"
+            self._last_error = "Scheduled time passed while printer was offline"
+            self.job = None
+            self._save()
+            self._notify()
+            return
+        if now >= start_at:
+            await self._run_start()
+            return
+        if lead > 0 and not self.job.get("preheat_started") and now >= (start_at - lead):
+            await self._run_preheat()
+        self._arm()
+
+    async def _restore_idle_timeout(self, orig_timeout: Any) -> None:
+        if isinstance(orig_timeout, (int, float)) and orig_timeout > 0:
+            try:
+                await self.klippy_apis.run_gcode(f"SET_IDLE_TIMEOUT TIMEOUT={float(orig_timeout):.0f}")
+            except Exception as exc:
+                LOG.warning("print_schedule restore idle_timeout failed: %s", exc)
 
     async def _handle_klippy_ready(self) -> None:
         if self.job is not None:
@@ -190,7 +224,8 @@ class PrintSchedule:
         try:
             data = await self.klippy_apis.query_objects({"print_stats": ["state"]})
             return str(((data or {}).get("print_stats") or {}).get("state", "unknown"))
-        except Exception:
+        except Exception as exc:
+            LOG.warning("print_schedule query print_stats failed: %s", exc)
             return "unknown"
 
     async def _run_preheat(self) -> None:
@@ -211,6 +246,23 @@ class PrintSchedule:
             scripts.append(f"M141 S{float(chamber):.1f}")
         if scripts:
             try:
+                orig_timeout = 300.0
+                try:
+                    cfg_data = await self.klippy_apis.query_objects({"configfile": ["settings"]})
+                    raw_to = (
+                        (((cfg_data or {}).get("configfile") or {}).get("settings") or {})
+                        .get("idle_timeout", {})
+                        .get("timeout")
+                    )
+                    if isinstance(raw_to, (int, float)) and raw_to > 0:
+                        orig_timeout = float(raw_to)
+                except Exception as exc:
+                    LOG.warning("print_schedule read idle_timeout failed: %s", exc)
+                self.job["orig_idle_timeout"] = orig_timeout
+                remaining = max(0.0, float(self.job["start_at"]) - time.time())
+                needed = max(orig_timeout, remaining + 120.0)
+                if needed > orig_timeout:
+                    scripts.insert(0, f"SET_IDLE_TIMEOUT TIMEOUT={needed:.0f}")
                 await self.klippy_apis.run_gcode("\n".join(scripts))
                 self.job["preheat_started"] = True
                 self._state = "preheating"
@@ -226,6 +278,7 @@ class PrintSchedule:
         job = self.job
         state = await self._get_print_state()
         if state in ACTIVE_PRINT_STATES:
+            await self._restore_idle_timeout(job.get("orig_idle_timeout"))
             self._state = "printer_busy"
             self._last_error = f"Scheduled print refused: printer is {state}"
             self.job = None
@@ -234,6 +287,9 @@ class PrintSchedule:
             return
         try:
             cmds: List[str] = []
+            orig_to = job.get("orig_idle_timeout")
+            if isinstance(orig_to, (int, float)) and orig_to > 0:
+                cmds.append(f"SET_IDLE_TIMEOUT TIMEOUT={float(orig_to):.0f}")
             emap = job.get("extruder_map")
             if isinstance(emap, list) and len(emap) == 4:
                 for i, v in enumerate(emap):
@@ -263,7 +319,12 @@ class PrintSchedule:
 
     async def _handle_set(self, web_request: WebRequest) -> Dict[str, Any]:
         filename = web_request.get_str("filename").strip()
-        if not filename or filename.startswith("/") or ".." in filename.split("/"):
+        if (
+            not filename
+            or filename.startswith("/")
+            or ".." in filename.split("/")
+            or any(ch in filename for ch in ("\r", "\n", "\x00"))
+        ):
             raise self.server.error("Invalid filename", 400)
         try:
             start_at = _parse_start_at(web_request.get("start_at"))
@@ -283,8 +344,11 @@ class PrintSchedule:
             )
         bed_raw = web_request.get("preheat_bed_temp", None)
         chamber_raw = web_request.get("preheat_chamber_temp", None)
-        bed_temp = float(bed_raw) if bed_raw is not None else None
-        chamber_temp = float(chamber_raw) if chamber_raw is not None else None
+        try:
+            bed_temp = float(bed_raw) if bed_raw is not None else None
+            chamber_temp = float(chamber_raw) if chamber_raw is not None else None
+        except (TypeError, ValueError):
+            raise self.server.error("Preheat temperatures must be numeric", 400)
         if bed_temp is not None and not 0.0 <= bed_temp <= 120.0:
             raise self.server.error("preheat_bed_temp must be 0 to 120", 400)
         if chamber_temp is not None and not 0.0 <= chamber_temp <= 75.0:
@@ -293,10 +357,28 @@ class PrintSchedule:
         if extruder_map is not None:
             if not isinstance(extruder_map, list) or len(extruder_map) != 4:
                 raise self.server.error("extruder_map must be a list of 4 integers", 400)
-            extruder_map = [int(v) for v in extruder_map]
+            cleaned_map = []
+            for v in extruder_map:
+                if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 3:
+                    raise self.server.error("extruder_map entries must be integers 0 to 3", 400)
+                cleaned_map.append(v)
+            extruder_map = cleaned_map
         preferences = web_request.get("preferences", None)
-        if preferences is not None and not isinstance(preferences, dict):
-            raise self.server.error("preferences must be an object", 400)
+        if preferences is not None:
+            if not isinstance(preferences, dict):
+                raise self.server.error("preferences must be an object", 400)
+            cleaned_prefs: Dict[str, Any] = {}
+            for k, v in preferences.items():
+                sk = str(k)
+                if not SAFE_KEY_RE.match(sk):
+                    raise self.server.error(f"Invalid preference key: {sk}", 400)
+                if isinstance(v, (bool, int, float)):
+                    cleaned_prefs[sk] = v
+                elif isinstance(v, str) and SAFE_VAL_RE.match(v.strip()):
+                    cleaned_prefs[sk] = v.strip()
+                else:
+                    raise self.server.error(f"Invalid preference value for {sk}", 400)
+            preferences = cleaned_prefs
 
         self.job = {
             "filename": filename,
@@ -319,7 +401,9 @@ class PrintSchedule:
         return self._status_payload()
 
     async def _handle_cancel(self, web_request: WebRequest) -> Dict[str, Any]:
+        orig_to = self.job.get("orig_idle_timeout") if self.job else None
         self._cancel_timers()
+        await self._restore_idle_timeout(orig_to)
         self.job = None
         self._state = "cancelled"
         self._last_error = ""

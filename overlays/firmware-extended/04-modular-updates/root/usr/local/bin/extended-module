@@ -61,8 +61,9 @@ ALLOWED_BIND_FILES = (
     "usr/local/bin/spoollink_migrate.py",
     "usr/local/bin/extended-pkg",
     "usr/local/bin/bespok3d-pkg",
-    "usr/local/sbin/extended-diag",
+    "usr/local/bin/extended-diag",
     "usr/local/sbin/octoeverywhered",
+    "etc/init.d/S99firmware-config",
 )
 
 VALID_CHANNELS = ("none", "auto", "stable", "testing", "rolling")
@@ -80,6 +81,34 @@ MAX_BOOT_RETRIES = 2
 
 class ModuleError(Exception):
     """Expected user-facing modular update error."""
+
+
+def _parse_semver_key(ver: str):
+    if not isinstance(ver, str):
+        return None
+    text = ver.strip().lstrip("vV")
+    m = re.match(r"^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)(?:[._-]?(\d+))?)?$", text, re.IGNORECASE)
+    if not m:
+        return None
+    core = (int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    tag = (m.group(4) or "").lower()
+    if not tag:
+        return (core, 3, 0)
+    rank = {"alpha": 0, "beta": 1, "rc": 2}[tag]
+    num = int(m.group(5)) if m.group(5) is not None else 0
+    return (core, rank, num)
+
+
+def _compare_versions(a: str, b: str):
+    ka = _parse_semver_key(a)
+    kb = _parse_semver_key(b)
+    if ka is None or kb is None:
+        return None
+    if ka < kb:
+        return -1
+    if ka > kb:
+        return 1
+    return 0
 
 
 def _remove_quiet(*paths: str) -> None:
@@ -551,6 +580,8 @@ def _safe_extract_layer(archive_path: str, staging_dir: str) -> dict:
                 if os.path.commonpath([real_staging, link_target]) != real_staging:
                     raise ModuleError(f"Refusing escaping symlink in layer archive: '{rel}'.")
                 os.makedirs(os.path.dirname(dest), exist_ok=True)
+                if os.path.commonpath([real_staging, os.path.realpath(os.path.dirname(dest))]) != real_staging:
+                    raise ModuleError(f"Symlink parent escapes staging: '{rel}'.")
                 if os.path.islink(dest) or os.path.isfile(dest):
                     os.remove(dest)
                 os.symlink(member.linkname, dest)
@@ -564,6 +595,8 @@ def _safe_extract_layer(archive_path: str, staging_dir: str) -> dict:
                 raise ModuleError(f"Layer archive exceeds {MAX_UNPACK_BYTES // (1024 * 1024)} MB unpacked limit.")
 
             os.makedirs(os.path.dirname(dest), exist_ok=True)
+            if os.path.commonpath([real_staging, os.path.realpath(os.path.dirname(dest))]) != real_staging:
+                raise ModuleError(f"Parent directory escapes staging via symlink: '{rel}'.")
             src = tar.extractfile(member)
             if src is None:
                 raise ModuleError(f"Could not read entry '{rel}' from layer archive.")
@@ -781,7 +814,8 @@ def cmd_check(
         )
 
     version = extract_release_version(release, asset_name, layer_prefix, layer_suffix)
-    if version == current_ver:
+    cmp_ver = _compare_versions(version, current_ver) if effective_channel != "rolling" else None
+    if version == current_ver or (cmp_ver is not None and cmp_ver <= 0):
         print(f"Extended layer is already up to date ({current_ver}).", file=out)
         return 0
 
@@ -1014,13 +1048,19 @@ def cmd_boot_activate(
         _sync_fs()
         return 0
 
-    if expected_full and manifest.get("version") == expected_full:
-        print(f"Base image already contains version {expected_full}; clearing redundant layer.", file=out)
+    manifest_ver = str(manifest.get("version") or "").strip()
+    cmp_full = _compare_versions(manifest_ver, expected_full) if (expected_full and manifest_ver) else None
+    if expected_full and (manifest_ver == expected_full or (cmp_full is not None and cmp_full <= 0)):
+        print(
+            f"Base image ({expected_full}) is equal to or newer than layer {manifest_ver}; clearing redundant layer.",
+            file=out,
+        )
         _remove_quiet(active_link, boot_pending)
         _sync_fs()
         return 0
 
     mounted = []
+    ovl_root = os.path.join(os.path.dirname(active_status_path), "ovl")
     try:
         for rel_dir in manifest.get("bind_dirs") or []:
             if rel_dir not in ALLOWED_BIND_DIRS:
@@ -1028,6 +1068,20 @@ def cmd_boot_activate(
             src = os.path.join(layer_dir, rel_dir)
             dst = os.path.join(root_prefix, rel_dir)
             if os.path.isdir(src) and os.path.isdir(dst):
+                if rel_dir == "etc/nginx/fluidd.d":
+                    slug = rel_dir.replace("/", "-")
+                    upper = os.path.join(ovl_root, f"{slug}.upper")
+                    work = os.path.join(ovl_root, f"{slug}.work")
+                    os.makedirs(upper, exist_ok=True)
+                    os.makedirs(work, exist_ok=True)
+                    ovl_res = run_cmd([
+                        "mount", "-t", "overlay", "overlay",
+                        "-o", f"lowerdir={src},upperdir={upper},workdir={work}",
+                        dst,
+                    ])
+                    if ovl_res.returncode == 0:
+                        mounted.append(dst)
+                        continue
                 res = run_cmd(["mount", "-o", "ro", "--bind", src, dst])
                 if res.returncode != 0:
                     raise ModuleError(f"bind mount failed for {dst}: {res.stderr.strip()}")
@@ -1039,6 +1093,19 @@ def cmd_boot_activate(
             src = os.path.join(layer_dir, rel_dir)
             dst = os.path.join(root_prefix, rel_dir)
             if not (os.path.isdir(src) and os.path.isdir(dst)):
+                continue
+            slug = rel_dir.replace("/", "-")
+            upper = os.path.join(ovl_root, f"{slug}.upper")
+            work = os.path.join(ovl_root, f"{slug}.work")
+            os.makedirs(upper, exist_ok=True)
+            os.makedirs(work, exist_ok=True)
+            res = run_cmd([
+                "mount", "-t", "overlay", "overlay",
+                "-o", f"lowerdir={src}:{dst},upperdir={upper},workdir={work}",
+                dst,
+            ])
+            if res.returncode == 0:
+                mounted.append(dst)
                 continue
             res = run_cmd(["mount", "-t", "overlay", "overlay", "-o", f"ro,lowerdir={src}:{dst}", dst])
             if res.returncode == 0:

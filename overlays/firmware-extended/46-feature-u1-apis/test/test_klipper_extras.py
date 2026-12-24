@@ -49,6 +49,9 @@ class FakeGcode:
     def run_script_from_command(self, script):
         self.scripts.append(script)
 
+    def run_script(self, script):
+        self.scripts.append(script)
+
 
 class FakeGcmd:
     def __init__(self, **params):

@@ -91,7 +91,7 @@ class NightMode:
         self.cfg: Dict[str, Any] = self._load_config()
         self.active: bool = False
         self.manual_override: Optional[bool] = None
-        self._saved_backlight: Optional[Dict[str, str]] = None
+        self._saved_backlight: Optional[Dict[str, str]] = self._loaded_saved_backlight
         self._last_window_state: Optional[bool] = None
         self._last_error: str = ""
         self._timer_handle: Any = None
@@ -105,11 +105,12 @@ class NightMode:
         self.server.register_endpoint(
             "/server/night_mode/toggle", RequestType.POST, self._handle_toggle
         )
-        self.server.register_notification("night_mode:changed")
+        self.server.register_notification("night_mode:changed", "night_mode_changed")
         self.server.register_event_handler("server:klippy_ready", self._handle_klippy_ready)
 
     def _load_config(self) -> Dict[str, Any]:
         merged = dict(DEFAULT_CONFIG)
+        self._loaded_saved_backlight: Optional[Dict[str, str]] = None
         if not self.store_path.exists():
             return merged
         try:
@@ -120,10 +121,18 @@ class NightMode:
             for key in DEFAULT_CONFIG:
                 if key in raw:
                     merged[key] = raw[key]
+            saved = raw.get("_saved_backlight")
+            if isinstance(saved, dict):
+                self._loaded_saved_backlight = {
+                    str(k): str(v) for k, v in saved.items() if k in ("brightness", "bl_power")
+                }
         return merged
 
     def _save_config(self) -> None:
-        _atomic_write_json(self.store_path, self.cfg)
+        data = dict(self.cfg)
+        if self._saved_backlight is not None:
+            data["_saved_backlight"] = dict(self._saved_backlight)
+        _atomic_write_json(self.store_path, data)
 
     def _backlight_available(self) -> bool:
         return (self.backlight_dir / "brightness").exists() and (
@@ -180,6 +189,7 @@ class NightMode:
                     if power_path.exists():
                         saved["bl_power"] = power_path.read_text(encoding="utf-8").strip()
                     self._saved_backlight = saved
+                    self._save_config()
                 pct = int(self.cfg["backlight_pct"])
                 if pct <= 0:
                     if power_path.exists():
@@ -202,6 +212,7 @@ class NightMode:
                         self._saved_backlight["bl_power"], encoding="utf-8"
                     )
                 self._saved_backlight = None
+                self._save_config()
         except (OSError, ValueError):
             pass
 
@@ -250,7 +261,7 @@ class NightMode:
         self._schedule_poll()
 
     async def _handle_klippy_ready(self, *args: Any) -> None:
-        await self._evaluate_schedule(force_apply=self.active or self._in_schedule_window())
+        await self._evaluate_schedule(force_apply=True)
         self._schedule_poll()
 
     async def _handle_status(self, web_request: WebRequest) -> Dict[str, Any]:

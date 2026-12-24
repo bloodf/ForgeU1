@@ -62,11 +62,11 @@ Responses return structured JSON with `writer_enabled`, `channel`, `state`, `uid
 - `GET /server/print_schedule/status`
 - `POST /server/print_schedule/cancel`
 
-Notifications emit `print_schedule:changed`. Overdue jobs older than `300 s` transition to `missed_schedule_window`. Jobs refuse to start when `print_stats.state` is `printing` or `paused` (`printer_busy`). Before starting, `extruder_map` applies via `SET_PRINT_EXTRUDER_MAP CONFIG_EXTRUDER=<i> MAP_EXTRUDER=<v>`, and `preferences` applies via `SET_PRINT_PREFERENCES` (`bed_leveling` / `auto_bed_leveling` normalize to `BED_LEVEL`).
+Notifications emit `notify_print_schedule_changed` (`print_schedule:changed`). Overdue jobs older than `300 s` transition to `missed_schedule_window`. Jobs refuse to start when `print_stats.state` is `printing` or `paused` (`printer_busy`). Before starting, `extruder_map` applies via `SET_PRINT_EXTRUDER_MAP CONFIG_EXTRUDER=<i> MAP_EXTRUDER=<v>`, and `preferences` applies via `SET_PRINT_PREFERENCES` (`bed_leveling` / `auto_bed_leveling` normalize to `BED_LEVEL`).
 
 ## Calibration API
 
-- `GET /server/calibration/summary`: returns `smart_flow` (`current_k` from `flow_calibrator.current_k`, `snapmaker/flow_calibrator.json`, or live `extruder*.pressure_advance`; `lanes.e0..e3`), `input_shaper` (filters, frequencies, `graphs_enabled`, discovered `artifacts`), `phase_stepping` (`state`, `error`, `auto_enable`, `calibration_valid`, `unlocked_enabled`, `result_macro`), and `wave7_flows`.
+- `GET /server/calibration/summary`: returns `smart_flow` (`current_k` from `flow_calibrator.current_k`, `snapmaker/flow_calibrator.json`, or live `extruder*.pressure_advance`; `lanes.e0..e3`), `input_shaper` (filters and frequencies from `snapmaker/input_shaper.json`, live `input_shaper`, or `configfile.settings.input_shaper`, plus `graphs_enabled` and discovered `artifacts`), `phase_stepping` (`state`, `error`, `auto_enable`, `calibration_valid`, `unlocked_enabled`, `result_macro`), and `wave7_flows`.
 - `GET /server/calibration/artifact?name=<file>[&format=base64|text]`: returns whitelisted PNG/CSV calibration artifacts (`calibration_data_*`, `resonances_*`, `shaper_type_*`, `shaper_calibrate_*`).
 
 Opt-in Klipper tweaks in Firmware Config (default `disabled`, `block_while_printing: true`):
@@ -78,7 +78,7 @@ Opt-in Klipper tweaks in Firmware Config (default `disabled`, `block_while_print
 ## Health telemetry
 
 - `GET /server/u1_health`: returns `emmc` (`pre_eol`, `pre_eol_label`, `life_time_a`, `life_time_b`, `life_time_a_pct`, `life_time_b_pct`), `memory` (RAM, swap, `ext/*` cgroups and `oom_kills`), `thermal` (`cpu_c`, `mainboard_c` from `temperature_sensor Mainboard`, `cavity_c` from `temperature_sensor cavity`, `tmc2240`), `modular_layer` (`active`, `previous`, `pending_confirmation`, `rolled_back`, `base_version`, `profile`), `toolchanger` (from `u1_toolchange_stats` on `extruder:activate_extruder` and `extruder_switch_recorder`), and `alerts`.
-- WebSocket event `u1_health:alert` emits when a new alert code appears.
+- WebSocket event `notify_u1_health_alert` (`u1_health:alert`) emits when a new alert code appears.
 
 ## Camera controls API
 
@@ -104,12 +104,12 @@ Firmware Config exposes master, spaghetti, build plate foreign-object, and nozzl
 
 Closed-source firmware binaries such as `fluid-u1` are not bundled because they lack a GPL-3.0-compatible source release. Equivalent capabilities are implemented clean-room inside the rollback-safe modular layer:
 
-- `GET /server/print_preflight?filename=<gcode>`: compares slicer metadata (`filament_type`, `filament_colour`, `filament_weight`, `nozzle_diameter_list` / `nozzle_diameter`) against `print_task_config` (`filament_exist`, `filament_type`, `filament_color_rgba`) and per-tool `extruder*.nozzle_diameter`, and returns `clean_bed_check` (`ai_master_enabled`, `enabled`, `trigger_endpoint`).
+- `GET /server/print_preflight?filename=<gcode>`: compares slicer metadata (`filament_type`, `filament_colour`, `filament_weight`, `nozzle_diameter_list` / `nozzle_diameter`) against `print_task_config` (`filament_exist`, `filament_type`, `filament_color_rgba`, `extruder_map_table`) and per-tool `extruder*.nozzle_diameter`, skipping slots with `filament_weight <= 0` (`status: "unused"`), and returns `clean_bed_check` (`ai_master_enabled`, `enabled`, `trigger_endpoint`).
 - `GET /server/print_preflight/last_job`: returns the last job from Moonraker `history` (falling back to `print_stats.filename`) along with its live preflight result.
 - `POST /server/print_preflight/reprint`: accepts optional `filename`, `force` (default `false`), and `run_bed_check` (default `false`). Returns `409` while `printing`/`paused` or when preflight fails with `force=false`; optionally runs `DEFECT_DETECTION_DETECT_BED` before `start_print`.
 - `CHAMBER_SOAK TARGET=<25..65> [HOLD=600] [BED_TEMP=100] [HEATER_TEMP=<target>] [INNER_FAN=0.5] [TIMEOUT=3600]` and `CHAMBER_SOAK_CANCEL` with Klipper status object `u1_chamber_soak` (calls `SET_PURIFIER_MODE` with `DESIRE_TEMP`, using `MODE=2` while heating, `MODE=3` while holding, and `MODE=0` on cancel/timeout).
 - `u1_pause_at_layer` Klipper status object (`enabled`, `target_layer`, `current_layer`, `total_layer`, `pause_next_layer`, `macro`) aligned with stock `SET_PAUSE_AT_LAYER`.
 - `U1_QUIET_MODE ENABLE=1|0 [VELOCITY=200] [ACCEL=4000] [Z_ACCEL=150] [CAVITY_FAN_CAP=0.5] [LED=0.2]` with Klipper status object `u1_quiet_mode` (runtime caps without Klipper restart, restored on disable).
-- `GET /server/night_mode/status`, `POST /server/night_mode/config`, and `POST /server/night_mode/toggle`: persistent scheduled quiet/night mode (`HH:MM` overnight or same-day window) stored at `/oem/printer_data/config/extended/night_mode.json` with optional touchscreen backlight dimming (`/sys/class/backlight/backlight/brightness`, `bl_power=1` when `backlight_pct=0`), `manual_override` that auto-clears at the next schedule boundary, and `night_mode:changed` WebSocket event.
+- `GET /server/night_mode/status`, `POST /server/night_mode/config`, and `POST /server/night_mode/toggle`: persistent scheduled quiet/night mode (`HH:MM` overnight or same-day window) stored at `/oem/printer_data/config/extended/night_mode.json` with optional touchscreen backlight dimming (`/sys/class/backlight/backlight/brightness`, `bl_power=1` when `backlight_pct=0`), `manual_override` that auto-clears at the next schedule boundary, and `notify_night_mode_changed` (`night_mode:changed`) WebSocket event.
 - `GET /screen/mode`: returns `{"view_only":true|false}` backed by `/run/remote-screen-view-only` and `[web] remote_screen_view_only`. When `true`, `POST /screen/touch` returns `403` while `/screen/snapshot` and `/screen/stream` stay active.
 - `u1_toolchange_stats` Klipper status object combining live switch timings and park exceptions with `extruder_switch_recorder`.
