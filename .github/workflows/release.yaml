@@ -115,17 +115,7 @@ jobs:
           is_prerelease="true"
         fi
         if [[ "$is_draft" == "false" && "$is_prerelease" == "false" ]]; then
-          is_highest=$(RELEASE_TAG="$release_tag" python3 - <<'PY'
-import os, re, subprocess
-def key(t):
-    m = re.match(r"^v(\d+)\.(\d+)\.(\d+)$", t.strip())
-    return (int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None
-target = key(os.environ["RELEASE_TAG"])
-tags = [key(t) for t in subprocess.check_output(["git", "tag", "--list", "v[0-9]*.[0-9]*.[0-9]*"], text=True).splitlines()]
-tags = [k for k in tags if k is not None]
-print("true" if target is not None and (not tags or target >= max(tags)) else "false")
-PY
-)
+          is_highest=$(RELEASE_TAG="$release_tag" python3 -c 'import os,re,subprocess; k=lambda t:(tuple(map(int,re.match(r"^v(\d+)\.(\d+)\.(\d+)$",t.strip()).groups())) if re.match(r"^v(\d+)\.(\d+)\.(\d+)$",t.strip()) else None); target=k(os.environ["RELEASE_TAG"]); tags=[x for x in (k(t) for t in subprocess.check_output(["git","tag","--list","v[0-9]*.[0-9]*.[0-9]*"],text=True).splitlines()) if x is not None]; print("true" if target is not None and (not tags or target>=max(tags)) else "false")')
           make_latest="$is_highest"
         else
           make_latest="false"
