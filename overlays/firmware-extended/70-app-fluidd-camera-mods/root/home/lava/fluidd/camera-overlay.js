@@ -48,35 +48,56 @@
 
   const nameOf = (obj) => obj.split(' ').slice(1).join(' ');
 
-  function getJWT() {
+  function isLocalPrinter() {
+    if (window.__u1IsLocalPrinter) return window.__u1IsLocalPrinter();
     try {
-      const parse = (raw) => {
-        if (!raw) return '';
-        let v = raw;
-        try { v = JSON.parse(raw); } catch (e) { /* plain token */ }
-        return (typeof v === 'string' && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(v)) ? v : '';
-      };
-      const hostKey = 'user-token-' + location.host.replace(/[^a-zA-Z0-9]/g, '_');
-      const direct = parse(localStorage.getItem(hostKey));
-      if (direct) return direct;
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (key && key.startsWith('user-token-')) {
-          const found = parse(localStorage.getItem(key));
-          if (found) return found;
-        }
-      }
-    } catch (e) { /* storage unavailable */ }
-    return '';
+      const store = document.getElementById('app')?.__vue__?.$store;
+      const api = store?.state?.config?.apiUrl ||
+        JSON.parse(localStorage.getItem('appInstances') || '[]').find(i => i?.active)?.apiUrl;
+      if (!api || /^\/(?!\/)/.test(api)) return true;
+      const url = new URL(/^(?:\w+:)?\/\//.test(api) ? api : '//' + api, location.href);
+      return url.hostname === location.hostname;
+    } catch { return false; }
   }
 
-  function authFetch(url, opts) {
-    const base = Object.assign({}, opts);
+  function getJWT() {
+    if (window.__u1LocalJWT) return window.__u1LocalJWT();
+    try {
+      const hostKey = host => 'user-token-' + host.replace(/[^a-zA-Z0-9]/g, '_');
+      const read = key => {
+        let value = localStorage.getItem(key);
+        try { value = JSON.parse(value); } catch { /* plain token */ }
+        return typeof value === 'string' && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(value) ? value : null;
+      };
+      const direct = read(hostKey(location.host));
+      if (direct) return direct;
+      const instances = JSON.parse(localStorage.getItem('appInstances') || '[]');
+      for (const instance of instances) {
+        const api = instance?.apiUrl;
+        if (typeof api !== 'string' || !api || /^\/(?!\/)/.test(api)) continue;
+        let url;
+        try { url = new URL(/^(?:\w+:)?\/\//.test(api) ? api : '//' + api, location.href); } catch { continue; }
+        if (url.hostname !== location.hostname) continue;
+        const token = read(hostKey(url.host));
+        if (token) return token;
+        // The top bar records the stock Fluidd key for this exact API URL.
+        const key = localStorage.getItem('u1-fluidd-key:' + api);
+        if (/^user-token-[a-f0-9]{32}$/.test(key)) return read(key);
+      }
+    } catch { /* storage unavailable */ }
+    return null;
+  }
+
+  async function authFetch(url, opts) {
+    if (!isLocalPrinter() || !session) throw new Error('Printer changed');
+    const base = { ...opts, signal: session.signal };
     const jwt = getJWT();
     if (!jwt) return fetch(url, base);
     const headers = Object.assign({}, base.headers, { Authorization: 'Bearer ' + jwt });
     return fetch(url, Object.assign({}, base, { headers })).then((resp) => {
-      if (resp.status === 401) return fetch(url, base);
+      if (resp.status === 401 && !base.method && !base.signal.aborted && isLocalPrinter()) {
+        return fetch(url, base);
+      }
       return resp;
     });
   }
@@ -84,7 +105,9 @@
   // ---- object detection ----
   async function detect() {
     const r = await authFetch('/printer/objects/list', { cache: 'no-store' });
-    const objs = ((await r.json()).result || {}).objects || [];
+    const data = await r.json();
+    if (!r.ok || !Array.isArray(data.result?.objects)) throw new Error('Could not list printer objects');
+    const objs = data.result.objects;
     const has = (o) => objs.includes(o);
 
     const extruders = objs.filter((o) => /^extruder\d*$/.test(o))
@@ -103,7 +126,7 @@
     // Filament colours: AFC lanes (one per extruder, in order) if present
     const lanes = objs.filter((o) => /^AFC_lane /.test(o)).sort();
 
-    cfg = {
+    return {
       extruders,
       bed: has('heater_bed') ? 'heater_bed' : null,
       chamber,
@@ -114,15 +137,35 @@
     };
   }
 
-  function gcode(script) {
-    return authFetch('/printer/gcode/script?script=' + encodeURIComponent(script), { method: 'POST' });
+  async function sendCommand(ov, url, pending) {
+    if (!ov.isConnected || !isLocalPrinter()) return false;
+    const message = ov.querySelector('[data-k="message"]');
+    const controls = ov.querySelectorAll('input, button');
+    controls.forEach(el => { el.disabled = true; });
+    message.textContent = pending;
+    try {
+      const resp = await authFetch(url, { method: 'POST' });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const data = await resp.json();
+      if (data.error) throw new Error(data.error.message || data.error);
+      message.textContent = '';
+      return true;
+    } catch (err) {
+      message.textContent = 'Command failed: ' + err.message;
+      return false;
+    } finally {
+      controls.forEach(el => { el.disabled = false; });
+    }
   }
 
-  function setLight(on) {
-    if (!cfg.light) return;
-    const v = on ? 1 : 0;
-    if (/^output_pin /.test(cfg.light)) gcode('SET_PIN PIN=' + nameOf(cfg.light) + ' VALUE=' + v);
-    else gcode('SET_LED LED=' + nameOf(cfg.light) + ' RED=' + v + ' GREEN=' + v + ' BLUE=' + v + ' WHITE=' + v);
+  async function setLight(ov, input) {
+    if (!cfg?.light || !isLocalPrinter()) return;
+    const v = input.checked ? 1 : 0;
+    const script = /^output_pin /.test(cfg.light)
+      ? 'SET_PIN PIN=' + nameOf(cfg.light) + ' VALUE=' + v
+      : 'SET_LED LED=' + nameOf(cfg.light) + ' RED=' + v + ' GREEN=' + v + ' BLUE=' + v + ' WHITE=' + v;
+    const ok = await sendCommand(ov, '/printer/gcode/script?script=' + encodeURIComponent(script), 'Changing light…');
+    if (!ok) input.checked = !v;
   }
 
   function lightIsOn() {
@@ -183,13 +226,14 @@
 
   // ---- overlay ----
   function ensure(container) {
-    if (container.querySelector(':scope > .u1ov')) return;
+    if (!cfg || !isLocalPrinter() || container.querySelector(':scope > .u1ov')) return;
     if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
     const ov = document.createElement('div');
     ov.className = 'u1ov';
     ov.innerHTML =
       '<div class="u1ov-status">' +
         '<div class="u1ov-left"><div class="u1ov-state"><span class="u1ov-dot" data-k="dot"></span><span data-k="state">--</span></div>' +
+        '<div role="status" data-k="message"></div>' +
         '<div class="u1ov-file" data-k="file">--</div><div class="u1ov-bar" data-k="barwrap"><div data-k="bar"></div></div>' +
         '<div class="u1ov-time" data-k="time"></div></div>' +
         '<div class="u1ov-col" data-k="temps"></div>' +
@@ -203,10 +247,12 @@
       ov.addEventListener(ev, (e) => { if (e.target !== ov) e.stopPropagation(); }));
 
     const light = ov.querySelector('[data-k="light"]');
-    light.addEventListener('change', () => setLight(light.checked));
+    light.addEventListener('change', () => setLight(ov, light));
 
     ov.querySelector('[data-k="stop"]').addEventListener('click', () => {
-      if (confirm('Cancel the current print?')) authFetch('/printer/print/cancel', { method: 'POST' });
+      if (ov.isConnected && isLocalPrinter() && confirm('Cancel the current print?')) {
+        sendCommand(ov, '/printer/print/cancel', 'Cancelling print…');
+      }
     });
 
     const vid = container.querySelector('video');
@@ -220,17 +266,16 @@
           fpsEl.textContent = (frames * 1000 / (now - last)).toFixed(1) + ' FPS';
           frames = 0; last = now;
         }
-        if (vid.isConnected) vid.requestVideoFrameCallback(tick);
+        if (ov.isConnected && vid.isConnected) vid.requestVideoFrameCallback(tick);
       };
       vid.requestVideoFrameCallback(tick);
     }
 
     container.appendChild(ov);
-    render();
   }
 
   function render() {
-    if (!cfg) return;
+    if (!cfg || !isLocalPrinter()) return;
     document.querySelectorAll('.camera-container').forEach(ensure);
     document.querySelectorAll('.u1ov').forEach((ov) => {
       const container = ov.parentElement;
@@ -275,30 +320,76 @@
 
       q('lightwrap').style.display = cfg.light ? 'flex' : 'none';
       const lightEl = q('light');
-      if (cfg.light && document.activeElement !== lightEl) lightEl.checked = lightIsOn();
+      if (cfg.light && !lightEl.disabled && document.activeElement !== lightEl) lightEl.checked = lightIsOn();
 
       q('stop').style.display = active ? 'block' : 'none';
     });
   }
 
+  let session = null;
+  let timer = null;
+  let polling = false;
   async function poll() {
+    if (polling || !session || !isLocalPrinter()) return;
+    polling = true;
+    const { signal } = session;
     try {
-      if (!cfg) await detect();
-      const r = await authFetch('/printer/objects/query?' + cfg.query.map(encodeURIComponent).join('&'), { cache: 'no-store' });
-      st = ((await r.json()).result || {}).status || {};
+      const objects = cfg || await detect();
+      if (signal.aborted || !isLocalPrinter()) return;
+      const r = await authFetch('/printer/objects/query?' + objects.query.map(encodeURIComponent).join('&'), { cache: 'no-store' });
+      const data = await r.json();
+      if (signal.aborted || !isLocalPrinter() || !r.ok || data.error) return;
+      cfg = objects;
+      st = data.result?.status || {};
       const fn = st.print_stats && st.print_stats.filename;
       if (fn && fn !== meta.file) loadMeta(fn);
-    } catch (e) { cfg = cfg && cfg.query ? cfg : null; }
-    render();
+      render();
+    } catch { /* Retry on the next poll. */ }
+    finally { polling = false; }
   }
 
-  poll();
-  setInterval(poll, POLL_MS);
+  let watchedStore;
+  let unsubscribe;
+  function syncPrinter() {
+    const store = document.getElementById('app')?.__vue__?.$store;
+    if (store !== watchedStore) {
+      unsubscribe?.();
+      watchedStore = store;
+      unsubscribe = store?.subscribe?.(syncPrinter);
+    }
+    if (isLocalPrinter()) {
+      if (session) return;
+      session = new AbortController();
+      timer = setInterval(poll, POLL_MS);
+      poll();
+    } else if (session) {
+      clearInterval(timer);
+      timer = null;
+      session.abort();
+      session = cfg = null;
+      st = {};
+      meta = { file: null, est: 0 };
+      document.querySelectorAll('.u1ov').forEach(ov => {
+        ov.parentElement.classList.remove('u1ov-on');
+        ov.remove();
+      });
+    }
+  }
+
+  syncPrinter();
+  window.addEventListener('storage', syncPrinter);
+  // Also catch instance changes before Fluidd mounts its store.
+  setInterval(syncPrinter, 500);
   let pending = false;
   new MutationObserver(() => {
+    syncPrinter();
     if (pending || !cfg) return;
     pending = true;
-    requestAnimationFrame(() => { pending = false; document.querySelectorAll('.camera-container').forEach(ensure); });
+    requestAnimationFrame(() => {
+      pending = false;
+      const containers = document.querySelectorAll('.camera-container');
+      if ([...containers].some(el => !el.querySelector(':scope > .u1ov'))) render();
+    });
   }).observe(document.body, { childList: true, subtree: true });
   window.addEventListener('resize', render);
 })();

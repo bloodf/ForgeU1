@@ -1,0 +1,382 @@
+:root { --u1-request: dark; }
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware */
+/* SPDX-FileCopyrightText: Copyright (c) 2026 @bloodf */
+/*
+ * Snapmaker U1 Studio theme for Fluidd v1.39.0 and Mainsail v2.20.0.
+ *
+ * Scoped strictly behind html.u1-theme-dark / html.u1-theme-light (and
+ * html.u1-app-fluidd / html.u1-app-mainsail) so stock mode adds zero overrides
+ * and user stylesheets in .theme/ or .fluidd-theme/ (#customStylesheet) win
+ * normally through source order and specificity.
+ */
+
+html.u1-theme-dark {
+  color-scheme: dark;
+  --u1-shine: #ffffff0f;
+  --u1-bg: #090b0f;
+  --u1-rail: #0c0f15;
+  --u1-surface: #131822;
+  --u1-surface-raised: #171d29;
+  --u1-inset: #0d1118;
+  --u1-well: #0d1118;
+  --u1-hover: #1e2636;
+  --u1-border: #303d52;
+  --u1-border-strong: #7C8BA2;
+  --u1-text: #f1f4f9;
+  --u1-text-secondary: #BEC9D8;
+  --u1-text-muted: #acb6c6;
+  --u1-accent: #f97316;
+  --u1-on-accent: #090b0f;
+  --u1-accent-strong: #ea580c;
+  --u1-accent-text: #ff9a52;
+  --u1-accent-soft: #2a190d;
+  --u1-accent-border: #b85312;
+  --u1-focus: #ff9a52;
+  --u1-success: #63DCAA;
+  --u1-warning: #FFC46B;
+  --u1-danger: #FF91A0;
+  --u1-stop: #D1173B;
+  --u1-stop-hover: #BA1035;
+  --u1-shadow: inset 0 1px var(--u1-shine), 0 2px 6px rgba(0, 0, 0, 0.24);
+  --u1-scroll: #53627A;
+  --u1-tooltip-bg: #242C39;
+  --u1-tooltip-fg: #FFFFFF;
+}
+
+html.u1-theme-light {
+  color-scheme: light;
+  --u1-shine: #ffffffc9;
+  --u1-bg: #edf0f5;
+  --u1-rail: #f5f7fa;
+  --u1-surface: #f7f8fb;
+  --u1-surface-raised: #ffffff;
+  --u1-inset: #e3e8f0;
+  --u1-well: #e3e8f0;
+  --u1-hover: #e9eef6;
+  --u1-border: #c2ccda;
+  --u1-border-strong: #748299;
+  --u1-text: #101620;
+  --u1-text-secondary: #39465a;
+  --u1-text-muted: #526278;
+  --u1-accent: #d95308;
+  --u1-on-accent: #080400;
+  --u1-accent-strong: #be4705;
+  --u1-accent-text: #b84405;
+  --u1-accent-soft: #faeae0;
+  --u1-accent-border: #e08a56;
+  --u1-focus: #b84405;
+  --u1-success: #086844;
+  --u1-warning: #854800;
+  --u1-danger: #AE203F;
+  --u1-stop: #C61238;
+  --u1-stop-hover: #A40D2B;
+  --u1-shadow: inset 0 1px var(--u1-shine), 0 2px 6px rgba(20, 32, 50, 0.06);
+  --u1-scroll: #8292AB;
+  --u1-tooltip-bg: #1B2432;
+  --u1-tooltip-fg: #FFFFFF;
+}
+
+html:is(.u1-theme-dark, .u1-theme-light) {
+  --u1-font: "Avenir Next", "Segoe UI Variable", system-ui, sans-serif;
+  --u1-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --u1-radius-sm: 6px;
+  --u1-radius-md: 7px;
+  --u1-radius-lg: 10px;
+  --u1-t0: #ff853d;
+  --u1-t1: #57c5f8;
+  --u1-t2: #8cd7a3;
+  --u1-t3: #c4a1ff;
+  --u1-stripe: linear-gradient(
+    90deg,
+    var(--u1-t0) 0 25%,
+    var(--u1-t1) 25% 50%,
+    var(--u1-t2) 50% 75%,
+    var(--u1-t3) 75% 100%
+  );
+  background-color: var(--u1-bg);
+}
+
+/* ── Shared canvas & neutral Vuetify surfaces ─────────────────────── */
+
+:where(html.u1-theme-dark, html.u1-theme-light) body {
+  background-color: var(--u1-bg) !important;
+  color: var(--u1-text);
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) .v-application:is(.theme--dark, .theme--light) {
+  font-family: var(--u1-font);
+  background-color: var(--u1-bg);
+  color: var(--u1-text);
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) .v-application .v-card:is(.theme--dark, .theme--light):not(.error):not(.warning):not(.success):not(.info):not(.primary):not(.emergency-stop-dialog) {
+  background-color: var(--u1-surface);
+  color: var(--u1-text);
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) .v-application .v-data-table:is(.theme--dark, .theme--light) {
+  background-color: var(--u1-surface);
+  color: var(--u1-text);
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) .v-application .v-navigation-drawer:is(.theme--dark, .theme--light) {
+  background-color: var(--u1-rail);
+  border-color: var(--u1-border);
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) .v-application .v-tabs-bar {
+  background-color: var(--u1-surface);
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) .v-application .v-tab--active {
+  color: var(--u1-accent-text);
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) .v-application .v-tabs-slider {
+  background-color: var(--u1-accent);
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) .v-menu__content > .v-list {
+  background-color: var(--u1-surface-raised);
+  color: var(--u1-text);
+  border: 1px solid var(--u1-border);
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) .v-dialog > .v-card:not(.emergency-stop-dialog) {
+  background-color: var(--u1-surface);
+  color: var(--u1-text);
+  border-radius: var(--u1-radius-lg);
+  box-shadow: inset 0 0 0 1px var(--u1-border), 0 16px 48px rgba(0, 0, 0, 0.36);
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) .v-tooltip__content {
+  background-color: var(--u1-tooltip-bg);
+  color: var(--u1-tooltip-fg);
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) .v-btn.v-btn--has-bg:not(.primary):not(.error):not(.warning):not(.success):not(.info):not(.emergency-button):not(.v-btn--disabled) {
+  background-color: var(--u1-surface-raised);
+  color: var(--u1-text);
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) .v-application .v-btn.v-btn--has-bg.primary:not(.error, .warning, .success, .info, .emergency-button, .v-btn--disabled) {
+  background-color: var(--u1-accent) !important;
+  border-color: var(--u1-accent-border) !important;
+  color: var(--u1-on-accent) !important;
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) .v-application .v-btn.v-btn--text.primary--text:not(.v-btn--disabled) {
+  color: var(--u1-accent-text) !important;
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) .v-btn-toggle:is(.theme--dark, .theme--light) {
+  background-color: var(--u1-inset);
+  border: 1px solid var(--u1-border);
+  border-radius: var(--u1-radius-sm);
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) .v-data-table__wrapper > table > tbody > tr:not(:last-child) > td {
+  border-bottom-color: var(--u1-border);
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) .v-data-table__wrapper > table > thead > tr > th {
+  border-bottom-color: var(--u1-border);
+  color: var(--u1-text-secondary);
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) :is(.temperature-table, .temperature-panel-table, ._temp-input) .v-text-field:not(.v-input--is-disabled) .v-text-field__slot input {
+  color: var(--u1-text);
+  caret-color: var(--u1-accent);
+  font-family: var(--u1-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) :is(.temperature-table, .temperature-panel-table, ._temp-input) .v-text-field--outlined:not(.v-input--has-state) fieldset {
+  border-color: var(--u1-border-strong);
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) :is(.temperature-table, .temperature-panel-table, ._temp-input) .v-input--is-focused:not(.v-input--has-state) fieldset {
+  border-color: var(--u1-focus);
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) :is(.temperature-table, .temperature-panel-table, ._temp-input) .v-text-field__suffix {
+  color: var(--u1-text-secondary);
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) ::-webkit-scrollbar-thumb,
+:where(html.u1-theme-dark, html.u1-theme-light) .os-scrollbar-handle {
+  background-color: var(--u1-scroll);
+}
+
+/* ── Safety: Emergency Stop always unmistakable high-contrast crimson ── */
+
+:where(html.u1-theme-dark, html.u1-theme-light) .v-application :is(
+  header.v-app-bar .v-btn.error,
+  .v-btn--fab.error,
+  header.topbar .v-btn.emergency-button
+):not(.v-btn--disabled) {
+  background-color: var(--u1-stop) !important;
+  color: #FFFFFF !important;
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) .v-application :is(
+  header.v-app-bar .v-btn.error,
+  .v-btn--fab.error,
+  header.topbar .v-btn.emergency-button
+):not(.v-btn--disabled):hover {
+  background-color: var(--u1-stop-hover) !important;
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) .v-application :is(
+  header.v-app-bar .v-btn.error,
+  .v-btn--fab.error,
+  header.topbar .v-btn.emergency-button
+):not(.v-btn--disabled) .v-icon {
+  color: #FFFFFF !important;
+}
+
+:where(html.u1-theme-dark, html.u1-theme-light) .v-application :is(
+  header.v-app-bar .v-btn.error,
+  .v-btn--fab.error,
+  header.topbar .v-btn.emergency-button
+):focus-visible {
+  outline: 3px solid var(--u1-focus);
+  outline-offset: 2px;
+}
+
+/* ── Fluidd v1.39.0 ───────────────────────────────────────────────── */
+
+:where(html.u1-app-fluidd):is(.u1-theme-dark, .u1-theme-light) .fluidd.v-application {
+  background-color: var(--u1-bg);
+  color: var(--u1-text);
+}
+
+:where(html.u1-app-fluidd):is(.u1-theme-dark, .u1-theme-light) header.v-app-bar.v-toolbar.v-sheet {
+  background-color: var(--u1-rail);
+  color: var(--u1-text);
+  box-shadow: inset 0 -1px var(--u1-border);
+}
+
+:where(html.u1-app-fluidd):is(.u1-theme-dark, .u1-theme-light) header.v-app-bar.v-toolbar.v-sheet::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background-image: var(--u1-stripe);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+:where(html.u1-app-fluidd):is(.u1-theme-dark, .u1-theme-light) .v-app-bar .toolbar-logo {
+  background-color: var(--u1-rail);
+}
+
+:where(html.u1-app-fluidd):is(.u1-theme-dark, .u1-theme-light) .printer-title {
+  color: var(--u1-text);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+:where(html.u1-app-fluidd):is(.u1-theme-dark, .u1-theme-light) .nav-items .v-list-item--active {
+  background-color: var(--u1-accent-soft);
+  color: var(--u1-accent-text);
+  box-shadow: inset 3px 0 var(--u1-accent);
+}
+
+:where(html.u1-app-fluidd):is(.u1-theme-dark, .u1-theme-light) .v-card.collapsable-card:not(.v-sheet--tile) {
+  border-radius: var(--u1-radius-md);
+  background-color: var(--u1-surface);
+  box-shadow: inset 0 0 0 1px var(--u1-border), var(--u1-shadow);
+}
+
+:where(html.u1-app-fluidd):is(.u1-theme-dark, .u1-theme-light) .v-card.collapsable-card:not(.collapsed) .v-card__title.collapsable-card-title {
+  background-color: var(--u1-surface-raised);
+  color: var(--u1-text);
+  border-top-left-radius: var(--u1-radius-md);
+  border-top-right-radius: var(--u1-radius-md);
+  box-shadow: inset 0 2px var(--u1-accent-soft), inset 0 -1px var(--u1-border);
+}
+
+:where(html.u1-app-fluidd):is(.u1-theme-dark, .u1-theme-light) .v-card.collapsable-card.collapsed > .card-heading {
+  background-color: var(--u1-surface-raised);
+  color: var(--u1-text);
+  border-radius: var(--u1-radius-md);
+}
+
+:where(html.u1-app-fluidd):is(.u1-theme-dark, .u1-theme-light) .temperature-table > .v-data-table__wrapper > table {
+  color: var(--u1-text);
+  font-variant-numeric: tabular-nums;
+}
+
+:where(html.u1-app-fluidd):is(.u1-theme-dark, .u1-theme-light) :is(.console-wrapper, .console-scroller, .console-scroller-fullscreen) {
+  background-color: var(--u1-inset);
+  color: var(--u1-text);
+}
+
+:where(html.u1-app-fluidd):is(.u1-theme-dark, .u1-theme-light) .console-command .v-text-field__slot input {
+  color: var(--u1-text);
+}
+
+:where(html.u1-app-fluidd):is(.u1-theme-dark, .u1-theme-light) :is(.file-system .v-data-table, .filesystem-wrapper) {
+  background-color: var(--u1-surface);
+  color: var(--u1-text);
+}
+
+/* ── Mainsail v2.20.0 ─────────────────────────────────────────────── */
+
+:where(html.u1-app-mainsail):is(.u1-theme-dark, .u1-theme-light) header.topbar.v-app-bar.v-toolbar.v-sheet {
+  background-color: var(--u1-rail);
+  color: var(--u1-text);
+  box-shadow: inset 0 -1px var(--u1-border);
+}
+
+:where(html.u1-app-mainsail):is(.u1-theme-dark, .u1-theme-light) header.topbar.v-app-bar.v-toolbar.v-sheet::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background-image: var(--u1-stripe);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+:where(html.u1-app-mainsail):is(.u1-theme-dark, .u1-theme-light) .v-navigation-drawer .active-nav-item {
+  border-right-color: var(--u1-accent);
+  background-color: var(--u1-accent-soft);
+  color: var(--u1-accent-text);
+}
+
+:where(html.u1-app-mainsail):is(.u1-theme-dark, .u1-theme-light) .v-card.panel:not(.v-sheet--tile) {
+  border-radius: var(--u1-radius-md);
+  background-color: var(--u1-surface);
+  box-shadow: inset 0 0 0 1px var(--u1-border), var(--u1-shadow);
+}
+
+:where(html.u1-app-mainsail):is(.u1-theme-dark, .u1-theme-light) .v-card.panel:not(.emergency-stop-dialog) .panel-toolbar.v-toolbar:not(.error):not(.warning) {
+  background-color: var(--u1-surface-raised);
+  color: var(--u1-text);
+  box-shadow: inset 0 2px var(--u1-accent-soft), inset 0 -1px var(--u1-border);
+}
+
+:where(html.u1-app-mainsail):is(.u1-theme-dark, .u1-theme-light) .temperature-panel-table :is(.current, .target, .state) {
+  font-variant-numeric: tabular-nums;
+}
+
+:where(html.u1-app-mainsail):is(.u1-theme-dark, .u1-theme-light) :is(.consoleScrollContainer, .consoleTable) {
+  background-color: var(--u1-inset);
+  color: var(--u1-text);
+}
+
+:where(html.u1-app-mainsail):is(.u1-theme-dark, .u1-theme-light) .consoleTableRow.default + .consoleTableRow .col {
+  border-top-color: var(--u1-border);
+}
+
+:where(html.u1-app-mainsail):is(.u1-theme-dark, .u1-theme-light) .filesGcodeCard {
+  background-color: var(--u1-surface);
+  color: var(--u1-text);
+}

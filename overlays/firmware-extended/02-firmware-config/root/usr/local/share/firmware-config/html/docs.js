@@ -1368,7 +1368,7 @@
     if (!q) return [];
     await loadPrimary();
     // Try loading reference bodies for full-corpus body search, ignore errors gracefully.
-    loadReference().catch(() => {});
+    await loadReference().catch(() => {});
 
     const scored = [];
     for (const doc of primaryData.docs) {

@@ -37,18 +37,51 @@ protect_webcam_locations()
 	' "$1"
 }
 
-# Write the protected copy of the site file to $ACTIVE_SITE. Fails, and leaves
-# no file behind, when the site has no webcam location to protect.
+# Reject unsupported layouts and conflicting directives before replacing the site.
+verify_protected_site()
+{
+	awk '
+		{ sub(/#.*/, "") }
+		FILENAME == ARGV[1] {
+			if (/location[ \t]*$/) split_header = 1
+			else if (NF) {
+				if (split_header && /^[ \t]*\/webcam[0-9]*\//) exit 1
+				split_header = 0
+			}
+			if (/location[ \t]+\/webcam[0-9]*\/([ \t{]|$)/) matched++
+			next
+		}
+		/^[ \t]*location[ \t]+\/webcam[0-9]*\/[ \t]*\{[ \t]*$/ {
+			if (inside) exit 1
+			inside = 1
+			auth = 0
+			next
+		}
+		inside && /^[ \t]*\}[ \t]*$/ {
+			if (auth != 1) exit 1
+			verified++
+			inside = 0
+			next
+		}
+		inside && /[{}]/ { exit 1 }
+		inside && /auth_request[ \t]/ {
+			if (!/^[ \t]*auth_request[ \t]+\/webcam_auth_check;[ \t]*$/) exit 1
+			auth++
+		}
+		END { if (inside || !matched || matched != verified) exit 1 }
+	' "$1" "$2"
+}
+
 write_protected_site()
 {
-	SITE_FILE="$1"
-	rm -f "$ACTIVE_SITE.tmp"
-	protect_webcam_locations "$SITE_FILE" > "$ACTIVE_SITE.tmp" || { rm -f "$ACTIVE_SITE.tmp"; return 1; }
-	if ! grep -q 'auth_request /webcam_auth_check;' "$ACTIVE_SITE.tmp"; then
-		rm -f "$ACTIVE_SITE.tmp"
-		return 1
+	rm -f "$ACTIVE_SITE.tmp" || return 1
+	if protect_webcam_locations "$1" > "$ACTIVE_SITE.tmp" &&
+		verify_protected_site "$1" "$ACTIVE_SITE.tmp" &&
+		mv -f "$ACTIVE_SITE.tmp" "$ACTIVE_SITE"; then
+		return 0
 	fi
-	mv -f "$ACTIVE_SITE.tmp" "$ACTIVE_SITE"
+	rm -f "$ACTIVE_SITE.tmp"
+	return 1
 }
 
 sync_web_theme()
@@ -61,11 +94,11 @@ sync_web_theme()
 
 configure_nginx_site()
 {
-	rm -f "$SITES_ENABLED/fluidd"
-	rm -f "$SITES_ENABLED/mainsail"
-
 	WEB_FRONTEND=$("$EXTENDED_CONFIG_PY" get "$EXTENDED_CFG" web frontend fluidd)
-	PROTECT_CAMERAS=$("$EXTENDED_CONFIG_PY" get "$EXTENDED_CFG" web protect_cameras false)
+	PROTECT_CAMERAS=$("$EXTENDED_CONFIG_PY" get "$EXTENDED_CFG" web protect_cameras false) || {
+		echo "ERROR: Could not read the camera protection setting. Keeping the current site." >&2
+		return 1
+	}
 
 	if [ "$WEB_FRONTEND" = "mainsail" ]; then
 		echo "Enabling Mainsail web interface"
@@ -82,8 +115,13 @@ configure_nginx_site()
 				echo "Requiring Moonraker authentication for /webcam/ to /webcam4/"
 				SITE="$ACTIVE_SITE"
 			else
-				rm -f "$ACTIVE_SITE"
-				echo "WARNING: protect_cameras is on, but $WEB_FRONTEND has no /webcam/ location: cameras stay open" >&2
+				echo "ERROR: Could not protect every webcam location in $SITE. Refusing to enable an unprotected site." >&2
+				for link in "$SITES_ENABLED/fluidd" "$SITES_ENABLED/mainsail"; do
+					if [ "$(readlink "$link")" != "$ACTIVE_SITE" ]; then
+						rm -f "$link"
+					fi
+				done
+				return 1
 			fi
 			;;
 		*)
@@ -91,7 +129,8 @@ configure_nginx_site()
 			;;
 	esac
 
-	ln -sf "$SITE" "$SITES_ENABLED/$WEB_FRONTEND"
+	rm -f "$SITES_ENABLED/fluidd" "$SITES_ENABLED/mainsail" || return 1
+	ln -sf "$SITE" "$SITES_ENABLED/$WEB_FRONTEND" || return 1
 	sync_web_theme
 }
 

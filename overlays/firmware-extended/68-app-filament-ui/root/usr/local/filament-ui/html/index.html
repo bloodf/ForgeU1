@@ -8,7 +8,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Filament Manager</title>
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <header>
@@ -26,8 +26,8 @@
 </main>
 
 <!-- User Filament Modal -->
-<div id="overwrite-modal" class="tag-edit-overlay" style="display:none">
-    <div class="tag-edit-dialog" role="dialog" aria-modal="true">
+<dialog id="overwrite-modal" class="tag-edit-overlay" aria-labelledby="overwrite-modal-title">
+    <div class="tag-edit-dialog">
         <div class="tag-edit-header">
             <h2 class="tag-edit-title" id="overwrite-modal-title">User Filament</h2>
             <button class="tag-edit-close modal-close-ow" type="button" aria-label="Close">&times;</button>
@@ -70,13 +70,13 @@
             </form>
         </div>
     </div>
-</div>
+</dialog>
 
 <div id="info-popover" class="info-popover" style="display:none"></div>
 
 <!-- Tag Mismatch Modal -->
-<div id="mismatch-modal" class="tag-edit-overlay" style="display:none">
-    <div class="tag-edit-dialog" role="dialog" aria-modal="true">
+<dialog id="mismatch-modal" class="tag-edit-overlay" aria-labelledby="mismatch-modal-title">
+    <div class="tag-edit-dialog">
         <div class="tag-edit-header">
             <h2 class="tag-edit-title" id="mismatch-modal-title">Tag Mismatch</h2>
             <button class="tag-edit-close" id="mismatch-close" type="button" aria-label="Close">&times;</button>
@@ -90,11 +90,11 @@
             </div>
         </div>
     </div>
-</div>
+</dialog>
 
 <!-- Spoolman Spool Modal -->
-<div id="spoolman-modal" class="tag-edit-overlay" style="display:none">
-    <div class="tag-edit-dialog spoolman-dialog" role="dialog" aria-modal="true">
+<dialog id="spoolman-modal" class="tag-edit-overlay" aria-labelledby="spoolman-modal-title">
+    <div class="tag-edit-dialog spoolman-dialog">
         <div class="tag-edit-header">
             <h2 class="tag-edit-title" id="spoolman-modal-title">Spoolman</h2>
             <button class="tag-edit-close" id="spoolman-close" type="button" aria-label="Close">&times;</button>
@@ -108,7 +108,7 @@
             </div>
 
             <div id="spool-panel-assign" class="spoolman-body">
-                <input type="text" id="spoolman-search" class="spoolman-search" placeholder="Filter by name, brand, or material…" autocomplete="off">
+                <input type="text" id="spoolman-search" autofocus aria-label="Filter spools" class="spoolman-search" placeholder="Filter by name, brand, or material…" autocomplete="off">
                 <div id="spoolman-list" class="spoolman-list"></div>
             </div>
 
@@ -190,11 +190,11 @@
             </div>
         </div>
     </div>
-</div>
+</dialog>
 
 <!-- Confirmation modal -->
-<div id="confirm-modal" class="tag-edit-overlay" style="display:none">
-    <div class="tag-edit-dialog confirm-dialog" role="dialog" aria-modal="true">
+<dialog id="confirm-modal" class="tag-edit-overlay" aria-labelledby="confirm-title">
+    <div class="tag-edit-dialog confirm-dialog">
         <div class="tag-edit-header">
             <h2 class="tag-edit-title" id="confirm-title">Confirm</h2>
             <button class="tag-edit-close" id="confirm-close" type="button" aria-label="Close">&times;</button>
@@ -202,13 +202,13 @@
         <div class="tag-edit-body">
             <div id="confirm-content" class="confirm-content"></div>
             <div class="modal-actions">
-                <button type="button" id="confirm-cancel" class="modal-btn-cancel">Cancel</button>
+                <button type="button" id="confirm-cancel" autofocus class="modal-btn-cancel">Cancel</button>
                 <button type="button" id="confirm-accept" class="modal-btn-submit">Confirm</button>
             </div>
         </div>
     </div>
-</div>
+</dialog>
 
-<script src="script.js?v=3"></script>
+<script src="script.js?v=4"></script>
 </body>
 </html>

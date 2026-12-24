@@ -12,6 +12,7 @@ OVERLAYS = pathlib.Path(__file__).resolve().parents[2]
 FW_CONF = OVERLAYS / "02-firmware-config/root/etc/nginx/fluidd.d/firmware-config.conf"
 AUTH_CHECK = OVERLAYS / "61-app-remote-screen/root/etc/nginx/fluidd.d/auth-check.conf"
 WEBCAM_AUTH = OVERLAYS / "63-app-mainsail/root/etc/nginx/fluidd.d/webcam-auth.conf"
+CAMERA_CONTROLS = OVERLAYS / "60-app-camera/root/etc/nginx/fluidd.d/camera-controls.conf"
 AUTH_CFG = OVERLAYS / "32-feature-klipper-tweaks/root/usr/local/share/firmware-config/tweaks/moonraker/authorization.cfg"
 
 
@@ -38,10 +39,10 @@ def simulate_moonraker_auth(headers, query_token=None, cookie_token=None, api_ke
                             enable_api_key=True, has_users=True):
     """Simulate nginx auth_check forwarding into Moonraker GET /server/info."""
     auth = headers.get("Authorization", "")
-    if not auth and cookie_token:
+    if not auth and not headers.get("X-Api-Key") and not query_token and cookie_token:
         auth = f"Bearer {cookie_token}"
-    if auth.startswith("Bearer ") and auth[7:] == valid_jwt:
-        return 200
+    if auth.startswith("Bearer "):
+        return 200 if auth[7:] == valid_jwt else 401
     if query_token and query_token == valid_oneshot:
         return 200
     if enable_api_key and headers.get("X-Api-Key") == api_key:
@@ -52,10 +53,20 @@ def simulate_moonraker_auth(headers, query_token=None, cookie_token=None, api_ke
 
 
 class NginxAuthContractsTest(unittest.TestCase):
+    def assert_cookie_fallback(self, body, cookie_var, auth_var):
+        cookie = body.index(f'set ${cookie_var} "Bearer $cookie_moonraker_token";')
+        fallback = body.index(f'set ${auth_var} ${cookie_var};')
+        self.assertIn(f'set ${auth_var} $http_authorization;', body[:fallback])
+        self.assertIn(f'if (${auth_var} = "")', body[:fallback])
+        for condition in ('$http_x_api_key != ""', '$request_uri ~ "[?&](token=[^&]+)"'):
+            guard = extract_location(body[cookie:fallback], f"if ({condition})")
+            self.assertIn(f'set ${cookie_var} "";', guard)
+
     def assert_valid_auth_block(self, path, header, cookie_var, auth_var, token_var):
         code = strip_comments(path.read_text(encoding="utf-8"))
         self.assertNotRegex(code, r"(?m)^\s*map\s")
         body = extract_location(code, header)
+        self.assert_cookie_fallback(body, cookie_var, auth_var)
         self.assertIn("internal;", body)
         self.assertIn("proxy_method GET;", body)
         self.assertIn(f'set ${token_var} "";', body)
@@ -97,6 +108,16 @@ class NginxAuthContractsTest(unittest.TestCase):
             "webcam_cookie_auth", "webcam_auth", "webcam_token_arg"
         )
 
+    def test_camera_controls_forward_query_once(self):
+        code = strip_comments(CAMERA_CONTROLS.read_text(encoding="utf-8"))
+        for suffix, endpoint in (("", "internal"), ("2", "usb")):
+            body = extract_location(code, f"location = /webcam{suffix}/api/controls {{")
+            self.assert_cookie_fallback(body, f"camctrl{suffix}_cookie_auth", f"camctrl{suffix}_auth")
+            self.assertNotIn("auth_request", body)
+            self.assertIn(f"proxy_pass http://apiserver/server/camera_controls/{endpoint}$is_args$args;", body)
+            self.assertIn(f"proxy_set_header Authorization $camctrl{suffix}_auth;", body)
+            self.assertIn("proxy_set_header X-Api-Key $http_x_api_key;", body)
+
     def test_authorization_cfg_enables_api_key(self):
         text = AUTH_CFG.read_text(encoding="utf-8")
         self.assertIn("force_logins: true", text)
@@ -107,6 +128,10 @@ class NginxAuthContractsTest(unittest.TestCase):
         self.assertEqual(simulate_moonraker_auth({}, cookie_token="good-jwt"), 200)
         self.assertEqual(simulate_moonraker_auth({"X-Api-Key": "secret-key"}), 200)
         self.assertEqual(simulate_moonraker_auth({}, query_token="good-ost"), 200)
+        self.assertEqual(simulate_moonraker_auth({"X-Api-Key": "secret-key"}, cookie_token="expired"), 200)
+        self.assertEqual(simulate_moonraker_auth({}, query_token="good-ost", cookie_token="expired"), 200)
+        self.assertEqual(simulate_moonraker_auth({"Authorization": "Bearer expired", "X-Api-Key": "secret-key"}), 401)
+        self.assertEqual(simulate_moonraker_auth({}, cookie_token="expired"), 401)
         self.assertEqual(simulate_moonraker_auth({}), 401)
         self.assertEqual(simulate_moonraker_auth({"X-Api-Key": "wrong"}), 401)
         self.assertEqual(simulate_moonraker_auth({"Authorization": "Bearer bad"}, cookie_token="good-jwt"), 401)

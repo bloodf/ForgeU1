@@ -90,14 +90,14 @@ header h1 {
 
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary { background: var(--accent); color: #111318; }
 .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
 
 .btn-secondary { background: var(--border); color: #fff; }
 .btn-secondary:hover:not(:disabled) { background: #666; }
 
-.btn-danger { background: var(--error); color: #fff; }
-.btn-danger:hover:not(:disabled) { background: #ef5350; }
+.btn-danger { background: #c62828; color: #fff; }
+.btn-danger:hover:not(:disabled) { background: #b71c1c; }
 
 .btn-sm {
     padding: 5px 10px;
@@ -115,7 +115,7 @@ header h1 {
     font-weight: 600;
     min-height: 34px;
     background: var(--accent);
-    color: #fff;
+    color: #111318;
 }
 
 .header-btn:hover:not(:disabled) { background: var(--accent-hover); }
@@ -295,7 +295,13 @@ header h1 {
 
 /* ── Modal overlay ───────────────────────────────────────────────────────── */
 
-.tag-edit-overlay {
+.tag-edit-overlay[open] {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    max-width: none;
+    max-height: none;
+    color: inherit;
     position: fixed;
     top: 0; left: 0; width: 100%; height: 100%;
     background: rgba(0, 0, 0, 0.7);
@@ -680,7 +686,7 @@ input[type="checkbox"] {
     background: var(--accent);
     border: none;
     border-radius: 6px;
-    color: #fff;
+    color: #111318;
     cursor: pointer;
     font-size: 13px;
     font-weight: 600;
@@ -694,7 +700,7 @@ input[type="checkbox"] {
 .modal-btn-cancel:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .modal-btn-danger {
-    background: var(--error);
+    background: #c62828;
     border: none;
     border-radius: 6px;
     color: #fff;
@@ -706,7 +712,7 @@ input[type="checkbox"] {
     transition: background 0.15s;
 }
 
-.modal-btn-danger:hover { background: #ef5350; }
+.modal-btn-danger:hover { background: #b71c1c; }
 
 /* ── Status toast ────────────────────────────────────────────────────────── */
 
@@ -792,7 +798,14 @@ input[type="checkbox"] {
     gap: 4px;
 }
 
+.spoolman-info > span, .spoolman-right > span { display: block; }
+
 .spoolman-item {
+    border: 0;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    flex-shrink: 0;
     display: flex;
     align-items: center;
     gap: 10px;

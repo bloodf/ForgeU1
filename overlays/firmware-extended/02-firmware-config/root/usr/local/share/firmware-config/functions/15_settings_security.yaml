@@ -6,6 +6,7 @@ settings:
   remote_access:
     items:
       authorization:
+        block_while_printing: true
         label: Web Authentication (Experimental)
         description: Password-protect access to Fluidd and Firmware Config via Moonraker authentication.
         get_cmd:
@@ -81,6 +82,7 @@ settings:
                   /etc/init.d/S61moonraker restart
                   exit 1
                 fi
+                /etc/init.d/S99cloud restart >/dev/null 2>&1 || true
           disabled:
             label: Disabled
             confirm: "Disable authentication? Anyone on your network will be able to access the printer."
@@ -90,9 +92,15 @@ settings:
               - |
                 rm -f /oem/printer_data/config/extended/moonraker/authorization.cfg &&
                 echo "Authentication disabled. Restarting Moonraker..." &&
-                /etc/init.d/S61moonraker restart
+                /etc/init.d/S61moonraker restart || exit 1
+                /etc/init.d/S99cloud restart >/dev/null 2>&1 || true
         default: disabled
       protect_cameras:
+        block_while_printing: true
+        if_cmd: >-
+          test -f /oem/printer_data/config/extended/moonraker/authorization.cfg ||
+          /usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg web protect_cameras false |
+          grep -Eiq '^(true|1|yes|on)$'
         label: Require Login for Camera Streams
         description: Make /webcam/ to /webcam4/ require a Moonraker login when Web Authentication is enabled. Works with Fluidd, which passes its login to the camera requests as a cookie. Mainsail has no login, so its cameras would stop working. Camera streams on the RTSP ports (8554 and 8555) do not go through the web server and stay open to everyone on the network. Third-party tools that read /webcam/ must send a Moonraker token.
         get_cmd:
@@ -109,6 +117,10 @@ settings:
               - bash
               - -xec
               - |
+                if [ ! -f /oem/printer_data/config/extended/moonraker/authorization.cfg ]; then
+                  echo "ERROR: Enable Web Authentication before protecting camera streams."
+                  exit 1
+                fi
                 /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg web protect_cameras true
                 /etc/init.d/S49nginx_conf restart
                 /etc/init.d/S50nginx reload || /etc/init.d/S50nginx restart

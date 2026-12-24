@@ -16,7 +16,7 @@ environment) with a mock `fluidd` site and the real `mainsail` site:
 - running again, or starting from a site that already has the directive,
   does not add a second one
 - turning it off again removes the active copy
-- a site without webcam locations stays unprotected, with a warning
+- failed protection keeps the previous protected site and rejects direct links
 - `webcam-auth.conf` has the internal check location and no `map`
 
 Run: PYTHONDONTWRITEBYTECODE=1 python3 -B test_nginx_camera_auth.py
@@ -125,10 +125,14 @@ class NginxCameraAuthTest(unittest.TestCase):
             lines.append(f"protect_cameras = {protect}")
         self.cfg.write_text("\n".join(lines) + "\n")
 
-    def _run(self, action="restart"):
+    def _run(self, action="restart", *, fails=False):
         proc = subprocess.run(["sh", str(INIT), action], env=self.env,
                               capture_output=True, text=True, timeout=30)
-        self.assertEqual(proc.returncode, 0, proc.stderr)
+        if fails:
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("ERROR: Could not protect", proc.stderr)
+        else:
+            self.assertEqual(proc.returncode, 0, proc.stderr)
         return proc
 
     def _link(self, name):
@@ -234,14 +238,42 @@ class NginxCameraAuthTest(unittest.TestCase):
         self.assertEqual(self._link("mainsail"), self.active)
         self.assertIn("mainsail-error.log", self.active.read_text())
 
-    def test_site_without_webcam_location_stays_unprotected(self):
+    def test_missing_locations_cannot_leave_a_direct_link(self):
+        self._config(protect="false")
+        self._run()
         (self.available / "fluidd").write_text(NO_WEBCAM)
         self._config(protect="true")
-        proc = self._run()
-        self.assertEqual(self._link("fluidd"), self.available / "fluidd")
+        self._run(fails=True)
+        self.assertFalse((self.enabled / "fluidd").is_symlink())
         self.assertFalse(self.active.exists())
-        self.assertFalse(pathlib.Path(str(self.active) + ".tmp").exists())
-        self.assertIn("WARNING", proc.stderr)
+
+    def test_partial_protection_keeps_previous_site(self):
+        self._config(protect="true")
+        self._run()
+        previous = self.active.read_bytes()
+        for source in (
+            NO_WEBCAM,
+            FLUIDD.replace("location /webcam2/", "location\n        /webcam2/"),
+            FLUIDD.replace("location /webcam2/ {", "location /webcam2/\n    {"),
+            FLUIDD.replace("location /webcam3/ {", "location /webcam3/ {\n        auth_request off;"),
+        ):
+            with self.subTest(source=source):
+                (self.available / "fluidd").write_text(source)
+                self._run(fails=True)
+                self.assertEqual(self._link("fluidd"), self.active)
+                self.assertEqual(self.active.read_bytes(), previous)
+                self.assertFalse(pathlib.Path(str(self.active) + ".tmp").exists())
+
+    def test_unwritable_temp_keeps_previous_frontend(self):
+        self._config(protect="true")
+        self._run()
+        previous = self.active.read_bytes()
+        pathlib.Path(str(self.active) + ".tmp").mkdir()
+        self._config(frontend="mainsail", protect="true")
+        self._run(fails=True)
+        self.assertEqual(self._link("fluidd"), self.active)
+        self.assertEqual(self.active.read_bytes(), previous)
+        self.assertFalse((self.enabled / "mainsail").is_symlink())
 
     # -- webcam-auth.conf -------------------------------------------------
     def test_webcam_auth_conf_shape(self):

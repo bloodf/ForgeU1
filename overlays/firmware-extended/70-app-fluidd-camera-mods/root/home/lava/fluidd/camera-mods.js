@@ -22,26 +22,44 @@
     }
     return 'off';
   }
-  function getJWT() {
+  function isLocalPrinter() {
+    if (window.__u1IsLocalPrinter) return window.__u1IsLocalPrinter();
     try {
-      const parse = (raw) => {
-        if (!raw) return '';
-        let v = raw;
-        try { v = JSON.parse(raw); } catch (e) { /* plain token */ }
-        return (typeof v === 'string' && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(v)) ? v : '';
+      const store = document.getElementById('app')?.__vue__?.$store;
+      const api = store?.state?.config?.apiUrl ||
+        JSON.parse(localStorage.getItem('appInstances') || '[]').find(i => i?.active)?.apiUrl;
+      if (!api || /^\/(?!\/)/.test(api)) return true;
+      const url = new URL(/^(?:\w+:)?\/\//.test(api) ? api : '//' + api, location.href);
+      return url.hostname === location.hostname;
+    } catch { return false; }
+  }
+
+  function getJWT() {
+    if (window.__u1LocalJWT) return window.__u1LocalJWT();
+    try {
+      const hostKey = host => 'user-token-' + host.replace(/[^a-zA-Z0-9]/g, '_');
+      const read = key => {
+        let value = localStorage.getItem(key);
+        try { value = JSON.parse(value); } catch { /* plain token */ }
+        return typeof value === 'string' && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(value) ? value : null;
       };
-      const hostKey = 'user-token-' + location.host.replace(/[^a-zA-Z0-9]/g, '_');
-      const direct = parse(localStorage.getItem(hostKey));
+      const direct = read(hostKey(location.host));
       if (direct) return direct;
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (key && key.startsWith('user-token-')) {
-          const found = parse(localStorage.getItem(key));
-          if (found) return found;
-        }
+      const instances = JSON.parse(localStorage.getItem('appInstances') || '[]');
+      for (const instance of instances) {
+        const api = instance?.apiUrl;
+        if (typeof api !== 'string' || !api || /^\/(?!\/)/.test(api)) continue;
+        let url;
+        try { url = new URL(/^(?:\w+:)?\/\//.test(api) ? api : '//' + api, location.href); } catch { continue; }
+        if (url.hostname !== location.hostname) continue;
+        const token = read(hostKey(url.host));
+        if (token) return token;
+        // The top bar records the stock Fluidd key for this exact API URL.
+        const key = localStorage.getItem('u1-fluidd-key:' + api);
+        if (/^user-token-[a-f0-9]{32}$/.test(key)) return read(key);
       }
-    } catch (e) { /* storage unavailable */ }
-    return '';
+    } catch { /* storage unavailable */ }
+    return null;
   }
   function authFetch(url, opts) {
     const base = Object.assign({}, opts);
@@ -49,16 +67,26 @@
     if (!jwt) return fetch(url, base);
     const headers = Object.assign({}, base.headers, { Authorization: 'Bearer ' + jwt });
     return fetch(url, Object.assign({}, base, { headers })).then((resp) => {
-      if (resp.status === 401) return fetch(url, base);
+      if (resp.status === 401 && isLocalPrinter()) return fetch(url, base);
       return resp;
     });
   }
-  authFetch('/server/files/config/extended/extended2.cfg', { cache: 'no-store' })
-    .then((r) => (r.ok ? r.text() : ''))
-    .then((cfg) => {
-      const mode = setting(cfg);
-      if (mode === 'zoom' || mode === 'overlay') load('camera-zoom.js');
-      if (mode === 'overlay') load('camera-overlay.js');
-    })
-    .catch(() => { /* Moonraker not reachable: leave Fluidd as it is */ });
+  function loadMods() {
+    if (!isLocalPrinter()) return;
+    clearInterval(checkPrinter);
+    authFetch('/server/files/config/extended/extended2.cfg', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.text() : ''))
+      .then((cfg) => {
+        if (!isLocalPrinter()) {
+          checkPrinter = setInterval(loadMods, 1000);
+          return;
+        }
+        const mode = setting(cfg);
+        if (mode === 'zoom' || mode === 'overlay') load('camera-zoom.js');
+        if (mode === 'overlay') load('camera-overlay.js');
+      })
+      .catch(() => { /* Moonraker not reachable: leave Fluidd as it is */ });
+  }
+  let checkPrinter = setInterval(loadMods, 1000);
+  loadMods();
 })();

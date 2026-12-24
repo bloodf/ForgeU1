@@ -54,22 +54,29 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // Moonraker authentication: Get JWT from Fluidd/Mainsail localStorage
 function getJWT() {
-    // Fluidd stores tokens as "user-token-{hash}" where hash is based on the instance
-
-    // First try: instance-specific token (most secure)
-    const instanceKey = `user-token-${window.location.host.replace(/[^a-zA-Z0-9]/g, '_')}`;
-    let token = localStorage.getItem(instanceKey);
-    if (token) return token;
-
-    // Second try: search for any Fluidd user-token pattern
-    for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (key && key.startsWith('user-token-')) {
-            token = localStorage.getItem(key);
+    try {
+        const hostKey = host => 'user-token-' + host.replace(/[^a-zA-Z0-9]/g, '_');
+        const read = key => {
+            let value = localStorage.getItem(key);
+            try { value = JSON.parse(value); } catch { /* plain token */ }
+            return typeof value === 'string' && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(value) ? value : null;
+        };
+        const direct = read(hostKey(location.host));
+        if (direct) return direct;
+        const instances = JSON.parse(localStorage.getItem('appInstances') || '[]');
+        for (const instance of instances) {
+            const api = instance?.apiUrl;
+            if (typeof api !== 'string' || !api || /^\/(?!\/)/.test(api)) continue;
+            let url;
+            try { url = new URL(/^(?:\w+:)?\/\//.test(api) ? api : '//' + api, location.href); } catch { continue; }
+            if (url.hostname !== location.hostname) continue;
+            const token = read(hostKey(url.host));
             if (token) return token;
+            // The top bar records the stock Fluidd key for this exact API URL.
+            const key = localStorage.getItem('u1-fluidd-key:' + api);
+            if (/^user-token-[a-f0-9]{32}$/.test(key)) return read(key);
         }
-    }
-
+    } catch { /* storage unavailable */ }
     return null;
 }
 
@@ -284,12 +291,16 @@ async function spoolmanRequest(requestMethod, path, options = {}) {
 async function fetchSpoolmanList(path) {
     const result = await spoolmanRequest('GET', path, { query: 'limit=1000' });
     if (!Array.isArray(result)) throw new Error(`Spoolman returned an invalid list for ${path}`);
+    if (path === '/v1/spool' && result.some(spool => !Number.isSafeInteger(spool?.id))) {
+        throw new Error('Spoolman returned an invalid spool ID');
+    }
     return result;
 }
 
 async function fetchSpoolmanSpool(id) {
     try {
-        return await spoolmanRequest('GET', `/v1/spool/${id}`);
+        const spool = await spoolmanRequest('GET', `/v1/spool/${id}`);
+        return Number.isSafeInteger(spool?.id) && spool.id === Number(id) ? spool : null;
     } catch { return null; }
 }
 
@@ -560,7 +571,7 @@ function createChannelCard(channel) {
                     ? spool.filament.multi_color_hexes.split(',').map(c => c.trim()).filter(Boolean)
                     : (spool.filament.color_hex ? [spool.filament.color_hex] : null);
                 if (smHexes && smHexes.length > 0) {
-                    const html = smHexes.map(c =>
+                    const html = smHexes.map(normalizeColor).filter(Boolean).map(c =>
                         `<span class="color-swatch" style="background:#${escHtml(c)}" title="#${escHtml(c)}"></span><span>#${escHtml(c)}</span>`
                     ).join(' ');
                     rows.push({ label: 'Color', html });
@@ -682,7 +693,7 @@ function createChannelCard(channel) {
         if (filament.first_color) {
             const alphaStr = filament.alpha < 0xFF ? ` ${(filament.alpha / 255 * 100).toFixed(0)}%` : '';
             const colorHtml = [filament.first_color, ...filament.additional_colors].map(h => {
-                const sh = escHtml(h);
+                const sh = normalizeColor(h) || 'CCCCCC';
                 return `<span class="color-swatch" style="background:#${sh}" title="#${sh}"></span><span>#${sh}</span>`;
             }).join(' ') + alphaStr;
             addRow('Color', colorHtml);
@@ -1135,11 +1146,19 @@ async function openSpoolPicker(channel) {
 }
 
 function spoolPickerItem(spool) {
-    const item = document.createElement('div');
-    const suggested = spoolPickerSuggestedIds.has(Number(spool.id));
+    const item = document.createElement('button');
+    item.type = 'button';
+    const suggested = spoolPickerSuggestedIds.has(spool.id);
     item.className = 'spoolman-item'
         + (spool.id === spoolPickerCurrentId ? ' active' : '')
         + (suggested ? ' suggested' : '');
+    function add(parent, name, text = '') {
+        const span = document.createElement('span');
+        span.className = 'spoolman-' + name;
+        span.textContent = text;
+        parent.appendChild(span);
+        return span;
+    }
     const name     = spool.filament.name || spool.filament.material || 'Unknown';
     const vendor   = spool.filament.vendor?.name || '';
     const material = spool.filament.material || '';
@@ -1149,22 +1168,19 @@ function spoolPickerItem(spool) {
         ? spool.filament.multi_color_hexes.split(',').map(c => c.trim()).filter(Boolean)
         : null;
     const swatchColors = (multiHexes && multiHexes.length > 0) ? multiHexes : [spool.filament.color_hex || 'CCCCCC'];
-    const swatchesHtml = swatchColors
-        .map(c => `<div class="spoolman-swatch" style="background:#${escHtml(c)}"></div>`)
-        .join('');
+    const swatches = add(item, 'swatches');
+    for (const color of swatchColors) {
+        add(swatches, 'swatch').style.background = '#' + (normalizeColor(color) || 'CCCCCC');
+    }
     const uids = parseCardUids(spool);
-    const uidsLabel = uids.length ? uids.map(formatUid).join(', ') : 'no RFID tags';
-    item.innerHTML =
-        `<div class="spoolman-swatches">${swatchesHtml}</div>` +
-        `<div class="spoolman-info">` +
-            `<div class="spoolman-name">${escHtml(name)}${suggested ? '<span class="spoolman-badge">suggested</span>' : ''}</div>` +
-            `<div class="spoolman-meta">${escHtml(meta)}</div>` +
-            `<div class="spoolman-uids">${escHtml(uidsLabel)}</div>` +
-        `</div>` +
-        `<div class="spoolman-right">` +
-            `<div class="spoolman-weight">${escHtml(weight)}</div>` +
-            `<div class="spoolman-id">#${spool.id}</div>` +
-        `</div>`;
+    const info = add(item, 'info');
+    const title = add(info, 'name', name);
+    if (suggested) add(title, 'badge', 'suggested');
+    add(info, 'meta', meta);
+    add(info, 'uids', uids.length ? uids.map(formatUid).join(', ') : 'no RFID tags');
+    const right = add(item, 'right');
+    add(right, 'weight', weight);
+    add(right, 'id', '#' + spool.id);
     item.addEventListener('click', () => pickSpool(spool.id));
     return item;
 }
@@ -1174,7 +1190,7 @@ function renderSpoolList(filter) {
     const lower = filter.toLowerCase();
     // Archived spools are invisible to SpoolLink, so they are never offered.
     const filtered = spoolPickerSpools.filter(s => {
-        if (s.archived || s.is_archived) return false;
+        if (!Number.isSafeInteger(s?.id) || s.archived || s.is_archived) return false;
         if (!lower) return true;
         const name    = (s.filament.name     || '').toLowerCase();
         const material= (s.filament.material || '').toLowerCase();
@@ -1445,7 +1461,7 @@ async function handleCreateSpool(event) {
                 tare_weight: values.tare_weight,
             }),
         });
-        if (!spool?.id) throw new Error('Spoolman did not return the created spool ID');
+        if (!Number.isSafeInteger(spool?.id)) throw new Error('Spoolman did not return the created spool ID');
         created.push(`spool #${spool.id}`);
 
         if (spoolmanTagApi) {
@@ -1530,28 +1546,25 @@ function openMismatchModal(channel) {
 // ── Modals ────────────────────────────────────────────────────────────────
 
 function openModal(id) {
-    const el = document.getElementById(id);
-    if (el) { el.style.display = ''; document.body.classList.add('modal-open'); }
+    const dialog = document.getElementById(id);
+    dialog.showModal();
+    document.body.classList.add('modal-open');
 }
 
 function closeModal(id) {
-    const el = document.getElementById(id);
-    if (el) el.style.display = 'none';
-    if (!document.querySelector('.tag-edit-overlay:not([style*="none"])')) {
+    document.getElementById(id).close();
+    if (!document.querySelector('.tag-edit-overlay[open]')) {
         document.body.classList.remove('modal-open');
     }
 }
 
 function initializeModals() {
-    document.addEventListener('keydown', e => {
-        if (e.key === 'Escape') {
-            if (document.getElementById('confirm-modal').style.display !== 'none') {
-                resolveConfirmation(false);
-                return;
-            }
-            closeModal('overwrite-modal'); closeModal('spoolman-modal');
-            closeModal('mismatch-modal');
-        }
+    document.querySelectorAll('.tag-edit-overlay').forEach(dialog => {
+        dialog.addEventListener('cancel', event => {
+            event.preventDefault();
+            if (dialog.id === 'confirm-modal') resolveConfirmation(false);
+            else closeModal(dialog.id);
+        });
     });
 
     document.getElementById('confirm-close').addEventListener('click', () => resolveConfirmation(false));

@@ -121,55 +121,56 @@
     }
   }
 
-  function hostOf(address) {
-    address = String(address || '').trim();
-    if (!address || (address.charAt(0) === '/' && address.slice(0, 2) !== '//')) return '';
+  function isLocalPrinter() {
     try {
-      var url = address.slice(0, 2) === '//'
-        ? new URL(location.protocol + address)
-        : new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(address) ? address : 'http://' + address);
-      return url.hostname.toLowerCase();
-    } catch (e) {
-      return '';
-    }
+      const store = getVueStore();
+      const api = store?.state?.config?.apiUrl ||
+        JSON.parse(localStorage.getItem('appInstances') || '[]').find(i => i?.active)?.apiUrl;
+      if (!api || /^\/(?!\/)/.test(api)) return true;
+      const url = new URL(/^(?:\w+:)?\/\//.test(api) ? api : '//' + api, location.href);
+      return url.hostname === location.hostname;
+    } catch { return false; }
   }
+  window.__u1IsLocalPrinter = isLocalPrinter;
 
-  function thisPrinter() {
-    var api = null;
+  function getJWT() {
     try {
-      var appEl = document.getElementById('app');
-      api = appEl && appEl.__vue__ && appEl.__vue__.$store.state.config.apiUrl;
-    } catch (e) { api = null; }
-    if (!api) {
-      try {
-        var list = JSON.parse(localStorage.getItem('appInstances') || '[]');
-        api = (list.find(function (i) { return i && i.active; }) || {}).apiUrl;
-      } catch (e) { api = null; }
-    }
-    return !hostOf(api) || hostOf(api) === location.hostname.toLowerCase();
+      const read = key => {
+        let value = localStorage.getItem(key);
+        try { value = JSON.parse(value); } catch { /* plain token */ }
+        return typeof value === 'string' && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(value) ? value : null;
+      };
+      const hostKey = host => 'user-token-' + host.replace(/[^a-zA-Z0-9]/g, '_');
+      const direct = read(hostKey(location.host));
+      if (direct) return direct;
+      const instances = JSON.parse(localStorage.getItem('appInstances') || '[]');
+      for (const instance of instances) {
+        const api = instance?.apiUrl;
+        if (typeof api !== 'string' || !api || /^\/(?!\/)/.test(api)) continue;
+        let url;
+        try { url = new URL(/^(?:\w+:)?\/\//.test(api) ? api : '//' + api, location.href); } catch { continue; }
+        if (url.hostname !== location.hostname) continue;
+        const token = read(hostKey(url.host));
+        if (token) return token;
+        const store = getVueStore();
+        if (store?.state?.config?.apiUrl !== api) continue;
+        // Stock Fluidd hashes the API URL. Share only its key name with standalone pages.
+        const key = store.getters?.['config/getTokenKeys']?.['user-token'];
+        if (!/^user-token-[a-f0-9]{32}$/.test(key)) return null;
+        const lookup = 'u1-fluidd-key:' + api;
+        try {
+          if (localStorage.getItem(lookup) !== key) localStorage.setItem(lookup, key);
+        } catch { /* read-only storage */ }
+        return read(key);
+      }
+    } catch { /* storage unavailable */ }
+    return null;
   }
+  window.__u1LocalJWT = getJWT;
 
-  var lastToken = null;
-  function parseJwt(raw) {
-    var v = raw || '';
-    try { v = JSON.parse(v); } catch (e) { /* plain string */ }
-    return (typeof v === 'string' && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(v)) ? v : '';
-  }
-
+  var lastToken;
   function syncAuthCookie() {
-    var jwt = '';
-    if (thisPrinter()) {
-      try {
-        var hostKey = 'user-token-' + location.host.replace(/[^a-zA-Z0-9]/g, '_');
-        jwt = parseJwt(localStorage.getItem(hostKey));
-        for (var i = 0; i < localStorage.length && !jwt; i++) {
-          var key = localStorage.key(i);
-          if (key && key.indexOf('user-token-') === 0) {
-            jwt = parseJwt(localStorage.getItem(key));
-          }
-        }
-      } catch (e) { return; }
-    }
+    var jwt = isLocalPrinter() ? getJWT() : null;
     if (jwt === lastToken) return;
     lastToken = jwt;
     document.cookie = 'moonraker_token=' + (jwt ? encodeURIComponent(jwt) : '') +
@@ -195,7 +196,8 @@
     Object.keys(settings).forEach(function (key) {
       if (key.indexOf('temperature_sensor ') !== 0) return;
       var sec = settings[key];
-      if (sec && typeof sec.max_temp === 'number' && sec.max_temp > 390 && sec.max_temp < 10000) {
+      if (sec && typeof sec.max_temp === 'number' && sec.max_temp < 10000 &&
+          (key === 'temperature_sensor cavity' || sec.max_temp >= 900)) {
         sec.max_temp = 10000;
       }
     });
@@ -276,15 +278,20 @@
     });
   }
 
+  var fluiddStore;
   function mount() {
     detectAppFallback();
+    if (app === 'fluidd' && getVueStore() !== fluiddStore) {
+      fluiddStore = getVueStore();
+      syncAuthCookie();
+    }
     syncVuetifyTheme();
     ensureMainsailStoreHook();
     clampSentinelSensorMaxTemp();
     pruneVirtualTools();
     var s = slot();
     if (!s) return;
-    if (!thisPrinter()) {
+    if (!isLocalPrinter()) {
       if (link && link.parentNode) link.remove();
       return;
     }

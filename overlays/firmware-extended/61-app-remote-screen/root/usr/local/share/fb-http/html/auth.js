@@ -4,22 +4,29 @@
 
 // Moonraker authentication: Get JWT from Fluidd/Mainsail localStorage
 function getJWT() {
-    // Fluidd stores tokens as "user-token-{hash}" where hash is based on the instance
-    
-    // First try: instance-specific token (most secure)
-    const instanceKey = `user-token-${window.location.host.replace(/[^a-zA-Z0-9]/g, '_')}`;
-    let token = localStorage.getItem(instanceKey);
-    if (token) return token;
-    
-    // Second try: search for any Fluidd user-token pattern
-    for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (key && key.startsWith('user-token-')) {
-            token = localStorage.getItem(key);
+    try {
+        const hostKey = host => 'user-token-' + host.replace(/[^a-zA-Z0-9]/g, '_');
+        const read = key => {
+            let value = localStorage.getItem(key);
+            try { value = JSON.parse(value); } catch { /* plain token */ }
+            return typeof value === 'string' && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(value) ? value : null;
+        };
+        const direct = read(hostKey(location.host));
+        if (direct) return direct;
+        const instances = JSON.parse(localStorage.getItem('appInstances') || '[]');
+        for (const instance of instances) {
+            const api = instance?.apiUrl;
+            if (typeof api !== 'string' || !api || /^\/(?!\/)/.test(api)) continue;
+            let url;
+            try { url = new URL(/^(?:\w+:)?\/\//.test(api) ? api : '//' + api, location.href); } catch { continue; }
+            if (url.hostname !== location.hostname) continue;
+            const token = read(hostKey(url.host));
             if (token) return token;
+            // The top bar records the stock Fluidd key for this exact API URL.
+            const key = localStorage.getItem('u1-fluidd-key:' + api);
+            if (/^user-token-[a-f0-9]{32}$/.test(key)) return read(key);
         }
-    }
-    
+    } catch { /* storage unavailable */ }
     return null;
 }
 

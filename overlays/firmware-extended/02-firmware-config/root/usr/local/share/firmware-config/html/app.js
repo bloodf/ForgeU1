@@ -64,6 +64,7 @@
 
   const state = {
     view: 'overview',
+    pendingItem: null,
     updateSection: 'layer',
     updates: null,
     docSlug: null,
@@ -234,28 +235,30 @@
 
   // ── Auth & API Transport ───────────────────────────────────────────
 
-  function parseJwt(raw) {
-    if (!raw) return null;
-    let v = raw;
-    try { v = JSON.parse(raw); } catch { /* plain string */ }
-    return (typeof v === 'string' && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(v)) ? v : null;
-  }
-
   function getJWT() {
     try {
-      const instanceKey = `user-token-${window.location.host.replace(/[^a-zA-Z0-9]/g, '_')}`;
-      const direct = parseJwt(localStorage.getItem(instanceKey));
+      const hostKey = host => 'user-token-' + host.replace(/[^a-zA-Z0-9]/g, '_');
+      const read = key => {
+        let value = localStorage.getItem(key);
+        try { value = JSON.parse(value); } catch { /* plain token */ }
+        return typeof value === 'string' && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(value) ? value : null;
+      };
+      const direct = read(hostKey(location.host));
       if (direct) return direct;
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (key && key.startsWith('user-token-')) {
-          const found = parseJwt(localStorage.getItem(key));
-          if (found) return found;
-        }
+      const instances = JSON.parse(localStorage.getItem('appInstances') || '[]');
+      for (const instance of instances) {
+        const api = instance?.apiUrl;
+        if (typeof api !== 'string' || !api || /^\/(?!\/)/.test(api)) continue;
+        let url;
+        try { url = new URL(/^(?:\w+:)?\/\//.test(api) ? api : '//' + api, location.href); } catch { continue; }
+        if (url.hostname !== location.hostname) continue;
+        const token = read(hostKey(url.host));
+        if (token) return token;
+        // The top bar records the stock Fluidd key for this exact API URL.
+        const key = localStorage.getItem('u1-fluidd-key:' + api);
+        if (/^user-token-[a-f0-9]{32}$/.test(key)) return read(key);
       }
-    } catch {
-      return null;
-    }
+    } catch { /* storage unavailable */ }
     return null;
   }
 
@@ -357,6 +360,7 @@
     if (!VALID_TABS.has(tab)) tab = 'overview';
     if (tab !== state.view) window.scrollTo(0, 0);
     state.view = tab;
+    state.pendingItem = opts.item ? { tab, item: opts.item } : null;
     if (tab === 'upgrade') selectUpdates(opts.item ? 'layer' : state.updateSection);
     if (tab === 'docs') {
       state.docSlug = opts.doc || null;
@@ -392,10 +396,19 @@
     }
 
     if (opts.item) {
-      requestAnimationFrame(() => revealItem(tab, opts.item));
+      revealPendingItem(tab);
     } else if (opts.focusHeading) {
       $(`panel-${tab}`)?.querySelector('h1')?.focus();
     }
+  }
+
+  function revealPendingItem(tab) {
+    const pending = state.pendingItem;
+    if (pending?.tab !== tab) return;
+    requestAnimationFrame(() => {
+      if (state.pendingItem !== pending) return;
+      revealItem(tab, pending.item);
+    });
   }
 
   function revealItem(tab, itemId) {
@@ -416,6 +429,7 @@
     }
     const row = $('panel-' + tab).querySelector(`[data-setting-row="${CSS.escape(itemId)}"], [data-action-row="${CSS.escape(itemId)}"]`);
     if (row) {
+      state.pendingItem = null;
       row.scrollIntoView({ behavior: 'smooth', block: 'center' });
       row.classList.add('row-highlight');
       row.focus?.({ preventScroll: true });
@@ -439,6 +453,10 @@
     if (!dialog) return;
     if (typeof dialog.close === 'function' && dialog.open) dialog.close();
     else dialog.removeAttribute('open');
+    unlockScroll();
+  }
+
+  function unlockScroll() {
     if (!document.querySelector('dialog[open]')) {
       document.body.classList.remove('modal-open');
     }
@@ -1385,6 +1403,7 @@
         const restoreSetting = data.web?.items?.find(s => s.id === 'config_restore');
         $('config-backup-card').hidden = restoreSetting?.current !== 'true';
         renderSettings();
+        revealPendingItem('settings');
         updateNavCounts();
         renderHealthSummary();
         return true;
@@ -1434,6 +1453,7 @@
         state.quickActions = data;
         rebuildAllActions();
         renderQuickActions();
+        revealPendingItem('upgrade');
       })
       .catch(e => {
         if (signal === state.activeRefresh?.signal) {
@@ -1453,6 +1473,7 @@
         state.actions = data;
         rebuildAllActions();
         renderActions();
+        revealPendingItem('actions');
         updateNavCounts();
       })
       .catch(e => {
@@ -1574,7 +1595,7 @@
     if ((scope === 'all' || scope === 'doc') && window.U1Docs) {
       try {
         const docHits = await window.U1Docs.searchDocs(q, scope === 'doc' ? 12 : 5);
-        if ($('search-input').value.trim().toLowerCase() !== q) return;
+        if (state.searchScope !== scope || $('search-input').value.trim().toLowerCase() !== q) return;
         const merged = [...results, ...docHits.map(d => ({
           kind: 'doc',
           id: d.id,
@@ -1621,6 +1642,13 @@
       opt.addEventListener('click', () => activateSearchResult(idx));
       host.appendChild(opt);
     });
+    syncActiveOption();
+  }
+
+  function syncActiveOption() {
+    const input = $('search-input');
+    if (state.searchResults.length) input.setAttribute('aria-activedescendant', 'sr-' + state.searchSelected);
+    else input.removeAttribute('aria-activedescendant');
   }
 
   function activateSearchResult(idx) {
@@ -2110,6 +2138,15 @@
       const delta = xhr.responseText.substring(lastIdx);
       if (delta) appendLog(delta);
       flushLog();
+      btn.disabled = !state.selectedFile;
+      if (xhr.status === 401 || xhr.status === 403) {
+        finishActionModal('Authentication required', 'error', 'Failed');
+        return;
+      }
+      if (xhr.status >= 400) {
+        finishActionModal('Upload failed (HTTP ' + xhr.status + ').', 'error', 'Failed');
+        return;
+      }
       const lastLine = xhr.responseText.trim().split('\n').pop() || '';
       if (lastLine.startsWith('SUCCESS:')) {
         setStages(['Upload', 'Install', 'Complete'], 3);
@@ -2119,7 +2156,6 @@
       } else {
         finishActionModal('Connection closed before completion could be confirmed.', 'warning', 'Unconfirmed');
       }
-      btn.disabled = !state.selectedFile;
     };
 
     xhr.onerror = () => {
@@ -2209,6 +2245,10 @@
   // ── Init & Event Binding ───────────────────────────────────────────
 
   function init() {
+    document.querySelectorAll('dialog').forEach(dialog => {
+      dialog.addEventListener('close', unlockScroll);
+      dialog.addEventListener('cancel', unlockScroll);
+    });
     bindUpdates();
     renderTools(fallbackTools);
     $('quick-actions-more').addEventListener('click', event => {
@@ -2506,6 +2546,7 @@
       if (e.isComposing) return;
       const inSearch = $('search-panel').open;
       if (inSearch) {
+        if (e.target !== $('search-input') && !$('search-results').contains(e.target)) return;
         if (e.key === 'ArrowDown') {
           e.preventDefault();
           if (state.searchResults.length) {
@@ -2519,8 +2560,10 @@
             updateSearchHighlight();
           }
         } else if (e.key === 'Home') {
+          e.preventDefault();
           if (state.searchResults.length) { state.searchSelected = 0; updateSearchHighlight(); }
         } else if (e.key === 'End') {
+          e.preventDefault();
           if (state.searchResults.length) { state.searchSelected = state.searchResults.length - 1; updateSearchHighlight(); }
         } else if (e.key === 'Enter') {
           e.preventDefault();
@@ -2552,6 +2595,7 @@
     });
 
     function updateSearchHighlight() {
+      syncActiveOption();
       $('search-results').querySelectorAll('[role="option"]').forEach((opt, i) => {
         const sel = i === state.searchSelected;
         opt.setAttribute('aria-selected', String(sel));

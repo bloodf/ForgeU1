@@ -13,6 +13,7 @@ settings:
   web:
     items:
       web-frontend:
+        block_while_printing: true
         label: Frontend
         description: Choose between Fluidd and Mainsail as the web interface.
         get_cmd: [/usr/local/bin/extended-config.py, get, /home/lava/printer_data/config/extended/extended2.cfg, web, frontend, fluidd]
@@ -23,6 +24,10 @@ settings:
               - bash
               - -xc
               - |
+                if [ -f /oem/printer_data/config/extended/moonraker/authorization.cfg ]; then
+                  echo "ERROR: Mainsail does not support Web Authentication. Disable Web Authentication first."
+                  exit 1
+                fi
                 /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg web frontend mainsail &&
                 /etc/init.d/S49nginx_conf restart &&
                 /usr/sbin/nginx -s reload
