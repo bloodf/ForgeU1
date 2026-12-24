@@ -61,6 +61,7 @@ jobs:
           overlays/firmware-extended/38-feature-spoollink/test/spoollink_assign_test.py \
           overlays/firmware-extended/38-feature-spoollink/test/location_mirror_test.py \
           overlays/firmware-extended/38-feature-spoollink/test/test_klipper_hook.py \
+          overlays/firmware-extended/38-feature-spoollink/test/test_spoollink_klipper.py \
           overlays/firmware-extended/35-feature-klipper-hooks/test/test_print_hooks.py \
           overlays/firmware-extended/36-feature-print-preferences/test/test_smart_flow_vars_hook.py \
           overlays/firmware-extended/01-system-utils/test/test_extended_pkg.py \
@@ -174,6 +175,18 @@ jobs:
 
     - name: Download firmware
       run: ./dev.sh make firmware
+
+    # These tests patch the stock Klipper files, so they need the extracted rootfs.
+    - name: Run purifier tests
+      run: |
+        ./dev.sh make extract
+        for t in \
+          overlays/firmware-extended/41-feature-generic-purifier/test/test_exhaust_controls.py \
+          overlays/firmware-extended/41-feature-generic-purifier/test/test_exhaust_fan_706.py; do
+          echo "=== Running $t ==="
+          ./dev.sh env PYTHONDONTWRITEBYTECODE=1 python3 -B "$t"
+        done
+        ./dev.sh rm -rf "tmp/extracted-$FIRMWARE_VERSION"
 
     - name: Read rolling profiles
       id: profiles

@@ -6,6 +6,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <ctype.h>
+#include <stdint.h>
 
 #include <sys/stat.h>
 #include <sys/types.h>
@@ -14,6 +15,7 @@
 #include "rkafp.h"
 
 #define UPDATE_MAGIC	"RKAF"
+#define ARRAY_LEN(a)	(sizeof(a) / sizeof((a)[0]))
 
 int filestream_crc(FILE *fs, size_t stream_len)
 {
@@ -38,7 +40,7 @@ int filestream_crc(FILE *fs, size_t stream_len)
 // unpack functions
 
 int create_dir(char *dir) {
-	char *sep = dir;
+	char *sep = dir + (*dir == '/');
 	while ((sep = strchr(sep, '/')) != NULL) {
 		*sep = '\0';
 		if (mkdir(dir, 0755) != 0 && errno != EEXIST) {
@@ -62,25 +64,52 @@ int extract_file(FILE *fp, off_t ofst, size_t len, const char *path) {
 		return -1;
 	}
 
-	fseeko(fp, ofst, SEEK_SET);
+	if (fseeko(fp, ofst, SEEK_SET) != 0) {
+		printf("Can't seek to file data: %s\n", path);
+		fclose(ofp);
+		return -1;
+	}
 	while (len)
 	{
 		size_t read_len = len < sizeof(buffer) ? len : sizeof(buffer);
 		read_len = fread(buffer, 1, read_len, fp);
 		if (!read_len)
 			break;
-		fwrite(buffer, read_len, 1, ofp);
+		if (fwrite(buffer, 1, read_len, ofp) != read_len)
+			break;
 		len -= read_len;
 	}
-	fclose(ofp);
+	if (fclose(ofp) != 0 || len) {
+		printf("Can't extract file: %s\n", path);
+		return -1;
+	}
 
 	return 0;
+}
+
+// The path must stay inside the output directory
+static int is_safe_filename(const char *name) {
+	const char *p = name;
+
+	if (!*name || *name == '/')
+		return 0;
+
+	while (p) {
+		if (strncmp(p, "..", 2) == 0 && (p[2] == '/' || p[2] == '\0'))
+			return 0;
+		p = strchr(p, '/');
+		if (p)
+			p++;
+	}
+
+	return 1;
 }
 
 int unpack_update(const char* srcfile, const char* dstdir) {
 	FILE *fp = NULL;
 	struct update_header header;
 	unsigned int crc = 0;
+	int ret = 0;
 
 	fp = fopen(srcfile, "rb");
 	if (!fp) {
@@ -117,6 +146,11 @@ int unpack_update(const char* srcfile, const char* dstdir) {
 	}
 	printf("OK\n");
 
+	if (header.num_parts > ARRAY_LEN(header.parts)) {
+		fprintf(stderr, "Too many parts: %u\n", header.num_parts);
+		goto unpack_fail;
+	}
+
 	printf("------- UNPACK -------\n");
 	if (header.num_parts) {
 		unsigned i;
@@ -124,6 +158,8 @@ int unpack_update(const char* srcfile, const char* dstdir) {
 
 		for (i = 0; i < header.num_parts; i++) {
 			struct update_part *part = &header.parts[i];
+			part->name[sizeof(part->name) - 1] = '\0';
+			part->filename[sizeof(part->filename) - 1] = '\0';
 			printf("Unpacking: name=%s filename=%s\tnand_addr=%u/%u\tpos=%u/%u/%u\n",
 				part->name, part->filename,
 				part->nand_addr, part->nand_size,
@@ -134,29 +170,40 @@ int unpack_update(const char* srcfile, const char* dstdir) {
 				continue;
 			}
 
+			if (!is_safe_filename(part->filename)) {
+				fprintf(stderr, "Invalid filename: %s\n", part->filename);
+				ret = -1;
+				continue;
+			}
+
+			if ((uint64_t)part->pos + part->size > header.length) {
+				fprintf(stderr, "Invalid part: %s\n", part->name);
+				ret = -1;
+				continue;
+			}
+
 			// parameter 多出文件头8个字节,文件尾4个字节
 			if (memcmp(part->name, "parameter", 9) == 0) {
+				if (part->size < 12) {
+					fprintf(stderr, "Invalid part: %s\n", part->name);
+					ret = -1;
+					continue;
+				}
 				part->pos += 8;
 				part->size -= 12;
 			}
 
 			snprintf(dir, sizeof(dir), "%s/%s", dstdir, part->filename);
 
-			if (-1 == create_dir(dir))
-				continue;
-
-			if (part->pos + part->size > header.length) {
-				fprintf(stderr, "Invalid part: %s\n", part->name);
-				continue;
-			}
-
-			extract_file(fp, part->pos, part->size, dir);
+			if (create_dir(dir) != 0 ||
+				extract_file(fp, part->pos, part->size, dir) != 0)
+				ret = -1;
 		}
 	}
 
 	fclose(fp);
 
-	return 0;
+	return ret;
 
 unpack_fail:
 	if (fp) {
@@ -212,6 +259,10 @@ int parse_partitions(char *str) {
 		part = strtok_r(parts, ",", &token1);
 
 		for (; part; part = strtok_r(NULL, ",", &token1)) {
+			if (package_image.num_partition >= ARRAY_LEN(package_image.partitions)) {
+				printf("Too many partitions\n");
+				return -1;
+			}
 			p_part = &(package_image.partitions[package_image.num_partition]);
 
 			p_part->size = strtol(part, &ptr, 16);
@@ -294,9 +345,9 @@ int action_parse_key(char *key, char *value) {
 				*param_value = '\0';
 				param_value++;
 
-				if (strcmp(param_key, "mtdparts") == 0) {
-					parse_partitions(param_value);
-				}
+				if (strcmp(param_key, "mtdparts") == 0 &&
+					parse_partitions(param_value) != 0)
+					return -1;
 			}
 
 			param = strtok_r(NULL, " ", &token1);
@@ -341,7 +392,11 @@ int parse_parameter(const char *fname) {
 		*value = '\0';
 		value++;
 
-		action_parse_key(key, value);
+		if (action_parse_key(key, value) != 0) {
+			printf("Invalid parameter: %s\n", key);
+			fclose(fp);
+			return -1;
+		}
 	}
 
 	if (!feof(fp)) {
@@ -398,13 +453,23 @@ struct pack_part* find_package_byname(const char *name)
 	return NULL;
 }
 
-void append_package(const char *name, const char *path)
+int append_package(const char *name, const char *path)
 {
 	struct partition *p_part;
-	struct pack_part *p_pack = &package_image.packages[package_image.num_package];
+	struct pack_part *p_pack;
 
-	strncpy(p_pack->name, name, sizeof(p_pack->name));
-	strncpy(p_pack->filename, path, sizeof(p_pack->filename));
+	if (package_image.num_package >= ARRAY_LEN(package_image.packages)) {
+		printf("Too many packages\n");
+		return -1;
+	}
+	p_pack = &package_image.packages[package_image.num_package];
+
+	if (strlen(name) >= sizeof(p_pack->name) || strlen(path) >= sizeof(p_pack->filename)) {
+		printf("Package name or path is too long: %s %s\n", name, path);
+		return -1;
+	}
+	strcpy(p_pack->name, name);
+	strcpy(p_pack->filename, path);
 
 	p_part = find_partition_byname(name);
 	if (p_part)
@@ -417,6 +482,7 @@ void append_package(const char *name, const char *path)
 	}
 
 	package_image.num_package++;
+	return 0;
 }
 
 int get_packages(const char *fname)
@@ -460,7 +526,10 @@ int get_packages(const char *fname)
 
 		path = startp;
 
-		append_package(name, path);
+		if (append_package(name, path) != 0) {
+			fclose(fp);
+			return -1;
+		}
 	}
 
 	if (!feof(fp)) {
@@ -665,13 +734,17 @@ int main(int argc, char** argv) {
 	if (strcmp(argv[1], "-pack") == 0 && argc == 4) {
 		if (pack_update(argv[2], argv[3]) == 0)
 			printf("Pack OK!\n");
-		else
+		else {
 			printf("Pack failed\n");
+			return 1;
+		}
 	} else if (strcmp(argv[1], "-unpack") == 0 && argc == 4) {
 		if (unpack_update(argv[2], argv[3]) == 0)
 			printf("UnPack OK!\n");
-		else
+		else {
 			printf("UnPack failed\n");
+			return 1;
+		}
 	} else
 		usage(argv[0]);
 

@@ -21,8 +21,8 @@ the latest GitHub release; `?channel=testing` resolves the latest of either
 a release or pre-release, whichever is newer; `?channel=develop` resolves
 the rolling `rolling`-tagged pre-release that
 `.github/workflows/develop.yaml` overwrites (via `ncipollo/release-action`'s
-`allowUpdates`) on every push to `develop`, so it always tracks the tip of
-that branch ahead of any tag. When there is no rolling release, `develop`
+`allowUpdates`) each time it is dispatched by hand (`workflow_dispatch`), so it
+holds the last rolling build of that branch. When there is no rolling release, `develop`
 resolves the latest stable release and reports the `stable` channel. See [`firmware_upgrade.md`](../firmware_upgrade.md)
 for the user-facing description of the channels.
 
@@ -35,13 +35,13 @@ rolling `name` is prefixed `Rolling: ` (e.g. `Rolling: v1.0.4-develop-abcdef1`) 
 distinguish it from `stable`/`testing` release names in the GitHub UI, so
 an optional leading `Rolling: ` is removed along with the `v`. `findRelease()` in `_lib/github-releases.js`
 also excludes that tag from the `testing` lookup, otherwise the
-constantly-refreshed `develop` release would always look like the newest
-release-or-pre-release overall. Each push also force-moves the `rolling`
+rolling release would look like the newest release-or-pre-release overall
+after each rolling build. Each run also force-moves the `rolling`
 git tag itself to the new build's commit before the release step runs,
 since GitHub only positions a release's target from a tag's current
 commit — updating just the release (not the tag) would leave the tag,
 and therefore the release, anchored to a stale commit.
-Its body is generated each push from [`RELEASE.dev.md`](../../RELEASE.dev.md)
+Its body is generated on each run from [`RELEASE.dev.md`](../../RELEASE.dev.md)
 (the rolling-build notice, plus a `## New Features and Key Changes` section
 the workflow fills in with every PR merged into `develop` that isn't in
 `main` yet), before `.github/scripts/append_checksums.js` appends the
@@ -55,9 +55,7 @@ gives each profile and the shared `_upgrade.bin` suffix. When the requested
 channel's release has no asset for that profile, `findReleaseAsset()` tries each
 less-stable channel in turn (`stable` → `testing` → `develop`) and offers the
 first match. It never switches to a different profile, because that would
-remove the image's features on install. This covers the rolling-only
-`extended-multiace` and `extended-afc` images (`.github/rolling-profiles.txt`)
-on printers set to `stable` or `testing`. A fallback response carries an extra
+remove the image's features on install. A fallback response carries an extra
 top-level `notice` string, which the "Check for Firmware Upgrade" quick action
 prints; `msg` stays exactly `success` for `unisrv`. If no channel has the
 profile (a fork's or a local build's, e.g. `extended-<user>`), the endpoint
@@ -115,10 +113,12 @@ rate-limit), falling back to `502` for network errors.
 ## `GET /api/device/firmware/upgrade_desc`
 
 The `note` URL above. Takes `?id=`/`?asset_id=` (the release and asset ids
-`latest.js` already resolved) and looks both up directly by id via
-`getReleaseByNumericId()`, then builds the descriptor `unisrv` downloads on
-demand — dynamically, from that release's live state, rather than a static
-asset baked in at build time:
+`latest.js` already resolved). `getReleaseByNumericId()` searches the cached
+latest, recent (10) and `rolling` release responses for the id, and answers
+`404` when none has it. It never requests a caller's id from GitHub, so unknown
+ids do not use up the rate limit. The endpoint then builds the descriptor
+`unisrv` downloads on demand — dynamically, from that release's live state,
+rather than a static asset baked in at build time:
 
 ```json
 {

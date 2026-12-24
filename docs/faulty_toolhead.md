@@ -29,6 +29,8 @@ remaining toolheads until the damaged part is replaced or reconnected.
 - **Bypass MCU (Disconnected)**: the toolhead's stepper motor and heater are
   fully inert while this bypass is enabled - it cannot move, extrude, or
   heat at all, not just "don't heat with it."
+  **Before enabling, seat the toolhead in its dock or remove it from the
+  printer. With this bypass Klipper always reads it as parked.**
 - Disable the bypass again after the repair is complete.
 
 ## Configure

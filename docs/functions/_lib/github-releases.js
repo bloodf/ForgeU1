@@ -48,10 +48,10 @@ export function compareSemver(a, b) {
 }
 
 // Tag of the single rolling pre-release that `.github/workflows/develop.yaml`
-// overwrites (via `ncipollo/release-action`'s `allowUpdates`) on every push
-// to `develop`. Its `name` carries the real build version; the tag itself
-// stays fixed so CI keeps editing the same release instead of creating one
-// per push.
+// overwrites (via `ncipollo/release-action`'s `allowUpdates`) each time it is
+// dispatched by hand (`workflow_dispatch`). Its `name` carries the real build
+// version; the tag itself stays fixed so CI keeps editing the same release
+// instead of creating one per run.
 export const DEVELOP_RELEASE_TAG = "rolling";
 
 const PROFILE_RE = /^[A-Za-z0-9-]{1,64}$/;
@@ -126,14 +126,12 @@ async function githubApi(path, env) {
 // `stable` uses GitHub's dedicated "latest release" endpoint, which already
 // excludes drafts and pre-releases. `testing` takes whatever GitHub says is
 // newest overall — release or pre-release, whichever was published last —
-// skipping the rolling `develop` release, which is otherwise always the
-// newest since CI overwrites it on every push. `develop` fetches that
+// skipping the rolling `develop` release, which would otherwise be the newest
+// after each manually dispatched rolling build. `develop` fetches that
 // rolling release directly by its fixed tag, or the latest stable release
 // when there is no rolling one. Returns `{ release, channel }` with the channel
 // that the release really belongs to.
 export async function findRelease(channel, env) {
-  const repo = env.GITHUB_REPO || DEFAULT_REPO;
-
   if (channel === "stable") {
     return { release: await getLatestRelease(env), channel };
   }
@@ -147,7 +145,7 @@ export async function findRelease(channel, env) {
     }
   }
 
-  const releases = await githubApi(`/repos/${repo}/releases?per_page=10`, env);
+  const releases = await getRecentReleases(env);
   const release = releases.find((r) => !r.draft && r.tag_name !== DEVELOP_RELEASE_TAG);
   if (!release) throw httpError("no releases found", 404);
   return { release, channel };
@@ -158,18 +156,41 @@ export async function getLatestRelease(env) {
   return githubApi(`/repos/${repo}/releases/latest`, env);
 }
 
+async function getRecentReleases(env) {
+  const repo = env.GITHUB_REPO || DEFAULT_REPO;
+  return githubApi(`/repos/${repo}/releases?per_page=10`, env);
+}
+
 async function getReleaseByTag(tag, env) {
   const repo = env.GITHUB_REPO || DEFAULT_REPO;
   return githubApi(`/repos/${repo}/releases/tags/${encodeURIComponent(tag)}`, env);
 }
 
+export function isValidNumericId(value) {
+  return /^[1-9]\d{0,14}$/.test(value);
+}
+
+// Searches the cached responses that `latest.js` picks releases from. The id
+// comes from the caller, so requesting it from GitHub would let anyone use up
+// the API rate limit.
 export async function getReleaseByNumericId(id, env) {
-  if (!/^\d+$/.test(String(id))) throw httpError("invalid release id", 400);
-  const repo = env.GITHUB_REPO || DEFAULT_REPO;
-  const release = await githubApi(`/repos/${repo}/releases/${id}`, env);
-  // A token with write access also sees drafts.
-  if (release.draft) throw httpError(`release '${id}' not found`, 404);
-  return release;
+  if (!isValidNumericId(id)) throw httpError("invalid release id", 400);
+  const sources = [
+    getLatestRelease,
+    getRecentReleases,
+    (e) => getReleaseByTag(DEVELOP_RELEASE_TAG, e),
+  ];
+  let failure;
+  for (const source of sources) {
+    try {
+      // A token with write access also sees drafts.
+      const release = [await source(env)].flat().find((r) => !r.draft && String(r.id) === String(id));
+      if (release) return release;
+    } catch (err) {
+      if (err.status !== 404) failure ??= err;
+    }
+  }
+  throw failure ?? httpError(`release '${id}' not found`, 404);
 }
 
 export function findAsset(release, prefix, suffix) {
@@ -180,8 +201,8 @@ export function findAsset(release, prefix, suffix) {
 export const CHANNELS = ["stable", "testing", "develop"];
 
 // Resolves `channel`'s release and its asset matching `prefix`/`suffix`.
-// If that release has no such asset (e.g. the rolling-only
-// `extended-multiace`/`extended-afc` images on `stable`), falls through to
+// If that release has no such asset (e.g. a profile that only rolling builds
+// include), falls through to
 // each less-stable channel in `CHANNELS` order — never to a different
 // asset, which for a build profile would silently strip that image's
 // features on install. Once the asset ships on `channel`, it's picked there
@@ -232,7 +253,7 @@ export function extractReleaseNotes(body) {
   if (legacy.length > 0) return legacy;
 
   const combined = [];
-  for (const heading of ["Features", "Bug Fixes", "Improvements"]) {
+  for (const heading of ["Features", "Bug Fixes", "Security & Reliability", "Improvements"]) {
     combined.push(...extractSection(body, heading));
   }
   return combined;

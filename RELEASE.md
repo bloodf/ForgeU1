@@ -12,7 +12,7 @@
 
 ## Install
 
-For detailed installation instructions, see the [Installation Guide](docs/install.md).
+For detailed installation instructions, see the [Installation Guide](https://forgeu1.vercel.app/docs/install).
 
 Quick steps:
 
@@ -23,7 +23,7 @@ Quick steps:
 2. On the printer go to `Settings` > `About` > `Firmware Version` > `Local Update`
 3. Select `.bin` and confirm.
 
-Once the base `.bin` is installed, future extended-layer updates can also be applied with the matching `U1_layer_<profile>_{{VERSION}}.tar.gz` bundle without reflashing the full image. See [docs/modular_updates.md](docs/modular_updates.md).
+Once the base `.bin` is installed, future extended-layer updates can also be applied with the matching `U1_layer_<profile>_{{VERSION}}.tar.gz` bundle without reflashing the full image. See [Split Modular Firmware Updates](https://forgeu1.vercel.app/docs/modular_updates).
 
 ## Troubleshooting
 
@@ -40,11 +40,11 @@ Join the [Snapmaker Discord](https://discord.com/invite/snapmaker-official-10865
 
 ## Support and attribution
 
-ForgeU1 is forked from [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware) and retains upstream credit under `GPL-3.0-or-later`. See [HEROES.md](HEROES.md) for upstream and community contributors.
+ForgeU1 is forked from [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware) and retains upstream credit under `GPL-3.0-or-later`. See [HEROES.md](https://github.com/bloodf/ForgeU1/blob/main/HEROES.md) for upstream and community contributors.
 
 - Documentation: [https://forgeu1.vercel.app/docs](https://forgeu1.vercel.app/docs)
 - Releases and issues: [https://github.com/bloodf/ForgeU1](https://github.com/bloodf/ForgeU1)
-- Companion plugins: [docs/plugins.md](docs/plugins.md) (`u1control`, `spooler`, `orca_print_calculator`, `embedder`, `orca_organizer`, `spoolancer`, `peekforge`)
+- Companion plugins: [Companion Plugins and Tools](https://forgeu1.vercel.app/docs/plugins) (`u1control`, `spooler`, `orca_print_calculator`, `embedder`, `orca_organizer`, `spoolancer`, `peekforge`)
 
 ## Checksums
 

@@ -11,7 +11,7 @@ export const DEVELOP_RELEASE_TAG = "rolling";
 export const CHANNELS = ["stable", "testing", "develop"] as const;
 export type FirmwareChannel = (typeof CHANNELS)[number];
 
-const NUMERIC_ID_RE = /^\d+$/;
+const NUMERIC_ID_RE = /^[1-9]\d{0,14}$/;
 const PROFILE_RE = /^[A-Za-z0-9-]{1,64}$/;
 
 interface CacheEntry {
@@ -20,7 +20,21 @@ interface CacheEntry {
   error?: { message: string; status: number };
 }
 
+const API_CACHE_MAX_ENTRIES = 16;
 const apiCache = new Map<string, CacheEntry>();
+
+function setCacheEntry(path: string, entry: CacheEntry): void {
+  const now = Date.now();
+  for (const [key, { expiresAt }] of apiCache) {
+    if (expiresAt <= now) apiCache.delete(key);
+  }
+  apiCache.delete(path);
+  if (apiCache.size >= API_CACHE_MAX_ENTRIES) {
+    // A `Map` iterates in insertion order, so the first key is the oldest.
+    apiCache.delete(apiCache.keys().next().value!);
+  }
+  apiCache.set(path, entry);
+}
 
 export function isValidNumericId(value: string): boolean {
   return NUMERIC_ID_RE.test(value);
@@ -171,33 +185,49 @@ async function githubApi<T>(path: string): Promise<T> {
   const expiresAt = Date.now() + CACHE_SECONDS * 1000;
   if (!res.ok) {
     const message = `GitHub API ${path} returned ${res.status}`;
-    apiCache.set(path, {
+    setCacheEntry(path, {
       expiresAt: Date.now() + ERROR_CACHE_SECONDS * 1000,
       error: { message, status: res.status },
     });
     throw new HttpError(message, res.status);
   }
   const data = (await res.json()) as T;
-  apiCache.set(path, { expiresAt, data });
+  setCacheEntry(path, { expiresAt, data });
   return data;
 }
 
+// Searches the cached responses that `latest` picks releases from. The id comes from the
+// caller, so requesting it from GitHub would let anyone use up the API rate limit.
 export async function getReleaseByNumericId(id: string): Promise<GitHubRelease> {
   if (!isValidNumericId(id)) {
     throw new HttpError("invalid release id", 400);
   }
-  const repo = process.env.GITHUB_REPO?.trim() || DEFAULT_REPO;
-  const release = await githubApi<GitHubRelease>(`/repos/${repo}/releases/${id}`);
-  // A token with write access also sees drafts.
-  if (release.draft) {
-    throw new HttpError(`release '${id}' not found`, 404);
+  const sources: (() => Promise<GitHubRelease | GitHubRelease[]>)[] = [
+    getLatestRelease,
+    getRecentReleases,
+    () => getReleaseByTag(DEVELOP_RELEASE_TAG),
+  ];
+  let failure: unknown;
+  for (const source of sources) {
+    try {
+      // A token with write access also sees drafts.
+      const release = [await source()].flat().find((r) => !r.draft && String(r.id) === id);
+      if (release) return release;
+    } catch (err) {
+      if (!(err instanceof HttpError && err.status === 404)) failure ??= err;
+    }
   }
-  return release;
+  throw failure ?? new HttpError(`release '${id}' not found`, 404);
 }
 
 export async function getLatestRelease(): Promise<GitHubRelease> {
   const repo = process.env.GITHUB_REPO?.trim() || DEFAULT_REPO;
   return githubApi<GitHubRelease>(`/repos/${repo}/releases/latest`);
+}
+
+async function getRecentReleases(): Promise<GitHubRelease[]> {
+  const repo = process.env.GITHUB_REPO?.trim() || DEFAULT_REPO;
+  return githubApi<GitHubRelease[]>(`/repos/${repo}/releases?per_page=10`);
 }
 
 async function getReleaseByTag(tag: string): Promise<GitHubRelease> {
@@ -210,8 +240,6 @@ async function getReleaseByTag(tag: string): Promise<GitHubRelease> {
 export async function findRelease(
   channel: FirmwareChannel,
 ): Promise<{ release: GitHubRelease; channel: FirmwareChannel }> {
-  const repo = process.env.GITHUB_REPO?.trim() || DEFAULT_REPO;
-
   if (channel === "stable") {
     return { release: await getLatestRelease(), channel };
   }
@@ -227,7 +255,7 @@ export async function findRelease(
     }
   }
 
-  const releases = await githubApi<GitHubRelease[]>(`/repos/${repo}/releases?per_page=10`);
+  const releases = await getRecentReleases();
   const release = releases.find(
     (r) => !r.draft && r.tag_name !== DEVELOP_RELEASE_TAG,
   );
@@ -296,7 +324,7 @@ export function extractReleaseNotes(body: string | null | undefined): string[] {
   if (legacy.length > 0) return legacy;
 
   const combined: string[] = [];
-  for (const heading of ["Features", "Bug Fixes", "Improvements"]) {
+  for (const heading of ["Features", "Bug Fixes", "Security & Reliability", "Improvements"]) {
     combined.push(...extractSection(body, heading));
   }
   return combined;
