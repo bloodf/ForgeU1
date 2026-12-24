@@ -207,6 +207,7 @@ Wave 6 merges six parallel tracks on top of `wave-5` (`dee93790`), plus a centra
 
 - **Merged `upstream/develop` (`5f58921a`)**: aligns the fork merge base with upstream `Update HelixScreen to v1.1.4 (#1035)`.
 - **HelixScreen `1.1.5`**: bumps `69-app-helixscreen` `PKG_VERSION` to `1.1.5` (`PKG_SHA256` `f1e07762ee6d4a176c18ec7fe4f940faa666fd3e4c7ccb424de4addb2562ca98`).
+- **HelixScreen `1.1.6`**: bumps `69-app-helixscreen` `PKG_VERSION` to `1.1.6` (`PKG_SHA256` `589737aee77e1ecb5bb788b67b920abaf03a4f3ccf78a49af3535ff3f39f128f`), adding U1 runout, home-screen tool switcher, long bed-mesh, and reconnect-retry fixes.
 - **`prometheus-klipper-exporter` `v0.18.0`**: bumps `67-app-monitoring` `GIT_SHA` from `7c0c8206` to `61658f12`, adding the optional `snapmaker_purifier` module for Snapmaker U1 top cover metrics (`purifier` Klipper object).
 - **Mainsail `v2.20.0` (`#1039`)**: cherry-picks `1f26f66b` in `63-app-mainsail/scripts/01-install-mainsail.sh` (`SHA256` `d221290d60ccc4dc7e9de95588c853d9488f5c4534d688e628c4ee41ee1247db`); `sw.js` retains one `denylist:[` and one `url:"index.html",revision:"..."` match for `02-sw-extended-pages.sh`.
 - **DragonBreath `v1.1.22`**: bumps `37-feature-chamber-heater` bundled ESP32-C3 migration image in `scripts/03-bundle-dragonbreath-firmware.sh` from `v1.1.21` to `v1.1.22` (`BIN_SHA256` `eb51e2e8c0534ad61e835b5ee8cbcf9673af5f3632cfe0c11e4d0772a181e75f`, `1181056` bytes), restoring the stock NTC temperature lookup curve (fixing the ~2 °C offset) and filtering isolated PTC ADC spikes with a 3-sample median.
