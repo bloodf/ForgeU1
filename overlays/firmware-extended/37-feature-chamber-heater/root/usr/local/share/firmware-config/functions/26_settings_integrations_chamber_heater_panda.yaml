@@ -47,7 +47,19 @@ settings:
 
                 echo ""
                 echo ">> Detecting printer IP address..."
-                PRINTER_IP=$((ip -4 -o addr show eth0 2>/dev/null || ip -4 -o addr show wlan0 2>/dev/null) | awk '{print $4}' | cut -d/ -f1)
+                # eth0 can be present with no address, so test the output
+                PRINTER_IP=""
+                for IFACE in eth0 wlan0; do
+                  PRINTER_IP=$(ip -4 -o addr show "$IFACE" 2>/dev/null | awk 'NR==1 {print $4}' | cut -d/ -f1)
+                  if test -n "$PRINTER_IP"; then
+                    break
+                  fi
+                done
+                if test -z "$PRINTER_IP"; then
+                  echo "ERROR: The printer has no IPv4 address on eth0 or wlan0."
+                  echo "       Connect it to the network, then try again."
+                  exit 1
+                fi
 
                 echo ""
                 echo ">> Binding Panda Breath at ${PANDA_BREATH_IP} to printer at ${PRINTER_IP}..."
@@ -61,6 +73,8 @@ settings:
                 /usr/local/bin/extended-config.py uncomment "$CFG/panda_breath.cfg" "include /usr/local/share/firmware-config/tweaks/klipper/panda_breath_heater_auto.cfg"
                 /usr/local/bin/extended-config.py comment "$CFG/panda_breath.cfg" "include /usr/local/share/firmware-config/tweaks/klipper/panda_breath_heater_manual.cfg"
                 chown lava:lava "$CFG/panda_breath.cfg"
+                # Link left by manual mode in earlier builds
+                rm -f "$CFG/panda_breath_heater.cfg"
 
                 echo ""
                 echo ">> Panda Breath auto mode enabled. Restarting Klipper..."
@@ -104,7 +118,19 @@ settings:
 
                 echo ""
                 echo ">> Detecting printer IP address..."
-                PRINTER_IP=$((ip -4 -o addr show eth0 2>/dev/null || ip -4 -o addr show wlan0 2>/dev/null) | awk '{print $4}' | cut -d/ -f1)
+                # eth0 can be present with no address, so test the output
+                PRINTER_IP=""
+                for IFACE in eth0 wlan0; do
+                  PRINTER_IP=$(ip -4 -o addr show "$IFACE" 2>/dev/null | awk 'NR==1 {print $4}' | cut -d/ -f1)
+                  if test -n "$PRINTER_IP"; then
+                    break
+                  fi
+                done
+                if test -z "$PRINTER_IP"; then
+                  echo "ERROR: The printer has no IPv4 address on eth0 or wlan0."
+                  echo "       Connect it to the network, then try again."
+                  exit 1
+                fi
 
                 echo ""
                 echo ">> Binding Panda Breath at ${PANDA_BREATH_IP} to printer at ${PRINTER_IP}..."
@@ -118,7 +144,6 @@ settings:
                 /usr/local/bin/extended-config.py comment "$CFG/panda_breath.cfg" "include /usr/local/share/firmware-config/tweaks/klipper/panda_breath_heater_auto.cfg"
                 /usr/local/bin/extended-config.py uncomment "$CFG/panda_breath.cfg" "include /usr/local/share/firmware-config/tweaks/klipper/panda_breath_heater_manual.cfg"
                 chown lava:lava "$CFG/panda_breath.cfg"
-                ln -sf /usr/local/share/firmware-config/tweaks/klipper/panda_breath_heater_manual.cfg "$CFG/panda_breath_heater.cfg"
 
                 echo ""
                 echo ">> Panda Breath manual mode enabled. Restarting Klipper..."

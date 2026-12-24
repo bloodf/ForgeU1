@@ -115,6 +115,14 @@ index 1004669..cf91059 100644
          }
          if self._inner_fan is not None:
              status_dict.update({'inner_fan_work_time': round(self.config_info['inner_work_time'], 1)})
+@@ -794,6 +827,7 @@ class Purifier:
+         return status_dict
+ 
+     def _handle_control_purifier(self, web_request):
++        need_save = False
+         try:
+             fan = web_request.get('fan', None)
+             speed = web_request.get_int('speed', None)
 @@ -819,6 +849,7 @@ class Purifier:
                      delay = self.config_info['exhaust_delay_time']
  

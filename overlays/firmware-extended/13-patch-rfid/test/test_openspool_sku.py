@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-PackageHomePage: https://github.com/bloodf/ForgeU1
 
-"""Standalone test for UID-derived SKU in `filament_protocol_ndef.py`."""
+"""Standalone test for `openspool_parse_payload` in `filament_protocol_ndef.py`:
+the UID-derived SKU, and tags whose fields are not the documented type."""
 
 import hashlib
 import importlib.util
@@ -16,6 +17,11 @@ MOD_PATH = (
     pathlib.Path(__file__).resolve().parents[1]
     / "root/home/lava/klipper/klippy/extras/filament_protocol_ndef.py"
 )
+AFC_LANE_PATH = (
+    pathlib.Path(__file__).resolve().parents[2]
+    / "31-feature-afc-lite/root/home/lava/klipper/klippy/extras/AFC_lane.py"
+)
+UID = [0x04, 0xA1, 0xB2, 0xC3, 0xD4, 0xE5, 0xF6]
 
 
 def load_ndef():
@@ -59,6 +65,97 @@ def load_ndef():
     return mod, fp
 
 
+def load_afc_lane():
+    spec = importlib.util.spec_from_file_location("rfid_sku_test_afc_lane", AFC_LANE_PATH)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def parse(ndef, **fields):
+    payload = json.dumps({"protocol": "openspool", "color_hex": "FF0000", **fields})
+    return ndef.openspool_parse_payload(payload.encode("utf-8"), UID)
+
+
+class LaneConfig:
+    """The config and the printer of an `AFCLane`, with no other object."""
+
+    def get_printer(self):
+        return self
+
+    def lookup_object(self, name):
+        return None
+
+    def register_event_handler(self, event, callback):
+        pass
+
+    def get_name(self):
+        return "AFC_lane lane0"
+
+    def get(self, key, default=None):
+        return default
+
+    def getint(self, key, default=0):
+        return default
+
+
+class TaskConfig:
+    """`print_task_config` status holding what the RFID callback stores."""
+
+    def __init__(self, info):
+        self.status = {
+            "filament_exist": [True],
+            "filament_vendor": [info["VENDOR"]],
+            "filament_type": [info["MAIN_TYPE"]],
+            "filament_sub_type": [info["SUB_TYPE"]],
+        }
+
+    def get_status(self, eventtime=None):
+        return self.status
+
+
+class OpenSpoolFieldTypeTest(unittest.TestCase):
+    def test_text_fields_of_any_json_type_become_strings(self):
+        ndef, fp = load_ndef()
+        afc_lane = load_afc_lane()
+        cases = (
+            ({"brand": 123, "type": 4.5, "subtype": 7}, ("123", "4.5", "7")),
+            ({"brand": None, "type": None, "subtype": None}, ("Generic", "PLA", "Basic")),
+            ({"brand": True, "type": ["PLA"], "subtype": {"a": 1}}, ("Generic", "PLA", "Basic")),
+            ({"brand": " Acme ", "type": "petg", "subtype": ""}, ("Acme", "PETG", "Basic")),
+            ({}, ("Generic", "PLA", "Basic")),
+        )
+        for fields, want in cases:
+            with self.subTest(fields=fields):
+                err, info = parse(ndef, **fields)
+                self.assertEqual(err, fp.FILAMENT_PROTO_OK)
+                self.assertEqual((info["VENDOR"], info["MAIN_TYPE"], info["SUB_TYPE"]), want)
+                self.assertEqual(info["MANUFACTURER"], info["VENDOR"])
+                # filament_parameters.py calls startswith() on the type
+                self.assertFalse(info["MAIN_TYPE"].startswith("PC"))
+                # AFCLane.get_status() joins the three outside any try, so a
+                # value that is not a string would shut Klipper down
+                lane = afc_lane.AFCLane(LaneConfig())
+                lane.print_task_config = TaskConfig(info)
+                self.assertEqual(lane.get_status()["filament_name"], " ".join(want))
+
+    def test_alpha_number_is_decimal_and_string_is_hex(self):
+        ndef, fp = load_ndef()
+        cases = (
+            (128, 128), (128.9, 128), (0, 0), (300, 255), (-1, 0),
+            ("80", 0x80), ("#80", 0x80), (" 0f ", 0x0F), ("128", 0xFF),
+            ("zz", 0xFF), ("", 0xFF), (True, 0xFF), (None, 0xFF), ([128], 0xFF),
+        )
+        for alpha, want in cases:
+            with self.subTest(alpha=alpha):
+                err, info = parse(ndef, alpha=alpha)
+                self.assertEqual(err, fp.FILAMENT_PROTO_OK)
+                self.assertEqual(info["ALPHA"], want)
+                self.assertEqual(info["ARGB_COLOR"], want << 24 | 0xFF0000)
+        err, info = parse(ndef)
+        self.assertEqual((err, info["ALPHA"]), (fp.FILAMENT_PROTO_OK, 0xFF))
+
+
 class OpenSpoolSkuTest(unittest.TestCase):
     def test_sku_derived_from_uid_and_empty_uid_stays_zero(self):
         ndef, fp = load_ndef()
@@ -71,7 +168,7 @@ class OpenSpoolSkuTest(unittest.TestCase):
             "max_temp": 220,
         }).encode("utf-8")
 
-        uid_a = [0x04, 0xA1, 0xB2, 0xC3, 0xD4, 0xE5, 0xF6]
+        uid_a = UID
         uid_b = [0x04, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66]
         uid_m1 = [0xDE, 0xAD, 0xBE, 0xEF]
 

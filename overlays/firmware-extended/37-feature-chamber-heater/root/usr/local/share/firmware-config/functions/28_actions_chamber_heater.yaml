@@ -4,6 +4,7 @@
 
 quick_actions:
   chamber_heater:
+    label: Chamber Heater
     items:
       migrate-to-dragonbreath:
         label: Migrate to DragonBreath
@@ -64,6 +65,7 @@ quick_actions:
             /usr/local/bin/extended-config.py add "$CFG/dragonbreath.cfg" dragonbreath host "${HOST}"
             chown lava:lava "$CFG/dragonbreath.cfg"
             rm -f "$CFG/panda_breath.cfg"
+            rm -f "$CFG/panda_breath_heater.cfg"
 
             echo ""
             echo ">> Migration complete. Restarting Klipper..."

@@ -3,8 +3,18 @@
 # SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
 # SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
 
-ROOT_DIR="$(dirname "$(realpath "$0")")/.."
+# Printer test: stops Klipper on the printer and runs it with test/printer.cfg.
+# Ask a human before running it. The printer address comes from U1_PRINTER_HOST.
 
-scp "$ROOT_DIR/root/home/lava/klipper/klippy/extras/fm175xx_reader.py" root@u1eth.home:/home/lava/klipper/klippy/extras/
-scp "$ROOT_DIR/../../scripts/dev/run-klipper.sh" "$ROOT_DIR/test/test_printer.cfg" root@u1eth.home:/tmp/
-ssh -t root@u1eth.home /tmp/run-klipper.sh /tmp/test_printer.cfg
+set -e
+
+if [ -z "$U1_PRINTER_HOST" ]; then
+  echo "ERROR: set U1_PRINTER_HOST to the hostname or address of the printer." >&2
+  exit 1
+fi
+
+ROOT_DIR="$(dirname "$(realpath "$0")")/.."
+REPO_DIR="$ROOT_DIR/../../.."
+
+scp "$REPO_DIR/scripts/dev/run-klipper.sh" "$ROOT_DIR/test/printer.cfg" "root@$U1_PRINTER_HOST:/tmp/"
+ssh -t "root@$U1_PRINTER_HOST" /tmp/run-klipper.sh /tmp/printer.cfg

@@ -6,16 +6,18 @@
  from . import filament_protocol
  from . import filament_protocol_ndef
  from . import fm175xx_reader
-@@ -354,6 +355,22 @@
+@@ -354,6 +355,24 @@
              if params:
                  raise web_request.error("unsupported fields: %s" % (', '.join(sorted(params.keys()))))
  
-+            # A tag with no SKU (OpenRFID never posts one, and OpenSpool tags
-+            # have none) would otherwise store SKU 0, and print_task_config's
-+            # dedup guard (same SKU + same OFFICIAL) would swallow later spool
-+            # swaps on the channel. Derive a stable per-tag SKU from CARD_UID;
-+            # a poster-supplied non-zero SKU wins. Same construction as
-+            # filament_protocol_ndef.openspool_parse_payload.
++            # The update below passes is_clear=True, so print_task_config skips
++            # its dedup guard (same SKU + same OFFICIAL) and always stores this
++            # filament. The stored SKU is what that guard compares on the next
++            # read by the built-in reader. A tag with no SKU (OpenRFID never
++            # posts one, and OpenSpool tags have none) would be stored as SKU 0
++            # and match any other tag read as SKU 0. Derive a stable per-tag
++            # SKU from CARD_UID; a poster-supplied non-zero SKU wins. Same
++            # construction as filament_protocol_ndef.openspool_parse_payload.
 +            if not filament_info['SKU']:
 +                uid = filament_info.get('CARD_UID')
 +                if isinstance(uid, (list, tuple)) and len(uid) > 0:

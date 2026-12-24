@@ -7,6 +7,7 @@ settings:
     items:
       rfid_holder_mapping:
         label: RFID Holder Mapping
+        description: Swap the toolhead assignments of two RFID holders. Each swap restarts Klipper.
         get_cmd: [/usr/local/bin/rfid_reader_mapping.py, mapping]
         options:
           top_left_bottom_left:
@@ -41,6 +42,7 @@ settings:
             cmd: [/usr/local/bin/rfid_reader_mapping.py, swap, "2", "3"]
       rfid_external_channel_mode:
         label: External Reader Channels
+        block_while_printing: true
         description: Only used with External detection. Leave on Toolhead destination if the external reader sends the destination toolhead number.
         help_url: https://forgeu1.vercel.app/docs/design/rfid#rfid-holder-mapping
         if_cmd: /usr/local/bin/rfid_reader_mapping.py is-external
@@ -48,10 +50,12 @@ settings:
         options:
           toolhead:
             label: Toolhead destination (default)
+            block_while_printing: true
             confirm: Changing RFID routing restarts Klipper. Do not apply during a print.
             cmd: [/usr/local/bin/rfid_reader_mapping.py, external, toolhead]
           reader:
             label: Physical holder (apply mapping)
+            block_while_printing: true
             confirm: Changing RFID routing restarts Klipper. Do not apply during a print.
             cmd: [/usr/local/bin/rfid_reader_mapping.py, external, reader]
         default: toolhead

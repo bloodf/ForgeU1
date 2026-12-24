@@ -6,9 +6,11 @@ with no live printer and no flashing. Stdlib only.
 
     python3 test_exhaust_fan_706.py [--stock DIR]
 
-The stock files come from the 2.1.2.159 extraction (``--stock`` is the
-directory holding ``rootfs.original``; default
-``<repo>/tmp/extracted-2.1.2``). The harness:
+The stock files come from a stock rootfs. ``--stock`` is that rootfs, or a
+directory holding it as ``rootfs.original`` or ``rootfs``. Without it the
+harness looks in ``<repo>/tmp/extracted-<FIRMWARE_VERSION>`` and
+``<repo>/tmp/firmware``, with ``FIRMWARE_VERSION`` read from ``vars.mk``.
+The harness:
 
   1. Builds two printer.cfg trees from the stock file with the repo's
      exact patch command (``patch -F 0 --no-backup-if-mismatch -p1``):
@@ -74,7 +76,10 @@ PATCHES_DIR = os.path.join(
     OVERLAY_DIR, "patches", "home", "lava", "origin_printer_data", "config")
 KLIPPER_PATCHES_DIR = os.path.join(
     OVERLAY_DIR, "patches", "home", "lava", "klipper")
-DEFAULT_STOCK = os.path.join(REPO_DIR, "tmp", "extracted-2.1.2")
+STOCK_PURIFIER = os.path.join(
+    "home", "lava", "klipper", "klippy", "extras", "purifier.py")
+STOCK_HELP = ("no stock rootfs found: run `./dev.sh make extract`, or pass "
+              "--stock <rootfs, or a directory holding rootfs.original or rootfs>")
 
 FAILURES = []
 PASSES = [0]
@@ -87,6 +92,35 @@ def check(label, cond, detail=""):
     else:
         FAILURES.append(label)
         print("  FAIL  %s  %s" % (label, detail))
+
+
+def firmware_version():
+    """FIRMWARE_VERSION from the repo's vars.mk, or "" when it is not set."""
+    try:
+        with open(os.path.join(REPO_DIR, "vars.mk")) as fh:
+            for line in fh:
+                if line.startswith("FIRMWARE_VERSION="):
+                    return line.split("=", 1)[1].strip()
+    except OSError:
+        pass
+    return ""
+
+
+def stock_rootfs(stock=None):
+    """Return the stock rootfs directory, or None when there is none.
+
+    ``stock`` is the ``--stock`` argument. Without it, the candidates are the
+    extraction of the firmware version in vars.mk, then the build directory.
+    """
+    roots = [stock] if stock else [
+        os.path.join(REPO_DIR, "tmp", "extracted-" + firmware_version()),
+        os.path.join(REPO_DIR, "tmp", "firmware")]
+    for root in roots:
+        for sub in ("rootfs.original", "rootfs", ""):
+            path = os.path.join(root, sub)
+            if os.path.isfile(os.path.join(path, STOCK_PURIFIER)):
+                return path
+    return None
 
 
 def run(cmd, **kw):
@@ -577,23 +611,19 @@ def run_scenario(fan_mod, pur_mod, cfg_path, label, expect_buggy):
 
 
 def main(argv):
-    stock_root = DEFAULT_STOCK
-    if "--stock" in argv:
-        stock_root = argv[argv.index("--stock") + 1]
+    rootfs = stock_rootfs(
+        argv[argv.index("--stock") + 1] if "--stock" in argv else None)
+    if rootfs is None:
+        print(STOCK_HELP)
+        return 2
     stock_cfg = os.path.join(
-        stock_root, "rootfs.original", "home", "lava",
-        "origin_printer_data", "config", "printer.cfg")
+        rootfs, "home", "lava", "origin_printer_data", "config", "printer.cfg")
     stock_fan = os.path.join(
-        stock_root, "rootfs.original", "home", "lava", "klipper",
-        "klippy", "extras", "fan.py")
-    stock_purifier = os.path.join(
-        stock_root, "rootfs.original", "home", "lava", "klipper",
-        "klippy", "extras", "purifier.py")
-    for path in (stock_cfg, stock_fan, stock_purifier):
+        rootfs, "home", "lava", "klipper", "klippy", "extras", "fan.py")
+    stock_purifier = os.path.join(rootfs, STOCK_PURIFIER)
+    for path in (stock_cfg, stock_fan):
         if not os.path.isfile(path):
-            print("missing stock file: %s\n"
-                  "pass --stock <extraction dir holding rootfs.original>"
-                  % path)
+            print("missing stock file: %s" % path)
             return 2
 
     tmp = tempfile.mkdtemp(prefix="exhaust706-")

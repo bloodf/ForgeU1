@@ -165,6 +165,28 @@ def parse_color_hex(value):
     except (ValueError, TypeError):
         return 0xFFFFFF
 
+def parse_alpha(value):
+    # A JSON number is decimal (128) and a string is hex ("80"), as OpenRFID
+    # reads them. Any other value is opaque.
+    try:
+        if isinstance(value, bool):
+            raise TypeError("alpha must be a number or a hex string")
+        if isinstance(value, (int, float)):
+            alpha = int(value)
+        else:
+            alpha = int(str(value).strip().lstrip('#'), 16)
+        return max(0x00, min(0xFF, alpha))
+    except (ValueError, TypeError, OverflowError):
+        return 0xFF
+
+def parse_text(data, key, default):
+    # A tag can hold any JSON value here, and the readers of VENDOR, MAIN_TYPE
+    # and SUB_TYPE call string methods on them
+    raw = data.get(key)
+    if raw is None or isinstance(raw, (bool, dict, list)):
+        return default
+    return str(raw).strip() or default
+
 def openspool_parse_payload(payload, card_uid=[]):
     if None == payload or not isinstance(payload, (bytes, bytearray)):
         logging.error("OpenSpool payload parsing failed: Invalid payload parameter")
@@ -186,11 +208,11 @@ def openspool_parse_payload(payload, card_uid=[]):
 
         info = dict(filament_protocol.FILAMENT_INFO_STRUCT)
         info['VERSION'] = 1
-        info['VENDOR'] = data.get('brand', 'Generic')
-        info['MANUFACTURER'] = data.get('brand', 'Generic')
+        info['VENDOR'] = parse_text(data, 'brand', 'Generic')
+        info['MANUFACTURER'] = info['VENDOR']
 
-        info['MAIN_TYPE'] = data.get('type', 'PLA').upper()
-        info['SUB_TYPE'] = data.get('subtype', 'Basic')
+        info['MAIN_TYPE'] = parse_text(data, 'type', 'PLA').upper()
+        info['SUB_TYPE'] = parse_text(data, 'subtype', 'Basic')
         info['TRAY'] = 0
 
         info['COLOR_NUMS'] = 1
@@ -208,10 +230,7 @@ def openspool_parse_payload(payload, card_uid=[]):
         # (0 = segment, 1 = gradient). Missing or other values are default.
         info['MULTI_MODE'] = 1 if str(data.get('color_type', '')).strip() == '0' else 0
 
-        try:
-            info['ALPHA'] = max(0x00, min(0xFF, int(data.get('alpha'))))
-        except (ValueError, TypeError):
-            info['ALPHA'] = 0xFF
+        info['ALPHA'] = parse_alpha(data.get('alpha'))
 
         info['ARGB_COLOR'] = info['ALPHA'] << 24 | info['RGB_1']
 

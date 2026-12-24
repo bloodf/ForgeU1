@@ -6,7 +6,8 @@
 
     python3 test_exhaust_controls.py [--stock DIR]
 
-DIR is the extraction that holds rootfs.original (default <repo>/tmp/extracted-2.2.0).
+DIR is a stock rootfs, or a directory holding it as rootfs.original or rootfs.
+Without it, the rootfs is looked up as in test_exhaust_fan_706.py.
 Every purifier.py patch is applied in build order with the build's patch command,
 and Purifier is built by its own __init__. Only the hardware is faked.
 """
@@ -21,7 +22,6 @@ import unittest
 import test_exhaust_fan_706 as h
 
 OVERLAYS = pathlib.Path(__file__).resolve().parents[2]
-DEFAULT_STOCK = OVERLAYS.parents[1] / "tmp" / "extracted-2.2.0"
 PATCHES = [
     OVERLAYS / "11-patch-klipper/patches/home/lava/klipper/11_purifier_startup_detection.patch",
     *sorted((OVERLAYS / "41-feature-generic-purifier/patches/home/lava/klipper").glob("*.patch")),
@@ -75,6 +75,27 @@ class Printer(h.FakePrinter):
 
     def send_event(self, *args):
         pass
+
+
+class WebRequest:
+    """Klipper's WebRequest, as far as control/purifier uses it."""
+
+    def __init__(self, **params):
+        self.params, self.response = params, None
+
+    def get(self, name, default=None):
+        return self.params.get(name, default)
+
+    def get_int(self, name, default=None):
+        if name in self.params and type(self.params[name]) is not int:
+            raise ValueError("Invalid Argument Type [%s]" % name)
+        return self.params.get(name, default)
+
+    def get_raw_parameters(self):
+        return self.params
+
+    def send(self, data):
+        self.response = data
 
 
 class Gcmd(h.FakeGcmd):
@@ -215,6 +236,21 @@ class ExhaustTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.set_purifier(SPEED=0.5)
 
+    def test_webhook_answers_a_bad_parameter_type(self):
+        # The handler's finally block reads need_save. An exception raised
+        # before it was assigned left the handler with UnboundLocalError,
+        # which shuts Klipper down.
+        self.build()
+        request = WebRequest(fan="exhaust", speed="fast")
+        self.p._handle_control_purifier(request)
+        self.assertEqual(request.response["state"], "error")
+        self.assertIn("speed", request.response["message"])
+
+        request = WebRequest(fan="exhaust", speed=50)
+        self.p._handle_control_purifier(request)
+        self.assertEqual(request.response, {"state": "success"})
+        self.assertSpeed(0.5)
+
     def test_get_status_reports_exhaust_controls(self):
         self.build()
         st = self.p.get_status(0.0)
@@ -241,15 +277,16 @@ class ExhaustTest(unittest.TestCase):
 def main():
     global MODULE
     argv = sys.argv[:]
-    stock = DEFAULT_STOCK
+    stock = None
     if "--stock" in argv:
         at = argv.index("--stock")
-        stock = pathlib.Path(argv[at + 1])
+        stock = argv[at + 1]
         del argv[at:at + 2]
-    source = stock / "rootfs.original/home/lava/klipper/klippy/extras/purifier.py"
-    if not source.is_file():
-        print("missing stock file: %s\npass --stock <extraction dir holding rootfs.original>" % source)
+    rootfs = h.stock_rootfs(stock)
+    if rootfs is None:
+        print(h.STOCK_HELP)
         return 2
+    source = os.path.join(rootfs, h.STOCK_PURIFIER)
     with tempfile.TemporaryDirectory() as tmp:
         target = os.path.join(tmp, "klippy/extras/purifier.py")
         os.makedirs(os.path.dirname(target))
