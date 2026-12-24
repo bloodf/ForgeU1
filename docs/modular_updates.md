@@ -25,9 +25,9 @@ Core boot, SSH (`S50dropbear`), `S49extended-config`, `S49modular-layer`, `exten
    - If the release includes `U1_layer_<profile>_<version>.tar.gz` matching `/etc/BUILD_PROFILE` and a newer version, `extended-module` writes `/run/modular-upgrade/pending-layer.json`.
 2. Click **Install Modular Extended Layer** to download, verify size and SHA256, safely extract into `/oem/modules/extended/layer-<version>`, verify `manifest.json` (`profile` and `base_version`), atomically update `active`/`previous` symlinks, and reboot.
 3. On boot, `S49modular-layer` runs `extended-module boot-activate` after `S49extended-config` and before `S49nginx_conf`, `S50dropbear`, `S60klipper`, `S61moonraker`, and `S90lmd`.
-   - Read-only bind mounts replace `bind_dirs` and `bind_files`.
+   - Read-only bind mounts replace `bind_dirs` and `bind_files`, except `etc/nginx/fluidd.d`, which tries a writable tmpfs-backed `overlayfs` first (so `bespok3d-pkg` can place `web-location` symlinks) and falls back to a read-only bind mount if `overlayfs` is unavailable.
    - `overlay_dirs` (`klippy`, `moonraker`, `origin_printer_data/config`) try writable tmpfs-backed `overlayfs` first, then read-only `overlayfs`, and fall back to per-file read-only bind mounts if `overlayfs` is unavailable.
-4. `S99modular-confirm` polls `http://127.0.0.1:7125/server/info` in the background (up to ~90 s) and runs `extended-module confirm-boot` once Moonraker answers HTTP `200` or `401`.
+4. `S99modular-confirm` polls `http://127.0.0.1:7125/server/info` in the background (30 attempts, 3 s apart, ~90 s total) and runs `extended-module confirm-boot` once Moonraker answers HTTP `200` or `401`. This check verifies Moonraker HTTP readiness only and does not independently verify `S50nginx`, `S60klipper`, or `S90lmd`; if another service fails while Moonraker still responds, use **Rollback Modular Layer** or `extended-module rollback` manually.
 
 ## Safety and recovery
 

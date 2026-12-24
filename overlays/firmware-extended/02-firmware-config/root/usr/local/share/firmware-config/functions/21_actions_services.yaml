@@ -18,6 +18,7 @@ actions:
       restart-moonraker:
         label: Restart Moonraker
         description: Restart the Moonraker API server.
+        block_while_printing: true
         confirm: true
         cmd:
           - /etc/init.d/S61moonraker

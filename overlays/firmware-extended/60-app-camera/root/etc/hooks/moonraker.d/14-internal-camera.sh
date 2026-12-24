@@ -74,10 +74,10 @@ EOF
                 ;;
         esac
         chown lava:lava "$_u1_int_mr_cfg" 2>/dev/null || true
-    elif [ "$_u1_int_driver" = "none" ]; then
-        cat > "$_u1_int_mr_cfg" <<'EOF'
+    elif [ "$_u1_int_driver" = "none" ] || [ "$_u1_int_driver" = "snapmaker" ]; then
+        cat > "$_u1_int_mr_cfg" <<EOF
 # Managed by /etc/hooks/moonraker.d/14-internal-camera.sh
-# Internal camera is disabled ([camera] internal: none).
+# Internal Moonraker webcam is disabled ([camera] internal: $_u1_int_driver).
 EOF
         chown lava:lava "$_u1_int_mr_cfg" 2>/dev/null || true
     fi

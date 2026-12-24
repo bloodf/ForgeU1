@@ -17,6 +17,7 @@ settings:
       remote-screen:
         label: Remote Screen
         description: Stream the printer touchscreen to the browser.
+        block_while_printing: true
         get_cmd:
           - /usr/local/bin/extended-config.py
           - get

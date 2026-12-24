@@ -4,7 +4,7 @@
 
 #pragma once
 
-#ifdef __BIG_ENDIAN__
+#if defined(__BIG_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
 static uint64_t swap_be64(uint64_t val) {
   return val;
 }

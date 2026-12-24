@@ -10,10 +10,27 @@ if [ "${1:-}" = "start" ]; then
     _u1_usb_helper="${U1_EXTENDED_CONFIG_BIN:-/usr/local/bin/extended-config.py}"
     if [ -x "$_u1_usb_helper" ] || [ -f "$_u1_usb_helper" ]; then
         _u1_usb_driver=$("$_u1_usb_helper" get "$_u1_usb_ext_cfg" camera usb none 2>/dev/null || echo "none")
-        _u1_usb_mode=$("$_u1_usb_helper" get "$_u1_usb_ext_cfg" camera usb_stream_mode webrtc 2>/dev/null || echo "webrtc")
+        _u1_usb_mode=$("$_u1_usb_helper" get "$_u1_usb_ext_cfg" camera usb_stream_mode "" 2>/dev/null || echo "")
     else
         _u1_usb_driver="none"
-        _u1_usb_mode="webrtc"
+        _u1_usb_mode=""
+    fi
+
+    if [ -z "$_u1_usb_mode" ]; then
+        if [ -f "$_u1_usb_mr_cfg" ]; then
+            if grep -Eq '^[[:space:]]*\[webcam[[:space:]]+(usb_)?h264\]|^[[:space:]]*stream_url[[:space:]]*:[[:space:]]*/webcam2/player' "$_u1_usb_mr_cfg"; then
+                _u1_usb_mode="h264"
+            elif grep -Eq '^[[:space:]]*\[webcam[[:space:]]+(usb_)?mjpeg\]|^[[:space:]]*service[[:space:]]*:[[:space:]]*mjpegstreamer' "$_u1_usb_mr_cfg"; then
+                _u1_usb_mode="mjpeg"
+            else
+                _u1_usb_mode="webrtc"
+            fi
+        else
+            _u1_usb_mode="webrtc"
+        fi
+        if [ -w "$_u1_usb_ext_cfg" ] && { [ -x "$_u1_usb_helper" ] || [ -f "$_u1_usb_helper" ]; }; then
+            "$_u1_usb_helper" add "$_u1_usb_ext_cfg" camera usb_stream_mode "$_u1_usb_mode" >/dev/null 2>&1 || true
+        fi
     fi
     mkdir -p "$(dirname "$_u1_usb_mr_cfg")"
     if [ "$_u1_usb_driver" = "paxx12" ]; then

@@ -72,6 +72,42 @@ class HooksTest(unittest.TestCase):
             self.assertIn("/home/lava/printer_data/config/snapmaker/defect_detection.json", lmd_hook)
             self.assertNotIn("/persistent/defect_detection.json", lmd_hook)
 
+    def test_moonraker_ai_detection_guard_runs_when_camera_disabled(self):
+        ext_cfg_py = OVERLAY.parent / "02-firmware-config/root/usr/local/bin/extended-config.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            ext_cfg = os.path.join(tmp, "extended2.cfg")
+            defect_json = os.path.join(tmp, "defect_detection.json")
+            log_file = os.path.join(tmp, "logger.log")
+            bin_dir = os.path.join(tmp, "bin")
+            os.makedirs(bin_dir)
+            fake_logger = os.path.join(bin_dir, "logger")
+            with open(fake_logger, "w", encoding="utf-8") as f:
+                f.write(f'#!/bin/sh\nprintf "%s\\n" "$*" >> "{log_file}"\n')
+            os.chmod(fake_logger, 0o755)
+            with open(ext_cfg, "w", encoding="utf-8") as f:
+                f.write("[camera]\ninternal: none\n[components]\ngui: helixscreen\n")
+            env = {
+                **os.environ,
+                "PATH": f"{bin_dir}:{os.environ.get('PATH', '')}",
+                "U1_EXTENDED_CFG": ext_cfg,
+                "U1_DEFECT_JSON": defect_json,
+                "U1_EXTENDED_CONFIG_BIN": str(ext_cfg_py),
+            }
+            subprocess.run(
+                ["sh", "-c", f'set -- start; . "{HOOKS}/moonraker.d/25-ai-detection-guard.sh"'],
+                env=env,
+                check=True,
+            )
+            defect = json.loads(pathlib.Path(defect_json).read_text(encoding="utf-8"))
+            self.assertTrue(defect["main_enable"])
+            self.assertTrue(defect["noodle"]["enable"])
+            self.assertTrue(defect["clean_bed"]["enable"])
+            self.assertFalse(defect["wraphead"]["enable"])
+            logged = pathlib.Path(log_file).read_text(encoding="utf-8")
+            self.assertIn("user.warning", logged)
+            self.assertIn("internal=paxx12 or snapmaker", logged)
+            self.assertIn("gui=helixscreen", logged)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

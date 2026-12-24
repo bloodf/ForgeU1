@@ -110,6 +110,7 @@ jobs:
         PYTHONDONTWRITEBYTECODE=1 python3 -B scripts/generate_changelog.py \
           --version "${{ env.RELEASE_TAG }}" \
           --range "origin/main..HEAD" \
+          --compare-head rolling \
           --template RELEASE.dev.md \
           --output release-notes.md
 

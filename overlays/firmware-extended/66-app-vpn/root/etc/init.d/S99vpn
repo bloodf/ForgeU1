@@ -63,7 +63,21 @@ start() {
 stop() {
     printf "Stopping tailscaled: "
     if [ -f "$TAILSCALE_PIDFILE" ]; then
-        start-stop-daemon -K -p "$TAILSCALE_PIDFILE" -s TERM
+        _pid=$(cat "$TAILSCALE_PIDFILE" 2>/dev/null)
+        start-stop-daemon -K -q -p "$TAILSCALE_PIDFILE" -s TERM
+        _i=0
+        while [ -n "$_pid" ] && kill -0 "$_pid" 2>/dev/null && [ "$_i" -lt 10 ]; do
+            sleep 1
+            _i=$((_i + 1))
+        done
+        if [ -n "$_pid" ] && kill -0 "$_pid" 2>/dev/null; then
+            echo "still running after 10s, sending KILL"
+            if [ -w /sys/fs/cgroup/ext/vpn/cgroup.kill ]; then
+                echo 1 > /sys/fs/cgroup/ext/vpn/cgroup.kill 2>/dev/null || true
+            fi
+            start-stop-daemon -K -q -p "$TAILSCALE_PIDFILE" -s KILL
+            sleep 1
+        fi
         rm -f "$TAILSCALE_PIDFILE"
         # like tailscales systemd unit, run a cleanup
         "$TAILSCALE_DAEMON" --cleanup

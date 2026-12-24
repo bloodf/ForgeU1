@@ -198,6 +198,9 @@ class U1Health:
             except ValueError:
                 pass
 
+        # `cpu_c` reads sysfs directly (`/sys/class/thermal/thermal_zone0/temp`).
+        # `mainboard_c` comes from the optional Klipper `temperature_sensor Mainboard`
+        # host temperature sensor (off by default, so `None` until enabled).
         thermal: Dict[str, Any] = {
             "cpu_c": cpu_c,
             "mainboard_c": None,

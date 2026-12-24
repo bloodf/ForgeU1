@@ -174,7 +174,7 @@ class PrintSchedule:
             "error": self._last_error,
         }
 
-    def _arm(self) -> None:
+    async def _arm(self) -> None:
         self._cancel_timers()
         if self.job is None:
             return
@@ -182,6 +182,9 @@ class PrintSchedule:
         start_at = float(self.job["start_at"])
         lead = float(self.job.get("preheat_lead_s", 0.0))
         if now - start_at > MAX_OVERDUE_SECONDS:
+            overdue_job = self.job
+            await self._stop_preheat_heaters(overdue_job)
+            await self._restore_idle_timeout(overdue_job.get("orig_idle_timeout"))
             self._state = "missed_schedule_window"
             self._last_error = "Scheduled time passed while printer was offline"
             self.job = None
@@ -205,7 +208,9 @@ class PrintSchedule:
         start_at = float(self.job["start_at"])
         lead = float(self.job.get("preheat_lead_s", 0.0))
         if now - start_at > MAX_OVERDUE_SECONDS:
-            await self._restore_idle_timeout(self.job.get("orig_idle_timeout"))
+            overdue_job = self.job
+            await self._stop_preheat_heaters(overdue_job)
+            await self._restore_idle_timeout(overdue_job.get("orig_idle_timeout"))
             self._state = "missed_schedule_window"
             self._last_error = "Scheduled time passed while printer was offline"
             self.job = None
@@ -218,7 +223,23 @@ class PrintSchedule:
         preheat_due = max(start_at - lead, self._preheat_next_try)
         if lead > 0 and not self.job.get("preheat_started") and now >= preheat_due:
             await self._run_preheat()
-        self._arm()
+        await self._arm()
+
+    async def _stop_preheat_heaters(self, job: Optional[Dict[str, Any]]) -> None:
+        if not job or not job.get("preheat_started"):
+            return
+        cmds: List[str] = []
+        bed = job.get("preheat_bed_temp")
+        if isinstance(bed, (int, float)) and not isinstance(bed, bool) and bed > 0:
+            cmds.append("M140 S0")
+        chamber = job.get("preheat_chamber_temp")
+        if isinstance(chamber, (int, float)) and not isinstance(chamber, bool) and chamber > 0:
+            cmds.append("M141 S0")
+        if cmds:
+            try:
+                await self.klippy_apis.run_gcode("\n".join(cmds))
+            except Exception as exc:
+                LOG.warning("print_schedule stop preheat heaters failed: %s", exc)
 
     async def _restore_idle_timeout(self, orig_timeout: Any) -> None:
         if isinstance(orig_timeout, (int, float)) and orig_timeout > 0:
@@ -229,7 +250,7 @@ class PrintSchedule:
 
     async def _handle_klippy_ready(self) -> None:
         if self.job is not None:
-            self._arm()
+            await self._arm()
 
     async def _get_print_state(self) -> str:
         try:
@@ -296,6 +317,7 @@ class PrintSchedule:
         job = self.job
         state = await self._get_print_state()
         if state in ACTIVE_PRINT_STATES:
+            await self._stop_preheat_heaters(job)
             await self._restore_idle_timeout(job.get("orig_idle_timeout"))
             self._state = "printer_busy"
             self._last_error = f"Scheduled print refused: printer is {state}"
@@ -398,8 +420,10 @@ class PrintSchedule:
                     raise self.server.error(f"Invalid preference value for {sk}", 400)
             preferences = cleaned_prefs
 
-        if self.job and self.job.get("orig_idle_timeout") is not None:
-            await self._restore_idle_timeout(self.job.get("orig_idle_timeout"))
+        if self.job:
+            await self._stop_preheat_heaters(self.job)
+            if self.job.get("orig_idle_timeout") is not None:
+                await self._restore_idle_timeout(self.job.get("orig_idle_timeout"))
         self._preheat_next_try = 0.0
         self.job = {
             "filename": filename,
@@ -414,7 +438,7 @@ class PrintSchedule:
         }
         self._last_error = ""
         self._save()
-        self._arm()
+        await self._arm()
         self._notify()
         return self._status_payload()
 
@@ -422,9 +446,11 @@ class PrintSchedule:
         return self._status_payload()
 
     async def _handle_cancel(self, web_request: WebRequest) -> Dict[str, Any]:
-        orig_to = self.job.get("orig_idle_timeout") if self.job else None
+        job = self.job
+        orig_to = job.get("orig_idle_timeout") if job else None
         self._cancel_timers()
         self._preheat_next_try = 0.0
+        await self._stop_preheat_heaters(job)
         await self._restore_idle_timeout(orig_to)
         self.job = None
         self._state = "cancelled"
