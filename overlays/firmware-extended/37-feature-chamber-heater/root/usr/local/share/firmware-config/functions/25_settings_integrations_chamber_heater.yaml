@@ -43,6 +43,7 @@ settings:
                 echo ""
                 echo ">> Removing chamber heater configuration..."
                 rm -f "$CFG/panda_breath.cfg"
+                rm -f "$CFG/panda_breath_heater.cfg"
                 rm -f "$CFG/dragonbreath.cfg"
 
                 echo ""

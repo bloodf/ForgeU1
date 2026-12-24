@@ -47,6 +47,8 @@ settings:
                 echo ""
                 echo ">> Writing DragonBreath configuration..."
                 mkdir -p "$CFG"
+                # Link left by Panda Breath manual mode in earlier builds
+                rm -f "$CFG/panda_breath_heater.cfg"
                 cp -n /usr/local/share/firmware-config/tweaks/klipper/dragonbreath.cfg "$CFG/dragonbreath.cfg"
                 /usr/local/bin/extended-config.py add "$CFG/dragonbreath.cfg" dragonbreath host "${DRAGONBREATH_IP}"
                 chown lava:lava "$CFG/dragonbreath.cfg"

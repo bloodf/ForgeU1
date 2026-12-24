@@ -37,6 +37,10 @@ settings:
               - bash
               - -xec
               - |
+                if test -e /oem/printer_data/config/extended/klipper/filament_feeders_popstation_mini.cfg; then
+                  echo "ERROR: multiACE is incompatible with BIQU PopStation mini feeder config. Switch Filament Feeders back first."
+                  exit 1
+                fi
                 if /usr/local/bin/extended-pkg multiace needs_upgrade; then
                   echo "Upgrading the installed multiACE package to this firmware's reviewed pin..."
                   /etc/init.d/S98multiace-web stop 2>/dev/null || true

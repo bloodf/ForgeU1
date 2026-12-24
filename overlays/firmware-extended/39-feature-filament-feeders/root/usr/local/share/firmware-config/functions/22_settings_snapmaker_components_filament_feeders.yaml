@@ -36,6 +36,10 @@ settings:
               - bash
               - -xc
               - |
+                if test "$(/usr/local/bin/extended-config.py get /oem/printer_data/config/extended/extended2.cfg components ace none 2>/dev/null)" = "multiace"; then
+                  echo "ERROR: BIQU PopStation mini is incompatible with multiACE (preload_length exceeds multiACE limit). Disable multiACE first."
+                  exit 1
+                fi
                 mkdir -p /oem/printer_data/config/extended/klipper &&
                 ln -sf /usr/local/share/firmware-config/tweaks/klipper/filament_feeders_popstation_mini.cfg /oem/printer_data/config/extended/klipper/filament_feeders_popstation_mini.cfg &&
                 echo "Filament feeders set to BIQU PopStation mini. Restarting Klipper..." &&

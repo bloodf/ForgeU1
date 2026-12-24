@@ -38,9 +38,16 @@ class SpoolLink:
                 # Any other exception type would shut Klipper down
                 raise web_request.error('spoollink clear failed: %s' % e)
         else:
-            info = dict(filament_protocol.FILAMENT_INFO_STRUCT)
-            info.update(web_request.get('info', {}))
-            ptc._rfid_filament_info_update_cb(channel, info, is_clear=True)
+            raw_info = web_request.get('info', {})
+            if not isinstance(raw_info, dict):
+                raise web_request.error('info must be a dict')
+            try:
+                info = dict(filament_protocol.FILAMENT_INFO_STRUCT)
+                info.update(raw_info)
+                ptc._rfid_filament_info_update_cb(channel, info, is_clear=True)
+            except Exception as e:
+                # Any other exception type would shut Klipper down
+                raise web_request.error('spoollink set failed: %s' % e)
         self.gcode.respond_raw('// %s' % message)
         web_request.send({})
 
