@@ -328,6 +328,22 @@ class NginxCameraAuthTest(unittest.TestCase):
                     self.assertEqual(self._link("fluidd"), self.available / "fluidd")
                     self.assertFalse(self.active.exists())
 
+    def _check_unreadable_config_is_protected(self):
+        proc = self._run()
+        self.assertIn("WARNING: Cannot read", proc.stderr)
+        self.assertIn("WARNING: Unreadable or invalid", proc.stderr)
+        self._check_protected("fluidd")
+
+    def test_directory_as_config_fails_closed(self):
+        self.cfg.mkdir()
+        self._check_unreadable_config_is_protected()
+
+    @unittest.skipIf(os.geteuid() == 0, "root can read every file")
+    def test_config_without_read_permission_fails_closed(self):
+        self._config(protect="true")
+        self.cfg.chmod(0)
+        self._check_unreadable_config_is_protected()
+
     # -- webcam-auth.conf -------------------------------------------------
     def test_webcam_auth_conf_shape(self):
         text = WEBCAM_AUTH.read_text()

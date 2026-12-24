@@ -129,6 +129,30 @@ class ExtendedConfigTest(unittest.TestCase):
                 self.assertEqual(result.stdout, "")
                 self.assertIn("ERROR:", result.stderr)
 
+    def assert_unreadable(self, error):
+        result = self.run_config("get", "web", "a", " fallback ")
+        self.assertEqual(result.stdout, "fallback\n")
+        self.assertIn("WARNING:", result.stderr)
+        self.assertIn(error, result.stderr)
+        result = self.run_config("get", "web", "a", code=1)
+        self.assertEqual(result.stdout, "")
+        self.assertIn(error, result.stderr)
+
+    def test_get_reports_a_directory(self):
+        os.mkdir(self.cfg)
+        self.assert_unreadable("Is a directory")
+
+    @unittest.skipIf(os.geteuid() == 0, "root can read every file")
+    def test_get_reports_a_file_without_read_permission(self):
+        self.write("[web]\na: 1\n")
+        os.chmod(self.cfg, 0)
+        self.assert_unreadable("Permission denied")
+
+    def test_get_from_a_missing_file(self):
+        result = self.run_config("get", "web", "a", "x")
+        self.assertEqual((result.stdout, result.stderr), ("x\n", ""))
+        self.assertIn("Section 'web' not found", self.run_config("get", "web", "a", code=1).stderr)
+
     def test_get_missing_values(self):
         self.write("[web]\na: 1\n")
         self.assertEqual(self.get("web", "b", "x"), "x")

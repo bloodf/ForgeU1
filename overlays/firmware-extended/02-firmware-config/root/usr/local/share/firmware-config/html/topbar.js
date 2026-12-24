@@ -180,9 +180,14 @@
   var lastToken;
   function syncAuthCookie() {
     var jwt = isLocalPrinter() ? getJWT() : null;
-    if (jwt === lastToken) return;
+    var value = jwt ? encodeURIComponent(jwt) : '';
+    var cookie = document.cookie.match(/(?:^|;\s*)moonraker_token=([^;]*)/);
+    var cleared = lastToken === null;
     lastToken = jwt;
-    document.cookie = 'moonraker_token=' + (jwt ? encodeURIComponent(jwt) : '') +
+    // All tabs share the cookie. A tab with a token restores it, and a tab without one clears it
+    // only once, or a tab on another printer would keep removing it.
+    if (jwt ? cookie && cookie[1] === value : cleared) return;
+    document.cookie = 'moonraker_token=' + value +
       '; Path=/; SameSite=Strict' + (jwt ? '' : '; Max-Age=0') +
       (location.protocol === 'https:' ? '; Secure' : '');
   }

@@ -11,6 +11,7 @@ import unittest
 OVERLAYS = pathlib.Path(__file__).resolve().parents[2]
 FW_CONF = OVERLAYS / "02-firmware-config/root/etc/nginx/fluidd.d/firmware-config.conf"
 AUTH_CHECK = OVERLAYS / "61-app-remote-screen/root/etc/nginx/fluidd.d/auth-check.conf"
+REMOTE_SCREEN = OVERLAYS / "61-app-remote-screen/root/etc/nginx/fluidd.d/remote-screen.conf"
 WEBCAM_AUTH = OVERLAYS / "63-app-mainsail/root/etc/nginx/fluidd.d/webcam-auth.conf"
 CAMERA_CONTROLS = OVERLAYS / "60-app-camera/root/etc/nginx/fluidd.d/camera-controls.conf"
 AUTH_CFG = OVERLAYS / "32-feature-klipper-tweaks/root/usr/local/share/firmware-config/tweaks/moonraker/authorization.cfg"
@@ -101,6 +102,17 @@ class NginxAuthContractsTest(unittest.TestCase):
             AUTH_CHECK, "location = /auth_check {",
             "auth_check_cookie", "auth_check_header", "auth_check_token_arg"
         )
+
+    def test_remote_screen_touch_refuses_other_sites(self):
+        code = strip_comments(REMOTE_SCREEN.read_text(encoding="utf-8"))
+        body = extract_location(code, "location /screen/touch {")
+        self.assertIn("auth_request /auth_check;", body)
+        guard = re.search(r'if \(\$http_sec_fetch_site ~\* "([^"]+)"\) \{\s*return 403;\s*\}', body)
+        self.assertIsNotNone(guard)
+        for value, refused in (("cross-site", True), ("same-site", True), ("Cross-Site", True),
+                               ("same-origin", False), ("none", False), ("", False)):
+            with self.subTest(value):
+                self.assertEqual(bool(re.search(guard.group(1), value, re.I)), refused)
 
     def test_webcam_auth_check(self):
         self.assert_valid_auth_block(

@@ -31,7 +31,11 @@ def get_value(cfg_file, section, key, default=None):
     # RawConfigParser: values may contain `%`. Not strict: duplicates must not hide every other value.
     cfg = configparser.RawConfigParser(strict=False)
     try:
-        cfg.read(cfg_file, encoding="utf-8")
+        # `cfg.read()` would skip a file that it cannot open.
+        with open(cfg_file, "r", encoding="utf-8") as f:
+            cfg.read_file(f)
+    except FileNotFoundError:
+        pass
     except (configparser.Error, OSError, UnicodeDecodeError) as e:
         if default is None:
             fail(f"Cannot read '{cfg_file}': {e}")

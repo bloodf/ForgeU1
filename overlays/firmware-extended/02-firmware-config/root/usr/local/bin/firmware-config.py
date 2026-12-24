@@ -512,7 +512,7 @@ _CHAIN_GREP_RE = re.compile(
 _CHAIN_HAS_RE = re.compile(rf'{_EXT_CFG_BIN}\s+has\s+{_CHAIN_PATH}\s+"([A-Za-z0-9_./ -]+)"\s+&>/dev/null')
 _CHAIN_VAR_RE = re.compile(r'\[\s+(?:-z\s+"\$([A-Z_]+)"|"\$([A-Z_]+)"\s+=\s+"([^"$`\\]*)")\s+\]')
 _TEST_N_EXT_GET_RE = re.compile(
-    rf'^test\s+-n\s+"\$\({_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)(?:\s+(?!2>/dev/null)(?:\'\'|""|[^\s")]+))?(?:\s+2>/dev/null)?\)"$'
+    rf'^test\s+-n\s+"\$\({_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)(?:\s+(?!2>/dev/null)(\'\'|""|[^\s")]+))?(?:\s+2>/dev/null)?\)"$'
 )
 _TEST_CMP_EXT_GET_RE = re.compile(
     rf'^test\s+"\$\({_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)(?:\s+(?!2>/dev/null)([^\s")]+))?(?:\s+2>/dev/null)?\)"\s*(=|!=)\s*"([^"]*)"$'
@@ -528,7 +528,7 @@ _BASH_EXT_GET_IF_RE = re.compile(
     rf'\s*if\s+\[\s*"\$\1"\s*=\s*"([^"]*)"\s*\];\s*then\s+echo\s+"([^"$`\\]*)";\s*else\s+echo\s+"([^"$`\\]*)";\s*fi$'
 )
 _BASH_EXT_GET_NONEMPTY_RE = re.compile(
-    rf'^([A-Za-z_][A-Za-z0-9_]*)=\$\({_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)(?:\s+(?!2>/dev/null)(?:\'\'|""|[^\s")]+))?(?:\s+2>/dev/null)?\)\s*\n'
+    rf'^([A-Za-z_][A-Za-z0-9_]*)=\$\({_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)(?:\s+(?!2>/dev/null)(\'\'|""|[^\s")]+))?(?:\s+2>/dev/null)?\)\s*\n'
     rf'\s*\[\s*-n\s+"\$\1"\s*\]\s*&&\s*echo\s+"([^"$`\\]*)"\s*\|\|\s*echo\s+"([^"$`\\]*)"$'
 )
 
@@ -560,7 +560,9 @@ class _IniCache:
             if cached is not None and cached[0] == sig:
                 return cached[1]
         cfg = configparser.RawConfigParser(strict=False)
-        cfg.read(real, encoding="utf-8")
+        # `cfg.read()` would skip a file that it cannot open, and the empty result would be cached.
+        with open(real, "r", encoding="utf-8") as f:
+            cfg.read_file(f)
         with self._lock:
             self._entries[real] = (sig, cfg)
         return cfg
@@ -823,8 +825,8 @@ def _try_fast_read_cmd(cmd):
                 return 0, m.group(7) if val == m.group(6) else m.group(8)
             m = _BASH_EXT_GET_NONEMPTY_RE.match(script)
             if m:
-                _, val = _fast_ext_get(m.group(2), m.group(3), m.group(4), "")
-                return 0, m.group(5) if val else m.group(6)
+                _, val = _fast_ext_get(m.group(2), m.group(3), m.group(4), _unquote_default(m.group(5)))
+                return 0, m.group(6) if val else m.group(7)
             return _fast_script(script)
         return None
 
@@ -854,7 +856,7 @@ def _try_fast_read_cmd(cmd):
             return (0, "") if val in ("openrfid", "openrfid-generic") else (1, "")
         m = _TEST_N_EXT_GET_RE.match(text)
         if m:
-            _, val = _fast_ext_get(m.group(1), m.group(2), m.group(3), "")
+            _, val = _fast_ext_get(m.group(1), m.group(2), m.group(3), _unquote_default(m.group(4)))
             return (0, "") if val else (1, "")
         m = _TEST_CMP_EXT_GET_RE.match(text)
         if m:
@@ -1014,11 +1016,13 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
-        if path == "/api/status":
-            self.handle_status()
-        elif path == "/api/enabled":
+        if path == "/api/enabled":
             # `S99modular-confirm` checks this, so it must stay fast and must not need a login.
             self.send_json({"enabled": True})
+        elif path.startswith("/api/") and not is_local_host(self.headers.get("Host", "")):
+            self._reject(403, "Unknown host name refused. Open this page with the IP address or name of the printer.")
+        elif path == "/api/status":
+            self.handle_status()
         elif path == "/api/capabilities":
             self.handle_capabilities()
         elif path == "/api/settings":
