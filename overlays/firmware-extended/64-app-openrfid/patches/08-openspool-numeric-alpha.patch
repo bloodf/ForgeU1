@@ -1,0 +1,49 @@
+Accept numeric decimal alpha values alongside hex strings in OpenSpool tags
+without rejecting the tag on invalid values.
+
+Local copy of https://github.com/suchmememanyskill/OpenRFID/pull/38
+at a8811045b9b312a9e577f7e4c32. Rebased onto
+05-openspool-gradient-color-mode.patch so multicolor gradient handling is kept.
+Drop this patch once that PR is merged and OpenRFID is updated past it.
+
+Applied by create_firmware.sh with `patch -F 0` at the rootfs root; the
+paths below are the installed tree under /usr/local/share/openrfid.
+
+--- rootfs.original/usr/local/share/openrfid/tag/openspool/processor.py
++++ rootfs/usr/local/share/openrfid/tag/openspool/processor.py
+@@ -44,7 +44,7 @@
+             main_type = data.get('type', 'PLA').upper()
+             subtype = data.get('subtype', '')
+             color_hex = self.__parse_color_hex(data.get('color_hex', 'FFFFFF'))
+-            alpha = max(0x00, min(0xFF, int(data.get('alpha', 'FF'), 16)))
++            alpha = self.__parse_alpha(data.get('alpha', 'FF'))
+             color_argb = (alpha << 24) | color_hex
+             colors = [color_argb] + [(alpha << 24) | self.__parse_color_hex(c)
+                                      for c in (data.get('additional_color_hexes') or [])[:4]]
+@@ -101,6 +101,26 @@
+         except Exception as e:
+             self.logger.exception("OpenSpool payload parsing failed: %s", str(e))
+             return None
++
++    def __parse_alpha(self, value) -> int:
++        # JSON numbers are decimal (e.g. 128), as documented for the Snapmaker U1
++        # extended firmware and read by its built-in OpenSpool reader. Strings are
++        # hex (e.g. "80"), as this processor has always read them. Invalid values
++        # fall back to opaque instead of rejecting the whole tag.
++        try:
++            if isinstance(value, bool):
++                raise TypeError("alpha must be a number or hex string")
++            if isinstance(value, (int, float)):
++                alpha = int(value)
++            else:
++                alpha_str = str(value).strip()
++                if alpha_str.startswith('#'):
++                    alpha_str = alpha_str[1:]
++                alpha = int(alpha_str, 16)
++            return max(0x00, min(0xFF, alpha))
++        except (ValueError, TypeError, OverflowError):
++            self.logger.warning(f"OpenSpool: Invalid alpha value {value!r}, using FF")
++            return 0xFF
+     
+     def __parse_color_hex(self, value : str):
+         try:
