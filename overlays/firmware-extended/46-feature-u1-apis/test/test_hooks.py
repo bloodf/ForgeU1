@@ -108,6 +108,34 @@ class HooksTest(unittest.TestCase):
             self.assertIn("internal=paxx12 or snapmaker", logged)
             self.assertIn("gui=helixscreen", logged)
 
+    def test_ai_detection_guard_sets_owner_of_created_directory(self):
+        for hook in ("moonraker.d", "lmd.d"):
+            with self.subTest(hook=hook), tempfile.TemporaryDirectory() as tmp:
+                bin_dir = pathlib.Path(tmp, "bin")
+                bin_dir.mkdir()
+                log_file = pathlib.Path(tmp, "chown.log")
+                for name, body in (("chown", f'printf "%s\\n" "$*" >> "{log_file}"'), ("logger", ":")):
+                    fake = bin_dir / name
+                    fake.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+                    fake.chmod(0o755)
+                defect_json = pathlib.Path(tmp, "config/snapmaker/defect_detection.json")
+                env = {
+                    **os.environ,
+                    "PATH": f"{bin_dir}:{os.environ.get('PATH', '')}",
+                    "U1_DEFECT_JSON": str(defect_json),
+                    "U1_EXTENDED_CONFIG_BIN": str(pathlib.Path(tmp, "missing")),
+                }
+                subprocess.run(
+                    ["sh", "-c", f'set -- start; . "{HOOKS}/{hook}/25-ai-detection-guard.sh"'],
+                    env=env,
+                    check=True,
+                )
+                self.assertTrue(defect_json.is_file())
+                self.assertEqual(
+                    log_file.read_text(encoding="utf-8").splitlines(),
+                    [f"lava:lava {defect_json.parent}", f"lava:lava {defect_json}"],
+                )
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

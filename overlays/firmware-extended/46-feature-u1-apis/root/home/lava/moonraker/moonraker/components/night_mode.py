@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import math
 import os
 import re
 from pathlib import Path
@@ -35,6 +36,9 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "dim_backlight": True,
     "backlight_pct": 15,
 }
+
+# Stock [printer] limits. U1_QUIET_MODE enforces the same bounds.
+MOTION_MAX = {"velocity": 500.0, "accel": 20000.0, "z_accel": 500.0}
 
 
 def _parse_hhmm(value: str) -> int:
@@ -72,6 +76,13 @@ def _as_bool(value: Any, name: str) -> bool:
         if low in ("false", "0", "no", "off"):
             return False
     raise ValueError(f"{name} must be a boolean")
+
+
+def _motion_limit(value: Any, name: str) -> float:
+    val = float(value)
+    if not math.isfinite(val) or not 0.0 < val <= MOTION_MAX[name]:
+        raise ValueError(f"{name} must be > 0 and <= {MOTION_MAX[name]:.0f}")
+    return val
 
 
 class NightMode:
@@ -121,6 +132,11 @@ class NightMode:
             for key in DEFAULT_CONFIG:
                 if key in raw:
                     merged[key] = raw[key]
+            for key in MOTION_MAX:
+                try:
+                    merged[key] = _motion_limit(merged[key], key)
+                except (TypeError, ValueError, OverflowError):
+                    merged[key] = DEFAULT_CONFIG[key]
             saved = raw.get("_saved_backlight")
             if isinstance(saved, dict):
                 self._loaded_saved_backlight = {
@@ -280,13 +296,10 @@ class NightMode:
                     text = str(raw).strip()
                     _parse_hhmm(text)
                     updated[key] = text
-            for key in ("velocity", "accel", "z_accel"):
+            for key in MOTION_MAX:
                 raw = web_request.get(key, None)
                 if raw is not None:
-                    val = float(raw)
-                    if val <= 0.0:
-                        raise ValueError(f"{key} must be > 0")
-                    updated[key] = val
+                    updated[key] = _motion_limit(raw, key)
             for key in ("cavity_fan_cap", "led"):
                 raw = web_request.get(key, None)
                 if raw is not None:
@@ -300,7 +313,7 @@ class NightMode:
                 if not 0 <= pct <= 100:
                     raise ValueError("backlight_pct must be between 0 and 100")
                 updated["backlight_pct"] = pct
-        except (TypeError, ValueError) as exc:
+        except (TypeError, ValueError, OverflowError) as exc:
             raise self.server.error(str(exc), 400)
 
         self.cfg = updated

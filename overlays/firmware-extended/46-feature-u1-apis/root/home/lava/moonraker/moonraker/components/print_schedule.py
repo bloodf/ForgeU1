@@ -45,6 +45,7 @@ PREFERENCE_KEY_MAP = {
     "end_led_turn_off": "END_LED_TURN_OFF",
     "end_unload_filament": "END_UNLOAD_FILAMENT",
 }
+ENTANGLE_SENSITIVITIES = ("low", "medium", "high")
 
 
 def _parse_start_at(value: Any) -> float:
@@ -80,6 +81,32 @@ def _atomic_write_json(path: Path, data: Dict[str, Any]) -> None:
     os.replace(tmp, path)
 
 
+def _clean_preference(key: str, value: Any) -> Any:
+    """Return `value` if stock `SET_PRINT_PREFERENCES` accepts it, else raise ValueError."""
+    if key == "filament_entangle_sen":
+        # The only stock preference that takes a word instead of a flag.
+        if (
+            isinstance(value, str)
+            and SAFE_VAL_RE.fullmatch(value)
+            and value in ENTANGLE_SENSITIVITIES
+        ):
+            return value
+        raise ValueError(f"{key} must be one of: {', '.join(ENTANGLE_SENSITIVITIES)}")
+    if isinstance(value, int) and value in (0, 1):
+        return value
+    raise ValueError(f"{key} must be a boolean, 0 or 1")
+
+
+def _preference_param(key: str, value: Any) -> str:
+    name = PREFERENCE_KEY_MAP.get(key.lower(), key.upper())
+    if isinstance(value, bool):
+        value = int(value)
+    if name == "END_UNLOAD_FILAMENT" and value in (0, 1):
+        # Stock takes one flag per toolhead here.
+        value = f"[{value},{value},{value},{value}]"
+    return f"{name}={value}"
+
+
 class PrintSchedule:
     def __init__(self, config: ConfigHelper) -> None:
         self.server = config.get_server()
@@ -87,6 +114,8 @@ class PrintSchedule:
         self.klippy_apis: APIComp = self.server.lookup_component("klippy_apis")
         self.store_path = Path(config.get("store_path", DEFAULT_STORE_PATH))
         self.job: Optional[Dict[str, Any]] = self._load()
+        # Serializes job changes. Hold it before calling _arm, _run_preheat or _run_start.
+        self._op_lock = asyncio.Lock()
         self._start_handle: Any = None
         self._preheat_handle: Any = None
         self._tick_handle: Any = None
@@ -201,29 +230,31 @@ class PrintSchedule:
         self._tick_handle = self.eventloop.delay_callback(delay, self._tick)
 
     async def _tick(self) -> None:
-        self._tick_handle = None
-        if self.job is None:
-            return
-        now = time.time()
-        start_at = float(self.job["start_at"])
-        lead = float(self.job.get("preheat_lead_s", 0.0))
-        if now - start_at > MAX_OVERDUE_SECONDS:
-            overdue_job = self.job
-            await self._stop_preheat_heaters(overdue_job)
-            await self._restore_idle_timeout(overdue_job.get("orig_idle_timeout"))
-            self._state = "missed_schedule_window"
-            self._last_error = "Scheduled time passed while printer was offline"
-            self.job = None
-            self._save()
-            self._notify()
-            return
-        if now >= start_at:
-            await self._run_start()
-            return
-        preheat_due = max(start_at - lead, self._preheat_next_try)
-        if lead > 0 and not self.job.get("preheat_started") and now >= preheat_due:
-            await self._run_preheat()
-        await self._arm()
+        async with self._op_lock:
+            # The timer that fired may have been replaced while waiting for the lock.
+            self._cancel_timers()
+            if self.job is None:
+                return
+            now = time.time()
+            start_at = float(self.job["start_at"])
+            lead = float(self.job.get("preheat_lead_s", 0.0))
+            if now - start_at > MAX_OVERDUE_SECONDS:
+                overdue_job = self.job
+                await self._stop_preheat_heaters(overdue_job)
+                await self._restore_idle_timeout(overdue_job.get("orig_idle_timeout"))
+                self._state = "missed_schedule_window"
+                self._last_error = "Scheduled time passed while printer was offline"
+                self.job = None
+                self._save()
+                self._notify()
+                return
+            if now >= start_at:
+                await self._run_start()
+                return
+            preheat_due = max(start_at - lead, self._preheat_next_try)
+            if lead > 0 and not self.job.get("preheat_started") and now >= preheat_due:
+                await self._run_preheat()
+            await self._arm()
 
     async def _stop_preheat_heaters(self, job: Optional[Dict[str, Any]]) -> None:
         if not job or not job.get("preheat_started"):
@@ -251,8 +282,9 @@ class PrintSchedule:
                 LOG.warning("print_schedule restore idle_timeout failed: %s", exc)
 
     async def _handle_klippy_ready(self) -> None:
-        if self.job is not None:
-            await self._arm()
+        async with self._op_lock:
+            if self.job is not None:
+                await self._arm()
 
     async def _get_print_state(self) -> str:
         try:
@@ -340,11 +372,7 @@ class PrintSchedule:
                     )
             prefs = job.get("preferences")
             if isinstance(prefs, dict) and prefs:
-                pairs = " ".join(
-                    f"{PREFERENCE_KEY_MAP.get(str(k).lower(), str(k).upper())}="
-                    f"{int(bool(v)) if isinstance(v, bool) else v}"
-                    for k, v in prefs.items()
-                )
+                pairs = " ".join(_preference_param(str(k), v) for k, v in prefs.items())
                 cmds.append(f"SET_PRINT_PREFERENCES {pairs}")
             if cmds:
                 await self.klippy_apis.run_gcode("\n".join(cmds))
@@ -355,9 +383,10 @@ class PrintSchedule:
             self._state = "failed"
             self._last_error = str(exc)
         finally:
-            self.job = None
-            self._save()
-            self._notify()
+            if self.job is job:
+                self.job = None
+                self._save()
+                self._notify()
 
     async def _handle_set(self, web_request: WebRequest) -> Dict[str, Any]:
         filename = web_request.get_str("filename").strip()
@@ -368,6 +397,9 @@ class PrintSchedule:
             or any(ch in filename for ch in ("\r", "\n", "\x00"))
         ):
             raise self.server.error("Invalid filename", 400)
+        file_manager = self.server.lookup_component("file_manager", None)
+        if file_manager is not None and not file_manager.check_file_exists("gcodes", filename):
+            raise self.server.error("File not found", 404)
         try:
             start_at = _parse_start_at(web_request.get("start_at"))
         except ValueError as exc:
@@ -411,55 +443,59 @@ class PrintSchedule:
                 raise self.server.error("preferences must be an object", 400)
             cleaned_prefs: Dict[str, Any] = {}
             for k, v in preferences.items():
-                sk = str(k)
-                if not SAFE_KEY_RE.match(sk):
-                    raise self.server.error(f"Invalid preference key: {sk}", 400)
-                if isinstance(v, (bool, int, float)):
-                    cleaned_prefs[sk] = v
-                elif isinstance(v, str) and SAFE_VAL_RE.match(v.strip()):
-                    cleaned_prefs[sk] = v.strip()
-                else:
-                    raise self.server.error(f"Invalid preference value for {sk}", 400)
+                sk = str(k).lower()
+                if not SAFE_KEY_RE.fullmatch(sk) or sk not in PREFERENCE_KEY_MAP:
+                    raise self.server.error(f"Invalid preference key: {k!r}", 400)
+                try:
+                    cleaned_prefs[sk] = _clean_preference(sk, v)
+                except ValueError as exc:
+                    raise self.server.error(f"Invalid preference value: {exc}", 400)
             preferences = cleaned_prefs
 
-        if self.job:
-            await self._stop_preheat_heaters(self.job)
-            if self.job.get("orig_idle_timeout") is not None:
-                await self._restore_idle_timeout(self.job.get("orig_idle_timeout"))
-        self._preheat_next_try = 0.0
-        self.job = {
-            "filename": filename,
-            "start_at": start_at,
-            "preheat_lead_s": preheat_lead_s,
-            "preheat_bed_temp": bed_temp,
-            "preheat_chamber_temp": chamber_temp,
-            "extruder_map": extruder_map,
-            "preferences": dict(preferences or {}),
-            "preheat_started": False,
-            "created_at": now,
-        }
-        self._last_error = ""
-        self._save()
-        await self._arm()
-        self._notify()
-        return self._status_payload()
+        async with self._op_lock:
+            if self.job:
+                await self._stop_preheat_heaters(self.job)
+                if self.job.get("orig_idle_timeout") is not None:
+                    await self._restore_idle_timeout(self.job.get("orig_idle_timeout"))
+            self._preheat_next_try = 0.0
+            self.job = {
+                "filename": filename,
+                "start_at": start_at,
+                "preheat_lead_s": preheat_lead_s,
+                "preheat_bed_temp": bed_temp,
+                "preheat_chamber_temp": chamber_temp,
+                "extruder_map": extruder_map,
+                "preferences": dict(preferences or {}),
+                "preheat_started": False,
+                "created_at": now,
+            }
+            self._last_error = ""
+            self._save()
+            await self._arm()
+            self._notify()
+            return self._status_payload()
 
     async def _handle_status(self, web_request: WebRequest) -> Dict[str, Any]:
         return self._status_payload()
 
     async def _handle_cancel(self, web_request: WebRequest) -> Dict[str, Any]:
-        job = self.job
-        orig_to = job.get("orig_idle_timeout") if job else None
-        self._cancel_timers()
-        self._preheat_next_try = 0.0
-        await self._stop_preheat_heaters(job)
-        await self._restore_idle_timeout(orig_to)
-        self.job = None
-        self._state = "cancelled"
-        self._last_error = ""
-        self._save()
-        self._notify()
-        return self._status_payload()
+        pending = self.job
+        async with self._op_lock:
+            job = self.job
+            if pending is not None and job is None:
+                # The job finished while this request waited. Report how it ended.
+                return self._status_payload()
+            orig_to = job.get("orig_idle_timeout") if job else None
+            self._cancel_timers()
+            self._preheat_next_try = 0.0
+            await self._stop_preheat_heaters(job)
+            await self._restore_idle_timeout(orig_to)
+            self.job = None
+            self._state = "cancelled"
+            self._last_error = ""
+            self._save()
+            self._notify()
+            return self._status_payload()
 
     def close(self) -> None:
         self._cancel_timers()
