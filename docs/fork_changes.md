@@ -51,6 +51,7 @@ The table below lists the upstream pull requests integrated into fork `develop`.
 | `#962` | `AFC Lite + full AFC add-on: refuse the combination that halts Klipper (#709)` | Refuses enabling `afc-lite` alongside the full `afc` mod in Firmware Config (see [Building from Source](development.md)). | Integrated |
 | `#1010` | `Update multiACE to v2.01` | Updates `multiace` package version to `v2.01` in `overlays/mods/multiace/70-app-multiace` (see [multiACE](multiace.md)). | Integrated |
 | `#763` | `Park safely when pausing a print-by-object job` | Re-ported `14-patch-pbo-safe-pause` to stock `2.2.0` `fluidd.cfg` (preserving the `params.WRAPHEAD` branch) to clear taller finished objects in `INNER_PAUSE` and pass `XY_FIRST=1` in `INNER_RESUME`. | Integrated (re-ported to `2.2.0`) |
+| `#1043` | `Add a skew correction guide for extended/klipper/` | Adds `docs/skew_correction.md`, links it in `docs/index.md`, and registers `skew_correction` in `build_docs_bundle.py` and `web/src/lib/docs.ts`. | Integrated |
 
 ## Upstream-targeted fixes (`wave-3`)
 
