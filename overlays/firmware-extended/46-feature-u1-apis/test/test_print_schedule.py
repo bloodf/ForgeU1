@@ -219,6 +219,58 @@ class PrintScheduleTest(unittest.TestCase):
                 asyncio.run(server.endpoints["/server/print_schedule/set"](FakeRequest({
                     "filename": "a.gcode", "start_at": time.time() - 10,
                 })))
+            for bad_ts in (float("nan"), float("inf"), "nan", "inf"):
+                with self.assertRaises(FakeError):
+                    asyncio.run(server.endpoints["/server/print_schedule/set"](FakeRequest({
+                        "filename": "a.gcode", "start_at": bad_ts,
+                    })))
+
+    def test_preheat_backoff_and_replace_restores_idle_timeout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = os.path.join(tmp, "print_schedule.json")
+            loop = FakeEventLoop()
+            apis = FakeKlippyApis()
+            apis.state = "printing"
+            server = FakeServer(loop, apis)
+            sched = ps_mod.load_component(FakeConfig(server, store))
+
+            now = time.time()
+            asyncio.run(server.endpoints["/server/print_schedule/set"](FakeRequest({
+                "filename": "job1.gcode",
+                "start_at": now + 180,
+                "preheat_lead_s": 300,
+                "preheat_bed_temp": 60,
+            })))
+            # Simulate tick while printer is busy: next timer must back off (~60s), not 0.1s.
+            loop.handles.clear()
+            asyncio.run(sched._tick())
+            self.assertEqual(len(loop.handles), 1)
+            self.assertGreaterEqual(loop.handles[0].delay, 50.0)
+            self.assertIn("Skipped preheat", sched._last_error)
+
+            # Failed gcode run also backs off instead of spinning at 10 Hz.
+            apis.state = "standby"
+            orig_run_gcode = apis.run_gcode
+
+            async def fail_gcode(script):
+                raise RuntimeError("heater fault")
+
+            apis.run_gcode = fail_gcode
+            sched._preheat_next_try = 0.0
+            loop.handles.clear()
+            asyncio.run(sched._tick())
+            self.assertEqual(len(loop.handles), 1)
+            self.assertGreaterEqual(loop.handles[0].delay, 50.0)
+            self.assertIn("Preheat failed", sched._last_error)
+
+            # Replacing a preheating job restores its orig_idle_timeout.
+            apis.run_gcode = orig_run_gcode
+            sched.job["orig_idle_timeout"] = 450.0
+            asyncio.run(server.endpoints["/server/print_schedule/set"](FakeRequest({
+                "filename": "job2.gcode",
+                "start_at": time.time() + 300,
+            })))
+            self.assertTrue(any("SET_IDLE_TIMEOUT TIMEOUT=450" in g for g in apis.gcodes))
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ import { siteUrl } from "@/lib/site";
 
 export const DEFAULT_REPO = "bloodf/ForgeU1";
 export const CACHE_SECONDS = 60;
+const ERROR_CACHE_SECONDS = 5;
 export const DEVELOP_RELEASE_TAG = "rolling";
 export const CHANNELS = ["stable", "testing", "develop"] as const;
 export type FirmwareChannel = (typeof CHANNELS)[number];
@@ -119,7 +120,10 @@ async function githubApi<T>(path: string): Promise<T> {
   const expiresAt = Date.now() + CACHE_SECONDS * 1000;
   if (!res.ok) {
     const message = `GitHub API ${path} returned ${res.status}`;
-    apiCache.set(path, { expiresAt, error: { message, status: res.status } });
+    apiCache.set(path, {
+      expiresAt: Date.now() + ERROR_CACHE_SECONDS * 1000,
+      error: { message, status: res.status },
+    });
     throw new HttpError(message, res.status);
   }
   const data = (await res.json()) as T;
@@ -132,7 +136,22 @@ export async function getReleaseByNumericId(id: string): Promise<GitHubRelease> 
     throw new HttpError("invalid release id", 400);
   }
   const repo = process.env.GITHUB_REPO?.trim() || DEFAULT_REPO;
-  return githubApi<GitHubRelease>(`/repos/${repo}/releases/${id}`);
+  const releases = await githubApi<GitHubRelease[]>(`/repos/${repo}/releases?per_page=20`);
+  const found = releases.find((r) => String(r.id) === id);
+  if (found) return found;
+
+  const latest = await getLatestRelease();
+  if (String(latest.id) === id) return latest;
+
+  try {
+    const rolling = await getReleaseByTag(DEVELOP_RELEASE_TAG);
+    if (String(rolling.id) === id) return rolling;
+  } catch (err) {
+    if (!(err instanceof HttpError && err.status === 404)) {
+      throw err;
+    }
+  }
+  throw new HttpError(`release '${id}' not found`, 404);
 }
 
 export async function getLatestRelease(): Promise<GitHubRelease> {
@@ -270,7 +289,10 @@ export function jsonResponse(body: unknown, status = 200): Response {
     status,
     headers: {
       "content-type": "application/json",
-      "cache-control": `public, max-age=${CACHE_SECONDS}, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=30`,
+      "cache-control":
+        status >= 400
+          ? "no-store"
+          : `public, max-age=${CACHE_SECONDS}, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=30`,
     },
   });
 }

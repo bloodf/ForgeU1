@@ -397,7 +397,15 @@ def check_upgrade(
     owner, repo = parse_github_repo_url(source_url)
 
     profile = read_text_file(build_profile_path, default="extended")
-    current_version = read_effective_version(fullversion_path, active_layer_path)
+    current_version = read_text_file(fullversion_path, default="unknown")
+    active_layer_version = ""
+    try:
+        with open(active_layer_path, "r", encoding="utf-8") as f:
+            active_data = json.load(f)
+        if isinstance(active_data, dict):
+            active_layer_version = str(active_data.get("version") or "").strip()
+    except (OSError, json.JSONDecodeError):
+        active_layer_version = ""
     effective_channel = resolve_effective_channel(channel, current_version)
 
     api_url = build_release_api_url(source_url, effective_channel)
@@ -407,6 +415,8 @@ def check_upgrade(
         f"profile {profile})...",
         file=out,
     )
+    if active_layer_version:
+        print(f"Active modular layer: {active_layer_version} (Base: {current_version})", file=out)
     payload = fetch_json(api_url)
     release = select_release_for_channel(payload, effective_channel)
 
@@ -606,9 +616,6 @@ def install_upgrade(
     os.replace(tmp_file, bin_path)
     remove_quiet(pending_path)
 
-    if module_bin and os.path.isfile(module_bin) and os.access(module_bin, os.X_OK):
-        subprocess.run([module_bin, "reset"], capture_output=True, text=True)
-
     print(
         f"Starting upgrade ({expected_size // (1024 * 1024)} MB)...",
         file=out,
@@ -620,6 +627,8 @@ def install_upgrade(
         raise
     if rc != 0:
         remove_quiet(bin_path)
+    elif module_bin and os.path.isfile(module_bin) and os.access(module_bin, os.X_OK):
+        subprocess.run([module_bin, "reset"], capture_output=True, text=True)
     return rc
 
 

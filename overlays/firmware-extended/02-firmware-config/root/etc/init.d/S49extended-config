@@ -38,7 +38,7 @@ start() {
     if take_usb_trigger full-recover.txt || [ -f /oem/.full-recover ]; then
         echo "Performing full recovery: removing extended config, printer data and debug flag, then rebooting..."
         rm -f /oem/.full-recover /oem/.printer_data /oem/.debug
-        rm -rf /oem/modules
+        rm -rf /oem/modules /oem/bespok3d
         touch /oem/.extended-recover
         sync
         /sbin/reboot
@@ -57,6 +57,13 @@ start() {
         fi
         rm -f /oem/.extended-recover
         rm -f /oem/modules/extended/active /oem/modules/extended/.boot-pending /oem/modules/extended-pkg/*.override
+        if [ -d /oem/bespok3d ]; then
+            B3_BACKUP_NUM=1
+            while [ -d "/oem/bespok3d.backup.$B3_BACKUP_NUM" ]; do
+                B3_BACKUP_NUM=$((B3_BACKUP_NUM + 1))
+            done
+            mv /oem/bespok3d "/oem/bespok3d.backup.$B3_BACKUP_NUM"
+        fi
     fi
 
     mkdir -p "$EXTENDED_DIR"

@@ -19,13 +19,6 @@ if [ "$1" = start ]; then
     fi
 
     FULLVERSION=$(cat "$FULLVERSION_FILE" 2>/dev/null || true)
-    ACTIVE_LAYER_STATUS_FILE="${ACTIVE_LAYER_STATUS_FILE:-/run/modular-layer/active.json}"
-    if [ -f "$ACTIVE_LAYER_STATUS_FILE" ]; then
-        LAYER_VER=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$ACTIVE_LAYER_STATUS_FILE" | head -n 1)
-        if [ -n "$LAYER_VER" ]; then
-            FULLVERSION="$LAYER_VER"
-        fi
-    fi
     if [ "$FIRMWARE_IMPOSTER" = "auto" ]; then
         case "$FULLVERSION" in
             *-develop-*) FIRMWARE_IMPOSTER=develop ;;

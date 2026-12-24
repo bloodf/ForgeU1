@@ -34,6 +34,9 @@ OVERLAY_DIRS = (
     "home/lava/origin_printer_data/config",
 )
 
+# Keep as a subset of `ALLOWED_BIND_FILES` in `extended-module`.
+# Omit `usr/local/bin/extended-diag` and `etc/init.d/S99firmware-config` from
+# packaged layers so `v1.0.0`/`v1.0.1` Base images accept newer layer archives.
 BIND_FILES = (
     "usr/local/bin/firmware-config.py",
     "usr/local/bin/extended-config.py",
@@ -43,9 +46,7 @@ BIND_FILES = (
     "usr/local/bin/spoollink_migrate.py",
     "usr/local/bin/extended-pkg",
     "usr/local/bin/bespok3d-pkg",
-    "usr/local/bin/extended-diag",
     "usr/local/sbin/octoeverywhered",
-    "etc/init.d/S99firmware-config",
 )
 
 SKIP_DIR_NAMES = {"__pycache__", ".omc"}

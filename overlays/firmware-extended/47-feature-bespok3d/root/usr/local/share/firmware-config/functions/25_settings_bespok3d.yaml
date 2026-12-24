@@ -23,6 +23,7 @@ settings:
               - -c
               - |
                 /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg components bespok3d_plugins true &&
+                /usr/local/bin/bespok3d-pkg relink &&
                 /etc/init.d/S99bespok3d-plugins start
           disabled:
             label: Disabled
@@ -31,7 +32,8 @@ settings:
               - -c
               - |
                 /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg components bespok3d_plugins false &&
-                /etc/init.d/S99bespok3d-plugins stop
+                /etc/init.d/S99bespok3d-plugins stop &&
+                /usr/local/bin/bespok3d-pkg relink
         default: enabled
 
 quick_actions:

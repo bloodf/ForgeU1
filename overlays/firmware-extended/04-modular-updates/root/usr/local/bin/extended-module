@@ -600,6 +600,8 @@ def _safe_extract_layer(archive_path: str, staging_dir: str) -> dict:
             src = tar.extractfile(member)
             if src is None:
                 raise ModuleError(f"Could not read entry '{rel}' from layer archive.")
+            if os.path.islink(dest):
+                os.remove(dest)
             with src, open(dest, "wb") as out_f:
                 shutil.copyfileobj(src, out_f)
             os.chmod(dest, stat.S_IMODE(member.mode) & ~0o6000)
@@ -946,6 +948,7 @@ def cmd_install(
         _swap_symlink(active_link, layer_name)
 
         _write_text_atomic(os.path.join(extended_dir, ".boot-pending"), "0\n")
+        _remove_quiet(os.path.join(extended_dir, ".last-rollback"))
         _prune_old_layers(extended_dir)
         _remove_quiet(pending_path)
         _sync_fs()
@@ -1008,6 +1011,7 @@ def cmd_boot_activate(
         else:
             _remove_quiet(active_link)
             print("Disabled modular layer; booting base image.", file=out)
+        _write_text_atomic(os.path.join(extended_dir, ".last-rollback"), f"{reason}\n")
         _remove_quiet(boot_pending)
         _sync_fs()
 
@@ -1199,6 +1203,7 @@ def cmd_reset(
         os.path.join(extended_dir, "active"),
         os.path.join(extended_dir, "previous"),
         os.path.join(extended_dir, ".boot-pending"),
+        os.path.join(extended_dir, ".last-rollback"),
         pending_path,
     )
     if os.path.isdir(pkg_override_dir):

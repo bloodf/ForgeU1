@@ -1,4 +1,4 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-ACTION=="add", SUBSYSTEM=="block", KERNEL=="sd[a-z]", ENV{ID_BUS}=="usb", ATTR{removable}=="0", RUN+="/usr/share/usbmount/usbmount add usb"
-ACTION=="add", SUBSYSTEM=="block", KERNEL=="sd[a-z][0-9]*", ENV{ID_BUS}=="usb", ATTRS{removable}=="0", RUN+="/usr/share/usbmount/usbmount add usb"
-ACTION=="remove", SUBSYSTEM=="block", KERNEL=="sd[a-z]*", ENV{ID_BUS}=="usb", RUN+="/usr/share/usbmount/usbmount remove usb"
+ACTION=="add", SUBSYSTEM=="block", KERNEL=="sd[a-z]", ENV{ID_BUS}=="usb|ata", ATTR{removable}=="0", RUN+="/usr/share/usbmount/usbmount add usb"
+ACTION=="add", SUBSYSTEM=="block", KERNEL=="sd[a-z][0-9]*", ENV{ID_BUS}=="usb|ata", ATTRS{removable}=="0", RUN+="/usr/share/usbmount/usbmount add usb"
+ACTION=="remove", SUBSYSTEM=="block", KERNEL=="sd[a-z]*", ENV{ID_BUS}=="usb|ata", RUN+="/usr/share/usbmount/usbmount remove usb"
