@@ -272,6 +272,113 @@ class PrintScheduleTest(unittest.TestCase):
             })))
             self.assertTrue(any("SET_IDLE_TIMEOUT TIMEOUT=450" in g for g in apis.gcodes))
 
+    def test_preheat_heaters_stopped_on_cancel_overdue_busy_and_replace(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = os.path.join(tmp, "print_schedule.json")
+            loop = FakeEventLoop()
+            apis = FakeKlippyApis()
+            server = FakeServer(loop, apis)
+            sched = ps_mod.load_component(FakeConfig(server, store))
+
+            # 1. Cancel after preheat stops both heaters before restoring idle_timeout.
+            asyncio.run(server.endpoints["/server/print_schedule/set"](FakeRequest({
+                "filename": "cancel_me.gcode",
+                "start_at": time.time() + 600,
+                "preheat_lead_s": 600,
+                "preheat_bed_temp": 85,
+                "preheat_chamber_temp": 50,
+            })))
+            asyncio.run(sched._run_preheat())
+            apis.gcodes.clear()
+            asyncio.run(server.endpoints["/server/print_schedule/cancel"](FakeRequest()))
+            self.assertEqual(apis.gcodes[0], "M140 S0\nM141 S0")
+            self.assertIn("SET_IDLE_TIMEOUT TIMEOUT=300", apis.gcodes[1])
+
+            # 2. Replacing a preheating job stops only enabled heaters (> 0) before idle_timeout.
+            asyncio.run(server.endpoints["/server/print_schedule/set"](FakeRequest({
+                "filename": "replace_me.gcode",
+                "start_at": time.time() + 600,
+                "preheat_lead_s": 600,
+                "preheat_bed_temp": 70,
+                "preheat_chamber_temp": 0,
+            })))
+            asyncio.run(sched._run_preheat())
+            apis.gcodes.clear()
+            asyncio.run(server.endpoints["/server/print_schedule/set"](FakeRequest({
+                "filename": "replacement.gcode",
+                "start_at": time.time() + 900,
+            })))
+            self.assertEqual(apis.gcodes[0], "M140 S0")
+            self.assertIn("SET_IDLE_TIMEOUT TIMEOUT=300", apis.gcodes[1])
+
+            # 3. Overdue in _tick stops heaters before restoring idle_timeout.
+            sched.job["preheat_started"] = True
+            sched.job["preheat_bed_temp"] = 60.0
+            sched.job["preheat_chamber_temp"] = 40.0
+            sched.job["orig_idle_timeout"] = 360.0
+            sched.job["start_at"] = time.time() - 600
+            apis.gcodes.clear()
+            asyncio.run(sched._tick())
+            self.assertEqual(sched._state, "missed_schedule_window")
+            self.assertEqual(apis.gcodes[0], "M140 S0\nM141 S0")
+            self.assertIn("SET_IDLE_TIMEOUT TIMEOUT=360", apis.gcodes[1])
+
+            # 4. Overdue in _arm (on klippy_ready reload) stops heaters before restoring idle_timeout.
+            with open(store, "w", encoding="utf-8") as f:
+                json.dump({
+                    "filename": "arm_overdue.gcode",
+                    "start_at": time.time() - 600,
+                    "preheat_started": True,
+                    "preheat_bed_temp": 65.0,
+                    "preheat_chamber_temp": None,
+                    "orig_idle_timeout": 420.0,
+                }, f)
+            server2 = FakeServer(FakeEventLoop(), apis)
+            sched2 = ps_mod.load_component(FakeConfig(server2, store))
+            apis.gcodes.clear()
+            asyncio.run(sched2._handle_klippy_ready())
+            self.assertEqual(sched2._state, "missed_schedule_window")
+            self.assertEqual(apis.gcodes[0], "M140 S0")
+            self.assertIn("SET_IDLE_TIMEOUT TIMEOUT=420", apis.gcodes[1])
+
+            # 5. printer_busy in _run_start stops heaters before restoring idle_timeout.
+            asyncio.run(server.endpoints["/server/print_schedule/set"](FakeRequest({
+                "filename": "busy.gcode",
+                "start_at": time.time() + 600,
+                "preheat_lead_s": 600,
+                "preheat_bed_temp": 80,
+                "preheat_chamber_temp": 45,
+            })))
+            asyncio.run(sched._run_preheat())
+            apis.gcodes.clear()
+            apis.state = "printing"
+            asyncio.run(sched._run_start())
+            self.assertEqual(sched._state, "printer_busy")
+            self.assertEqual(apis.gcodes[0], "M140 S0\nM141 S0")
+            self.assertIn("SET_IDLE_TIMEOUT TIMEOUT=300", apis.gcodes[1])
+
+            # 6. Failure to send M140/M141 is caught safely and does not block cancel/cleanup.
+            apis.state = "standby"
+            asyncio.run(server.endpoints["/server/print_schedule/set"](FakeRequest({
+                "filename": "err.gcode",
+                "start_at": time.time() + 600,
+                "preheat_lead_s": 600,
+                "preheat_bed_temp": 60,
+            })))
+            asyncio.run(sched._run_preheat())
+            calls = []
+
+            async def fail_heaters(script):
+                calls.append(script)
+                if "M140" in script:
+                    raise RuntimeError("klippy disconnected")
+
+            apis.run_gcode = fail_heaters
+            cres = asyncio.run(server.endpoints["/server/print_schedule/cancel"](FakeRequest()))
+            self.assertEqual(cres["state"], "cancelled")
+            self.assertEqual(calls[0], "M140 S0")
+            self.assertIn("SET_IDLE_TIMEOUT", calls[1])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

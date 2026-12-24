@@ -269,6 +269,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--output", default="", help="Optional output file path.")
     parser.add_argument("--range", dest="rev_range", default="", help="Git revision range.")
     parser.add_argument(
+        "--compare-head",
+        default="",
+        help="Optional git ref (tag, branch, or SHA) for the right side of the compare link.",
+    )
+    parser.add_argument(
         "--repo-url",
         default="https://github.com/bloodf/ForgeU1",
         help="Repository base URL for compare and HEROES.md links.",
@@ -294,12 +299,23 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             prev_tag = find_previous_semver_tag(repo_dir, args.version)
             if prev_tag:
                 rev_range = f"{prev_tag}..HEAD"
-                right_ref = f"v{normalize_version(args.version)}" if args.version else "HEAD"
+                if args.compare_head:
+                    right_ref = args.compare_head
+                elif args.version:
+                    right_ref = f"v{normalize_version(args.version)}"
+                else:
+                    right_ref = "HEAD"
                 compare_range = f"{prev_tag}..{right_ref}"
         else:
             compare_range = rev_range
-            if args.version and rev_range.endswith("..HEAD"):
-                compare_range = f"{rev_range[:-6]}..v{normalize_version(args.version)}"
+            if rev_range.endswith("..HEAD"):
+                if args.compare_head:
+                    compare_range = f"{rev_range[:-6]}..{args.compare_head}"
+                elif args.version:
+                    compare_range = f"{rev_range[:-6]}..v{normalize_version(args.version)}"
+            elif args.compare_head and ".." in rev_range:
+                left_ref = rev_range.split("..", 1)[0]
+                compare_range = f"{left_ref}..{args.compare_head}"
         commits = read_git_commits(repo_dir, rev_range)
         notes = build_notes_from_commits(commits, args.repo_url, compare_range)
 

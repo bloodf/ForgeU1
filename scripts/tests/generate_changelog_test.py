@@ -168,6 +168,43 @@ class GenerateChangelogTests(unittest.TestCase):
         )
         self.assertIn("**Full Changelog**: https://github.com/bloodf/ForgeU1/compare/main...v1.0.2", notes)
 
+    def test_compare_head_overrides_version_tag_for_rolling(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = pathlib.Path(tmp)
+            env = {
+                "GIT_AUTHOR_NAME": "Tester",
+                "GIT_AUTHOR_EMAIL": "t@example.com",
+                "GIT_COMMITTER_NAME": "Tester",
+                "GIT_COMMITTER_EMAIL": "t@example.com",
+                "HOME": tmp,
+                "PATH": subprocess.os.environ.get("PATH", ""),
+            }
+
+            def git(*args):
+                subprocess.run(["git", "-C", str(repo), *args], check=True, env=env, capture_output=True)
+
+            git("init", "-b", "main")
+            (repo / "a.txt").write_text("1\n")
+            git("add", "a.txt")
+            git("commit", "-m", "feat: base commit")
+            git("checkout", "-b", "develop")
+            (repo / "b.txt").write_text("2\n")
+            git("add", "b.txt")
+            git("commit", "-m", "fix: rolling preview fix")
+
+            out_file = repo / "notes.md"
+            rc = gc.main([
+                "--repo-dir", str(repo),
+                "--version", "v1.0.1-dev.abc1234",
+                "--range", "main..HEAD",
+                "--compare-head", "rolling",
+                "--output", str(out_file),
+            ])
+            self.assertEqual(rc, 0)
+            notes = out_file.read_text(encoding="utf-8")
+            self.assertIn("/compare/main...rolling", notes)
+            self.assertNotIn("v1.0.1-dev.abc1234", notes)
+
 
 if __name__ == "__main__":
     unittest.main()

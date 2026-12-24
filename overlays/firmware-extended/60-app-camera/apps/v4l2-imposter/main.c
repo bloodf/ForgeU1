@@ -91,10 +91,10 @@ static void free_buffers(void)
     int i;
 
     for (i = 0; i < MAX_BUFFERS; i++) {
-        if (g_buffers[i].ptr != MAP_FAILED) {
+        if (g_buffers[i].ptr != NULL && g_buffers[i].ptr != MAP_FAILED) {
             munmap(g_buffers[i].ptr, g_buffers[i].size);
-            g_buffers[i].ptr = MAP_FAILED;
         }
+        g_buffers[i].ptr = MAP_FAILED;
         g_buffers[i].size = 0;
         g_buffers[i].used = 0;
     }
@@ -120,8 +120,6 @@ static bool load_config(void)
             return false;
         }
     }
-
-    g_initialized = 1;
 
     env = getenv("V4L2_IMPOSTER_DEBUG");
     if (env && atoi(env))
@@ -171,6 +169,7 @@ static bool load_config(void)
 
     LOG_INFO("Config: socket=%s device=%s width=%d height=%d format=" FOURCC_FMT " timeout=%d",
               cfg_socket_path, cfg_device, cfg_width, cfg_height, FOURCC_ARGS(cfg_format), cfg_socket_timeout);
+    g_initialized = 1;
     return true;
 }
 
@@ -853,7 +852,7 @@ static void *handle_mmap(void *start, size_t length, int prot, int flags, int fd
 
     if (!g_initialized) {
         errno = EINVAL;
-        return NULL;
+        return MAP_FAILED;
     }
 
     if (start != NULL) {

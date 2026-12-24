@@ -64,12 +64,12 @@ By default, ForgeU1 uses a custom hardware-accelerated camera service (`paxx12` 
 
 #### Using firmware-config Web UI (preferred)
 
-Navigate to the [firmware-config](firmware_config.md) web interface, go to the Camera section, and select your preferred internal camera service or disable it:
-- **Hardware Accelerated (`v4l2-mpp`)** (INI value `paxx12` for compatibility) stops `S90lmd`, restarts `S99v4l2-mpp-mipi`, and starts `S90lmd` again so `20-camera-selection.sh` preloads `libv4l2-imposter.so` and keeps the touchscreen active.
-- **Snapmaker** (`snapmaker`) stops `S99v4l2-mpp-mipi` and restarts `S90lmd` on the stock camera path.
-- **Disabled** (`none`) prompts for confirmation and stops both `S99v4l2-mpp-mipi` and `S90lmd`, which turns off the touchscreen until the printer reboots or the internal camera is re-enabled.
+Navigate to the [firmware-config](firmware_config.md) web interface, go to the Camera section, and select your preferred internal camera service or disable it (camera driver and stream mode changes are blocked while printing):
+- **Hardware Accelerated (`v4l2-mpp`)** (INI value `paxx12` for compatibility) stops `S90lmd`, restarts `S99v4l2-mpp-mipi`, starts `S90lmd` again so `20-camera-selection.sh` preloads `libv4l2-imposter.so` and keeps the touchscreen active, and restarts Moonraker.
+- **Snapmaker** (`snapmaker`) stops `S99v4l2-mpp-mipi`, restarts `S90lmd` on the stock camera path, and restarts Moonraker so `/etc/hooks/moonraker.d/14-internal-camera.sh` clears `[webcam case]` from `02_internal_camera.cfg` instead of leaving a dead connecting webcam entry.
+- **Disabled** (`none`) prompts for confirmation, writes `[camera] internal: none` to `extended2.cfg`, clears `[webcam case]` from `02_internal_camera.cfg`, and stops both `S99v4l2-mpp-mipi` and `S90lmd`. Stopping `lmd` turns off the touchscreen (including HelixScreen) and AI defect detection across reboots until the internal camera is re-enabled.
 
-When `camera-internal` is set to `paxx12`, **Internal Camera Stream Mode** (`camera-internal-stream-mode`) also appears in the Camera section with `WebRTC` (default), `H.264`, and `MJPEG` options. Changing it saves `[camera] internal_stream_mode` in `extended2.cfg` and restarts Moonraker so `/etc/hooks/moonraker.d/14-internal-camera.sh` updates the single `[webcam case]` entry in `/home/lava/printer_data/config/extended/moonraker/02_internal_camera.cfg` in place without creating duplicate webcams.
+When `camera-internal` is set to `paxx12` or `paxx12-ai`, **Internal Camera Stream Mode** (`camera-internal-stream-mode`) also appears in the Camera section with `WebRTC` (default), `H.264`, and `MJPEG` options. Changing it saves `[camera] internal_stream_mode` in `extended2.cfg` and restarts Moonraker so `/etc/hooks/moonraker.d/14-internal-camera.sh` updates the single `[webcam case]` entry in `/home/lava/printer_data/config/extended/moonraker/02_internal_camera.cfg` in place without creating duplicate webcams.
 
 #### Manual Setup (advanced)
 
@@ -147,7 +147,7 @@ aspect_ratio: 16:9
 
 To disable USB camera, set `usb: none` in extended2.cfg.
 
-When enabled, USB cameras are accessible at `http://<printer-ip>/webcam2/`, and Moonraker's `03_usb_camera.cfg` is synced automatically by `/etc/hooks/moonraker.d/15-usb-camera.sh` from `[camera] usb` and `[camera] usb_stream_mode` (`webrtc`, `h264`, `mjpeg`), always reusing the single `[webcam usb]` section.
+When enabled, USB cameras are accessible at `http://<printer-ip>/webcam2/`, and Moonraker's `03_usb_camera.cfg` is synced automatically by `/etc/hooks/moonraker.d/15-usb-camera.sh` from `[camera] usb` and `[camera] usb_stream_mode` (`webrtc`, `h264`, `mjpeg`), always reusing the single `[webcam usb]` section. When `[camera] usb_stream_mode` is unset, the hook migrates any legacy `h264` or `mjpeg` entry from `03_usb_camera.cfg` and persists it to `extended2.cfg`.
 
 JSON camera control APIs are available at `/webcam/api/controls` (internal) and `/webcam2/api/controls` (USB), backed by `/server/camera_controls/*` (see [U1 Extended APIs and Contracts](u1_apis.md)).
 
@@ -161,7 +161,7 @@ The internal camera is fixed at 1080p (required for AI detection); only framerat
 
 #### Using firmware-config Web UI (preferred)
 
-Navigate to the [firmware-config](firmware_config.md) web interface, go to the Camera section, and select **Internal Camera Resolution** and/or **USB Camera Resolution**. These options only appear once the corresponding camera is set to **Hardware Accelerated (`v4l2-mpp`)**.
+Navigate to the [firmware-config](firmware_config.md) web interface, go to the Camera section, and select **Internal Camera Resolution** and/or **USB Camera Resolution**. **Internal Camera Resolution** appears when the internal camera is set to `paxx12` or `paxx12-ai`; **USB Camera Resolution** appears when the USB camera is set to `paxx12`.
 
 #### Manual Setup (advanced)
 

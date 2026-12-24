@@ -74,6 +74,7 @@ settings:
       camera-internal:
         label: Internal Camera
         description: Select the driver for the built-in MIPI camera.
+        block_while_printing: true
         get_cmd:
           - /usr/local/bin/extended-config.py
           - get
@@ -105,7 +106,7 @@ settings:
                 /etc/init.d/S61moonraker restart
           none:
             label: Disabled
-            confirm: "Disable the internal camera? Stopping lmd turns off the touchscreen until the printer reboots or the internal camera is re-enabled."
+            confirm: "Disable the internal camera? Stopping lmd turns off the touchscreen (including HelixScreen) and AI defect detection until the internal camera is re-enabled."
             cmd:
               - bash
               - -xc
@@ -119,7 +120,10 @@ settings:
       camera-internal-stream-mode:
         label: Internal Camera Stream Mode
         description: Select the Moonraker stream mode for the built-in MIPI camera. Updates [webcam case] in place without adding duplicate webcams.
-        if_cmd: test "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg camera internal paxx12)" = "paxx12"
+        block_while_printing: true
+        if_cmd: >-
+          [ "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg camera internal paxx12)" = "paxx12" ] ||
+          [ "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg camera internal paxx12)" = "paxx12-ai" ]
         get_cmd:
           - /usr/local/bin/extended-config.py
           - get
@@ -157,7 +161,9 @@ settings:
       camera-internal-resolution:
         label: Internal Camera Resolution
         description: Resolution and framerate for the built-in MIPI camera. Resolution is always 1080p; only framerate can be lowered.
-        if_cmd: test "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg camera internal paxx12)" = "paxx12"
+        if_cmd: >-
+          [ "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg camera internal paxx12)" = "paxx12" ] ||
+          [ "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg camera internal paxx12)" = "paxx12-ai" ]
         get_cmd:
           - /usr/local/bin/extended-config.py
           - get
@@ -203,6 +209,7 @@ settings:
       camera-usb:
         label: USB Camera
         description: Enable streaming from an attached USB camera.
+        block_while_printing: true
         get_cmd:
           - /usr/local/bin/extended-config.py
           - get
@@ -234,6 +241,7 @@ settings:
       camera-usb-stream-mode:
         label: USB Camera Stream Mode
         description: Select the Moonraker stream mode for the attached USB camera.
+        block_while_printing: true
         if_cmd: test "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg camera usb none)" = "paxx12"
         get_cmd:
           - /usr/local/bin/extended-config.py

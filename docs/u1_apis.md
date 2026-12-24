@@ -36,7 +36,7 @@ Anonymous requests return `401` when `force_logins: true` is enabled. `[authoriz
 
 ## Print-protection metadata
 
-All Firmware Config settings and actions that restart `S60klipper` or run `reboot` set `block_while_printing: true`. `GET /firmware-config/api/settings` always includes boolean `block_while_printing` on every setting and every option.
+All Firmware Config settings and actions that restart `S60klipper`, restart `S61moonraker`, or run `reboot` set `block_while_printing: true`. `GET /firmware-config/api/settings` always includes boolean `block_while_printing` on every setting and every option.
 
 ## Purifier and SpoolLink status
 
@@ -62,7 +62,7 @@ Responses return structured JSON with `writer_enabled`, `channel`, `state`, `uid
 - `GET /server/print_schedule/status`
 - `POST /server/print_schedule/cancel`
 
-Notifications emit `notify_print_schedule_changed` (`print_schedule:changed`). Overdue jobs older than `300 s` transition to `missed_schedule_window`. Jobs refuse to start when `print_stats.state` is `printing` or `paused` (`printer_busy`). Before starting, `extruder_map` applies via `SET_PRINT_EXTRUDER_MAP CONFIG_EXTRUDER=<i> MAP_EXTRUDER=<v>`, and `preferences` applies via `SET_PRINT_PREFERENCES` (`bed_leveling` / `auto_bed_leveling` normalize to `BED_LEVEL`).
+Notifications emit `notify_print_schedule_changed` (`print_schedule:changed`). Overdue jobs older than `300 s` transition to `missed_schedule_window`. Jobs refuse to start when `print_stats.state` is `printing` or `paused` (`printer_busy`). When a job that already started preheating is cancelled, replaced, becomes overdue (`missed_schedule_window`), or is refused for `printer_busy`, `print_schedule` sends `M140 S0` and `M141 S0` for any active preheat heaters before restoring `idle_timeout`. Before starting, `extruder_map` applies via `SET_PRINT_EXTRUDER_MAP CONFIG_EXTRUDER=<i> MAP_EXTRUDER=<v>`, and `preferences` applies via `SET_PRINT_PREFERENCES` (`bed_leveling` / `auto_bed_leveling` normalize to `BED_LEVEL`).
 
 ## Calibration API
 
@@ -77,7 +77,7 @@ Opt-in Klipper tweaks in Firmware Config (default `disabled`, `block_while_print
 
 ## Health telemetry
 
-- `GET /server/u1_health`: returns `emmc` (`pre_eol`, `pre_eol_label`, `life_time_a`, `life_time_b`, `life_time_a_pct`, `life_time_b_pct`), `memory` (RAM, swap, `ext/*` cgroups and `oom_kills`), `thermal` (`cpu_c`, `mainboard_c` from `temperature_sensor Mainboard`, `cavity_c` from `temperature_sensor cavity`, `tmc2240`), `modular_layer` (`active`, `previous`, `pending_confirmation`, `rolled_back`, `base_version`, `profile`), `toolchanger` (from `u1_toolchange_stats` on `extruder:activate_extruder` and `extruder_switch_recorder`), and `alerts`.
+- `GET /server/u1_health`: returns `emmc` (`pre_eol`, `pre_eol_label`, `life_time_a`, `life_time_b`, `life_time_a_pct`, `life_time_b_pct`), `memory` (RAM, swap, `ext/*` cgroups and `oom_kills`), `thermal` (`cpu_c` read directly from `/sys/class/thermal/thermal_zone0/temp`, `mainboard_c` from the optional Klipper `temperature_sensor Mainboard` host temperature sensor which is off by default and `null` until enabled in Firmware Config, `cavity_c` from `temperature_sensor cavity`, `tmc2240`), `modular_layer` (`active`, `previous`, `pending_confirmation`, `rolled_back`, `base_version`, `profile`), `toolchanger` (from `u1_toolchange_stats` on `extruder:activate_extruder` and `extruder_switch_recorder`), and `alerts`.
 - WebSocket event `notify_u1_health_alert` (`u1_health:alert`) emits when a new alert code appears.
 
 ## Camera controls API
@@ -92,7 +92,7 @@ Supports `exposure`, `gain`, `brightness`, `contrast`, `white_balance`, `flip` (
 
 ## Screen-independent AI defect detection
 
-AI defect detection (`defect_detection.py` + `lmd` backend) stays active regardless of `[components] gui` (`snapmaker` or `helixscreen`). `/etc/hooks/lmd.d/25-ai-detection-guard.sh` preserves default `/home/lava/printer_data/config/snapmaker/defect_detection.json` settings and logs a warning if `[camera] internal` is `none`.
+AI defect detection (`defect_detection.py` + `lmd` backend) stays active regardless of `[components] gui` (`snapmaker` or `helixscreen`). Both `/etc/hooks/lmd.d/25-ai-detection-guard.sh` and `/etc/hooks/moonraker.d/25-ai-detection-guard.sh` preserve default `/home/lava/printer_data/config/snapmaker/defect_detection.json` settings and log a warning if `[camera] internal` is `none`, so bootstrap and warnings still run when `lmd` is stopped.
 
 - `GET /server/ai_detection/status` (`lmd_running` checks `lmd.pid` with `/proc/[0-9]*/comm` fallback)
 - `POST /server/ai_detection/config` (subset of `main_enable`, `sensitivity`, `clean_bed_*`, `noodle_*`, `wraphead_*`)

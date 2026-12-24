@@ -94,6 +94,7 @@ for overlay; do
   echo ">> Applying overlay $overlay..."
   if [[ -d "$overlay/pre-scripts/" ]]; then
     for scriptfile in "$overlay/pre-scripts/"*.sh; do
+      [[ -e "$scriptfile" ]] || continue
       echo "[+] Running pre-script: $(basename "$scriptfile")"
       ./"$scriptfile" "$ROOTFS_DIR"
     done
@@ -121,6 +122,7 @@ for overlay; do
 
   if [[ -d "$overlay/scripts/" ]]; then
     for scriptfile in "$overlay/scripts/"*.sh; do
+      [[ -e "$scriptfile" ]] || continue
       echo "[+] Running script: $(basename "$scriptfile")"
       ./"$scriptfile" "$ROOTFS_DIR"
     done

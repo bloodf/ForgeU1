@@ -8,6 +8,7 @@ settings:
       object_processing:
         label: Object Processing for Adaptive Mesh
         description: Enables Moonraker object processing for adaptive mesh. Prefer enabling exclude object in your slicer instead.
+        block_while_printing: true
         help_url: https://forgeu1.vercel.app/docs/tweaks#object-processing-for-adaptive-mesh
         get_cmd:
           - bash

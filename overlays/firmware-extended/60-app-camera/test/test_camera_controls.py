@@ -206,6 +206,28 @@ class CameraControlsTest(unittest.TestCase):
                 "U1_USB_CAMERA_CFG": mr_cfg,
                 "U1_EXTENDED_CONFIG_BIN": str(ext_cfg_py),
             }
+            # Legacy migration: old [webcam usb_h264] / [webcam usb_mjpeg] collapses to
+            # single [webcam usb] and persists usb_stream_mode in extended2.cfg.
+            for legacy_cfg, expected_mode, expected_url in (
+                ("[webcam usb_h264]\nenabled: true\nstream_url: /webcam2/player\n\n[webcam usb]\nenabled: true\n",
+                 "h264", "/webcam2/player"),
+                ("[webcam usb_mjpeg]\nenabled: true\nservice: mjpegstreamer-adaptive\nstream_url: /webcam2/stream.mjpg\n",
+                 "mjpeg", "/webcam2/stream.mjpg"),
+            ):
+                with open(ext_cfg, "w", encoding="utf-8") as f:
+                    f.write("[camera]\nusb: paxx12\n")
+                with open(mr_cfg, "w", encoding="utf-8") as f:
+                    f.write(legacy_cfg)
+                r = subprocess.run(["sh", "-c", f'set -- start; . "{HOOK_PATH}"'], env=env, capture_output=True, text=True)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                with open(mr_cfg, encoding="utf-8") as f:
+                    content = f.read()
+                self.assertEqual(content.count("[webcam "), 1)
+                self.assertIn("[webcam usb]", content)
+                self.assertIn(expected_url, content)
+                with open(ext_cfg, encoding="utf-8") as f:
+                    self.assertIn(f"usb_stream_mode: {expected_mode}", f.read())
+
             for mode, expected in (
                 ("webrtc", "/webcam2/webrtc"),
                 ("h264", "/webcam2/player"),
@@ -280,14 +302,17 @@ class CameraControlsTest(unittest.TestCase):
             with open(mr_cfg, encoding="utf-8") as f:
                 self.assertNotIn("[webcam ", f.read())
 
-            # internal: snapmaker leaves 02_internal_camera.cfg untouched.
+            # internal: snapmaker clears [webcam ...] sections so switching from
+            # paxx12 to snapmaker does not leave a dead webcam entry.
             with open(mr_cfg, "w", encoding="utf-8") as f:
-                f.write("# stock sentinel\n")
+                f.write("[webcam case]\nenabled: true\nstream_url: /webcam/webrtc\n")
             with open(ext_cfg, "w", encoding="utf-8") as f:
                 f.write("[camera]\ninternal: snapmaker\ninternal_stream_mode: webrtc\n")
             subprocess.run(["sh", "-c", f'set -- start; . "{INTERNAL_HOOK_PATH}"'], env=env, check=True)
             with open(mr_cfg, encoding="utf-8") as f:
-                self.assertEqual(f.read(), "# stock sentinel\n")
+                content = f.read()
+            self.assertNotIn("[webcam ", content)
+            self.assertIn("internal: snapmaker", content)
 
 
 if __name__ == "__main__":

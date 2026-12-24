@@ -89,6 +89,23 @@ jobs:
           (cd overlays/firmware-extended/13-patch-rfid/test && PYTHONDONTWRITEBYTECODE=1 python3 -B tag_writer_test.py --full)
         fi
 
+    - name: Check extended-paxx12 patches
+      run: |
+        set -euo pipefail
+        STAGE="$(mktemp -d)"
+        trap 'rm -rf "$STAGE"' EXIT
+        for root_dir in overlays/firmware-extended/*/root; do
+          [ -d "$root_dir" ] || continue
+          cp -a "$root_dir/." "$STAGE/"
+        done
+        for mod_dir in overlays/mods/paxx12/*; do
+          [ -d "$mod_dir/patches" ] || continue
+          while IFS= read -r rel_patch; do
+            echo "=== Checking $mod_dir/patches/$rel_patch ==="
+            patch -F 0 --no-backup-if-mismatch -d "$STAGE/$(dirname "$rel_patch")" -p1 < "$mod_dir/patches/$rel_patch"
+          done < <(cd "$mod_dir/patches" && find . -type f -name '*.patch' | sed 's|^\./||' | sort)
+        done
+
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v3
 

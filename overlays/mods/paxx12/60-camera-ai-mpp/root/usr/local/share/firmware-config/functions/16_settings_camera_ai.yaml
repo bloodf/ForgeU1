@@ -18,6 +18,7 @@ settings:
         options:
           paxx12-ai:
             label: Paxx12 AI (Experimental)
+            block_while_printing: true
             confirm: This will enable custom AI detection algorithm, the AI might produce false output as result.
             hidden: true
             cmd:

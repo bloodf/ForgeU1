@@ -8,6 +8,7 @@ settings:
       mdns_hostname_alias:
         label: mDNS Hostname Alias
         description: Also advertise the printer hostname as an `_http._tcp` mDNS name, so `<hostname>.local` resolves next to the serial-number name. The hostname is the `mdns_hostname` option of the Moonraker `[zeroconf]` section, or the system hostname when unset. Stock `U1` is skipped when Hostname mode is `stock` to avoid collisions across multiple printers; in `auto` or `custom` mode, stock `U1` uses the system hostname. It is also skipped when it is not a valid DNS label. Moonraker restarts when this changes.
+        block_while_printing: true
         get_cmd:
           - /usr/local/bin/extended-config.py
           - get
