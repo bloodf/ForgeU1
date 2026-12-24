@@ -292,6 +292,28 @@ class RequestGuardTest(ServerTestCase):
         # Clients other than browsers send no Origin, and may use any name.
         self.assertIn("SUCCESS:", self.post("/api/action/run", None, {"Host": "u1.example"}))
 
+    def test_api_reads_need_a_local_host(self):
+        self.serve()
+
+        def get(path, host):
+            request = urllib.request.Request(self.url + path, headers={"Host": host})
+            try:
+                with urllib.request.urlopen(request, timeout=30) as response:
+                    return response.status
+            except urllib.error.HTTPError as e:
+                e.close()
+                return e.code
+
+        for path in ("/api/status", "/api/capabilities", "/api/settings", "/api/links", "/api/quick-actions",
+                     "/api/actions", "/api/updates/overview"):
+            with self.subTest(path):
+                self.assertEqual(get(path, "evil.example"), 403)
+        self.assertEqual(get("/api/settings", ""), 403)
+        for host in ("192.0.2.1:8080", "localhost", "u1.local"):
+            with self.subTest(host):
+                self.assertEqual(get("/api/settings", host), 200)
+        self.assertEqual(get("/api/enabled", "evil.example"), 200)
+
     def test_input_validation(self):
         out = self.path("out")
         options = {"set": {
@@ -1209,6 +1231,32 @@ class FastReadMatchesShellTest(unittest.TestCase):
             with concurrent.futures.ThreadPoolExecutor(8) as pool:
                 for (cmd, _, fast), real in zip(compared, pool.map(run, compared)):
                     self.assertEqual(fast, real, f"scenario {scenario}: {cmd}\n{cfg}")
+
+    def test_defaults_of_nonempty_checks_match_the_shell(self):
+        path = os.path.join(self.root, "extended2.cfg")
+        tool = "/usr/local/bin/extended-config.py"
+        for cfg in (None, "[web]\nother: 1\n", "[web]\nkey: value\n", "[web]\nkey:\n", "broken\n"):
+            self.write(path, cfg)
+            fc._ini_cache.clear()
+            for default in ("", " ''", ' ""', " fallback", " 'fallback'"):
+                get = f"{tool} get {path} web key{default} 2>/dev/null"
+                for cmd in (
+                    f'test -n "$({get})"',
+                    ["bash", "-c", f'v=$({get})\n[ -n "$v" ] && echo "yes" || echo "no"'],
+                ):
+                    with self.subTest(cfg=cfg, cmd=cmd):
+                        fast = fc._try_fast_read_cmd(cmd)
+                        real_cmd = self.rewrite(cmd, wrap=True)
+                        real = subprocess.run(real_cmd, shell=isinstance(cmd, str), capture_output=True, text=True)
+                        self.assertEqual(fast, (real.returncode, real.stdout.strip()))
+
+    def test_config_that_cannot_be_opened_is_not_cached(self):
+        path = os.path.join(self.root, "extended2.cfg")
+        os.mkdir(path)
+        with self.assertRaises(IsADirectoryError):
+            fc._ini_cache.get_config(path)
+        self.assertEqual(fc._ini_cache._entries, {})
+        self.assertEqual(fc._fast_ext_get(path, "web", "key", "x"), (0, "x"))
 
     def test_other_scripts_still_run_in_the_shell(self):
         for script in (

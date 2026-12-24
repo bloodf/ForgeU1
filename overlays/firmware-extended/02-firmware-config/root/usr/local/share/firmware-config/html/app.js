@@ -2114,10 +2114,10 @@
     formData.append('file', file);
     const xhr = new XMLHttpRequest();
     let lastIdx = 0;
-    const startTime = performance.now();
+    let startTime = performance.now();
+    let jwt = getJWT();
 
     xhr.open('POST', 'api/upgrade/upload');
-    const jwt = getJWT();
     if (jwt) xhr.setRequestHeader('Authorization', `Bearer ${jwt}`);
 
     xhr.upload.onprogress = e => {
@@ -2138,11 +2138,27 @@
     };
 
     xhr.onprogress = () => {
+      if (xhr.status === 401) return;
       const delta = xhr.responseText.substring(lastIdx);
       if (delta) { appendLog(delta); lastIdx = xhr.responseText.length; }
     };
 
     xhr.onload = () => {
+      if (xhr.status === 401 && jwt) {
+        // Stale token: retry once without it. An XHR always sends cookies, so drop the copy of the token too.
+        if (document.cookie.includes(`moonraker_token=${jwt}`)) {
+          document.cookie = 'moonraker_token=; Path=/; SameSite=Strict; Max-Age=0';
+        }
+        jwt = null;
+        startTime = performance.now();
+        $('action-message').textContent = 'Uploading firmware image…';
+        $('action-status-badge').textContent = 'Uploading';
+        setStages(['Upload', 'Install', 'Complete'], 0);
+        $('action-progress').hidden = false;
+        xhr.open('POST', 'api/upgrade/upload');
+        xhr.send(formData);
+        return;
+      }
       const delta = xhr.responseText.substring(lastIdx);
       if (delta) appendLog(delta);
       flushLog();

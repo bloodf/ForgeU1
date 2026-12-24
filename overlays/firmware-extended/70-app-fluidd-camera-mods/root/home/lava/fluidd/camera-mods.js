@@ -80,25 +80,22 @@
     clearInterval(checkPrinter);
     authFetch('/server/files/config/extended/extended2.cfg', { cache: 'no-store' })
       .then((r) => {
-        if (r.status === 401) {
-          checkPrinter = setInterval(loadMods, 2000);
-          return null;
-        }
+        // 404: there is no config file, so nothing is chosen. Other errors can pass.
+        if (!r.ok && r.status !== 404) return null;
         return r.ok ? r.text() : '';
       })
       .then((cfg) => {
-        if (cfg === null) return;
-        if (!isLocalPrinter()) {
-          checkPrinter = setInterval(loadMods, 1000);
-          return;
-        }
+        if (cfg === null || !isLocalPrinter()) return;
         loaded = true;
         const mode = setting(cfg);
         if (mode === 'zoom' || mode === 'overlay') load('camera-zoom.js');
         if (mode === 'overlay') load('camera-overlay.js');
       })
-      .catch(() => { /* Moonraker not reachable: leave Fluidd as it is */ })
-      .finally(() => { inFlight = false; });
+      .catch(() => { /* Moonraker not reachable: leave Fluidd as it is until the next try */ })
+      .finally(() => {
+        inFlight = false;
+        if (!loaded) checkPrinter = setInterval(loadMods, 2000);
+      });
   }
   let checkPrinter = setInterval(loadMods, 1000);
   loadMods();

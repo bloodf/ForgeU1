@@ -1793,7 +1793,7 @@ function setFilamentPaletteValue(name, value) {
         valueInput.value = value;
     }
 
-    const selectedTileValue = isCustom ? 'Custom' : value;
+    const selectedTileValue = isCustom ? 'custom' : value;
     document.querySelectorAll(`#${config.paletteId} .palette-tile`).forEach(tile => {
         tile.classList.toggle('selected', tile.dataset.value === selectedTileValue);
     });
@@ -2195,11 +2195,14 @@ function initializeEventListeners() {
 
 // ── Status toast ──────────────────────────────────────────────────────────
 
+let statusHideTimer;
+
 function showStatus(message, type = 'info') {
+    clearTimeout(statusHideTimer);
     const el = document.getElementById('status-message');
     if (!el) return;
     el.textContent = message;
     el.className = `status-message status-${type}`;
     el.classList.add('show');
-    if (type !== 'error') setTimeout(() => el.classList.remove('show'), 5000);
+    if (type !== 'error') statusHideTimer = setTimeout(() => el.classList.remove('show'), 5000);
 }

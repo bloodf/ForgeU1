@@ -20,10 +20,10 @@ A lightweight Python HTTP server that exposes the framebuffer as PNG snapshots a
 Edit `/etc/init.d/S99fb-http` to change:
 
 - `PORT` - HTTP port (default: 8092)
-- `BIND` - Bind address (default: 0.0.0.0)
+- `BIND` - Bind address (default: 127.0.0.1, nginx proxies `/screen/` to it)
 - `FB_DEVICE` - Framebuffer device (default: /dev/fb0)
 - `TOUCH_DEVICE` - Touch input device (default: the `tlsc6x_ts` touchscreen, or /dev/input/event0 if not found)
-- `HTML_TEMPLATE` - Path to HTML template file (default: /usr/local/share/fb-http-server/index.html)
+- `HTML_DIR` - Folder with the web viewer, passed to `/usr/local/bin/fb-http.py --html-dir` (default: /usr/local/share/fb-http/html)
 
 ## Dependencies
 
