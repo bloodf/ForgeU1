@@ -34,6 +34,9 @@ if [ "${1:-}" = "start" ]; then
     fi
     mkdir -p "$(dirname "$_u1_usb_mr_cfg")"
     if [ "$_u1_usb_driver" = "paxx12" ]; then
+        if [ -f "$_u1_usb_mr_cfg" ] && ! grep -q '^# Managed by ' "$_u1_usb_mr_cfg" && [ ! -e "${_u1_usb_mr_cfg}.bak" ]; then
+            cp -p "$_u1_usb_mr_cfg" "${_u1_usb_mr_cfg}.bak" 2>/dev/null || true
+        fi
         case "$_u1_usb_mode" in
             h264)
                 cat > "$_u1_usb_mr_cfg" <<'EOF'
@@ -72,6 +75,9 @@ EOF
                 ;;
         esac
     else
+        if [ -f "$_u1_usb_mr_cfg" ] && ! grep -q '^# Managed by ' "$_u1_usb_mr_cfg" && [ ! -e "${_u1_usb_mr_cfg}.bak" ]; then
+            cp -p "$_u1_usb_mr_cfg" "${_u1_usb_mr_cfg}.bak" 2>/dev/null || true
+        fi
         cat > "$_u1_usb_mr_cfg" <<'EOF'
 # Managed by /etc/hooks/moonraker.d/15-usb-camera.sh
 # USB camera is disabled ([camera] usb: none).

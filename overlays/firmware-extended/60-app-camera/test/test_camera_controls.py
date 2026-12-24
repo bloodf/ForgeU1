@@ -253,6 +253,24 @@ class CameraControlsTest(unittest.TestCase):
             with open(mr_cfg, encoding="utf-8") as f:
                 self.assertNotIn("[webcam ", f.read())
 
+            # Unmanaged file is backed up once to .bak; managed runs never overwrite .bak.
+            bak_cfg = mr_cfg + ".bak"
+            if os.path.exists(bak_cfg):
+                os.unlink(bak_cfg)
+            user_text = "[webcam custom_usb]\nenabled: true\nstream_url: /webcam2/custom\n"
+            with open(mr_cfg, "w", encoding="utf-8") as f:
+                f.write(user_text)
+            with open(ext_cfg, "w", encoding="utf-8") as f:
+                f.write("[camera]\nusb: paxx12\nusb_stream_mode: webrtc\n")
+            subprocess.run(["sh", "-c", f'set -- start; . "{HOOK_PATH}"'], env=env, check=True)
+            with open(bak_cfg, encoding="utf-8") as f:
+                self.assertEqual(f.read(), user_text)
+            with open(ext_cfg, "w", encoding="utf-8") as f:
+                f.write("[camera]\nusb: paxx12\nusb_stream_mode: h264\n")
+            subprocess.run(["sh", "-c", f'set -- start; . "{HOOK_PATH}"'], env=env, check=True)
+            with open(bak_cfg, encoding="utf-8") as f:
+                self.assertEqual(f.read(), user_text)
+
     def test_internal_camera_hook_modes_and_legacy_migration(self):
         ext_cfg_py = OVERLAY.parent / "02-firmware-config/root/usr/local/bin/extended-config.py"
         with tempfile.TemporaryDirectory() as tmp:
@@ -313,6 +331,24 @@ class CameraControlsTest(unittest.TestCase):
                 content = f.read()
             self.assertNotIn("[webcam ", content)
             self.assertIn("internal: snapmaker", content)
+
+            # Unmanaged file is backed up once to .bak; managed runs never overwrite .bak.
+            bak_cfg = mr_cfg + ".bak"
+            if os.path.exists(bak_cfg):
+                os.unlink(bak_cfg)
+            user_text = "[webcam custom_internal]\nenabled: true\nstream_url: /webcam/custom\n"
+            with open(mr_cfg, "w", encoding="utf-8") as f:
+                f.write(user_text)
+            with open(ext_cfg, "w", encoding="utf-8") as f:
+                f.write("[camera]\ninternal: paxx12\ninternal_stream_mode: webrtc\n")
+            subprocess.run(["sh", "-c", f'set -- start; . "{INTERNAL_HOOK_PATH}"'], env=env, check=True)
+            with open(bak_cfg, encoding="utf-8") as f:
+                self.assertEqual(f.read(), user_text)
+            with open(ext_cfg, "w", encoding="utf-8") as f:
+                f.write("[camera]\ninternal: paxx12\ninternal_stream_mode: h264\n")
+            subprocess.run(["sh", "-c", f'set -- start; . "{INTERNAL_HOOK_PATH}"'], env=env, check=True)
+            with open(bak_cfg, encoding="utf-8") as f:
+                self.assertEqual(f.read(), user_text)
 
 
 if __name__ == "__main__":

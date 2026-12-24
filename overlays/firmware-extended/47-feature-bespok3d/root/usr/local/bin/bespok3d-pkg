@@ -21,6 +21,7 @@ import sys
 import tempfile
 import time
 import zipfile
+import zlib
 from urllib.parse import urlparse
 
 DEFAULT_ROOT = "/oem/bespok3d"
@@ -28,6 +29,7 @@ DEFAULT_INDEX_URL = "https://raw.githubusercontent.com/Bespok3d/main-index/main/
 DEFAULT_CURL = "/usr/local/bin/curl"
 DEFAULT_INIT_SCRIPT = "/etc/init.d/S99bespok3d-plugins"
 NGINX_BIN = "/usr/sbin/nginx"
+NGINX_RUNTIME_DIRS = ("/var/log/nginx", "/var/cache/nginx")
 DEFAULT_EXTENDED_CFG = "/home/lava/printer_data/config/extended/extended2.cfg"
 
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
@@ -434,41 +436,44 @@ def validate_and_extract_b3(archive_path, extract_dir, expected_fingerprint=None
     if not zipfile.is_zipfile(archive_path):
         raise PluginError("Package is not a valid .b3 (ZIP) archive")
 
-    with zipfile.ZipFile(archive_path, "r") as zf:
-        infos = zf.infolist()
-        if len(infos) > MAX_MEMBERS:
-            raise PluginError(f"Archive has too many members ({len(infos)} > {MAX_MEMBERS})")
+    try:
+        with zipfile.ZipFile(archive_path, "r") as zf:
+            infos = zf.infolist()
+            if len(infos) > MAX_MEMBERS:
+                raise PluginError(f"Archive has too many members ({len(infos)} > {MAX_MEMBERS})")
 
-        total_bytes = 0
-        seen = set()
-        for info in infos:
-            norm = normalize_rel_path(info.filename)
-            if info.is_dir():
-                continue
-            mode = (info.external_attr >> 16) & 0o170000
-            if mode == 0o120000:
-                raise PluginError(f"Symlink refused in archive: {info.filename}")
-            if norm in seen:
-                raise PluginError(f"Duplicate entry in archive: {norm}")
-            seen.add(norm)
-            total_bytes += info.file_size
-            if total_bytes > MAX_UNPACK_BYTES:
-                raise PluginError(f"Unpacked package exceeds {MAX_UNPACK_BYTES} byte limit")
+            total_bytes = 0
+            seen = set()
+            for info in infos:
+                norm = normalize_rel_path(info.filename)
+                if info.is_dir():
+                    continue
+                mode = (info.external_attr >> 16) & 0o170000
+                if mode == 0o120000:
+                    raise PluginError(f"Symlink refused in archive: {info.filename}")
+                if norm in seen:
+                    raise PluginError(f"Duplicate entry in archive: {norm}")
+                seen.add(norm)
+                total_bytes += info.file_size
+                if total_bytes > MAX_UNPACK_BYTES:
+                    raise PluginError(f"Unpacked package exceeds {MAX_UNPACK_BYTES} byte limit")
 
-        if "manifest.json" not in seen:
-            raise PluginError("Archive is missing manifest.json")
+            if "manifest.json" not in seen:
+                raise PluginError("Archive is missing manifest.json")
 
-        for info in infos:
-            if info.is_dir():
-                continue
-            norm = normalize_rel_path(info.filename)
-            dest = os.path.join(extract_dir, norm)
-            os.makedirs(os.path.dirname(dest), exist_ok=True)
-            with zf.open(info, "r") as src, open(dest, "wb") as dst:
-                shutil.copyfileobj(src, dst)
-            mode_bits = (info.external_attr >> 16) & 0o777
-            if mode_bits:
-                os.chmod(dest, mode_bits & 0o755)
+            for info in infos:
+                if info.is_dir():
+                    continue
+                norm = normalize_rel_path(info.filename)
+                dest = os.path.join(extract_dir, norm)
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                with zf.open(info, "r") as src, open(dest, "wb") as dst:
+                    shutil.copyfileobj(src, dst)
+                mode_bits = (info.external_attr >> 16) & 0o777
+                if mode_bits:
+                    os.chmod(dest, mode_bits & 0o755)
+    except (zipfile.BadZipFile, zlib.error, RuntimeError, NotImplementedError) as exc:
+        raise PluginError(f"Corrupt or unsupported .b3 archive: {exc}") from exc
 
     manifest = read_json(os.path.join(extract_dir, "manifest.json"))
     if not isinstance(manifest, dict):
@@ -600,6 +605,9 @@ def _validate_nginx(paths):
     if cmd is None:
         return
     try:
+        if not os.environ.get("BESPOK3D_NGINX_TEST_CMD"):
+            for path in NGINX_RUNTIME_DIRS:
+                os.makedirs(path, exist_ok=True)
         res = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=30)
     except (OSError, subprocess.SubprocessError) as exc:
         raise PluginError(f"Cannot check the nginx configuration in {paths['nginx']}: {exc}") from exc
@@ -1035,6 +1043,14 @@ def cmd_relink(paths):
         return 0
     linked = 0
     has_web_location = False
+    for dkey in ("root", "plugins"):
+        dpath = paths[dkey]
+        if os.path.isdir(dpath) and not os.path.islink(dpath):
+            try:
+                if stat.S_IMODE(os.lstat(dpath).st_mode) != 0o755:
+                    os.chmod(dpath, 0o755)
+            except OSError as exc:
+                print(f"WARNING: failed to repair permissions for {dpath}: {exc}", file=sys.stderr)
     for name, rec in sorted(installed.items()):
         plugin_dir = os.path.join(paths["plugins"], name)
         try:
@@ -1204,6 +1220,7 @@ def main(argv=None):
     svc.add_argument("name")
 
     args = parser.parse_args(argv)
+    os.umask(0o022)
     paths = get_paths()
 
     try:

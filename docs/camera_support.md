@@ -87,22 +87,18 @@ To disable the internal camera entirely (also disables timelapses):
 internal: none
 ```
 
-**Step 2:** (Optional) Customize streaming mode by editing `/home/lava/printer_data/config/extended/moonraker/02_internal_camera.cfg`:
-```cfg
-[webcam case]
-service: webrtc-camerastreamer
-stream_url: /webcam/webrtc
-snapshot_url: /webcam/snapshot.jpg
-aspect_ratio: 16:9
+**Step 2:** (Optional) Set `internal_stream_mode` under `[camera]` in `/home/lava/printer_data/config/extended/extended2.cfg`:
+```ini
+[camera]
+internal_stream_mode: webrtc
 ```
 
+The Moonraker hook `/etc/hooks/moonraker.d/14-internal-camera.sh` regenerates `/home/lava/printer_data/config/extended/moonraker/02_internal_camera.cfg` on Moonraker start with a single `[webcam case]` section. Any pre-existing file without `# Managed by ` is backed up once to `02_internal_camera.cfg.bak`.
+
 **Available streaming modes:**
-- `webrtc-camerastreamer` - WebRTC streaming (best quality and performance, default)
-  - `stream_url: /webcam/webrtc`
-- `iframe` - H264/MJPEG iframe streaming (acceptable quality and performance)
-  - `stream_url: /webcam/player`
-- `mjpegstreamer-adaptive` - MJPEG streaming (best compatibility, most resource intensive)
-  - No stream_url needed (uses snapshot_url only)
+- `webrtc` - WebRTC streaming (`webrtc-camerastreamer`, `/webcam/webrtc`, default)
+- `h264` - H264/MJPEG iframe streaming (`iframe`, `/webcam/player`)
+- `mjpeg` - MJPEG streaming (`mjpegstreamer-adaptive`, `/webcam/stream.mjpg`)
 
 **Step 3:** Reboot the printer for changes to take effect.
 
@@ -124,22 +120,18 @@ Navigate to the [firmware-config](firmware_config.md) web interface, go to the C
 usb: paxx12
 ```
 
-**Step 2:** Edit `/home/lava/printer_data/config/extended/moonraker/03_usb_camera.cfg` to configure USB camera streaming:
-```cfg
-[webcam usb]
-service: webrtc-camerastreamer
-stream_url: /webcam2/webrtc
-snapshot_url: /webcam2/snapshot.jpg
-aspect_ratio: 16:9
+**Step 2:** (Optional) Set `usb_stream_mode` under `[camera]` in `/home/lava/printer_data/config/extended/extended2.cfg`:
+```ini
+[camera]
+usb_stream_mode: webrtc
 ```
 
+The Moonraker hook `/etc/hooks/moonraker.d/15-usb-camera.sh` regenerates `/home/lava/printer_data/config/extended/moonraker/03_usb_camera.cfg` on Moonraker start with a single `[webcam usb]` section. Any pre-existing file without `# Managed by ` is backed up once to `03_usb_camera.cfg.bak`.
+
 **Available streaming modes:**
-- `webrtc-camerastreamer` - WebRTC streaming (best quality and performance, default)
-  - `stream_url: /webcam2/webrtc`
-- `iframe` - H264/MJPEG iframe streaming (acceptable quality and performance)
-  - `stream_url: /webcam2/player`
-- `mjpegstreamer-adaptive` - MJPEG streaming (best compatibility, most resource intensive)
-  - No stream_url needed (uses snapshot_url only)
+- `webrtc` - WebRTC streaming (`webrtc-camerastreamer`, `/webcam2/webrtc`, default)
+- `h264` - H264/MJPEG iframe streaming (`iframe`, `/webcam2/player`)
+- `mjpeg` - MJPEG streaming (`mjpegstreamer-adaptive`, `/webcam2/stream.mjpg`)
 
 <img src="images/usb_cam.png" alt="Fluidd USB camera settings" width="300"/>
 

@@ -11,6 +11,7 @@ NGINX_DIR="/etc/nginx/fluidd.d"
 
 case "$1" in
     start|restart|reload)
+        mkdir -p /var/log/nginx /var/cache/nginx
         if [ -x "$PKG_BIN" ]; then
             "$PKG_BIN" relink || true
         fi

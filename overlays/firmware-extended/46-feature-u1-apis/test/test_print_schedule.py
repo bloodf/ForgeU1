@@ -341,7 +341,7 @@ class PrintScheduleTest(unittest.TestCase):
             self.assertEqual(apis.gcodes[0], "M140 S0")
             self.assertIn("SET_IDLE_TIMEOUT TIMEOUT=420", apis.gcodes[1])
 
-            # 5. printer_busy in _run_start stops heaters before restoring idle_timeout.
+            # 5. printer_busy in _run_start keeps active print heaters untouched and restores idle_timeout.
             asyncio.run(server.endpoints["/server/print_schedule/set"](FakeRequest({
                 "filename": "busy.gcode",
                 "start_at": time.time() + 600,
@@ -354,8 +354,44 @@ class PrintScheduleTest(unittest.TestCase):
             apis.state = "printing"
             asyncio.run(sched._run_start())
             self.assertEqual(sched._state, "printer_busy")
-            self.assertEqual(apis.gcodes[0], "M140 S0\nM141 S0")
-            self.assertIn("SET_IDLE_TIMEOUT TIMEOUT=300", apis.gcodes[1])
+            self.assertEqual(len(apis.gcodes), 1)
+            self.assertIn("SET_IDLE_TIMEOUT TIMEOUT=300", apis.gcodes[0])
+
+            # 5b. Cancel and replace while printing or paused never send M140/M141.
+            for active_state in ("printing", "paused"):
+                apis.state = "standby"
+                asyncio.run(server.endpoints["/server/print_schedule/set"](FakeRequest({
+                    "filename": f"cancel_{active_state}.gcode",
+                    "start_at": time.time() + 600,
+                    "preheat_lead_s": 600,
+                    "preheat_bed_temp": 75,
+                    "preheat_chamber_temp": 45,
+                })))
+                asyncio.run(sched._run_preheat())
+                apis.gcodes.clear()
+                apis.state = active_state
+                cres = asyncio.run(server.endpoints["/server/print_schedule/cancel"](FakeRequest()))
+                self.assertEqual(cres["state"], "cancelled")
+                self.assertEqual(len(apis.gcodes), 1)
+                self.assertIn("SET_IDLE_TIMEOUT TIMEOUT=300", apis.gcodes[0])
+
+                apis.state = "standby"
+                asyncio.run(server.endpoints["/server/print_schedule/set"](FakeRequest({
+                    "filename": f"replace_{active_state}.gcode",
+                    "start_at": time.time() + 600,
+                    "preheat_lead_s": 600,
+                    "preheat_bed_temp": 75,
+                    "preheat_chamber_temp": 45,
+                })))
+                asyncio.run(sched._run_preheat())
+                apis.gcodes.clear()
+                apis.state = active_state
+                asyncio.run(server.endpoints["/server/print_schedule/set"](FakeRequest({
+                    "filename": "next.gcode",
+                    "start_at": time.time() + 900,
+                })))
+                self.assertEqual(len(apis.gcodes), 1)
+                self.assertIn("SET_IDLE_TIMEOUT TIMEOUT=300", apis.gcodes[0])
 
             # 6. Failure to send M140/M141 is caught safely and does not block cancel/cleanup.
             apis.state = "standby"

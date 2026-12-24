@@ -256,7 +256,8 @@
         if (token) return token;
         // The top bar records the stock Fluidd key for this exact API URL.
         const key = localStorage.getItem('u1-fluidd-key:' + api);
-        if (/^user-token-[a-f0-9]{32}$/.test(key)) return read(key);
+        const saved = /^user-token-[a-f0-9]{32}$/.test(key) ? read(key) : null;
+        if (saved) return saved;
       }
     } catch { /* storage unavailable */ }
     return null;
@@ -1607,7 +1608,14 @@
           score: d.score
         }))];
         merged.sort((a, b) => (b.score || 0) - (a.score || 0));
-        renderSearchList(merged.slice(0, 40), raw.trim());
+        const sliced = merged.slice(0, 40);
+        const prev = state.searchResults[state.searchSelected];
+        const prevKey = prev ? `${prev.kind}:${prev.id}:${prev.section || ''}` : null;
+        if (prevKey) {
+          const nextIdx = sliced.findIndex(item => `${item.kind}:${item.id}:${item.section || ''}` === prevKey);
+          state.searchSelected = nextIdx >= 0 ? nextIdx : 0;
+        }
+        renderSearchList(sliced, raw.trim());
       } catch { /* docs unavailable; keep settings/actions results */ }
     }
   }

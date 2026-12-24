@@ -882,6 +882,14 @@ def cmd_check(
     if version == current_ver or (cmp_ver is not None and cmp_ver <= 0):
         print(f"Extended layer is already up to date ({current_ver}).", file=out)
         return 0
+    base_full = _read_text(fullversion_path)
+    cmp_base = _compare_versions(version, base_full) if base_full else None
+    if cmp_base is not None and cmp_base <= 0 and not _same_rolling_version(version, base_full):
+        print(
+            f"Base image ({base_full}) is equal to or newer than layer {version}; no modular layer update available.",
+            file=out,
+        )
+        return 0
 
     notes = extract_release_notes(body)
     size_mb = sums["size"] / (1024 * 1024)

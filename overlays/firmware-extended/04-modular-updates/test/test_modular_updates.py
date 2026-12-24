@@ -770,6 +770,21 @@ class ExtendedModuleTests(unittest.TestCase):
                 self.assertTrue(url.endswith("/releases/latest"), url)
                 self.assertEqual("WARNING: Layer 1.0.4-develop-abc was" in out, warns, out)
 
+    def test_rolling_check_blocks_older_prerelease_for_stable_base(self):
+        self.cfg.write_text("[components]\nfork_upgrade: rolling\n")
+        for base_ver, offered, expects_pending in (
+            ("1.0.4", "1.0.4-develop-abc", False),
+            ("1.0.3", "1.0.4-develop-abc", True),
+            ("1.0.4-develop-aaa", "1.0.4-develop-bbb", True),
+        ):
+            with self.subTest(base_ver=base_ver, offered=offered):
+                self.full.write_text(base_ver + "\n")
+                self.pending.unlink(missing_ok=True)
+                rel = _make_release(offered, {f"U1_layer_extended_{offered}.tar.gz": b"x"}, rolling=True)
+                out, url = self._check(rel)
+                self.assertTrue(url.endswith("/releases/tags/rolling"), url)
+                self.assertEqual(self.pending.exists(), expects_pending, out)
+
     def test_apps_manifest_never_downgrades(self):
         entry = {"url": "https://github.com/example/demo/d.zip", "sha256": "a" * 64, "strip_components": 0}
         override = self.pkg_over / "demo.override"
@@ -800,6 +815,9 @@ class ExtendedModuleTests(unittest.TestCase):
             ("200", "200", "true", True, "pid", True),
             ("401", "200", "true", True, "cmdline", True),
             ("200", "000", "false", True, "pid", True),
+            ("200", "000", "False", True, "pid", True),
+            ("200", "000", "off", True, "pid", True),
+            ("200", "000", "", True, "pid", False),
             ("200", "000", "true", False, "pid", True),
             ("500", "200", "true", True, "pid", False),
             ("200", "404", "true", True, "pid", False),

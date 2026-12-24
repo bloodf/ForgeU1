@@ -275,6 +275,48 @@ class NginxCameraAuthTest(unittest.TestCase):
         self.assertEqual(self.active.read_bytes(), previous)
         self.assertFalse((self.enabled / "mainsail").is_symlink())
 
+    def test_corrupt_or_invalid_protect_setting_fails_closed(self):
+        # Corrupt extended2.cfg with an unprotected direct link must fail closed and unlink it.
+        self._config(protect="false")
+        self._run()
+        self.cfg.write_text("not-an-ini-header\nprotect_cameras = false\n")
+        proc = subprocess.run(["sh", str(INIT), "restart"], env=self.env,
+                              capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertFalse((self.enabled / "fluidd").is_symlink())
+
+        # Corrupt extended2.cfg with a protected active link keeps the protected link.
+        self._config(protect="true")
+        self._run()
+        self.cfg.write_text("not-an-ini-header\n")
+        proc = subprocess.run(["sh", str(INIT), "restart"], env=self.env,
+                              capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertEqual(self._link("fluidd"), self.active)
+
+        # Unknown protect_cameras values fail closed and remove unprotected links.
+        for bad in ("maybe", "enabled"):
+            with self.subTest(value=bad):
+                self._config(protect="false")
+                self._run()
+                self._config(protect=bad)
+                proc = subprocess.run(["sh", str(INIT), "restart"], env=self.env,
+                                      capture_output=True, text=True, timeout=30)
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertIn("Unreadable or invalid camera protection", proc.stderr)
+                self.assertFalse((self.enabled / "fluidd").is_symlink())
+
+        # Case-insensitive valid booleans are accepted accurately.
+        for val, protected in (("Yes", True), ("ON", True), ("FALSE", False), ("Off", False), ("No", False)):
+            with self.subTest(value=val):
+                self._config(protect=val)
+                self._run()
+                if protected:
+                    self.assertEqual(self._link("fluidd"), self.active)
+                else:
+                    self.assertEqual(self._link("fluidd"), self.available / "fluidd")
+                    self.assertFalse(self.active.exists())
+
     # -- webcam-auth.conf -------------------------------------------------
     def test_webcam_auth_conf_shape(self):
         text = WEBCAM_AUTH.read_text()

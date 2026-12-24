@@ -36,6 +36,9 @@ if [ "${1:-}" = "start" ]; then
 
     mkdir -p "$(dirname "$_u1_int_mr_cfg")"
     if [ "$_u1_int_driver" = "paxx12" ] || [ "$_u1_int_driver" = "paxx12-ai" ]; then
+        if [ -f "$_u1_int_mr_cfg" ] && ! grep -q '^# Managed by ' "$_u1_int_mr_cfg" && [ ! -e "${_u1_int_mr_cfg}.bak" ]; then
+            cp -p "$_u1_int_mr_cfg" "${_u1_int_mr_cfg}.bak" 2>/dev/null || true
+        fi
         case "$_u1_int_mode" in
             h264)
                 cat > "$_u1_int_mr_cfg" <<'EOF'
@@ -75,6 +78,9 @@ EOF
         esac
         chown lava:lava "$_u1_int_mr_cfg" 2>/dev/null || true
     elif [ "$_u1_int_driver" = "none" ] || [ "$_u1_int_driver" = "snapmaker" ]; then
+        if [ -f "$_u1_int_mr_cfg" ] && ! grep -q '^# Managed by ' "$_u1_int_mr_cfg" && [ ! -e "${_u1_int_mr_cfg}.bak" ]; then
+            cp -p "$_u1_int_mr_cfg" "${_u1_int_mr_cfg}.bak" 2>/dev/null || true
+        fi
         cat > "$_u1_int_mr_cfg" <<EOF
 # Managed by /etc/hooks/moonraker.d/14-internal-camera.sh
 # Internal Moonraker webcam is disabled ([camera] internal: $_u1_int_driver).

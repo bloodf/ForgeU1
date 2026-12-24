@@ -74,7 +74,8 @@ function getJWT() {
             if (token) return token;
             // The top bar records the stock Fluidd key for this exact API URL.
             const key = localStorage.getItem('u1-fluidd-key:' + api);
-            if (/^user-token-[a-f0-9]{32}$/.test(key)) return read(key);
+            const saved = /^user-token-[a-f0-9]{32}$/.test(key) ? read(key) : null;
+            if (saved) return saved;
         }
     } catch { /* storage unavailable */ }
     return null;
@@ -571,7 +572,7 @@ function createChannelCard(channel) {
                     ? spool.filament.multi_color_hexes.split(',').map(c => c.trim()).filter(Boolean)
                     : (spool.filament.color_hex ? [spool.filament.color_hex] : null);
                 if (smHexes && smHexes.length > 0) {
-                    const html = smHexes.map(normalizeColor).filter(Boolean).map(c =>
+                    const html = smHexes.map(normalizeSwatchColor).filter(Boolean).map(c =>
                         `<span class="color-swatch" style="background:#${escHtml(c)}" title="#${escHtml(c)}"></span><span>#${escHtml(c)}</span>`
                     ).join(' ');
                     rows.push({ label: 'Color', html });
@@ -837,6 +838,11 @@ function parseCardUids(spool) {
 function normalizeColor(value) {
     const color = cleanText(value).replace(/^#/, '').toUpperCase();
     return /^[0-9A-F]{6}$/.test(color) ? color : '';
+}
+
+function normalizeSwatchColor(value) {
+    const color = cleanText(value).replace(/^#/, '').toUpperCase();
+    return /^[0-9A-F]{6}([0-9A-F]{2})?$/.test(color) ? color : '';
 }
 
 function materialDensity(material) {
@@ -1170,7 +1176,7 @@ function spoolPickerItem(spool) {
     const swatchColors = (multiHexes && multiHexes.length > 0) ? multiHexes : [spool.filament.color_hex || 'CCCCCC'];
     const swatches = add(item, 'swatches');
     for (const color of swatchColors) {
-        add(swatches, 'swatch').style.background = '#' + (normalizeColor(color) || 'CCCCCC');
+        add(swatches, 'swatch').style.background = '#' + (normalizeSwatchColor(color) || 'CCCCCC');
     }
     const uids = parseCardUids(spool);
     const info = add(item, 'info');

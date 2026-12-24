@@ -56,7 +56,8 @@
         if (token) return token;
         // The top bar records the stock Fluidd key for this exact API URL.
         const key = localStorage.getItem('u1-fluidd-key:' + api);
-        if (/^user-token-[a-f0-9]{32}$/.test(key)) return read(key);
+        const saved = /^user-token-[a-f0-9]{32}$/.test(key) ? read(key) : null;
+        if (saved) return saved;
       }
     } catch { /* storage unavailable */ }
     return null;
@@ -71,21 +72,33 @@
       return resp;
     });
   }
+  let loaded = false;
+  let inFlight = false;
   function loadMods() {
-    if (!isLocalPrinter()) return;
+    if (loaded || inFlight || !isLocalPrinter()) return;
+    inFlight = true;
     clearInterval(checkPrinter);
     authFetch('/server/files/config/extended/extended2.cfg', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.text() : ''))
+      .then((r) => {
+        if (r.status === 401) {
+          checkPrinter = setInterval(loadMods, 2000);
+          return null;
+        }
+        return r.ok ? r.text() : '';
+      })
       .then((cfg) => {
+        if (cfg === null) return;
         if (!isLocalPrinter()) {
           checkPrinter = setInterval(loadMods, 1000);
           return;
         }
+        loaded = true;
         const mode = setting(cfg);
         if (mode === 'zoom' || mode === 'overlay') load('camera-zoom.js');
         if (mode === 'overlay') load('camera-overlay.js');
       })
-      .catch(() => { /* Moonraker not reachable: leave Fluidd as it is */ });
+      .catch(() => { /* Moonraker not reachable: leave Fluidd as it is */ })
+      .finally(() => { inFlight = false; });
   }
   let checkPrinter = setInterval(loadMods, 1000);
   loadMods();

@@ -152,16 +152,25 @@
         if (url.hostname !== location.hostname) continue;
         const token = read(hostKey(url.host));
         if (token) return token;
-        const store = getVueStore();
-        if (store?.state?.config?.apiUrl !== api) continue;
-        // Stock Fluidd hashes the API URL. Share only its key name with standalone pages.
-        const key = store.getters?.['config/getTokenKeys']?.['user-token'];
-        if (!/^user-token-[a-f0-9]{32}$/.test(key)) return null;
         const lookup = 'u1-fluidd-key:' + api;
-        try {
-          if (localStorage.getItem(lookup) !== key) localStorage.setItem(lookup, key);
-        } catch { /* read-only storage */ }
-        return read(key);
+        const store = getVueStore();
+        if (store?.state?.config?.apiUrl === api) {
+          // Stock Fluidd hashes the API URL. Share only its key name with standalone pages.
+          const key = store.getters?.['config/getTokenKeys']?.['user-token'];
+          if (/^user-token-[a-f0-9]{32}$/.test(key)) {
+            try {
+              if (localStorage.getItem(lookup) !== key) localStorage.setItem(lookup, key);
+            } catch { /* read-only storage */ }
+            const saved = read(key);
+            if (saved) return saved;
+            continue;
+          }
+        }
+        const known = localStorage.getItem(lookup);
+        if (/^user-token-[a-f0-9]{32}$/.test(known)) {
+          const saved = read(known);
+          if (saved) return saved;
+        }
       }
     } catch { /* storage unavailable */ }
     return null;
@@ -279,11 +288,21 @@
   }
 
   var fluiddStore;
+  var fluiddUnwatch = null;
   function mount() {
     detectAppFallback();
     if (app === 'fluidd' && getVueStore() !== fluiddStore) {
+      if (fluiddUnwatch) { fluiddUnwatch(); fluiddUnwatch = null; }
       fluiddStore = getVueStore();
       syncAuthCookie();
+      if (fluiddStore && typeof fluiddStore.watch === 'function') {
+        fluiddUnwatch = fluiddStore.watch(
+          function (s) {
+            return (s.config && s.config.apiUrl) + '|' + Boolean(s.auth && s.auth.authenticated);
+          },
+          syncAuthCookie
+        );
+      }
     }
     syncVuetifyTheme();
     ensureMainsailStoreHook();

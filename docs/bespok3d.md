@@ -34,7 +34,7 @@ Every installed file and service descriptor is recorded in `/oem/bespok3d/instal
 ## Active modular layer requirement and nginx checks
 
 - **Writable rootfs overlays:** Placements targeting `/etc/nginx/fluidd.d` (`web-location`), `/home/lava/klipper/klippy/extras` (`klipper-extra`), or `/home/lava/moonraker/moonraker/components` (`moonraker-component`) require an active [modular extended layer](modular_updates.md) so `extended-module boot-activate` mounts those directories with a writable tmpfs-backed `overlayfs`. On a base SquashFS boot with no active modular layer, those directories stay read-only and `bespok3d-pkg` refuses the install during its writeability preflight.
-- **Nginx validation:** `bespok3d-pkg` places `web-location` symlinks under `/etc/nginx/fluidd.d` and `S49zbespok3d-relink` restores them on boot before `S50nginx`, but `bespok3d-pkg` does not run `nginx -t` or reload nginx automatically. After installing or uninstalling a plugin that ships a `web-location` snippet, run `nginx -t` over SSH before reloading nginx, or reboot so `S50nginx` loads the updated snippets cleanly.
+- **Nginx validation:** `bespok3d-pkg` validates the nginx configuration with `nginx -t` on install and update (rolling back on error) and during `S49zbespok3d-relink` at boot (creating `/var/log/nginx` and `/var/cache/nginx` if missing and unlinking `bespok3d-*` snippets if validation fails so `S50nginx` can start). It does not reload a running `nginx` automatically after install or uninstall; reload `S50nginx` or reboot to activate new or removed routes.
 
 ## Configuration
 

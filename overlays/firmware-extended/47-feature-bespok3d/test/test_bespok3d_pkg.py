@@ -633,6 +633,84 @@ class Bespok3dPkgTest(unittest.TestCase):
         self.assertEqual(self.run_cli("uninstall", "one", "--purge-data").returncode, 0)
         self.assertFalse(os.path.exists(data_dir))
 
+    def test_validate_nginx_creates_runtime_dirs(self):
+        import importlib.machinery
+        import importlib.util
+        from unittest import mock
+
+        loader = importlib.machinery.SourceFileLoader("bespok3d_pkg_ngx", BESPOK3D_PKG)
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        mod = importlib.util.module_from_spec(spec)
+        loader.exec_module(mod)
+
+        log_dir = os.path.join(self.tmp, "var-log-nginx")
+        cache_dir = os.path.join(self.tmp, "var-cache-nginx")
+        nginx_stub = os.path.join(self.tmp, "nginx-stub")
+        with open(nginx_stub, "w", encoding="utf-8") as f:
+            f.write(
+                f'#!/bin/sh\n'
+                f'test -d "{log_dir}" && test -d "{cache_dir}" || {{ echo "missing runtime dir" >&2; exit 1; }}\n'
+                f'exit 0\n'
+            )
+        os.chmod(nginx_stub, 0o755)
+        with (
+            mock.patch.dict(os.environ, {k: v for k, v in os.environ.items() if k != "BESPOK3D_NGINX_TEST_CMD"}, clear=True),
+            mock.patch.object(mod, "NGINX_BIN", nginx_stub),
+            mock.patch.object(mod, "NGINX_RUNTIME_DIRS", (log_dir, cache_dir)),
+        ):
+            mod._validate_nginx({"nginx": self.nginx})
+        self.assertTrue(os.path.isdir(log_dir))
+        self.assertTrue(os.path.isdir(cache_dir))
+
+    def test_update_all_continues_past_corrupt_archive(self):
+        self.install_all(self.publish("aaa", "1.0.0"), self.publish("bad", "1.0.0"))
+        bad_entry = self.publish("bad", "2.0.0", {"files/data.txt": "payload " * 200})
+        bad_path = os.path.join(self.downloads, "bad-2.0.0.b3")
+        raw = bytearray(open(bad_path, "rb").read())
+        with zipfile.ZipFile(bad_path, "r") as zf:
+            info = zf.getinfo("files/data.txt")
+            data_offset = info.header_offset + 30 + len(info.filename.encode("utf-8")) + len(info.extra)
+            raw[data_offset] ^= 0xFF
+            raw[data_offset + 1] ^= 0xFF
+        with open(bad_path, "wb") as f:
+            f.write(raw)
+        self.write_index([self.publish("aaa", "2.0.0"), bad_entry])
+        self.assertEqual(self.run_cli("refresh").returncode, 0)
+        res = self.run_cli("update", "--all")
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("Updated 1 of 2 plugins.", res.stdout)
+        self.assertIn("Failed: bad", res.stderr)
+        versions = {p["name"]: p["version"] for p in json.loads(self.run_cli("status", "--json").stdout)["installed"]}
+        self.assertEqual(versions, {"aaa": "2.0.0", "bad": "1.0.0"})
+
+    def test_umask_077_install_and_relink_repair_root_and_plugins_dirs(self):
+        fresh_root = os.path.join(self.tmp, "bespok3d-umask")
+        env = dict(self.env, BESPOK3D_ROOT=fresh_root)
+        self.write_index([self.publish("perm2", "1.0.0", {"files/p.py": "# p\n"})])
+        subprocess.run(
+            [sys.executable, "-B", BESPOK3D_PKG, "refresh"],
+            env=env, check=True, capture_output=True, text=True,
+        )
+        res = subprocess.run(
+            [sys.executable, "-B", BESPOK3D_PKG, "install", "perm2"],
+            env=env, capture_output=True, text=True,
+            preexec_fn=lambda: os.umask(0o077),
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        plugins_dir = os.path.join(fresh_root, "plugins")
+        self.assertEqual(stat.S_IMODE(os.stat(fresh_root).st_mode), 0o755)
+        self.assertEqual(stat.S_IMODE(os.stat(plugins_dir).st_mode), 0o755)
+
+        os.chmod(fresh_root, 0o700)
+        os.chmod(plugins_dir, 0o700)
+        relink = subprocess.run(
+            [sys.executable, "-B", BESPOK3D_PKG, "relink"],
+            env=env, capture_output=True, text=True,
+        )
+        self.assertEqual(relink.returncode, 0, relink.stderr)
+        self.assertEqual(stat.S_IMODE(os.stat(fresh_root).st_mode), 0o755)
+        self.assertEqual(stat.S_IMODE(os.stat(plugins_dir).st_mode), 0o755)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

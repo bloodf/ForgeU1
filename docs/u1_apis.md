@@ -62,7 +62,7 @@ Responses return structured JSON with `writer_enabled`, `channel`, `state`, `uid
 - `GET /server/print_schedule/status`
 - `POST /server/print_schedule/cancel`
 
-Notifications emit `notify_print_schedule_changed` (`print_schedule:changed`). Overdue jobs older than `300 s` transition to `missed_schedule_window`. Jobs refuse to start when `print_stats.state` is `printing` or `paused` (`printer_busy`). When a job that already started preheating is cancelled, replaced, becomes overdue (`missed_schedule_window`), or is refused for `printer_busy`, `print_schedule` sends `M140 S0` and `M141 S0` for any active preheat heaters before restoring `idle_timeout`. Before starting, `extruder_map` applies via `SET_PRINT_EXTRUDER_MAP CONFIG_EXTRUDER=<i> MAP_EXTRUDER=<v>`, and `preferences` applies via `SET_PRINT_PREFERENCES` (`bed_leveling` / `auto_bed_leveling` normalize to `BED_LEVEL`).
+Notifications emit `notify_print_schedule_changed` (`print_schedule:changed`). Overdue jobs older than `300 s` transition to `missed_schedule_window`. Jobs refuse to start when `print_stats.state` is `printing` or `paused` (`printer_busy`). When a job that already started preheating is cancelled, replaced, or becomes overdue (`missed_schedule_window`), `print_schedule` sends `M140 S0` and `M141 S0` for any active preheat heaters before restoring `idle_timeout`, but only when no print is active (`print_stats.state` is not `printing` or `paused`). Before starting, `extruder_map` applies via `SET_PRINT_EXTRUDER_MAP CONFIG_EXTRUDER=<i> MAP_EXTRUDER=<v>`, and `preferences` applies via `SET_PRINT_PREFERENCES` (`bed_leveling` / `auto_bed_leveling` normalize to `BED_LEVEL`).
 
 ## Calibration API
 

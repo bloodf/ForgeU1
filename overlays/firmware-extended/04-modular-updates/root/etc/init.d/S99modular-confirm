@@ -4,7 +4,7 @@
 
 # Confirm a pending modular layer boot only when all of these work:
 # - Moonraker answers HTTP 200 or 401
-# - Firmware Config answers HTTP 200, unless `[web] firmware_config` is `false`
+# - Firmware Config answers HTTP 200, unless `[web] firmware_config` is not `true`
 # - the Klipper process runs. It does not have to be `ready`, because a mistake in
 #   `printer.cfg` is not the fault of the layer
 # Leaves `.boot-pending` intact on timeout so the 2-boot rollback guard triggers.
@@ -42,7 +42,10 @@ moonraker_ok() {
 
 firmware_config_ok() {
     enabled=$("$EXTENDED_CONFIG_PY" get "$EXTENDED_CFG" web firmware_config true 2>/dev/null)
-    [ "$enabled" = "false" ] && return 0
+    case "$enabled" in
+        true|"") ;;
+        *) return 0 ;;
+    esac
     [ ! -f "$FLUIDD_MARKER" ] && return 0
     [ "$(http_code "$FIRMWARE_CONFIG_HEALTH_URL")" = "200" ]
 }

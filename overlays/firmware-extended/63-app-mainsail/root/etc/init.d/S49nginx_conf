@@ -92,13 +92,24 @@ sync_web_theme()
 	fi
 }
 
+remove_unprotected_links()
+{
+	for link in "$SITES_ENABLED/fluidd" "$SITES_ENABLED/mainsail"; do
+		if [ "$(readlink "$link" 2>/dev/null)" != "$ACTIVE_SITE" ]; then
+			rm -f "$link"
+		fi
+	done
+}
+
 configure_nginx_site()
 {
 	WEB_FRONTEND=$("$EXTENDED_CONFIG_PY" get "$EXTENDED_CFG" web frontend fluidd)
-	PROTECT_CAMERAS=$("$EXTENDED_CONFIG_PY" get "$EXTENDED_CFG" web protect_cameras false) || {
-		echo "ERROR: Could not read the camera protection setting. Keeping the current site." >&2
+	PROTECT_RAW=$("$EXTENDED_CONFIG_PY" get "$EXTENDED_CFG" web protect_cameras false 2>&1) || {
+		echo "ERROR: Could not read the camera protection setting. Refusing to enable an unprotected site." >&2
+		remove_unprotected_links
 		return 1
 	}
+	PROTECT_CAMERAS=$(printf '%s' "$PROTECT_RAW" | tr '[:upper:]' '[:lower:]')
 
 	if [ "$WEB_FRONTEND" = "mainsail" ]; then
 		echo "Enabling Mainsail web interface"
@@ -110,22 +121,23 @@ configure_nginx_site()
 	SITE="$SITES_AVAILABLE/$WEB_FRONTEND"
 
 	case "$PROTECT_CAMERAS" in
-		true|True|TRUE|1|yes|on)
+		true|1|yes|on)
 			if write_protected_site "$SITE"; then
 				echo "Requiring Moonraker authentication for /webcam/ to /webcam4/"
 				SITE="$ACTIVE_SITE"
 			else
 				echo "ERROR: Could not protect every webcam location in $SITE. Refusing to enable an unprotected site." >&2
-				for link in "$SITES_ENABLED/fluidd" "$SITES_ENABLED/mainsail"; do
-					if [ "$(readlink "$link")" != "$ACTIVE_SITE" ]; then
-						rm -f "$link"
-					fi
-				done
+				remove_unprotected_links
 				return 1
 			fi
 			;;
-		*)
+		false|0|no|off)
 			rm -f "$ACTIVE_SITE"
+			;;
+		*)
+			echo "ERROR: Unreadable or invalid camera protection setting. Refusing to enable an unprotected site." >&2
+			remove_unprotected_links
+			return 1
 			;;
 	esac
 

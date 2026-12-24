@@ -24,7 +24,8 @@ function getJWT() {
             if (token) return token;
             // The top bar records the stock Fluidd key for this exact API URL.
             const key = localStorage.getItem('u1-fluidd-key:' + api);
-            if (/^user-token-[a-f0-9]{32}$/.test(key)) return read(key);
+            const saved = /^user-token-[a-f0-9]{32}$/.test(key) ? read(key) : null;
+            if (saved) return saved;
         }
     } catch { /* storage unavailable */ }
     return null;

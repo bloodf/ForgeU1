@@ -82,29 +82,57 @@
         if (token) return token;
         // The top bar records the stock Fluidd key for this exact API URL.
         const key = localStorage.getItem('u1-fluidd-key:' + api);
-        if (/^user-token-[a-f0-9]{32}$/.test(key)) return read(key);
+        const saved = /^user-token-[a-f0-9]{32}$/.test(key) ? read(key) : null;
+        if (saved) return saved;
       }
     } catch { /* storage unavailable */ }
     return null;
   }
 
+  function withTimeout(parentSignal, ms) {
+    if (!ms) return { signal: parentSignal, clear: () => {} };
+    if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.any === 'function' && typeof AbortSignal.timeout === 'function') {
+      return { signal: AbortSignal.any([parentSignal, AbortSignal.timeout(ms)]), clear: () => {} };
+    }
+    const ctrl = new AbortController();
+    const onAbort = () => ctrl.abort(parentSignal.reason);
+    if (parentSignal.aborted) {
+      ctrl.abort(parentSignal.reason);
+    } else {
+      parentSignal.addEventListener('abort', onAbort, { once: true });
+    }
+    const tid = setTimeout(() => ctrl.abort(new DOMException('Timeout', 'TimeoutError')), ms);
+    return {
+      signal: ctrl.signal,
+      clear: () => {
+        clearTimeout(tid);
+        parentSignal.removeEventListener('abort', onAbort);
+      }
+    };
+  }
+
   async function authFetch(url, opts) {
     if (!isLocalPrinter() || !session) throw new Error('Printer changed');
-    const base = { ...opts, signal: session.signal };
+    const { timeoutMs, ...fetchOpts } = opts || {};
+    const { signal, clear } = withTimeout(session.signal, timeoutMs);
+    const base = { ...fetchOpts, signal };
     const jwt = getJWT();
-    if (!jwt) return fetch(url, base);
-    const headers = Object.assign({}, base.headers, { Authorization: 'Bearer ' + jwt });
-    return fetch(url, Object.assign({}, base, { headers })).then((resp) => {
+    try {
+      if (!jwt) return await fetch(url, base);
+      const headers = Object.assign({}, base.headers, { Authorization: 'Bearer ' + jwt });
+      const resp = await fetch(url, Object.assign({}, base, { headers }));
       if (resp.status === 401 && !base.method && !base.signal.aborted && isLocalPrinter()) {
-        return fetch(url, base);
+        return await fetch(url, base);
       }
       return resp;
-    });
+    } finally {
+      clear();
+    }
   }
 
   // ---- object detection ----
   async function detect() {
-    const r = await authFetch('/printer/objects/list', { cache: 'no-store' });
+    const r = await authFetch('/printer/objects/list', { cache: 'no-store', timeoutMs: 10000 });
     const data = await r.json();
     if (!r.ok || !Array.isArray(data.result?.objects)) throw new Error('Could not list printer objects');
     const objs = data.result.objects;
@@ -137,11 +165,10 @@
     };
   }
 
-  async function sendCommand(ov, url, pending) {
+  async function sendCommand(ov, control, url, pending) {
     if (!ov.isConnected || !isLocalPrinter()) return false;
     const message = ov.querySelector('[data-k="message"]');
-    const controls = ov.querySelectorAll('input, button');
-    controls.forEach(el => { el.disabled = true; });
+    if (control) control.disabled = true;
     message.textContent = pending;
     try {
       const resp = await authFetch(url, { method: 'POST' });
@@ -154,7 +181,7 @@
       message.textContent = 'Command failed: ' + err.message;
       return false;
     } finally {
-      controls.forEach(el => { el.disabled = false; });
+      if (control) control.disabled = false;
     }
   }
 
@@ -164,7 +191,7 @@
     const script = /^output_pin /.test(cfg.light)
       ? 'SET_PIN PIN=' + nameOf(cfg.light) + ' VALUE=' + v
       : 'SET_LED LED=' + nameOf(cfg.light) + ' RED=' + v + ' GREEN=' + v + ' BLUE=' + v + ' WHITE=' + v;
-    const ok = await sendCommand(ov, '/printer/gcode/script?script=' + encodeURIComponent(script), 'Changing light…');
+    const ok = await sendCommand(ov, input, '/printer/gcode/script?script=' + encodeURIComponent(script), 'Changing light…');
     if (!ok) input.checked = !v;
   }
 
@@ -196,7 +223,7 @@
   async function loadMeta(fn) {
     meta = { file: fn, est: 0 };
     try {
-      const r = await authFetch('/server/files/metadata?filename=' + encodeURIComponent(fn), { cache: 'no-store' });
+      const r = await authFetch('/server/files/metadata?filename=' + encodeURIComponent(fn), { cache: 'no-store', timeoutMs: 10000 });
       const j = await r.json();
       if (meta.file === fn) meta.est = (j.result && j.result.estimated_time) || 0;
     } catch (e) { /* no metadata */ }
@@ -249,9 +276,10 @@
     const light = ov.querySelector('[data-k="light"]');
     light.addEventListener('change', () => setLight(ov, light));
 
-    ov.querySelector('[data-k="stop"]').addEventListener('click', () => {
+    const stopBtn = ov.querySelector('[data-k="stop"]');
+    stopBtn.addEventListener('click', () => {
       if (ov.isConnected && isLocalPrinter() && confirm('Cancel the current print?')) {
-        sendCommand(ov, '/printer/print/cancel', 'Cancelling print…');
+        sendCommand(ov, stopBtn, '/printer/print/cancel', 'Cancelling print…');
       }
     });
 
@@ -336,7 +364,7 @@
     try {
       const objects = cfg || await detect();
       if (signal.aborted || !isLocalPrinter()) return;
-      const r = await authFetch('/printer/objects/query?' + objects.query.map(encodeURIComponent).join('&'), { cache: 'no-store' });
+      const r = await authFetch('/printer/objects/query?' + objects.query.map(encodeURIComponent).join('&'), { cache: 'no-store', timeoutMs: 10000 });
       const data = await r.json();
       if (signal.aborted || !isLocalPrinter() || !r.ok || data.error) return;
       cfg = objects;
