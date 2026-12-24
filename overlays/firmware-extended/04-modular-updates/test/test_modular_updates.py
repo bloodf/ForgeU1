@@ -527,9 +527,11 @@ class ExtendedModuleTests(unittest.TestCase):
     def test_allowlist_sync_and_older_layer_cleared(self):
         self.assertEqual(em.ALLOWED_BIND_DIRS, bm.BIND_DIRS)
         self.assertEqual(em.ALLOWED_OVERLAY_DIRS, bm.OVERLAY_DIRS)
-        self.assertEqual(em.ALLOWED_BIND_FILES, bm.BIND_FILES)
+        self.assertTrue(set(bm.BIND_FILES) <= set(em.ALLOWED_BIND_FILES))
         self.assertIn("usr/local/bin/extended-diag", em.ALLOWED_BIND_FILES)
         self.assertIn("etc/init.d/S99firmware-config", em.ALLOWED_BIND_FILES)
+        self.assertNotIn("usr/local/bin/extended-diag", bm.BIND_FILES)
+        self.assertNotIn("etc/init.d/S99firmware-config", bm.BIND_FILES)
 
         # Older layer (1.0.0) must be cleared when FULLVERSION is newer (1.0.2).
         v_old = self.ext_dir / "layer-1.0.0"
@@ -560,6 +562,49 @@ class ExtendedModuleTests(unittest.TestCase):
         )
         self.assertFalse((self.ext_dir / "active").exists())
         self.assertFalse((self.ext_dir / ".boot-pending").exists())
+
+        # Boot-loop rollback writes .last-rollback; reset clears it.
+        v_bad = self.ext_dir / "layer-1.0.3"
+        v_bad.mkdir(parents=True)
+        (v_bad / "manifest.json").write_text(json.dumps({
+            "schema": 1,
+            "type": "extended-layer",
+            "version": "1.0.3",
+            "base_version": "2.2.0.262_20261207151246",
+            "profile": "extended",
+            "bind_dirs": [],
+            "overlay_dirs": [],
+            "bind_files": [],
+        }))
+        os.symlink("layer-1.0.3", self.ext_dir / "active")
+        (self.ext_dir / ".boot-pending").write_text("2\n")
+        em.cmd_boot_activate(
+            extended_dir=str(self.ext_dir),
+            root_prefix=str(self.mount_root),
+            cfg_path=str(self.cfg),
+            fullversion_path=str(self.full),
+            base_version_path=str(self.base),
+            build_profile_path=str(self.prof),
+            active_status_path=str(self.active_status),
+            run_cmd=lambda args: subprocess.CompletedProcess(args, 0, "", ""),
+            out=io.StringIO(),
+        )
+        last_rb = self.ext_dir / ".last-rollback"
+        self.assertTrue(last_rb.is_file())
+        self.assertIn("failed to confirm boot", last_rb.read_text())
+        em.cmd_reset(
+            extended_dir=str(self.ext_dir),
+            pkg_override_dir=str(self.pkg_over),
+            pending_path=str(self.pending),
+            out=io.StringIO(),
+        )
+        self.assertFalse(last_rb.exists())
+
+        # S99modular-confirm skips confirmation when ACTIVE_LAYER file is absent.
+        confirm_script = OVERLAY_DIR / "root" / "etc" / "init.d" / "S99modular-confirm"
+        confirm_text = confirm_script.read_text(encoding="utf-8")
+        self.assertIn('ACTIVE_LAYER="/run/modular-layer/active.json"', confirm_text)
+        self.assertIn('[ -f "$BOOT_PENDING" ] && [ -f "$ACTIVE_LAYER" ] && [ -x "$MOD_BIN" ]', confirm_text)
 
         # Symlink parent directory escape in archive must be rejected.
         bad_tar = self.root / "sym-parent.tar.gz"

@@ -60,6 +60,7 @@ TAXONOMY = {
         "tweaks",
         "klipper_includes",
         "klipper_hooks",
+        "skew_correction",
         "panda_breath",
         "hostname",
     ),

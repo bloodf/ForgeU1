@@ -26,8 +26,8 @@ Before installing any `.b3` archive, `bespok3d-pkg`:
 
 - Refuses plugins already built into ForgeU1 (including `fluidd`, `mainsail`, `camera-hw-accel`, `remote-screen`, `spoolman`, `tailscale`, `octoeverywhere`, `pushraker`, `moonraker-auth`, `afc-lite`, `panda-breath`, `timelapse`, `u1-base-*`, and `rfid-*`).
 - Refuses `install.instrument` diffs, `kernel-module` placements, and file collisions with unowned paths.
-- Rejects non-HTTPS URLs, oversized archives (`> 48 MB`), absolute paths, `..` traversal, and ZIP symlinks.
-- Verifies the catalog `fingerprint` (when present) and every `sha256` entry listed in `manifest.json["files"]`.
+- Rejects non-HTTPS URLs, oversized archives (`> 48 MB`), absolute paths, `..` traversal, ZIP symlinks, and files not listed in `manifest.json["files"]` (except `manifest.json` and `manifest.json.sig`).
+- Checks the catalog `fingerprint` change-detection digest (when present) and verifies every `sha256` entry listed in `manifest.json["files"]`. Detached GPG signatures (`manifest.json.sig`) are not verified yet.
 
 Every installed file and service descriptor is recorded in `/oem/bespok3d/installed/<name>.json` so uninstalling removes all placed symlinks and descriptors cleanly.
 

@@ -597,15 +597,31 @@ class ForkUpgradeTests(unittest.TestCase):
             self.assertFalse(pend.exists())
             self.assertIn("Already up to date", buf.getvalue())
 
-            # Active layer newer than base FULLVERSION becomes effective version.
-            ver.write_text("0.9.0\n", encoding="utf-8")
-            active.write_text(json.dumps({"version": "1.0.0"}), encoding="utf-8")
-            self.assertEqual(fu.read_effective_version(str(ver), str(active)), "1.0.0")
+            # Base 1.0.2 with active layer 1.0.3 STILL offers Base .bin release 1.0.3.
+            rel_103, _ = _make_release_payload(ver="1.0.3", rolling=False)
+            ver.write_text("1.0.2\n", encoding="utf-8")
+            active.write_text(json.dumps({"version": "1.0.3"}), encoding="utf-8")
+            buf_base = io.StringIO()
+            rc_base = fu.check_upgrade(
+                source_url_path=str(src),
+                fullversion_path=str(ver),
+                build_profile_path=str(prof),
+                cfg_path=str(cfg),
+                pending_path=str(pend),
+                active_layer_path=str(active),
+                fetch_json=lambda u: rel_103,
+                out=buf_base,
+            )
+            self.assertEqual(rc_base, 0)
+            self.assertTrue(pend.exists())
+            self.assertIn("Update available:", buf_base.getvalue())
+            self.assertIn("Active modular layer: 1.0.3 (Base: 1.0.2)", buf_base.getvalue())
+            pend.unlink()
 
-            # install_upgrade calls extended-module reset and removes bin_path on failed upgrade.
+            # Failed install preserves active layer (does not call reset) and removes bin_path.
             asset_name = "U1_extended_1.0.0_upgrade.bin"
             good_bytes = blobs[asset_name]
-            pend.write_text(json.dumps({
+            pend_payload = {
                 "channel": "stable",
                 "profile": "extended",
                 "version": "1.0.0",
@@ -614,7 +630,8 @@ class ForkUpgradeTests(unittest.TestCase):
                 "sha256": hashlib.sha256(good_bytes).hexdigest(),
                 "md5": hashlib.md5(good_bytes).hexdigest(),
                 "size": len(good_bytes),
-            }), encoding="utf-8")
+            }
+            pend.write_text(json.dumps(pend_payload), encoding="utf-8")
             rc_fail = fu.install_upgrade(
                 source_url_path=str(src),
                 pending_path=str(pend),
@@ -626,8 +643,23 @@ class ForkUpgradeTests(unittest.TestCase):
                 out=io.StringIO(),
             )
             self.assertEqual(rc_fail, 1)
-            self.assertEqual(mod_log.read_text(encoding="utf-8").strip(), "reset")
+            self.assertFalse(mod_log.exists())
             self.assertFalse(bin_path.exists())
+
+            # Successful install calls extended-module reset after upgrade_fn returns 0.
+            pend.write_text(json.dumps(pend_payload), encoding="utf-8")
+            rc_ok = fu.install_upgrade(
+                source_url_path=str(src),
+                pending_path=str(pend),
+                bin_path=str(bin_path),
+                build_profile_path=str(prof),
+                module_bin=str(mod_stub),
+                download_fn=lambda url, dest: (pathlib.Path(dest).write_bytes(good_bytes) and 0) or 0,
+                upgrade_fn=lambda path, out=None: 0,
+                out=io.StringIO(),
+            )
+            self.assertEqual(rc_ok, 0)
+            self.assertEqual(mod_log.read_text(encoding="utf-8").strip(), "reset")
 
 
 if __name__ == "__main__":

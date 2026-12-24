@@ -47,6 +47,7 @@ jobs:
           overlays/firmware-extended/02-firmware-config/test/test_web_theme.py \
           overlays/firmware-extended/02-firmware-config/test/test_nginx_auth_contracts.py \
           overlays/firmware-extended/13-patch-rfid/test/test_rfid_api.py \
+          overlays/firmware-extended/13-patch-rfid/test/test_openspool_sku.py \
           overlays/firmware-extended/60-app-camera/test/test_camera_controls.py \
           overlays/firmware-extended/46-feature-u1-apis/test/test_print_schedule.py \
           overlays/firmware-extended/46-feature-u1-apis/test/test_calibration_api.py \

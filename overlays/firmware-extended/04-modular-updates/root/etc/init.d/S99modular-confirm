@@ -7,6 +7,7 @@
 
 MOD_BIN="/usr/local/bin/extended-module"
 BOOT_PENDING="/oem/modules/extended/.boot-pending"
+ACTIVE_LAYER="/run/modular-layer/active.json"
 HEALTH_URL="http://127.0.0.1:7125/server/info"
 
 if [ -x /usr/local/bin/curl ]; then
@@ -33,7 +34,7 @@ confirm_when_ready() {
 
 case "$1" in
     start)
-        if [ -f "$BOOT_PENDING" ] && [ -x "$MOD_BIN" ]; then
+        if [ -f "$BOOT_PENDING" ] && [ -f "$ACTIVE_LAYER" ] && [ -x "$MOD_BIN" ]; then
             confirm_when_ready </dev/null >/dev/null 2>&1 &
         fi
         ;;

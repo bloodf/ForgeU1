@@ -285,8 +285,7 @@
     options.headers = { ...authHeaders, ...baseHeaders };
     let resp = await fetch(url, options);
     if (resp.status === 401 && injectedAuth) {
-      options.headers = baseHeaders;
-      resp = await fetch(url, options);
+      resp = await fetch(url, { ...options, headers: baseHeaders, credentials: 'omit' });
     }
     if (errorKey) state.errors.delete(errorKey);
 

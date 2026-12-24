@@ -5,6 +5,44 @@ All notable changes to ForgeU1 are documented in this file.
 Releases follow [Semantic Versioning](https://semver.org/): `vMAJOR.MINOR.PATCH` (`v1.0.0`, `v1.0.1`, `v1.1.0`, `v2.0.0`).
 Upstream Snapmaker U1 base firmware version (`2.2.0.262`) is tracked in `vars.mk` as `FIRMWARE_VERSION`.
 
+## [1.0.3] - 2026-12-24
+
+Post-`v1.0.2` audit fixes, OpenRFID and OpenSpool correctness updates, and bundled application updates.
+
+### Bug Fixes
+
+- **Bespok3d plugin directory permissions (`47-feature-bespok3d`)**: ensure extracted plugin trees and subdirectories use mode `0755` with world-readable files so `lava` (Klipper and Moonraker) and `nginx` can follow placed symlinks, and repair existing `0700` plugin folders during `bespok3d-pkg relink`.
+- **Modular layer compatibility with `v1.0.0`/`v1.0.1` Bases (`scripts/build_modular_artifacts.py`)**: omit `usr/local/bin/extended-diag` and `etc/init.d/S99firmware-config` from packaged layers while keeping them in `extended-module` `ALLOWED_BIND_FILES`, so older Bases accept newer layer archives.
+- **Base firmware upgrade checks (`40-feature-upgrade-firmware`)**: compare full `.bin` releases against Base `/etc/FULLVERSION` in both `fork-firmware-upgrade.py` and `10-firmware-imposter.sh` so an active modular layer never hides Base updates, and preserve the active layer when `systemUpgrade.sh` fails instead of calling `extended-module reset` before flashing.
+- **USB recovery disables Bespok3d plugins (`02-firmware-config`)**: remove `/oem/bespok3d` on `full-recover.txt` and move it to `/oem/bespok3d.backup.<N>` on `extended-recover.txt` in `S49extended-config` so `S49zbespok3d-relink` cannot restore a broken plugin after recovery.
+- **Bespok3d disabled-plugin cleanup (`47-feature-bespok3d`)**: unlink recorded symlinks (never regular files) when `bespok3d_plugins` is `false` in `bespok3d-pkg relink`, and run `relink` when enabling or disabling the toggle in `25_settings_bespok3d.yaml`.
+- **Bespok3d verification and rollback hardening (`47-feature-bespok3d`)**: refuse archive entries not listed in `manifest.json["files"]` (except `manifest.json` and `manifest.json.sig`), reject cross-plugin service name/file collisions, move directory copy/swap inside the rollback `try` block and restart previous autostart services on failure, and delete only symlinks during `uninstall`.
+- **Print scheduler preheat backoff (`46-feature-u1-apis`)**: back off by `TICK_MAX_SECONDS` (`60 s`) in `print_schedule.py` when preheat is skipped or fails instead of polling at `10 Hz`, mark empty preheat jobs started, reject non-finite `start_at`/lead/temperature values, and restore `orig_idle_timeout` when replacing a preheating job.
+- **USB-SATA enclosure auto-mounting (`07-usbmount-fixed`)**: match `ENV{ID_BUS}=="usb|ata"` in `99-usbmount.rules` so USB-SATA bridges tagged `ID_BUS=ata` by `ata_id` auto-mount.
+- **Modular rollback telemetry and confirm guard (`04-modular-updates`)**: write `.last-rollback` in `extended-module` on automatic rollback (cleared on new `install` and `reset`) so `u1_health.py` reports `rolled_back`, unlink pre-existing symlinks before extracting regular files, and require `/run/modular-layer/active.json` in `S99modular-confirm` before clearing `.boot-pending`.
+- **Firmware Config auth retry and Web Auth idempotency (`02-firmware-config`)**: pass `credentials: 'omit'` on the stale-JWT retry in `app.js` so `moonraker_token` cookies do not defeat the retry, and exit cleanly without removing `authorization.cfg` when re-applying **Web Authentication: Enabled** in `15_settings_security.yaml`.
+- **Vercel OTA API error caching and quota guard (`web/`)**: return `cache-control: no-store` for `status >= 400`, cap cached GitHub API errors at `5 s`, and resolve numeric release IDs in `getReleaseByNumericId()` from cached releases instead of calling `/repos/<repo>/releases/<id>` directly.
+- **OpenRFID read race and numeric alpha (`64-app-openrfid`)**: carry OpenRFID PR `#43` (`07-runtime-keep-read-request-during-export.patch`) to clear `read_retries_left` before notifying exporters, and PR `#38` (`08-openspool-numeric-alpha.patch`, rebased onto gradient patch `05`) to accept decimal numeric OpenSpool `alpha` values.
+- **OpenSpool UID-derived SKU (`13-patch-rfid`, `#999` `6d5ae7e5`)**: derive a stable non-zero 32-bit `SKU` from `card_uid` in `filament_protocol_ndef.py` and `14-derive-sku-from-card-uid-on-filament-detect-set.patch` so swapping two OpenSpool spools is not dropped by `print_task_config`.
+- **POSIX `sh` hook test portability (`46-feature-u1-apis`, `60-app-camera`)**: pass `start` via `set --` when sourcing init/lmd hooks under POSIX `sh`.
+
+### Improvements
+
+- **HelixScreen `v1.1.6` (`69-app-helixscreen`)**: update bundled HelixScreen from `1.1.5` to `1.1.6`, fixing Snapmaker U1 runout handling, home-screen tool switcher filament display, long bed-mesh timeouts, and reconnect retries.
+- **DragonBreath `v1.1.22` (`32-feature-chamber-heater`)**: update bundled DragonBreath firmware from `v1.1.21` to `v1.1.22`.
+- **CI test coverage**: add standalone `test_openspool_sku.py` to `.github/workflows/pull_request.yaml`.
+
+### Documentation
+
+- Add [Skew Correction Guide](docs/skew_correction.md) (`#1043`), linked from `docs/index.md` and registered in offline docs and `web/`.
+- Update [Bespok3d Plugins](docs/bespok3d.md) verification wording, [Split Modular Firmware Updates](docs/modular_updates.md) `overlay_dirs` description, and [Fork Changes](docs/fork_changes.md).
+
+### Contributors
+
+- Heitor Ramon Ribeiro
+
+**Full Changelog**: https://github.com/bloodf/ForgeU1/compare/v1.0.2...v1.0.3
+
 ## [1.0.2] - 2026-12-23
 
 Security, stability, and correctness fixes from the full `v1.0.1` audit.

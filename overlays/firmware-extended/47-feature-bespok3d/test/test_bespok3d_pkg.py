@@ -400,6 +400,118 @@ class Bespok3dPkgTest(unittest.TestCase):
             finally:
                 os.chmod(self.klipper_extras, 0o755)
 
+    def test_permissions_disabled_unlink_unlisted_service_collision_and_rollback(self):
+        import stat
+        import importlib.util
+        import importlib.machinery
+        from unittest import mock
+
+        # 1. Installed plugin dir must be 0o755 (not 0o700 from TemporaryDirectory).
+        make_b3(
+            os.path.join(self.downloads, "perm-1.0.0.b3"),
+            {
+                "name": "perm",
+                "version": "1.0.0",
+                "install": {
+                    "place": [{"class": "klipper-extra", "src": "files/perm.py"}],
+                    "service": [{"name": "shared-svc", "command": "/bin/true", "autostart": True}],
+                },
+            },
+            {"files/perm.py": "# perm\n"},
+        )
+        self.write_index([{
+            "name": "perm",
+            "version": "1.0.0",
+            "download_url": "https://example.invalid/perm-1.0.0.b3",
+        }])
+        self.assertEqual(self.run_cli("refresh").returncode, 0)
+        self.assertEqual(self.run_cli("install", "perm").returncode, 0)
+        perm_dir = os.path.join(self.root, "plugins", "perm")
+        self.assertEqual(stat.S_IMODE(os.stat(perm_dir).st_mode), 0o755)
+
+        # relink repairs an existing 0o700 plugin directory.
+        os.chmod(perm_dir, 0o700)
+        self.assertEqual(self.run_cli("relink").returncode, 0)
+        self.assertEqual(stat.S_IMODE(os.stat(perm_dir).st_mode), 0o755)
+
+        # 2. Unlisted file inside .b3 archive is refused.
+        unlisted_zip = os.path.join(self.downloads, "unlisted.b3")
+        with zipfile.ZipFile(unlisted_zip, "w") as zf:
+            manifest = {"name": "unlisted", "version": "1.0.0", "files": [], "install": {"place": []}}
+            zf.writestr("manifest.json", json.dumps(manifest))
+            zf.writestr("files/sneaky.py", "# sneaky\n")
+        res = self.run_cli("install", "https://example.invalid/unlisted.b3", "--force-url")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("unlisted", res.stderr.lower())
+
+        # 3. Cross-plugin service name collision is refused.
+        make_b3(
+            os.path.join(self.downloads, "svc2.b3"),
+            {
+                "name": "svc2",
+                "version": "1.0.0",
+                "install": {
+                    "place": [],
+                    "service": [{"name": "shared-svc", "command": "/bin/true"}],
+                },
+            },
+            {},
+        )
+        res = self.run_cli("install", "https://example.invalid/svc2.b3", "--force-url")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("collision", res.stderr.lower())
+
+        # 4. Copy failure during upgrade restores old dir and restarts previous service.
+        make_b3(
+            os.path.join(self.downloads, "perm-2.0.0.b3"),
+            {
+                "name": "perm",
+                "version": "2.0.0",
+                "install": {
+                    "place": [{"class": "klipper-extra", "src": "files/perm.py"}],
+                    "service": [{"name": "shared-svc", "command": "/bin/true", "autostart": True}],
+                },
+            },
+            {"files/perm.py": "# perm v2\n"},
+        )
+        loader = importlib.machinery.SourceFileLoader("bespok3d_pkg_mod", BESPOK3D_PKG)
+        spec = importlib.util.spec_from_loader("bespok3d_pkg_mod", loader)
+        mod = importlib.util.module_from_spec(spec)
+        loader.exec_module(mod)
+        init_log = os.path.join(self.tmp, "init.log")
+        with open(self.init_stub, "w", encoding="utf-8") as f:
+            f.write(f"#!/bin/sh\necho \"$1 $2\" >> \"{init_log}\"\nexit 0\n")
+        os.chmod(self.init_stub, 0o755)
+        with mock.patch.dict(os.environ, self.env):
+            paths = mod.get_paths()
+            with mock.patch.object(mod.shutil, "copytree", side_effect=OSError("disk full")):
+                with self.assertRaises(OSError):
+                    mod.install_from_archive(paths, os.path.join(self.downloads, "perm-2.0.0.b3"))
+        with open(os.path.join(perm_dir, "files", "perm.py"), "r", encoding="utf-8") as f:
+            self.assertEqual(f.read(), "# perm\n")
+        with open(init_log, "r", encoding="utf-8") as f:
+            log_lines = [l.strip() for l in f.read().splitlines() if l.strip()]
+        self.assertEqual(log_lines[-2:], ["stop shared-svc", "restart shared-svc"])
+
+        # 5. relink when bespok3d_plugins: false unlinks symlinks without deleting regular files.
+        extra_link = os.path.join(self.klipper_extras, "perm.py")
+        self.assertTrue(os.path.islink(extra_link))
+        with open(self.cfg, "w", encoding="utf-8") as f:
+            f.write("[components]\nbespok3d_plugins: false\n")
+        relink_off = self.run_cli("relink")
+        self.assertEqual(relink_off.returncode, 0, relink_off.stderr)
+        self.assertFalse(os.path.lexists(extra_link))
+
+        # Re-enable and replace recorded path with a regular file: neither relink(off) nor uninstall deletes it.
+        with open(extra_link, "w", encoding="utf-8") as f:
+            f.write("# user file\n")
+        self.assertEqual(self.run_cli("relink").returncode, 0)
+        self.assertTrue(os.path.isfile(extra_link) and not os.path.islink(extra_link))
+        self.assertEqual(self.run_cli("uninstall", "perm").returncode, 0)
+        self.assertTrue(os.path.isfile(extra_link))
+        with open(extra_link, "r", encoding="utf-8") as f:
+            self.assertEqual(f.read(), "# user file\n")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

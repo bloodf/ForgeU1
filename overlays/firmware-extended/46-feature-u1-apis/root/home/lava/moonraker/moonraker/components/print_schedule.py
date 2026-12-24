@@ -9,6 +9,7 @@ import asyncio
 import datetime
 import json
 import logging
+import math
 import os
 import re
 import time
@@ -48,13 +49,20 @@ PREFERENCE_KEY_MAP = {
 
 def _parse_start_at(value: Any) -> float:
     if isinstance(value, (int, float)) and not isinstance(value, bool):
-        return float(value)
+        parsed = float(value)
+        if not math.isfinite(parsed):
+            raise ValueError("start_at must be finite")
+        return parsed
     if isinstance(value, str):
         text = value.strip()
         try:
-            return float(text)
+            parsed = float(text)
         except ValueError:
-            pass
+            parsed = None
+        if parsed is not None:
+            if not math.isfinite(parsed):
+                raise ValueError("start_at must be finite")
+            return parsed
         if text.endswith("Z"):
             text = text[:-1] + "+00:00"
         dt = datetime.datetime.fromisoformat(text)
@@ -82,6 +90,7 @@ class PrintSchedule:
         self._start_handle: Any = None
         self._preheat_handle: Any = None
         self._tick_handle: Any = None
+        self._preheat_next_try: float = 0.0
         self._last_error: str = ""
         self._state: str = "scheduled" if self.job else "idle"
 
@@ -183,7 +192,8 @@ class PrintSchedule:
             self._state = "scheduled"
         next_due = start_at
         if lead > 0 and not self.job.get("preheat_started"):
-            next_due = min(next_due, start_at - lead)
+            preheat_due = max(start_at - lead, self._preheat_next_try)
+            next_due = min(next_due, preheat_due)
         delay = max(0.1, min(next_due - now, TICK_MAX_SECONDS))
         self._tick_handle = self.eventloop.delay_callback(delay, self._tick)
 
@@ -205,7 +215,8 @@ class PrintSchedule:
         if now >= start_at:
             await self._run_start()
             return
-        if lead > 0 and not self.job.get("preheat_started") and now >= (start_at - lead):
+        preheat_due = max(start_at - lead, self._preheat_next_try)
+        if lead > 0 and not self.job.get("preheat_started") and now >= preheat_due:
             await self._run_preheat()
         self._arm()
 
@@ -234,6 +245,7 @@ class PrintSchedule:
             return
         state = await self._get_print_state()
         if state in ACTIVE_PRINT_STATES:
+            self._preheat_next_try = time.time() + TICK_MAX_SECONDS
             self._last_error = f"Skipped preheat: printer busy ({state})"
             self._notify()
             return
@@ -265,10 +277,16 @@ class PrintSchedule:
                     scripts.insert(0, f"SET_IDLE_TIMEOUT TIMEOUT={needed:.0f}")
                 await self.klippy_apis.run_gcode("\n".join(scripts))
                 self.job["preheat_started"] = True
+                self._preheat_next_try = 0.0
                 self._state = "preheating"
                 self._save()
             except Exception as exc:
+                self._preheat_next_try = time.time() + TICK_MAX_SECONDS
                 self._last_error = f"Preheat failed: {exc}"
+        else:
+            self.job["preheat_started"] = True
+            self._preheat_next_try = 0.0
+            self._save()
         self._notify()
 
     async def _run_start(self) -> None:
@@ -338,7 +356,7 @@ class PrintSchedule:
             preheat_lead_s = float(lead_raw)
         except (TypeError, ValueError):
             raise self.server.error("preheat_lead_s must be a number", 400)
-        if not 0.0 <= preheat_lead_s <= MAX_PREHEAT_LEAD_SECONDS:
+        if not math.isfinite(preheat_lead_s) or not 0.0 <= preheat_lead_s <= MAX_PREHEAT_LEAD_SECONDS:
             raise self.server.error(
                 f"preheat_lead_s must be between 0 and {int(MAX_PREHEAT_LEAD_SECONDS)}", 400
             )
@@ -349,9 +367,9 @@ class PrintSchedule:
             chamber_temp = float(chamber_raw) if chamber_raw is not None else None
         except (TypeError, ValueError):
             raise self.server.error("Preheat temperatures must be numeric", 400)
-        if bed_temp is not None and not 0.0 <= bed_temp <= 120.0:
+        if bed_temp is not None and (not math.isfinite(bed_temp) or not 0.0 <= bed_temp <= 120.0):
             raise self.server.error("preheat_bed_temp must be 0 to 120", 400)
-        if chamber_temp is not None and not 0.0 <= chamber_temp <= 75.0:
+        if chamber_temp is not None and (not math.isfinite(chamber_temp) or not 0.0 <= chamber_temp <= 75.0):
             raise self.server.error("preheat_chamber_temp must be 0 to 75", 400)
         extruder_map = web_request.get("extruder_map", None)
         if extruder_map is not None:
@@ -380,6 +398,9 @@ class PrintSchedule:
                     raise self.server.error(f"Invalid preference value for {sk}", 400)
             preferences = cleaned_prefs
 
+        if self.job and self.job.get("orig_idle_timeout") is not None:
+            await self._restore_idle_timeout(self.job.get("orig_idle_timeout"))
+        self._preheat_next_try = 0.0
         self.job = {
             "filename": filename,
             "start_at": start_at,
@@ -403,6 +424,7 @@ class PrintSchedule:
     async def _handle_cancel(self, web_request: WebRequest) -> Dict[str, Any]:
         orig_to = self.job.get("orig_idle_timeout") if self.job else None
         self._cancel_timers()
+        self._preheat_next_try = 0.0
         await self._restore_idle_timeout(orig_to)
         self.job = None
         self._state = "cancelled"

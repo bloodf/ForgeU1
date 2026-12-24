@@ -46,9 +46,9 @@ class HooksTest(unittest.TestCase):
                 "U1_REMOTE_SCREEN_VIEW_ONLY_FLAG": vo_flag,
                 "U1_EXTENDED_CONFIG_BIN": str(ext_cfg_py),
             }
-            subprocess.run(["sh", "-c", f'. "{HOOKS}/moonraker.d/20-u1-apis.sh" start'], env=env, check=True)
-            subprocess.run(["sh", "-c", f'. "{HOOKS}/klipper.d/25-u1-extensions.sh" start'], env=env, check=True)
-            subprocess.run(["sh", "-c", f'. "{HOOKS}/lmd.d/25-ai-detection-guard.sh" start'], env=env, check=True)
+            subprocess.run(["sh", "-c", f'set -- start; . "{HOOKS}/moonraker.d/20-u1-apis.sh"'], env=env, check=True)
+            subprocess.run(["sh", "-c", f'set -- start; . "{HOOKS}/klipper.d/25-u1-extensions.sh"'], env=env, check=True)
+            subprocess.run(["sh", "-c", f'set -- start; . "{HOOKS}/lmd.d/25-ai-detection-guard.sh"'], env=env, check=True)
 
             mr_text = pathlib.Path(mr_cfg).read_text(encoding="utf-8")
             for sec in ("[rfid_api]", "[print_schedule]", "[calibration_api]", "[u1_health]",
@@ -57,7 +57,7 @@ class HooksTest(unittest.TestCase):
             self.assertTrue(os.path.exists(vo_flag))
             with open(ext_cfg, "w", encoding="utf-8") as f:
                 f.write("[camera]\ninternal: paxx12\n[web]\nremote_screen_view_only: false\n")
-            subprocess.run(["sh", "-c", f'. "{HOOKS}/moonraker.d/20-u1-apis.sh" start'], env=env, check=True)
+            subprocess.run(["sh", "-c", f'set -- start; . "{HOOKS}/moonraker.d/20-u1-apis.sh"'], env=env, check=True)
             self.assertFalse(os.path.exists(vo_flag))
             kl_text = pathlib.Path(kl_cfg).read_text(encoding="utf-8")
             for sec in ("[u1_chamber_soak]", "[u1_pause_at_layer]", "[u1_quiet_mode]", "[u1_toolchange_stats]",
