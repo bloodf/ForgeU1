@@ -61,20 +61,30 @@ def resolve_curl_bin() -> str:
     return shutil.which("curl") or "curl"
 
 
+# Keep in sync with `web/src/lib/firmware-releases.ts`.
+SEMVER_RE = re.compile(
+    r"([0-9]+)\.([0-9]+)\.([0-9]+)(?:-([A-Za-z0-9._-]+))?(?:\+[A-Za-z0-9._-]+)?"
+)
+STABLE_RANK = 4
+PRERELEASE_RANKS = {"rc": 3, "beta": 2, "alpha": 1}
+
+
 def parse_semver_key(ver: str):
+    """Sort key of a semantic version, or None. Any other suffix ranks below `alpha`."""
     if not isinstance(ver, str):
         return None
-    text = ver.strip().lstrip("vV")
-    m = re.match(r"^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)(?:[._-]?(\d+))?)?$", text, re.IGNORECASE)
+    m = SEMVER_RE.fullmatch(re.sub(r"^[vV]", "", ver.strip()))
     if not m:
         return None
-    core = (int(m.group(1)), int(m.group(2)), int(m.group(3)))
-    tag = (m.group(4) or "").lower()
-    if not tag:
-        return (core, 3, 0)
-    rank = {"alpha": 0, "beta": 1, "rc": 2}[tag]
-    num = int(m.group(5)) if m.group(5) is not None else 0
-    return (core, rank, num)
+    core = tuple(int(part) for part in m.group(1, 2, 3))
+    if not m.group(4):
+        return (core, STABLE_RANK, ())
+    # Numbers sort by value and before words.
+    tokens = tuple(
+        (0, int(token), "") if token.isdigit() else (1, 0, token)
+        for token in re.findall(r"[0-9]+|[a-z]+", m.group(4).lower())
+    )
+    return (core, PRERELEASE_RANKS.get(tokens[0][2], 0) if tokens else 0, tokens)
 
 
 def compare_versions(a: str, b: str):
@@ -87,21 +97,6 @@ def compare_versions(a: str, b: str):
     if ka > kb:
         return 1
     return 0
-
-
-def read_effective_version(fullversion_path: str, active_layer_path: str = ACTIVE_LAYER_STATUS_PATH) -> str:
-    base = read_text_file(fullversion_path, default="unknown")
-    try:
-        with open(active_layer_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        layer_ver = str(data.get("version") or "").strip() if isinstance(data, dict) else ""
-    except (OSError, json.JSONDecodeError):
-        layer_ver = ""
-    if layer_ver:
-        cmp_res = compare_versions(layer_ver, base)
-        if cmp_res is None or cmp_res > 0:
-            return layer_ver
-    return base
 
 
 def read_fork_upgrade_channel(cfg_path: str = EXTENDED_CFG_PATH) -> str:
@@ -258,15 +253,16 @@ def parse_checksums_table(body: str, asset_name: str) -> dict:
 
 
 def extract_release_version(release: dict, asset_name: str, profile: str) -> str:
-    raw_name = str(release.get("name") or "").strip()
-    if raw_name and raw_name.lower() != "rolling":
-        ver = re.sub(r"^(?:Rolling:\s*)?v", "", raw_name, flags=re.IGNORECASE).strip()
-        if ver and ver.lower() != "rolling":
-            return ver
+    # Only the rolling release, whose tag never changes, carries its version in the name.
     raw_tag = str(release.get("tag_name") or "").strip()
     if raw_tag and raw_tag.lower() != "rolling":
         ver = re.sub(r"^v", "", raw_tag, flags=re.IGNORECASE).strip()
         if ver:
+            return ver
+    raw_name = str(release.get("name") or "").strip()
+    if raw_name and raw_name.lower() != "rolling":
+        ver = re.sub(r"^(?:Rolling:\s*)?v", "", raw_name, flags=re.IGNORECASE).strip()
+        if ver and ver.lower() != "rolling":
             return ver
     prefix = f"U1_{profile}_"
     suffix = "_upgrade.bin"
@@ -406,6 +402,7 @@ def check_upgrade(
             active_layer_version = str(active_data.get("version") or "").strip()
     except (OSError, json.JSONDecodeError):
         active_layer_version = ""
+    # `auto` follows the Base image, not a modular layer from another channel.
     effective_channel = resolve_effective_channel(channel, current_version)
 
     api_url = build_release_api_url(source_url, effective_channel)
@@ -536,6 +533,7 @@ def run_system_upgrade(bin_path: str, upgrade_script: str = SYSTEM_UPGRADE_SCRIP
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
+        errors="replace",
         bufsize=1,
     )
     assert proc.stdout is not None

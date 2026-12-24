@@ -15,6 +15,7 @@ import pathlib
 import subprocess
 import tarfile
 import tempfile
+import time
 import unittest
 
 OVERLAY_DIR = pathlib.Path(__file__).resolve().parents[1]
@@ -35,6 +36,14 @@ def _load(name: str, path: pathlib.Path):
 em = _load("extended_module", EXTENDED_MODULE_PATH)
 bm = _load("build_modular_artifacts", BUILD_LAYER_PATH)
 ba = _load("build_apps_manifest", BUILD_MANIFEST_PATH)
+
+
+# Oldest to newest. The same order applies in `web/src/lib/firmware-releases.ts`.
+VERSION_ORDER = (
+    "1.0.3", "1.0.4-develop-aaa", "1.0.4-develop-abc1234", "1.0.4-hotfix1", "1.0.4-hotfix10", "1.0.4-alpha1",
+    "1.0.4-beta2", "1.0.4-rc1", "1.0.4-rc2", "1.0.4-rc10", "1.0.4", "1.0.5",
+)
+NOT_SEMVER = ("vv1.0.4", "2.2.0.262", "unknown", "", "1.0.4-", "1.0", "1.0.4 beta", "1.0.4-rc1\n2")
 
 
 def _sha256_bytes(data: bytes) -> str:
@@ -603,7 +612,7 @@ class ExtendedModuleTests(unittest.TestCase):
         # S99modular-confirm skips confirmation when ACTIVE_LAYER file is absent.
         confirm_script = OVERLAY_DIR / "root" / "etc" / "init.d" / "S99modular-confirm"
         confirm_text = confirm_script.read_text(encoding="utf-8")
-        self.assertIn('ACTIVE_LAYER="/run/modular-layer/active.json"', confirm_text)
+        self.assertIn('ACTIVE_LAYER="${ACTIVE_LAYER:-/run/modular-layer/active.json}"', confirm_text)
         self.assertIn('[ -f "$BOOT_PENDING" ] && [ -f "$ACTIVE_LAYER" ] && [ -x "$MOD_BIN" ]', confirm_text)
 
         # Symlink parent directory escape in archive must be rejected.
@@ -640,6 +649,182 @@ class ExtendedModuleTests(unittest.TestCase):
         )
         self.assertEqual(rc, 0)
         self.assertFalse(self.pending.exists())
+
+    def _layer(self, version, installed_base=None):
+        layer = self.ext_dir / f"layer-{version}"
+        layer.mkdir()
+        (layer / "manifest.json").write_text(json.dumps({
+            "schema": 1, "type": "extended-layer", "version": version, "profile": "extended",
+            "base_version": "2.2.0.262_20261207151246", "bind_dirs": [], "overlay_dirs": [], "bind_files": [],
+        }))
+        if installed_base:
+            (layer / em.INSTALLED_BASE_NAME).write_text(installed_base + "\n")
+        active = self.ext_dir / "active"
+        if active.is_symlink():
+            active.unlink()
+        active.symlink_to(layer.name)
+        return layer
+
+    def _boot(self):
+        em.cmd_boot_activate(
+            extended_dir=str(self.ext_dir), root_prefix=str(self.mount_root), cfg_path=str(self.cfg),
+            fullversion_path=str(self.full), base_version_path=str(self.base), build_profile_path=str(self.prof),
+            active_status_path=str(self.active_status), pkg_override_dir=str(self.pkg_over),
+            run_cmd=lambda args: subprocess.CompletedProcess(args, 0, "", ""), out=io.StringIO(),
+        )
+        return (self.ext_dir / "active").is_symlink()
+
+    def _check(self, release):
+        out = io.StringIO()
+        urls = []
+        em.cmd_check(
+            source_url_path=str(self.src), fullversion_path=str(self.full), base_version_path=str(self.base),
+            build_profile_path=str(self.prof), cfg_path=str(self.cfg), extended_dir=str(self.ext_dir),
+            pkg_share_dir=str(self.pkg_share), pkg_override_dir=str(self.pkg_over), pending_path=str(self.pending),
+            fetch_json=lambda url: urls.append(url) or release, download_fn=lambda u, d: 0, out=out,
+        )
+        return out.getvalue(), urls[-1]
+
+    def _install(self, blob, version):
+        self.pending.write_text(json.dumps({
+            "channel": "stable", "profile": "extended", "version": version,
+            "download_url": f"https://github.com/bloodf/SnapmakerU1-Extended-Firmware/releases/download/v{version}/l.tar.gz",
+            "sha256": _sha256_bytes(blob), "size": len(blob),
+        }))
+        return em.cmd_install(
+            source_url_path=str(self.src), build_profile_path=str(self.prof), base_version_path=str(self.base),
+            fullversion_path=str(self.full), cfg_path=str(self.cfg), extended_dir=str(self.ext_dir),
+            pending_path=str(self.pending), reboot=False, out=io.StringIO(),
+            download_fn=lambda _url, dest: pathlib.Path(dest).write_bytes(blob) * 0,
+        )
+
+    def test_version_order(self):
+        for i, a in enumerate(VERSION_ORDER):
+            for j, b in enumerate(VERSION_ORDER):
+                self.assertEqual(em._compare_versions(a, "v" + b), (i > j) - (i < j), (a, b))
+        for text in NOT_SEMVER:
+            self.assertIsNone(em._compare_versions(text, "1.0.4"), text)
+
+    def test_layer_does_not_survive_a_base_upgrade(self):
+        override = self.pkg_over / "demo.override"
+        for layer, installed_base, base, stays in (
+            ("1.0.5", "1.0.3", "1.0.3", True),
+            ("1.0.5", "1.0.3", "1.0.4", False),
+            ("1.0.5", "1.0.3", "1.0.3-develop-abc", False),
+            ("1.0.4-hotfix1", None, "1.0.4", False),
+            ("1.0.4-develop-aaa", None, "1.0.4", False),
+            # Rolling builds of one version have no order, unless the layer came after this Base.
+            ("1.0.4-develop-aaa", "1.0.4-develop-bbb", "1.0.4-develop-bbb", True),
+            ("1.0.4-develop-aaa", "1.0.4-develop-bbb", "1.0.4-develop-ccc", False),
+            ("1.0.4-develop-aaa", None, "1.0.4-develop-bbb", False),
+        ):
+            with self.subTest(layer=layer, installed_base=installed_base, base=base):
+                path = self._layer(layer, installed_base)
+                self.full.write_text(base + "\n")
+                (self.ext_dir / ".boot-pending").write_text("0\n")
+                override.write_text("PKG_VERSION=1.1.0\n")
+                self.assertEqual(self._boot(), stays)
+                self.assertEqual((self.ext_dir / ".boot-pending").exists(), stays)
+                self.assertEqual(override.exists(), stays)
+                em.shutil.rmtree(path)
+
+        # A layer from before the record existed gets one when it is activated.
+        layer = self._layer("1.0.6")
+        self.full.write_text("1.0.5\n")
+        self.assertTrue(self._boot())
+        self.assertEqual((layer / em.INSTALLED_BASE_NAME).read_text(), "1.0.5\n")
+
+    def test_install_ignores_umask_records_base_and_checks_channel(self):
+        self.full.write_text("1.0.3\n")
+        blob = _make_layer_tar(self.root / "l.tar.gz", {
+            "schema": 1, "type": "extended-layer", "version": "1.0.4", "profile": "extended",
+            "base_version": "2.2.0.262_20261207151246",
+        }, [("home/lava/fluidd/a/b.js", 0o644, b"x"), ("home/lava/mainsail/c", 0o700, b"", tarfile.DIRTYPE)])
+
+        self.cfg.write_text("[components]\nfork_upgrade: rolling\n")
+        with self.assertRaisesRegex(em.ModuleError, "channel"):
+            self._install(blob, "1.0.4")
+        self.assertFalse((self.ext_dir / "active").is_symlink())
+
+        self.cfg.write_text("[components]\nfork_upgrade: auto\n")
+        old_umask = os.umask(0o077)
+        try:
+            self.assertEqual(self._install(blob, "1.0.4"), 0)
+        finally:
+            os.umask(old_umask)
+        layer = self.ext_dir / "layer-1.0.4"
+        self.assertEqual((layer / em.INSTALLED_BASE_NAME).read_text(), "1.0.3\n")
+        for cur, _dirs, _files in os.walk(layer):
+            self.assertEqual(os.stat(cur).st_mode & 0o777, 0o755, cur)
+
+    def test_check_uses_base_channel_and_warns_after_rollback(self):
+        self.full.write_text("1.0.3\n")
+        self._layer("1.0.4-develop-abc", "1.0.3")
+        (self.ext_dir / ".boot-pending").write_text("2\n")
+        self.assertFalse(self._boot())
+        self._layer("1.0.3-develop-old", "1.0.3")
+        for offered, warns in (("1.0.4-develop-abc", True), ("1.0.4", True), ("1.0.3", False)):
+            with self.subTest(offered):
+                out, url = self._check(_make_release(offered, {f"U1_layer_extended_{offered}.tar.gz": b"x"}))
+                # `auto` follows the stable Base, not the active develop layer.
+                self.assertTrue(url.endswith("/releases/latest"), url)
+                self.assertEqual("WARNING: Layer 1.0.4-develop-abc was" in out, warns, out)
+
+    def test_apps_manifest_never_downgrades(self):
+        entry = {"url": "https://github.com/example/demo/d.zip", "sha256": "a" * 64, "strip_components": 0}
+        override = self.pkg_over / "demo.override"
+        for version, written in (("1.0.1", True), ("0.9.9", False), ("1.0.0-rc1", False), ("2024.1", True)):
+            with self.subTest(version):
+                em.sync_apps_manifest(
+                    {"schema": 1, "packages": {"demo": dict(entry, version=version)}}, str(self.pkg_share), str(self.pkg_over)
+                )
+                self.assertEqual(override.exists(), written)
+
+    def test_boot_confirmation_needs_all_three_services(self):
+        script = OVERLAY_DIR / "root/etc/init.d/S99modular-confirm"
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        log = self.root / "confirmed"
+        proc = self.root / "proc/1"
+        proc.mkdir(parents=True)
+
+        def stub(name, text):
+            (bin_dir / name).write_text("#!/bin/sh\n" + text + "\n")
+            (bin_dir / name).chmod(0o755)
+            return str(bin_dir / name)
+
+        stub("sleep", "exit 0")
+        for path in (self.root / "pending", self.root / "active.json"):
+            path.write_text("0\n")
+        for moonraker, web, web_enabled, klipper, confirmed in (
+            ("200", "200", "true", "pid", True),
+            ("401", "200", "true", "cmdline", True),
+            ("200", "000", "false", "pid", True),
+            ("500", "200", "true", "pid", False),
+            ("200", "404", "true", "pid", False),
+            ("200", "000", "true", "pid", False),
+            ("200", "200", "true", "none", False),
+        ):
+            with self.subTest(moonraker=moonraker, web=web, web_enabled=web_enabled, klipper=klipper):
+                log.unlink(missing_ok=True)
+                (proc / "cmdline").write_bytes(b"python3\0/x/klippy.py\0-a" if klipper == "cmdline" else b"init\0")
+                pidfile = self.root / "klipper.pid"
+                pidfile.write_text(f"{os.getpid()}\n" if klipper == "pid" else "99999999\n")
+                env = dict(
+                    os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}", MAX_TRIES="2",
+                    MOD_BIN=stub("module", f'echo "$1" >> "{log}"'),
+                    CURL_BIN=stub("curl", f'for u; do :; done\ncase "$u" in *:7125/server/info) printf {moonraker} ;;'
+                                          f' *:9091/api/enabled) printf {web} ;; esac'),
+                    EXTENDED_CONFIG_PY=stub("cfg", f"echo {web_enabled}"),
+                    BOOT_PENDING=str(self.root / "pending"), ACTIVE_LAYER=str(self.root / "active.json"),
+                    KLIPPER_PIDFILE=str(pidfile), PROC_DIR=str(self.root / "proc"),
+                )
+                subprocess.run(["sh", str(script), "start"], env=env, check=True, timeout=30)
+                # The script checks in the background.
+                deadline = time.monotonic() + (10 if confirmed else 1)
+                while not log.exists() and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                self.assertEqual(log.read_text() if log.exists() else "", "confirm-boot\n" if confirmed else "")
 
 
 if __name__ == "__main__":

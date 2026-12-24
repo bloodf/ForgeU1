@@ -6,11 +6,18 @@
 # and S49nginx_conf, and before S50nginx, S60klipper, and S61moonraker start.
 
 PKG_BIN="/usr/local/bin/bespok3d-pkg"
+NGINX_BIN="/usr/sbin/nginx"
+NGINX_DIR="/etc/nginx/fluidd.d"
 
 case "$1" in
     start|restart|reload)
         if [ -x "$PKG_BIN" ]; then
             "$PKG_BIN" relink || true
+        fi
+        # Second check, in case `relink` itself failed: a bad snippet stops nginx from starting.
+        if [ -x "$NGINX_BIN" ] && ls "$NGINX_DIR"/bespok3d-* >/dev/null 2>&1 && ! "$NGINX_BIN" -t; then
+            echo "Warning: nginx rejected its configuration, removing the web locations of Bespok3d plugins." >&2
+            rm -f "$NGINX_DIR"/bespok3d-*
         fi
         ;;
     stop)

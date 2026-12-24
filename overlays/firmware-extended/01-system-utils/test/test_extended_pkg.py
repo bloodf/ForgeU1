@@ -239,6 +239,25 @@ class ExtendedPkgTests(unittest.TestCase):
         self.assertEqual(self._latest(), "app-2.0")
         self.assertEqual(self._marker(), "two")
 
+    def test_override_older_than_the_firmware_is_ignored(self):
+        for base, override, used in (
+            ("1.1.6", "1.1.5", False), ("1.1.6", "1.1.7", True), ("1.9.0", "1.10.0", True), ("1.10.0", "1.9.0", False),
+            ("2.01.1", "2.1.0", False), ("1.0.0", "1.0.0-rc1", False), ("1.0.0-rc2", "1.0.0-rc10", True),
+            ("1.0.0-beta2", "1.0.0-develop-abc", False), ("1.0.0-rc1", "1.0.0", True),
+            ("1.0.0-develop-aaa", "1.0.0-develop-abc", True),
+            # Not semantic versions, so the override decides.
+            ("5.4", "5.3", True),
+        ):
+            with self.subTest(base=base, override=override):
+                self._define(base, "base")
+                app = os.path.join(self.app_dir, f"app-{base}")
+                shutil.rmtree(self.app_dir, ignore_errors=True)
+                os.makedirs(app)
+                os.symlink(f"app-{base}", os.path.join(self.app_dir, "latest"))
+                with open(os.path.join(self.override_dir, "demo.override"), "w", encoding="utf-8") as f:
+                    f.write(f"PKG_VERSION={override}\n")
+                self.assertEqual(self._run("needs_upgrade").returncode == 0, used)
+
     def test_invalid_overrides_are_ignored_without_execution(self):
         self._define("1.0", "one")
         self.assertEqual(self._run("upgrade").returncode, 0)

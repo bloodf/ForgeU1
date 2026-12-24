@@ -11,7 +11,9 @@ import io
 import json
 import os
 import pathlib
+import re
 import tempfile
+import textwrap
 import unittest
 
 
@@ -29,6 +31,14 @@ def _load_fork_upgrade():
 
 
 fu = _load_fork_upgrade()
+
+
+# Oldest to newest. The same order applies in `web/src/lib/firmware-releases.ts`.
+VERSION_ORDER = (
+    "1.0.3", "1.0.4-develop-aaa", "1.0.4-develop-abc1234", "1.0.4-hotfix1", "1.0.4-hotfix10", "1.0.4-alpha1",
+    "1.0.4-beta2", "1.0.4-rc1", "1.0.4-rc2", "1.0.4-rc10", "1.0.4", "1.0.5",
+)
+NOT_SEMVER = ("vv1.0.4", "2.2.0.262", "unknown", "", "1.0.4-", "1.0", "1.0.4 beta", "1.0.4-rc1\n2")
 
 
 def _make_release_payload(ver: str = "2.2.0-bloodf-4", rolling: bool = False):
@@ -660,6 +670,40 @@ class ForkUpgradeTests(unittest.TestCase):
             )
             self.assertEqual(rc_ok, 0)
             self.assertEqual(mod_log.read_text(encoding="utf-8").strip(), "reset")
+
+    def test_version_order(self) -> None:
+        # The quick action of `18_firmware_upgrade.yaml` has its own copy of the parser.
+        yaml_text = (OVERLAY_DIR / "root/usr/local/share/firmware-config/functions/18_firmware_upgrade.yaml").read_text()
+        source = re.search(r"^ +def parse_semver_key.*?(?=^ +LATEST_JSON)", yaml_text, re.M | re.S).group(0)
+        inline = {"re": re}
+        exec(textwrap.dedent(source), inline)
+        for text in VERSION_ORDER + NOT_SEMVER:
+            self.assertEqual(inline["parse_semver_key"](text), fu.parse_semver_key(text), text)
+        for i, a in enumerate(VERSION_ORDER):
+            for j, b in enumerate(VERSION_ORDER):
+                self.assertEqual(fu.compare_versions(a, "v" + b), (i > j) - (i < j), (a, b))
+        for text in NOT_SEMVER:
+            self.assertIsNone(fu.compare_versions(text, "1.0.4"), text)
+
+    def test_check_never_offers_a_downgrade(self) -> None:
+        release, _ = _make_release_payload(ver="1.0.3")
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pathlib.Path(tmp)
+            (p / "SRC").write_text("https://github.com/bloodf/SnapmakerU1-Extended-Firmware\n")
+            (p / "PROF").write_text("extended\n")
+            (p / "cfg").write_text("[components]\nfork_upgrade: stable\n")
+            for current, offered in (
+                ("1.0.4-develop-abc1234", False), ("1.0.4-hotfix1", False), ("1.0.3", False),
+                ("1.0.3-develop-abc1234", True), ("1.0.3-rc1", True), ("2.2.0.262", True), ("", True), ("my-branch", True),
+            ):
+                with self.subTest(current):
+                    (p / "FULL").write_text(current + "\n")
+                    fu.check_upgrade(
+                        source_url_path=str(p / "SRC"), fullversion_path=str(p / "FULL"), build_profile_path=str(p / "PROF"),
+                        cfg_path=str(p / "cfg"), pending_path=str(p / "pending.json"), active_layer_path=str(p / "active.json"),
+                        fetch_json=lambda _url: release, out=io.StringIO(),
+                    )
+                    self.assertEqual((p / "pending.json").exists(), offered)
 
 
 if __name__ == "__main__":

@@ -26,7 +26,8 @@ settings:
               - -xc
               - |
                 /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg components fork_upgrade auto &&
-                rm -f /run/fork-upgrade/pending.json
+                rm -f /run/fork-upgrade/pending.json /run/modular-upgrade/pending-layer.json &&
+                echo "Saved. Checks from the touchscreen use the new channel after a reboot or a restart of the lmd service."
           stable:
             label: Stable Releases
             cmd:
@@ -34,7 +35,8 @@ settings:
               - -xc
               - |
                 /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg components fork_upgrade stable &&
-                rm -f /run/fork-upgrade/pending.json
+                rm -f /run/fork-upgrade/pending.json /run/modular-upgrade/pending-layer.json &&
+                echo "Saved. Checks from the touchscreen use the new channel after a reboot or a restart of the lmd service."
           testing:
             label: Testing (Pre-releases)
             cmd:
@@ -42,7 +44,8 @@ settings:
               - -xc
               - |
                 /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg components fork_upgrade testing &&
-                rm -f /run/fork-upgrade/pending.json
+                rm -f /run/fork-upgrade/pending.json /run/modular-upgrade/pending-layer.json &&
+                echo "Saved. Checks from the touchscreen use the new channel after a reboot or a restart of the lmd service."
           rolling:
             label: Rolling Develop
             cmd:
@@ -50,7 +53,8 @@ settings:
               - -xc
               - |
                 /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg components fork_upgrade rolling &&
-                rm -f /run/fork-upgrade/pending.json
+                rm -f /run/fork-upgrade/pending.json /run/modular-upgrade/pending-layer.json &&
+                echo "Saved. Checks from the touchscreen use the new channel after a reboot or a restart of the lmd service."
           none:
             label: Disabled
             cmd:
@@ -58,7 +62,8 @@ settings:
               - -xc
               - |
                 /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg components fork_upgrade none &&
-                rm -f /run/fork-upgrade/pending.json
+                rm -f /run/fork-upgrade/pending.json /run/modular-upgrade/pending-layer.json &&
+                echo "Saved. Checks from the touchscreen use the new channel after a reboot or a restart of the lmd service."
         default: auto
 
 quick_actions:

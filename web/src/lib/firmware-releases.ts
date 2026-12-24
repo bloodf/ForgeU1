@@ -38,27 +38,52 @@ export function resolveReleaseVersion(release: GitHubRelease): string {
   return (release.name || tag).replace(/^(?:Rolling:\s*)?v/i, "");
 }
 
-type SemverKey = [number, number, number, number, number];
+type SemverToken = number | string;
 
-function parseSemverKey(ver: string): SemverKey | null {
-  const text = (ver || "").trim().replace(/^v/i, "");
-  const m = text.match(/^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)(?:[._-]?(\d+))?)?$/i);
+interface SemverKey {
+  core: number[];
+  rank: number;
+  tokens: SemverToken[];
+}
+
+const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)(?:-([A-Za-z0-9._-]+))?(?:\+[A-Za-z0-9._-]+)?$/;
+const STABLE_RANK = 4;
+const PRERELEASE_RANKS = new Map<unknown, number>([["rc", 3], ["beta", 2], ["alpha", 1]]);
+
+// Keep in sync with `docs/functions/_lib/github-releases.js`, `fork-firmware-upgrade.py`,
+// `extended-module`, `extended-pkg` and `18_firmware_upgrade.yaml`.
+export function parseSemverKey(ver: string): SemverKey | null {
+  const m = (ver || "").trim().replace(/^v/i, "").match(SEMVER_RE);
   if (!m) return null;
-  const tag = (m[4] || "").toLowerCase();
-  const rank = !tag ? 3 : { alpha: 0, beta: 1, rc: 2 }[tag] ?? 0;
-  const num = m[5] !== undefined ? Number(m[5]) : 0;
-  return [Number(m[1]), Number(m[2]), Number(m[3]), rank, num];
+  const core = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (!m[4]) return { core, rank: STABLE_RANK, tokens: [] };
+  const tokens = (m[4].toLowerCase().match(/\d+|[a-z]+/g) || []).map((t) =>
+    /^\d/.test(t) ? Number(t) : t,
+  );
+  return { core, rank: PRERELEASE_RANKS.get(tokens[0]) ?? 0, tokens };
+}
+
+// Numbers sort by value and before words. A shorter list sorts first when it is a prefix.
+function compareTokens(a: SemverToken[], b: SemverToken[]): number {
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    const x = a[i];
+    const y = b[i];
+    if (x === y) continue;
+    if (typeof x !== typeof y) return typeof x === "number" ? -1 : 1;
+    return x < y ? -1 : 1;
+  }
+  return Math.sign(a.length - b.length);
 }
 
 export function compareSemver(a: string, b: string): number | null {
   const ka = parseSemverKey(a);
   const kb = parseSemverKey(b);
   if (!ka || !kb) return null;
-  for (let i = 0; i < ka.length; i++) {
-    if (ka[i] < kb[i]) return -1;
-    if (ka[i] > kb[i]) return 1;
-  }
-  return 0;
+  return (
+    compareTokens(ka.core, kb.core) ||
+    Math.sign(ka.rank - kb.rank) ||
+    compareTokens(ka.tokens, kb.tokens)
+  );
 }
 
 export interface GitHubAsset {
@@ -159,22 +184,12 @@ export async function getReleaseByNumericId(id: string): Promise<GitHubRelease> 
     throw new HttpError("invalid release id", 400);
   }
   const repo = process.env.GITHUB_REPO?.trim() || DEFAULT_REPO;
-  const releases = await githubApi<GitHubRelease[]>(`/repos/${repo}/releases?per_page=20`);
-  const found = releases.find((r) => String(r.id) === id);
-  if (found) return found;
-
-  const latest = await getLatestRelease();
-  if (String(latest.id) === id) return latest;
-
-  try {
-    const rolling = await getReleaseByTag(DEVELOP_RELEASE_TAG);
-    if (String(rolling.id) === id) return rolling;
-  } catch (err) {
-    if (!(err instanceof HttpError && err.status === 404)) {
-      throw err;
-    }
+  const release = await githubApi<GitHubRelease>(`/repos/${repo}/releases/${id}`);
+  // A token with write access also sees drafts.
+  if (release.draft) {
+    throw new HttpError(`release '${id}' not found`, 404);
   }
-  throw new HttpError(`release '${id}' not found`, 404);
+  return release;
 }
 
 export async function getLatestRelease(): Promise<GitHubRelease> {
@@ -187,19 +202,23 @@ async function getReleaseByTag(tag: string): Promise<GitHubRelease> {
   return githubApi<GitHubRelease>(`/repos/${repo}/releases/tags/${encodeURIComponent(tag)}`);
 }
 
-export async function findRelease(channel: FirmwareChannel): Promise<GitHubRelease> {
+// Returns the channel the release really belongs to: `develop` falls back to `stable`
+// when the rolling release does not exist.
+export async function findRelease(
+  channel: FirmwareChannel,
+): Promise<{ release: GitHubRelease; channel: FirmwareChannel }> {
   const repo = process.env.GITHUB_REPO?.trim() || DEFAULT_REPO;
 
   if (channel === "stable") {
-    return getLatestRelease();
+    return { release: await getLatestRelease(), channel };
   }
 
   if (channel === "develop") {
     try {
-      return await getReleaseByTag(DEVELOP_RELEASE_TAG);
+      return { release: await getReleaseByTag(DEVELOP_RELEASE_TAG), channel };
     } catch (err) {
       if (err instanceof HttpError && err.status === 404) {
-        return getLatestRelease();
+        return { release: await getLatestRelease(), channel: "stable" };
       }
       throw err;
     }
@@ -212,7 +231,7 @@ export async function findRelease(channel: FirmwareChannel): Promise<GitHubRelea
   if (!release) {
     throw new HttpError("no releases found", 404);
   }
-  return release;
+  return { release, channel };
 }
 
 export function findAsset(
@@ -232,10 +251,10 @@ export async function findReleaseAsset(
 ): Promise<{ release: GitHubRelease; asset: GitHubAsset; channel: FirmwareChannel }> {
   const startIdx = CHANNELS.indexOf(channel);
   for (const candidate of CHANNELS.slice(startIdx)) {
-    const release = await findRelease(candidate);
+    const { release, channel: resolved } = await findRelease(candidate);
     const asset = findAsset(release, prefix, suffix);
     if (asset) {
-      return { release, asset, channel: candidate };
+      return { release, asset, channel: resolved };
     }
   }
   throw new HttpError(

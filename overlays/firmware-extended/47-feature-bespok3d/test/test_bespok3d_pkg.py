@@ -86,6 +86,11 @@ class Bespok3dPkgTest(unittest.TestCase):
             )
         os.chmod(self.curl_stub, 0o755)
 
+        # Stands in for `nginx -t`: fails when a snippet contains `broken`.
+        self.nginx_test = os.path.join(self.tmp, "nginx-test")
+        with open(self.nginx_test, "w", encoding="utf-8") as f:
+            f.write(f'if cat "{self.nginx}"/* 2>/dev/null | grep -q broken; then echo "unknown directive" >&2; exit 1; fi\n')
+
         self.env = {
             **os.environ,
             "BESPOK3D_ROOT": self.root,
@@ -99,6 +104,7 @@ class Bespok3dPkgTest(unittest.TestCase):
             "BESPOK3D_CURL": self.curl_stub,
             "BESPOK3D_INIT_SCRIPT": self.init_stub,
             "BESPOK3D_INDEX_URL": "https://example.invalid/index.json",
+            "BESPOK3D_NGINX_TEST_CMD": f"sh {self.nginx_test}",
             "FAKE_DL_DIR": self.downloads,
         }
 
@@ -511,6 +517,121 @@ class Bespok3dPkgTest(unittest.TestCase):
         self.assertTrue(os.path.isfile(extra_link))
         with open(extra_link, "r", encoding="utf-8") as f:
             self.assertEqual(f.read(), "# user file\n")
+
+    def publish(self, name, version, files=None, **install):
+        """Make `<name>-<version>.b3` and return its catalog entry."""
+        archive = f"{name}-{version}.b3"
+        make_b3(os.path.join(self.downloads, archive), {"name": name, "version": version, "install": install}, files or {})
+        return {"name": name, "version": version, "download_url": f"https://example.invalid/{archive}"}
+
+    def publish_web(self, name, version, conf):
+        return self.publish(name, version, {"files/w.conf": conf}, place=[{"class": "web-location", "src": "files/w.conf"}])
+
+    def install_all(self, *entries):
+        self.write_index(entries)
+        self.assertEqual(self.run_cli("refresh").returncode, 0)
+        for entry in entries:
+            res = self.run_cli("install", entry["name"])
+            self.assertEqual(res.returncode, 0, res.stderr)
+
+    def set_enabled(self, value):
+        with open(self.cfg, "w", encoding="utf-8") as f:
+            f.write(f"[components]\nbespok3d_plugins: {value}\n")
+
+    def test_nginx_rejects_snippet(self):
+        link = os.path.join(self.nginx, "bespok3d-web-w.conf")
+        broken = self.publish_web("web", "1.0.0", "broken\n")
+        self.write_index([broken])
+        self.assertEqual(self.run_cli("refresh").returncode, 0)
+        res = self.run_cli("install", "web")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("unknown directive", res.stderr)
+        self.assertFalse(os.path.lexists(link))
+        self.assertFalse(os.path.exists(os.path.join(self.root, "plugins/web")))
+        self.assertFalse(os.path.exists(os.path.join(self.root, "installed/web.json")))
+
+        # A broken update keeps the working version, and does not stop the other updates.
+        self.install_all(self.publish_web("web", "1.0.0", "location /v1/ {}\n"), self.publish("aaa", "1.0.0"), self.publish("zzz", "1.0.0"))
+        self.write_index([self.publish_web("web", "2.0.0", "broken\n"), self.publish("aaa", "2.0.0"), self.publish("zzz", "2.0.0")])
+        self.assertEqual(self.run_cli("refresh").returncode, 0)
+        res = self.run_cli("update", "--all")
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("Updated 2 of 3 plugins.", res.stdout)
+        self.assertIn("Failed: web", res.stderr)
+        versions = {p["name"]: p["version"] for p in json.loads(self.run_cli("status", "--json").stdout)["installed"]}
+        self.assertEqual(versions, {"aaa": "2.0.0", "web": "1.0.0", "zzz": "2.0.0"})
+        with open(link, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "location /v1/ {}\n")
+
+        # `relink` at boot removes the snippets when nginx would not start.
+        with open(os.path.join(self.root, "plugins/web/files/w.conf"), "w", encoding="utf-8") as f:
+            f.write("broken\n")
+        res = self.run_cli("relink")
+        self.assertEqual(res.returncode, 0)
+        self.assertIn("WARNING: unlinked the web locations", res.stderr)
+        self.assertFalse(os.path.lexists(link))
+
+    def test_interrupted_swap_is_restored(self):
+        entry = self.publish_web("web", "1.0.0", "location /v1/ {}\n")
+        self.install_all(entry)
+        plugin_dir = os.path.join(self.root, "plugins/web")
+        os.rename(plugin_dir, plugin_dir + ".old")
+        self.assertEqual(self.run_cli("relink").returncode, 0)
+        self.assertTrue(os.path.exists(os.path.join(self.nginx, "bespok3d-web-w.conf")))
+        os.rename(plugin_dir, plugin_dir + ".old")
+        self.write_index([self.publish_web("web", "2.0.0", "broken\n")])
+        self.assertEqual(self.run_cli("refresh").returncode, 0)
+        self.assertNotEqual(self.run_cli("install", "web").returncode, 0)
+        with open(os.path.join(plugin_dir, "files/w.conf"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "location /v1/ {}\n")
+
+    def test_install_while_disabled_activates_nothing(self):
+        init_log = os.path.join(self.tmp, "init.log")
+        with open(self.init_stub, "w", encoding="utf-8") as f:
+            f.write(f'#!/bin/sh\necho "$1 $2" >> "{init_log}"\n')
+        self.set_enabled("false")
+        place = [{"class": "web-location", "src": "files/w.conf"}]
+        entry = self.publish("web", "1.0.0", {"files/w.conf": "location /v1/ {}\n"}, place=place,
+                             service=[{"name": "web", "command": "/bin/true"}])
+        self.write_index([entry])
+        self.assertEqual(self.run_cli("refresh").returncode, 0)
+        res = self.run_cli("install", "web")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("without activating it", res.stdout)
+        link = os.path.join(self.nginx, "bespok3d-web-w.conf")
+        self.assertFalse(os.path.lexists(link))
+        self.assertFalse(os.path.exists(init_log))
+        self.set_enabled("true")
+        self.assertEqual(self.run_cli("relink").returncode, 0)
+        self.assertTrue(os.path.exists(link))
+
+    def test_two_disabled_plugins_cannot_claim_one_target(self):
+        self.set_enabled("false")
+        place = [{"class": "klipper-extra", "src": "files/same.py"}]
+        self.install_all(self.publish("one", "1.0.0", {"files/same.py": "# 1\n"}, place=place))
+        self.write_index([self.publish("two", "1.0.0", {"files/same.py": "# 2\n"}, place=place)])
+        self.assertEqual(self.run_cli("refresh").returncode, 0)
+        res = self.run_cli("install", "two")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("collision with plugin 'one'", res.stderr)
+
+    def test_data_directories_have_one_owner(self):
+        self.install_all(self.publish("one", "1.0.0", data=["shared"]))
+        self.write_index([self.publish("two", "1.0.0", data=["shared"])])
+        self.assertEqual(self.run_cli("refresh").returncode, 0)
+        res = self.run_cli("install", "two")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("Data directory collision with plugin 'one'", res.stderr)
+
+        # Both plugins may already be installed by a version without that check.
+        data_dir = os.path.join(self.root, "var/lib/shared")
+        with open(os.path.join(self.root, "installed/two.json"), "w", encoding="utf-8") as f:
+            json.dump({"name": "two", "version": "1.0.0", "data_dirs": [data_dir]}, f)
+        res = self.run_cli("uninstall", "two", "--purge-data")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertTrue(os.path.isdir(data_dir))
+        self.assertEqual(self.run_cli("uninstall", "one", "--purge-data").returncode, 0)
+        self.assertFalse(os.path.exists(data_dir))
 
 
 if __name__ == "__main__":
