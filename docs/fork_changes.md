@@ -52,6 +52,9 @@ The table below lists the upstream pull requests integrated into fork `develop`.
 | `#1010` | `Update multiACE to v2.01` | Updates `multiace` package version to `v2.01` in `overlays/mods/multiace/70-app-multiace` (see [multiACE](multiace.md)). | Integrated |
 | `#763` | `Park safely when pausing a print-by-object job` | Re-ported `14-patch-pbo-safe-pause` to stock `2.2.0` `fluidd.cfg` (preserving the `params.WRAPHEAD` branch) to clear taller finished objects in `INNER_PAUSE` and pass `XY_FIRST=1` in `INNER_RESUME`. | Integrated (re-ported to `2.2.0`) |
 | `#1043` | `Add a skew correction guide for extended/klipper/` | Adds `docs/skew_correction.md`, links it in `docs/index.md`, and registers `skew_correction` in `build_docs_bundle.py` and `web/src/lib/docs.ts`. | Integrated |
+| `#999` (`6d5ae7e5`) | `openrfid: derive SKU from card UID` | Derives a stable non-zero 32-bit `SKU` from `card_uid` in `filament_protocol_ndef.py` and `14-derive-sku-from-card-uid-on-filament-detect-set.patch` so OpenSpool swaps are not dropped by `print_task_config`. | Integrated |
+| `OpenRFID#43` | `Runtime: don't drop a read request that arrives during export` | Carries `07-runtime-keep-read-request-during-export.patch` in `64-app-openrfid` to clear `read_retries_left[i]` before `_notify_exporters()`. | Integrated |
+| `OpenRFID#38` | `OpenSpool: read alpha as decimal number or hex string` | Carries `08-openspool-numeric-alpha.patch` in `64-app-openrfid`, rebased onto gradient patch `05`. | Integrated |
 
 ## Upstream-targeted fixes (`wave-3`)
 
