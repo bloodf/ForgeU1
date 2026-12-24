@@ -17,7 +17,7 @@
 #define UPDATE_MAGIC	"RKAF"
 #define ARRAY_LEN(a)	(sizeof(a) / sizeof((a)[0]))
 
-int filestream_crc(FILE *fs, size_t stream_len)
+unsigned int filestream_crc(FILE *fs, size_t stream_len)
 {
 	char buffer[1024];
 	unsigned int crc = 0;
@@ -249,7 +249,7 @@ int parse_partitions(char *str) {
 	char *parts;
 	char *part, *token1 = NULL, *ptr;
 	struct partition *p_part;
-	int i;
+	unsigned int i;
 
 	parts = strchr(str, ':');
 
@@ -568,19 +568,23 @@ int import_package(FILE *ofp, struct update_part *pack, const char *path)
 		readlen += sizeof(crc);
 		memset(buf+readlen, 0, sizeof(buf) - readlen);
 
-		fwrite(buf, 1, sizeof(buf), ofp);
+		if (ferror(ifp) || fwrite(buf, 1, sizeof(buf), ofp) != sizeof(buf))
+			goto import_failed;
 		pack->size += readlen;
 		pack->padded_size += sizeof(buf);
 	} else {
 		do {
 			readlen = fread(buf, 1, sizeof(buf), ifp);
+			if (ferror(ifp))
+				goto import_failed;
 			if (readlen == 0)
 				break;
 
 			if (readlen < sizeof(buf))
 				memset(buf + readlen, 0, sizeof(buf) - readlen);
 
-			fwrite(buf, 1, sizeof(buf), ofp);
+			if (fwrite(buf, 1, sizeof(buf), ofp) != sizeof(buf))
+				goto import_failed;
 			pack->size += readlen;
 			pack->padded_size += sizeof(buf);
 		} while (!feof(ifp));
@@ -589,43 +593,62 @@ int import_package(FILE *ofp, struct update_part *pack, const char *path)
 	fclose(ifp);
 
 	return 0;
+
+import_failed:
+	fclose(ifp);
+	return -1;
 }
 
-void append_crc(FILE *fp)
+int append_crc(FILE *fp)
 {
 	unsigned int crc = 0;
 	off_t file_len = 0;
 
-	fseeko(fp, 0, SEEK_END);
+	if (fseeko(fp, 0, SEEK_END) != 0)
+		return -1;
 	file_len = ftello(fp);
 
 	if (file_len == (off_t) -1)
-		return;
+		return -1;
 
-	fseek(fp, 0, SEEK_SET);
+	if (fseeko(fp, 0, SEEK_SET) != 0)
+		return -1;
 
 	printf("Add CRC...\n");
 
 	crc = filestream_crc(fp, file_len);
+	if (ferror(fp))
+		return -1;
 
-	fseek(fp, 0, SEEK_END);
-	fwrite(&crc, 1, sizeof(crc), fp);
+	if (fseeko(fp, 0, SEEK_END) != 0 ||
+		fwrite(&crc, 1, sizeof(crc), fp) != sizeof(crc))
+		return -1;
+
+	return 0;
 }
 
 int pack_update(const char* srcdir, const char* dstfile) {
 	struct update_header header;
-	FILE *fp = NULL;
-	int i;
+	FILE *fp = NULL, *out;
+	int i, n;
 	char buf[PATH_MAX];
 
 	printf("------ PACKAGE ------\n");
 	memset(&header, 0, sizeof(header));
 
-	snprintf(buf, sizeof(buf), "%s/%s", srcdir, "parameter.txt");
+	n = snprintf(buf, sizeof(buf), "%s/%s", srcdir, "parameter.txt");
+	if (n < 0 || (size_t)n >= sizeof(buf)) {
+		printf("Path is too long: %s\n", srcdir);
+		return -1;
+	}
 	if (parse_parameter(buf))
 		return -1;
 
-	snprintf(buf, sizeof(buf), "%s/%s", srcdir, "package-file");
+	n = snprintf(buf, sizeof(buf), "%s/%s", srcdir, "package-file");
+	if (n < 0 || (size_t)n >= sizeof(buf)) {
+		printf("Path is too long: %s\n", srcdir);
+		return -1;
+	}
 	if (get_packages(buf))
 		return -1;
 
@@ -636,9 +659,10 @@ int pack_update(const char* srcdir, const char* dstfile) {
 		goto pack_failed;
 	}
 
-	fwrite(&header, sizeof(header), 1, fp);
+	if (fwrite(&header, sizeof(header), 1, fp) != 1)
+		goto write_failed;
 
-	for (i = 0; i < package_image.num_package; ++i) {
+	for (i = 0; i < (int)package_image.num_package; ++i) {
 		struct update_part *pack = &header.parts[i];
 		strcpy(pack->name, package_image.packages[i].name);
 		strcpy(pack->filename, package_image.packages[i].filename);
@@ -667,8 +691,15 @@ int pack_update(const char* srcdir, const char* dstfile) {
 		}
 
 		if (j == i) {
-			snprintf(buf, sizeof(buf), "%s/%s", srcdir, pack->filename);
-			import_package(fp, pack, buf);
+			n = snprintf(buf, sizeof(buf), "%s/%s", srcdir, pack->filename);
+			if (n < 0 || (size_t)n >= sizeof(buf)) {
+				printf("Path is too long: %s/%s\n", srcdir, pack->filename);
+				goto pack_failed;
+			}
+			if (import_package(fp, pack, buf) != 0) {
+				printf("Can't add file: %s\n", buf);
+				goto pack_failed;
+			}
 
 			// for some reason the `padded_size` is aligned to be multiplied by 2048
 			pack->padded_size = (pack->size + 2047) / 2048;
@@ -695,17 +726,22 @@ int pack_update(const char* srcdir, const char* dstfile) {
 		}
 	}
 
-	fseek(fp, 0, SEEK_SET);
-	fwrite(&header, sizeof(header), 1, fp);
+	if (fseek(fp, 0, SEEK_SET) != 0 ||
+		fwrite(&header, sizeof(header), 1, fp) != 1 ||
+		append_crc(fp) != 0)
+		goto write_failed;
 
-	append_crc(fp);
-
-	fclose(fp);
+	out = fp;
+	fp = NULL;
+	if (fclose(out) != 0)
+		goto write_failed;
 
 	printf("------ OK ------\n");
 
 	return 0;
 
+write_failed:
+	printf("Can't write file: %s\n", dstfile);
 pack_failed:
 	if (fp)
 	{

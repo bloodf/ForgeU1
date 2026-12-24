@@ -114,6 +114,29 @@ class NginxAuthContractsTest(unittest.TestCase):
             with self.subTest(value):
                 self.assertEqual(bool(re.search(guard.group(1), value, re.I)), refused)
 
+        self.assertIn('set $screen_touch_origin "$http_origin|$http_host";', body)
+        origin = re.search(r'if \(\$screen_touch_origin !~\* "([^"]+)"\) \{\s*return 403;\s*\}', body)
+        self.assertIsNotNone(origin)
+        for value, allowed in (
+            ("|10.0.0.1", True),
+            ("http://10.0.0.1|10.0.0.1", True),
+            ("https://10.0.0.1|10.0.0.1", True),
+            ("http://U1.local|u1.local", True),
+            ("http://10.0.0.1:8080|10.0.0.1:8080", True),
+            ("http://[::1]:80|[::1]:80", True),
+            ("https://u1.example.ts.net|u1.example.ts.net", True),
+            ("http://evil.com|10.0.0.1", False),
+            ("null|10.0.0.1", False),
+            ("http://10.0.0.1.evil.com|10.0.0.1", False),
+            ("http://10.0.0.1:8080|10.0.0.1", False),
+            ("http://10.0.0.1@evil.com|10.0.0.1", False),
+            ("http://user@10.0.0.1|user@10.0.0.1", False),
+            ("http://10.0.0.1/|10.0.0.1", False),
+            ("http://10.0.0.1/|10.0.0.1/", False),
+        ):
+            with self.subTest(value):
+                self.assertEqual(bool(re.search(origin.group(1), value, re.I)), allowed)
+
     def test_webcam_auth_check(self):
         self.assert_valid_auth_block(
             WEBCAM_AUTH, "location = /webcam_auth_check {",
