@@ -276,35 +276,46 @@ class NginxCameraAuthTest(unittest.TestCase):
         self.assertFalse((self.enabled / "mainsail").is_symlink())
 
     def test_corrupt_or_invalid_protect_setting_fails_closed(self):
-        # Corrupt extended2.cfg with an unprotected direct link must fail closed and unlink it.
-        self._config(protect="false")
-        self._run()
-        self.cfg.write_text("not-an-ini-header\nprotect_cameras = false\n")
-        proc = subprocess.run(["sh", str(INIT), "restart"], env=self.env,
-                              capture_output=True, text=True, timeout=30)
-        self.assertNotEqual(proc.returncode, 0)
-        self.assertFalse((self.enabled / "fluidd").is_symlink())
-
-        # Corrupt extended2.cfg with a protected active link keeps the protected link.
-        self._config(protect="true")
-        self._run()
-        self.cfg.write_text("not-an-ini-header\n")
-        proc = subprocess.run(["sh", str(INIT), "restart"], env=self.env,
-                              capture_output=True, text=True, timeout=30)
-        self.assertNotEqual(proc.returncode, 0)
-        self.assertEqual(self._link("fluidd"), self.active)
-
-        # Unknown protect_cameras values fail closed and remove unprotected links.
-        for bad in ("maybe", "enabled"):
-            with self.subTest(value=bad):
+        # Corrupt extended2.cfg, blank value, inline comment, and unknown values stay online
+        # with camera protection forced on instead of removing the whole web UI.
+        for label, content in (
+            ("corrupt_ini", "not-an-ini-header\nprotect_cameras = false\n"),
+            ("corrupt_no_key", "not-an-ini-header\n"),
+            ("blank_value", "[web]\nprotect_cameras:\n"),
+            ("inline_comment", "[web]\nprotect_cameras: false ; note\n"),
+            ("unknown_maybe", "[web]\nprotect_cameras = maybe\n"),
+            ("unknown_enabled", "[web]\nprotect_cameras = enabled\n"),
+        ):
+            with self.subTest(case=label):
                 self._config(protect="false")
                 self._run()
-                self._config(protect=bad)
-                proc = subprocess.run(["sh", str(INIT), "restart"], env=self.env,
-                                      capture_output=True, text=True, timeout=30)
-                self.assertNotEqual(proc.returncode, 0)
-                self.assertIn("Unreadable or invalid camera protection", proc.stderr)
-                self.assertFalse((self.enabled / "fluidd").is_symlink())
+                self.cfg.write_text(content)
+                proc = self._run("restart")
+                self.assertIn("WARNING:", proc.stderr)
+                self._check_protected("fluidd")
+
+        # Non-zero exit from extended-config.py also forces camera protection on.
+        fail_cfg = self.tmp / "fail-extended-config.py"
+        fail_cfg.write_text("#!/bin/sh\nif [ \"$3\" = \"web\" ] && [ \"$4\" = \"protect_cameras\" ]; then exit 1; fi\nexec \"%s\" \"$@\"\n" % CONFIG_PY)
+        fail_cfg.chmod(0o755)
+        self._config(protect="false")
+        self._run()
+        env_fail = dict(self.env, EXTENDED_CONFIG_PY=str(fail_cfg))
+        proc = subprocess.run(["sh", str(INIT), "restart"], env=env_fail,
+                              capture_output=True, text=True, timeout=30)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("WARNING: Could not read", proc.stderr)
+        self._check_protected("fluidd")
+
+        # If write_protected_site fails under a corrupt/unknown value, fail closed and unlink direct link.
+        self._config(protect="false")
+        self._run()
+        (self.available / "fluidd").write_text(NO_WEBCAM)
+        self.cfg.write_text("not-an-ini-header\n")
+        self._run("restart", fails=True)
+        self.assertFalse((self.enabled / "fluidd").is_symlink())
+        self.assertFalse(self.active.exists())
+        (self.available / "fluidd").write_text(FLUIDD)
 
         # Case-insensitive valid booleans are accepted accurately.
         for val, protected in (("Yes", True), ("ON", True), ("FALSE", False), ("Off", False), ("No", False)):

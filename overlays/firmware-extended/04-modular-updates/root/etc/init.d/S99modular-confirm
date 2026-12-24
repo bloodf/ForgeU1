@@ -41,9 +41,9 @@ moonraker_ok() {
 }
 
 firmware_config_ok() {
-    enabled=$("$EXTENDED_CONFIG_PY" get "$EXTENDED_CFG" web firmware_config true 2>/dev/null)
+    enabled=$("$EXTENDED_CONFIG_PY" get "$EXTENDED_CFG" web firmware_config true 2>/dev/null) || enabled=true
     case "$enabled" in
-        true|"") ;;
+        true) ;;
         *) return 0 ;;
     esac
     [ ! -f "$FLUIDD_MARKER" ] && return 0

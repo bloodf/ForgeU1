@@ -402,6 +402,29 @@ class PrintScheduleTest(unittest.TestCase):
                 "preheat_bed_temp": 60,
             })))
             asyncio.run(sched._run_preheat())
+
+            # 6a. Failed print_stats query treats state as unknown and skips M140/M141.
+            orig_query = apis.query_objects
+
+            async def fail_query(_objects):
+                raise RuntimeError("klippy unreachable")
+
+            apis.query_objects = fail_query
+            apis.gcodes.clear()
+            cres_q = asyncio.run(server.endpoints["/server/print_schedule/cancel"](FakeRequest()))
+            apis.query_objects = orig_query
+            self.assertEqual(cres_q["state"], "cancelled")
+            self.assertEqual(len(apis.gcodes), 1)
+            self.assertIn("SET_IDLE_TIMEOUT TIMEOUT=300", apis.gcodes[0])
+
+            # 6b. Failure to send M140/M141 is caught safely and does not block cancel/cleanup.
+            asyncio.run(server.endpoints["/server/print_schedule/set"](FakeRequest({
+                "filename": "err2.gcode",
+                "start_at": time.time() + 600,
+                "preheat_lead_s": 600,
+                "preheat_bed_temp": 60,
+            })))
+            asyncio.run(sched._run_preheat())
             calls = []
 
             async def fail_heaters(script):

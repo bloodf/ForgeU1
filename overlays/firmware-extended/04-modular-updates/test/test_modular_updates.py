@@ -817,7 +817,8 @@ class ExtendedModuleTests(unittest.TestCase):
             ("200", "000", "false", True, "pid", True),
             ("200", "000", "False", True, "pid", True),
             ("200", "000", "off", True, "pid", True),
-            ("200", "000", "", True, "pid", False),
+            ("200", "000", "", True, "pid", True),
+            ("200", "000", "__fail__", True, "pid", False),
             ("200", "000", "true", False, "pid", True),
             ("500", "200", "true", True, "pid", False),
             ("200", "404", "true", True, "pid", False),
@@ -839,7 +840,7 @@ class ExtendedModuleTests(unittest.TestCase):
                     MOD_BIN=stub("module", f'echo "$1" >> "{log}"'),
                     CURL_BIN=stub("curl", f'for u; do :; done\ncase "$u" in *:7125/server/info) printf {moonraker} ;;'
                                           f' *:9091/api/enabled) printf {web} ;; esac'),
-                    EXTENDED_CONFIG_PY=stub("cfg", f"echo {web_enabled}"),
+                    EXTENDED_CONFIG_PY=stub("cfg", "exit 1" if web_enabled == "__fail__" else f"echo '{web_enabled}'"),
                     FLUIDD_MARKER=str(marker_path),
                     BOOT_PENDING=str(self.root / "pending"), ACTIVE_LAYER=str(self.root / "active.json"),
                     KLIPPER_PIDFILE=str(pidfile), PROC_DIR=str(self.root / "proc"),

@@ -105,9 +105,8 @@ configure_nginx_site()
 {
 	WEB_FRONTEND=$("$EXTENDED_CONFIG_PY" get "$EXTENDED_CFG" web frontend fluidd)
 	PROTECT_RAW=$("$EXTENDED_CONFIG_PY" get "$EXTENDED_CFG" web protect_cameras false 2>&1) || {
-		echo "ERROR: Could not read the camera protection setting. Refusing to enable an unprotected site." >&2
-		remove_unprotected_links
-		return 1
+		echo "WARNING: Could not read the camera protection setting. Protecting cameras to keep the site safe." >&2
+		PROTECT_RAW="true"
 	}
 	PROTECT_CAMERAS=$(printf '%s' "$PROTECT_RAW" | tr '[:upper:]' '[:lower:]')
 
@@ -122,6 +121,17 @@ configure_nginx_site()
 
 	case "$PROTECT_CAMERAS" in
 		true|1|yes|on)
+			;;
+		false|0|no|off)
+			;;
+		*)
+			echo "WARNING: Unreadable or invalid camera protection setting. Protecting cameras to keep the site safe." >&2
+			PROTECT_CAMERAS="true"
+			;;
+	esac
+
+	case "$PROTECT_CAMERAS" in
+		true|1|yes|on)
 			if write_protected_site "$SITE"; then
 				echo "Requiring Moonraker authentication for /webcam/ to /webcam4/"
 				SITE="$ACTIVE_SITE"
@@ -133,11 +143,6 @@ configure_nginx_site()
 			;;
 		false|0|no|off)
 			rm -f "$ACTIVE_SITE"
-			;;
-		*)
-			echo "ERROR: Unreadable or invalid camera protection setting. Refusing to enable an unprotected site." >&2
-			remove_unprotected_links
-			return 1
 			;;
 	esac
 

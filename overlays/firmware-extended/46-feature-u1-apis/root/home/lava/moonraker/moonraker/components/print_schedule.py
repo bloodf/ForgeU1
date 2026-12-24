@@ -228,7 +228,7 @@ class PrintSchedule:
     async def _stop_preheat_heaters(self, job: Optional[Dict[str, Any]]) -> None:
         if not job or not job.get("preheat_started"):
             return
-        if await self._get_print_state() in ACTIVE_PRINT_STATES:
+        if await self._get_print_state() in (*ACTIVE_PRINT_STATES, "unknown"):
             return
         cmds: List[str] = []
         bed = job.get("preheat_bed_temp")
