@@ -296,7 +296,7 @@ def extract_release_notes(body: str) -> list:
             if items:
                 return items
 
-    categorized = ("## features", "## bug fixes", "## improvements")
+    categorized = ("## features", "## bug fixes", "## security & reliability", "## improvements")
     categorized_items = []
     current = None
     for line in lines:

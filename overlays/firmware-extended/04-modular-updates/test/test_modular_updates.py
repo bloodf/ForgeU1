@@ -5,6 +5,7 @@
 
 """Isolated tests for modular extended layers, app manifests, and extended-module."""
 
+import contextlib
 import hashlib
 import importlib.machinery
 import importlib.util
@@ -17,6 +18,7 @@ import tarfile
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 OVERLAY_DIR = pathlib.Path(__file__).resolve().parents[1]
 REPO_ROOT = OVERLAY_DIR.parents[2]
@@ -173,6 +175,42 @@ class ModularArtifactsBuildTests(unittest.TestCase):
                 self.assertEqual(manifest["profile"], "extended")
                 self.assertEqual(manifest["base_version"], "2.2.0.262_20261207151246")
                 self.assertEqual(manifest["overlay_file_count"], 2)
+
+    def test_packaged_layer_extracts_without_unsafe_symlinks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "rootfs"
+            snap = pathlib.Path(tmp) / "stock.json"
+            out_tar = pathlib.Path(tmp) / "layer.tar.gz"
+            staging = pathlib.Path(tmp) / "staging"
+            snap.write_text("{}")
+
+            fluidd = root / "home/lava/fluidd"
+            (fluidd / "assets").mkdir(parents=True)
+            (fluidd / "assets/app.js").write_text("// ui\n")
+            (fluidd / "app.js").symlink_to("assets/app.js")
+            (fluidd / "static").symlink_to("assets")
+            (fluidd / "absolute.cfg").symlink_to("/usr/local/share/pushraker/klipper.cfg")
+            (fluidd / "absolute-dir").symlink_to(tmp)
+            (fluidd / "escaping").symlink_to("../../../../outside")
+            etc_hooks = root / "etc/hooks"
+            etc_hooks.mkdir(parents=True)
+            (etc_hooks / "escaping").symlink_to("../../../outside")
+
+            log = io.StringIO()
+            with contextlib.redirect_stdout(log):
+                self.assertEqual(bm.cmd_package(str(root), str(snap), str(out_tar)), 0)
+            em._safe_extract_layer(str(out_tar), str(staging))
+
+            layer = staging / "home/lava/fluidd"
+            self.assertEqual(os.readlink(layer / "app.js"), "assets/app.js")
+            self.assertEqual((layer / "app.js").read_text(), "// ui\n")
+            self.assertEqual(os.readlink(layer / "static"), "assets")
+            for rel in (
+                "home/lava/fluidd/absolute.cfg", "home/lava/fluidd/absolute-dir",
+                "home/lava/fluidd/escaping", "etc/hooks/escaping",
+            ):
+                self.assertFalse(os.path.lexists(staging / rel), rel)
+                self.assertIn(f"layer: {rel} -> ", log.getvalue())
 
     def test_build_apps_manifest_parses_repo_packages(self):
         manifest = ba.build_manifest(
@@ -503,6 +541,10 @@ class ExtendedModuleTests(unittest.TestCase):
             "",
             "- Fix Moonraker ready race",
             "",
+            "## Security & Reliability",
+            "",
+            "- Require HTTPS for mirror downloads",
+            "",
             "## Improvements",
             "",
             "- Harden SSH key checks",
@@ -520,6 +562,7 @@ class ExtendedModuleTests(unittest.TestCase):
             [
                 "Split modular updates",
                 "Fix Moonraker ready race",
+                "Require HTTPS for mirror downloads",
                 "Harden SSH key checks",
             ],
         )
@@ -756,6 +799,16 @@ class ExtendedModuleTests(unittest.TestCase):
         self.assertEqual((layer / em.INSTALLED_BASE_NAME).read_text(), "1.0.3\n")
         for cur, _dirs, _files in os.walk(layer):
             self.assertEqual(os.stat(cur).st_mode & 0o777, 0o755, cur)
+
+    def test_install_writes_boot_pending_before_the_swap(self):
+        blob = _make_layer_tar(self.root / "l.tar.gz", {
+            "schema": 1, "type": "extended-layer", "version": "1.0.4", "profile": "extended",
+            "base_version": "2.2.0.262_20261207151246",
+        }, [])
+        with mock.patch.object(em, "_swap_symlink", side_effect=OSError("power loss")):
+            with self.assertRaisesRegex(OSError, "power loss"):
+                self._install(blob, "1.0.4")
+        self.assertEqual((self.ext_dir / ".boot-pending").read_text(), "0\n")
 
     def test_check_uses_base_channel_and_warns_after_rollback(self):
         self.full.write_text("1.0.3\n")

@@ -47,11 +47,16 @@ if [[ -n "$FIRMWARE_SOURCE_URL" ]]; then
   echo "$FIRMWARE_SOURCE_URL" > "$ROOTFS_DIR/etc/FIRMWARE_SOURCE_URL"
 fi
 
-# Upgrade mirror endpoint. Refuse upstream mirrors on fork builds.
+# Upgrade mirror endpoint. Refuse upstream mirrors on fork builds, and any URL that is not `https://`.
 if [[ -n "$FIRMWARE_UPGRADE_URL" ]]; then
   case "$FIRMWARE_UPGRADE_URL" in
     *snapmakeru1-extended-firmware.pages.dev*|*paxx12*)
       echo "Error: Refusing upstream FIRMWARE_UPGRADE_URL '$FIRMWARE_UPGRADE_URL' in fork build." >&2
+      exit 1
+      ;;
+    https://*) ;;
+    *)
+      echo "Error: FIRMWARE_UPGRADE_URL '$FIRMWARE_UPGRADE_URL' must start with https://." >&2
       exit 1
       ;;
   esac

@@ -354,7 +354,7 @@ def extract_release_notes(body: str) -> list:
             if items:
                 return items
 
-    categorized = ("## features", "## bug fixes", "## improvements")
+    categorized = ("## features", "## bug fixes", "## security & reliability", "## improvements")
     items = []
     current = None
     for line in lines:
@@ -1031,9 +1031,11 @@ def cmd_install(
         old_target = os.readlink(active_link) if os.path.islink(active_link) else ""
         if old_target and old_target != layer_name:
             _swap_symlink(previous_link, old_target)
+        # Before the swap, so a power loss cannot leave the new layer active without a rollback counter.
+        _write_text_atomic(os.path.join(extended_dir, ".boot-pending"), "0\n")
+        _sync_fs()
         _swap_symlink(active_link, layer_name)
 
-        _write_text_atomic(os.path.join(extended_dir, ".boot-pending"), "0\n")
         _remove_quiet(os.path.join(extended_dir, ".last-rollback"))
         _prune_old_layers(extended_dir)
         _remove_quiet(pending_path)

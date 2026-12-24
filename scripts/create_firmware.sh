@@ -154,6 +154,22 @@ if [[ "${BUILD_MODULAR_LAYER:-0}" == "1" ]]; then
     --rootfs "$ROOTFS_DIR" \
     --snapshot "$BUILD_DIR/stock-manifest.json" \
     --output "$LAYER_OUT"
+
+  echo ">> Checking that extended-module can unpack the layer..."
+  PYTHONDONTWRITEBYTECODE=1 python3 -B - \
+    "$ROOT_DIR/overlays/firmware-extended/04-modular-updates/root/usr/local/bin/extended-module" \
+    "$LAYER_OUT" <<'EOF'
+import importlib.machinery
+import importlib.util
+import sys
+import tempfile
+
+loader = importlib.machinery.SourceFileLoader("extended_module", sys.argv[1])
+module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+loader.exec_module(module)
+with tempfile.TemporaryDirectory() as staging:
+    module._safe_extract_layer(sys.argv[2], staging)
+EOF
 fi
 
 echo ">> Create squash filesystem..."

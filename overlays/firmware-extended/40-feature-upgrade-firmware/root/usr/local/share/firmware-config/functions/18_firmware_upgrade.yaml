@@ -54,7 +54,7 @@ quick_actions:
 
             def curl_json(url):
                 out = subprocess.run(
-                    ["curl", "-L", "-f", "-sS", "--", url],
+                    ["curl", "-L", "-f", "-sS", "--proto", "=https", "--proto-redir", "=https", "--", url],
                     capture_output=True, text=True, check=True,
                 )
                 data = json.loads(out.stdout)
@@ -88,6 +88,9 @@ quick_actions:
                 note_url = (latest.get("data") or {}).get("note")
                 if not note_url:
                     print("ERROR: The update server sent no release details.")
+                    return 1
+                if not str(note_url).startswith("https://"):
+                    print("ERROR: The update server sent a release details URL that is not https://.")
                     return 1
                 try:
                     desc = curl_json(note_url)
@@ -183,11 +186,17 @@ quick_actions:
                 if not bin_url or not expected_sha256 or not expected_size:
                     print('ERROR: Pending firmware upgrade is incomplete. Run "Check for Firmware Upgrade" again.')
                     return 1
+                if not str(bin_url).startswith("https://"):
+                    print("ERROR: The firmware download URL is not https://.")
+                    return 1
                 tmp_file = BIN_FILE + ".tmp"
 
                 print("Downloading firmware upgrade...")
                 remove_quiet(tmp_file)
-                if subprocess.run(["curl", "-L", "-f", "--progress-bar", "-o", tmp_file, "--", bin_url]).returncode != 0:
+                if subprocess.run([
+                    "curl", "-L", "-f", "--progress-bar", "--proto", "=https", "--proto-redir", "=https",
+                    "-o", tmp_file, "--", bin_url,
+                ]).returncode != 0:
                     print("ERROR: Failed to download firmware upgrade file.")
                     remove_quiet(tmp_file)
                     return 1

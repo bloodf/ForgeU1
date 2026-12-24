@@ -10,6 +10,7 @@ import hashlib
 import io
 import json
 import os
+import posixpath
 import stat
 import sys
 import tarfile
@@ -71,6 +72,18 @@ def _read_text(path: str, default: str = "") -> str:
 
 def _should_skip_file(name: str) -> bool:
     return name in SKIP_FILE_NAMES or name.endswith(".pyc") or name.endswith(".pyo")
+
+
+def _skip_unsafe_symlink(full_path: str, rel_path: str) -> bool:
+    """Skip the symlinks that `_safe_extract_layer` in `extended-module` refuses."""
+    if not os.path.islink(full_path):
+        return False
+    target = os.readlink(full_path)
+    resolved = posixpath.normpath(posixpath.join(posixpath.dirname(rel_path), target))
+    if not (resolved.startswith("/") or resolved == ".." or resolved.startswith("../")):
+        return False
+    print(f"Skipping symlink that points outside the layer: {rel_path} -> {target}")
+    return True
 
 
 def _tar_owner(rel_path: str):
@@ -172,12 +185,16 @@ def cmd_package(rootfs: str, snapshot_path: str, output: str) -> int:
             for dname in dirs:
                 full_d = os.path.join(cur, dname)
                 rel_d = os.path.relpath(full_d, rootfs).replace(os.sep, "/")
+                if _skip_unsafe_symlink(full_d, rel_d):
+                    continue
                 entries[rel_d] = full_d
             for fname in sorted(files):
                 if _should_skip_file(fname):
                     continue
                 full_f = os.path.join(cur, fname)
                 rel_f = os.path.relpath(full_f, rootfs).replace(os.sep, "/")
+                if _skip_unsafe_symlink(full_f, rel_f):
+                    continue
                 entries[rel_f] = full_f
 
     # 2. Only new/modified regular files for OVERLAY_DIRS.

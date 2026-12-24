@@ -470,6 +470,10 @@ class ForkUpgradeTests(unittest.TestCase):
             "",
             "- Fix Moonraker ready race",
             "",
+            "## Security & Reliability",
+            "",
+            "- Require HTTPS for mirror downloads",
+            "",
             "## Improvements",
             "",
             "- Harden SSH key checks",
@@ -487,6 +491,7 @@ class ForkUpgradeTests(unittest.TestCase):
             [
                 "Split modular updates",
                 "Fix Moonraker ready race",
+                "Require HTTPS for mirror downloads",
                 "Harden SSH key checks",
             ],
         )
