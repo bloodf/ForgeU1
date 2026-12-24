@@ -4,10 +4,12 @@
 // 
 import {
   CHANNELS,
-  cached,
+  DEVELOP_RELEASE_TAG,
   compareSemver,
   findReleaseAsset,
+  isValidBuildProfile,
   jsonResponse,
+  resolveReleaseVersion,
 } from "../../../_lib/github-releases.js";
 
 const BIN_ASSET_PREFIX = "U1_";
@@ -33,7 +35,7 @@ function upToDate(url, fullversion, notice) {
       id: 0,
       name: fullversion,
       note: noteUrl.toString(),
-      url: new URL("/firmware_upgrade", url.origin).toString(),
+      url: new URL("/docs/firmware_upgrade", url.origin).toString(),
       status: 200,
       version: fullversion,
       createDate: toApiTimestamp(new Date().toISOString()),
@@ -45,22 +47,20 @@ function upToDate(url, fullversion, notice) {
 }
 
 export async function onRequestGet(context) {
-  const { request, env, waitUntil } = context;
+  const { request, env } = context;
   const url = new URL(request.url);
   const channel = (url.searchParams.get("channel") || "stable").toLowerCase();
   const fullversion = url.searchParams.get("fullversion") || "";
   const buildProfile = url.searchParams.get("build_profile") || "extended";
-  const buildVersion = url.searchParams.get("build_version") || "";
-
-  const cache = caches.default;
-  const hit = await cache.match(request);
-  if (hit) return hit;
 
   if (!CHANNELS.includes(channel)) {
-    return cached(cache, waitUntil, request, jsonResponse(
+    return jsonResponse(
       { code: 400, msg: `invalid channel '${channel}', expected one of: ${CHANNELS.join(", ")}`, data: null },
       400,
-    ));
+    );
+  }
+  if (!isValidBuildProfile(buildProfile)) {
+    return jsonResponse({ code: 400, msg: `invalid build_profile '${buildProfile}'`, data: null }, 400);
   }
 
   let release;
@@ -72,35 +72,32 @@ export async function onRequestGet(context) {
     ));
   } catch (err) {
     // A profile this project never publishes (a fork's or a local build's,
-    // e.g. `extended-<user>`) can be answered as "already up to date" rather
+    // e.g. `extended-<user>`) is answered as "already up to date" rather
     // than with an error: `unisrv` retries a failed check every 60 seconds for as
     // long as it is connected to the cloud, but rechecks only once a day
     // after its own fullversion comes back as the latest one.
-    // Off unless `NO_ASSET_UP_TO_DATE=1` (or `true`) is set in Cloudflare.
-    const upToDateEnabled = ["1", "true"].includes(env.NO_ASSET_UP_TO_DATE);
-    if (err.noAsset && fullversion && upToDateEnabled) {
-      return cached(
-        cache,
-        waitUntil,
-        request,
-        jsonResponse(
-          upToDate(
-            url,
-            fullversion,
-            `No '${buildProfile}' build is published by this project, so no upgrade is offered for it.`,
-          ),
+    if (err.noAsset && fullversion) {
+      return jsonResponse(
+        upToDate(
+          url,
+          fullversion,
+          `No '${buildProfile}' build is published by this project, so no upgrade is offered for it.`,
         ),
+        200,
+        { noStore: true },
       );
     }
     const status = err.status || 502;
-    return cached(cache, waitUntil, request, jsonResponse({ code: status, msg: String(err.message || err), data: null }, status));
+    return jsonResponse({ code: status, msg: String(err.message || err), data: null }, status);
   }
 
-  let newVersion = (release.name || release.tag_name).replace(/^(?:Rolling:\s*)?v/, "");
+  const newVersion = resolveReleaseVersion(release);
   if (fullversion) {
-    const cmp = resolvedChannel !== "develop" ? compareSemver(newVersion, fullversion) : null;
+    // Rolling builds differ only by commit hash, which has no order.
+    const isRolling = release.tag_name.toLowerCase() === DEVELOP_RELEASE_TAG;
+    const cmp = isRolling ? null : compareSemver(newVersion, fullversion);
     if (newVersion === fullversion || (cmp !== null && cmp <= 0)) {
-      return cached(cache, waitUntil, request, jsonResponse(upToDate(url, fullversion)));
+      return jsonResponse(upToDate(url, fullversion), 200, { noStore: true });
     }
   }
 
@@ -137,5 +134,5 @@ export async function onRequestGet(context) {
     body.notice = `No '${buildProfile}' build is published on the '${channel}' channel; offering the '${resolvedChannel}' build instead.`;
   }
 
-  return cached(cache, waitUntil, request, jsonResponse(body));
+  return jsonResponse(body, 200, { noStore: true });
 }

@@ -78,25 +78,38 @@ MAX_UNPACK_BYTES = 128 * 1024 * 1024
 MAX_MEMBERS = 5000
 MAX_BOOT_RETRIES = 2
 
+# In the layer directory: `FULLVERSION` of the Base image that the layer was installed on.
+INSTALLED_BASE_NAME = ".installed-base"
+
 
 class ModuleError(Exception):
     """Expected user-facing modular update error."""
 
 
+# Keep in sync with `web/src/lib/firmware-releases.ts`.
+SEMVER_RE = re.compile(
+    r"([0-9]+)\.([0-9]+)\.([0-9]+)(?:-([A-Za-z0-9._-]+))?(?:\+[A-Za-z0-9._-]+)?"
+)
+STABLE_RANK = 4
+PRERELEASE_RANKS = {"rc": 3, "beta": 2, "alpha": 1}
+
+
 def _parse_semver_key(ver: str):
+    """Sort key of a semantic version, or None. Any other suffix ranks below `alpha`."""
     if not isinstance(ver, str):
         return None
-    text = ver.strip().lstrip("vV")
-    m = re.match(r"^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)(?:[._-]?(\d+))?)?$", text, re.IGNORECASE)
+    m = SEMVER_RE.fullmatch(re.sub(r"^[vV]", "", ver.strip()))
     if not m:
         return None
-    core = (int(m.group(1)), int(m.group(2)), int(m.group(3)))
-    tag = (m.group(4) or "").lower()
-    if not tag:
-        return (core, 3, 0)
-    rank = {"alpha": 0, "beta": 1, "rc": 2}[tag]
-    num = int(m.group(5)) if m.group(5) is not None else 0
-    return (core, rank, num)
+    core = tuple(int(part) for part in m.group(1, 2, 3))
+    if not m.group(4):
+        return (core, STABLE_RANK, ())
+    # Numbers sort by value and before words.
+    tokens = tuple(
+        (0, int(token), "") if token.isdigit() else (1, 0, token)
+        for token in re.findall(r"[0-9]+|[a-z]+", m.group(4).lower())
+    )
+    return (core, PRERELEASE_RANKS.get(tokens[0][2], 0) if tokens else 0, tokens)
 
 
 def _compare_versions(a: str, b: str):
@@ -109,6 +122,15 @@ def _compare_versions(a: str, b: str):
     if ka > kb:
         return 1
     return 0
+
+
+def _same_rolling_version(a: str, b: str) -> bool:
+    """Whether both are `develop` builds of the same version."""
+    ka, kb = _parse_semver_key(a), _parse_semver_key(b)
+    return bool(
+        ka and kb and ka[0] == kb[0]
+        and all((1, 0, "develop") in key[2] for key in (ka, kb))
+    )
 
 
 def _remove_quiet(*paths: str) -> None:
@@ -298,15 +320,16 @@ def parse_checksums_table(body: str, asset_name: str) -> dict:
 
 
 def extract_release_version(release: dict, asset_name: str, prefix: str, suffix: str) -> str:
-    raw_name = str(release.get("name") or "").strip()
-    if raw_name and raw_name.lower() != "rolling":
-        ver = re.sub(r"^(?:Rolling:\s*)?v", "", raw_name, flags=re.IGNORECASE).strip()
-        if ver and ver.lower() != "rolling":
-            return ver
+    # Only the rolling release, whose tag never changes, carries its version in the name.
     raw_tag = str(release.get("tag_name") or "").strip()
     if raw_tag and raw_tag.lower() != "rolling":
         ver = re.sub(r"^v", "", raw_tag, flags=re.IGNORECASE).strip()
         if ver:
+            return ver
+    raw_name = str(release.get("name") or "").strip()
+    if raw_name and raw_name.lower() != "rolling":
+        ver = re.sub(r"^(?:Rolling:\s*)?v", "", raw_name, flags=re.IGNORECASE).strip()
+        if ver and ver.lower() != "rolling":
             return ver
     if asset_name.startswith(prefix) and asset_name.endswith(suffix):
         return asset_name[len(prefix):-len(suffix)]
@@ -477,10 +500,11 @@ def sync_apps_manifest(
             raise ModuleError(f"Manifest entry '{name}' has invalid strip_components '{strip}'.")
 
         override_path = os.path.join(pkg_override_dir, f"{name}.override")
-        if ver == base["version"]:
+        cmp_base = _compare_versions(ver, base["version"])
+        if ver == base["version"] or (cmp_base is not None and cmp_base < 0):
             if os.path.exists(override_path) or os.path.islink(override_path):
                 _remove_quiet(override_path)
-                changes.append((name, "reset-to-base", ver))
+                changes.append((name, "reset-to-base", base["version"]))
             continue
 
         body = (
@@ -606,6 +630,11 @@ def _safe_extract_layer(archive_path: str, staging_dir: str) -> dict:
                 shutil.copyfileobj(src, out_f)
             os.chmod(dest, stat.S_IMODE(member.mode) & ~0o6000)
 
+    # `makedirs` applies the umask, so an install over SSH with `umask 077` would leave
+    # directories that the `lava` user cannot read.
+    for cur, _dirs, _files in os.walk(real_staging):
+        os.chmod(cur, 0o755)
+
     manifest_path = os.path.join(real_staging, "manifest.json")
     if not os.path.isfile(manifest_path):
         raise ModuleError("Layer archive is missing manifest.json.")
@@ -646,6 +675,34 @@ def _prune_old_layers(extended_dir: str) -> None:
             full = os.path.join(extended_dir, entry)
             if os.path.isdir(full) and not os.path.islink(full):
                 shutil.rmtree(full, ignore_errors=True)
+
+
+def _clear_overrides(pkg_override_dir: str) -> None:
+    if os.path.isdir(pkg_override_dir):
+        for name in os.listdir(pkg_override_dir):
+            if name.endswith(".override"):
+                _remove_quiet(os.path.join(pkg_override_dir, name))
+
+
+def _write_last_rollback(extended_dir: str, version: str, reason: str) -> None:
+    _write_text_atomic(
+        os.path.join(extended_dir, ".last-rollback"), f"{reason}\nversion={version}\n"
+    )
+
+
+def _rollback_warning(extended_dir: str, offered: str) -> str:
+    """Warning for a layer that was rolled back here, or a later one. Empty when neither."""
+    lines = _read_text(os.path.join(extended_dir, ".last-rollback")).splitlines()
+    if not lines:
+        return ""
+    failed = next((line[8:].strip() for line in lines if line.startswith("version=")), "")
+    if failed and failed == offered:
+        return f"WARNING: Layer {offered} was already rolled back on this printer: {lines[0]}"
+    cmp_failed = _compare_versions(offered, failed)
+    if cmp_failed is not None and cmp_failed < 0:
+        return ""
+    name = f"Layer {failed}" if failed else "A layer"
+    return f"WARNING: {name} was rolled back on this printer: {lines[0]}"
 
 
 def _sync_fs() -> None:
@@ -736,7 +793,8 @@ def cmd_check(
         raise ModuleError(f"Invalid build profile '{profile}'.")
     base_ver = _read_text(base_version_path, "unknown")
     current_ver = _current_version(extended_dir, fullversion_path)
-    effective_channel = resolve_effective_channel(channel, current_ver)
+    # `auto` follows the Base image, not a modular layer from another channel.
+    effective_channel = resolve_effective_channel(channel, _read_text(fullversion_path))
 
     api_url = build_release_api_url(source_url, effective_channel)
     auto_note = " [auto]" if channel == "auto" else ""
@@ -830,6 +888,9 @@ def cmd_check(
     print(f"Base required: {base_ver}", file=out)
     print(f"Size: {size_mb:.2f} MB ({sums['size']} bytes)", file=out)
     print(f"SHA256: {sums['sha256']}", file=out)
+    warning = _rollback_warning(extended_dir, version)
+    if warning:
+        print(warning, file=out)
     if notes:
         print(file=out)
         print("Release notes:", file=out)
@@ -858,6 +919,8 @@ def cmd_install(
     source_url_path: str = SOURCE_URL_PATH,
     build_profile_path: str = BUILD_PROFILE_PATH,
     base_version_path: str = BASE_VERSION_PATH,
+    fullversion_path: str = FULLVERSION_PATH,
+    cfg_path: str = EXTENDED_CFG_PATH,
     extended_dir: str = EXTENDED_DIR,
     pending_path: str = PENDING_LAYER_PATH,
     download_fn=curl_download_file,
@@ -884,6 +947,15 @@ def cmd_install(
     if pending_profile != current_profile:
         raise ModuleError(
             f"Refusing layer for profile '{pending_profile}' on '{current_profile}' build."
+        )
+
+    base_fullversion = _read_text(fullversion_path)
+    effective_channel = resolve_effective_channel(read_channel(cfg_path), base_fullversion)
+    pending_channel = str(pending.get("channel") or "").strip()
+    if pending_channel != effective_channel:
+        raise ModuleError(
+            f"Refusing layer from the '{pending_channel}' channel: the update channel is now "
+            f"'{effective_channel}'. Run \"Check for Modular Update\" again."
         )
 
     download_url = validate_github_url(
@@ -925,6 +997,8 @@ def cmd_install(
         manifest = _safe_extract_layer(archive_path, staging_dir)
         expected_base = _read_text(base_version_path, "")
         _validate_layer_manifest(manifest, current_profile, expected_base)
+
+        _write_text_atomic(os.path.join(staging_dir, INSTALLED_BASE_NAME), f"{base_fullversion}\n")
 
         layer_name = f"layer-{version}"
         final_dir = os.path.join(extended_dir, layer_name)
@@ -987,6 +1061,7 @@ def cmd_boot_activate(
     base_version_path: str = BASE_VERSION_PATH,
     build_profile_path: str = BUILD_PROFILE_PATH,
     active_status_path: str = ACTIVE_STATUS_PATH,
+    pkg_override_dir: str = PKG_OVERRIDE_DIR,
     run_cmd=_default_run_cmd,
     out=sys.stdout,
 ) -> int:
@@ -1004,6 +1079,7 @@ def cmd_boot_activate(
         print(f"WARNING: {reason}", file=out)
         prev = os.readlink(previous_link) if os.path.islink(previous_link) else ""
         cur = os.readlink(active_link) if os.path.islink(active_link) else ""
+        cur_version = os.path.basename(cur)[len("layer-"):]
         if prev and prev != cur and os.path.isdir(os.path.join(extended_dir, prev)):
             _swap_symlink(active_link, prev)
             _remove_quiet(previous_link)
@@ -1011,9 +1087,17 @@ def cmd_boot_activate(
         else:
             _remove_quiet(active_link)
             print("Disabled modular layer; booting base image.", file=out)
-        _write_text_atomic(os.path.join(extended_dir, ".last-rollback"), f"{reason}\n")
+        _write_last_rollback(extended_dir, cur_version, reason)
         _remove_quiet(boot_pending)
         _sync_fs()
+
+    def clear_layer(reason: str) -> int:
+        """Boot the Base image. App overrides were made for the same older Base, so drop them too."""
+        print(reason, file=out)
+        _remove_quiet(active_link, boot_pending)
+        _clear_overrides(pkg_override_dir)
+        _sync_fs()
+        return 0
 
     # Boot-loop guard: two unconfirmed boots roll back automatically.
     if os.path.isfile(boot_pending):
@@ -1044,24 +1128,27 @@ def cmd_boot_activate(
     expected_base = _read_text(base_version_path, "")
     expected_full = _read_text(fullversion_path, "")
 
+    installed_base = _read_text(os.path.join(layer_dir, INSTALLED_BASE_NAME))
+    if installed_base and expected_full and installed_base != expected_full:
+        return clear_layer(
+            f"Base image changed from {installed_base} to {expected_full}; clearing older layer."
+        )
+
     try:
         _validate_layer_manifest(manifest, expected_profile, expected_base)
     except ModuleError as exc:
-        print(f"Disabling incompatible modular layer: {exc}", file=out)
-        _remove_quiet(active_link, boot_pending)
-        _sync_fs()
-        return 0
+        return clear_layer(f"Disabling incompatible modular layer: {exc}")
 
     manifest_ver = str(manifest.get("version") or "").strip()
-    cmp_full = _compare_versions(manifest_ver, expected_full) if (expected_full and manifest_ver) else None
+    cmp_full = _compare_versions(manifest_ver, expected_full)
+    # Rolling builds of one version differ only by commit hash, which has no order. A layer
+    # that was installed on this same Base is then the newer one.
+    if installed_base and _same_rolling_version(manifest_ver, expected_full):
+        cmp_full = None
     if expected_full and (manifest_ver == expected_full or (cmp_full is not None and cmp_full <= 0)):
-        print(
-            f"Base image ({expected_full}) is equal to or newer than layer {manifest_ver}; clearing redundant layer.",
-            file=out,
+        return clear_layer(
+            f"Base image ({expected_full}) is equal to or newer than layer {manifest_ver}; clearing redundant layer."
         )
-        _remove_quiet(active_link, boot_pending)
-        _sync_fs()
-        return 0
 
     mounted = []
     ovl_root = os.path.join(os.path.dirname(active_status_path), "ovl")
@@ -1144,6 +1231,13 @@ def cmd_boot_activate(
         disable_or_rollback(f"Modular layer mount failed: {exc}")
         return 0
 
+    if not installed_base and expected_full:
+        # Installed by a version that did not record it.
+        try:
+            _write_text_atomic(os.path.join(layer_dir, INSTALLED_BASE_NAME), f"{expected_full}\n")
+        except OSError as exc:
+            print(f"WARNING: cannot record the Base version of the layer: {exc}", file=out)
+
     _write_json_atomic(
         active_status_path,
         {
@@ -1206,10 +1300,7 @@ def cmd_reset(
         os.path.join(extended_dir, ".last-rollback"),
         pending_path,
     )
-    if os.path.isdir(pkg_override_dir):
-        for name in os.listdir(pkg_override_dir):
-            if name.endswith(".override"):
-                _remove_quiet(os.path.join(pkg_override_dir, name))
+    _clear_overrides(pkg_override_dir)
     _sync_fs()
     print("Modular layer and app overrides cleared.", file=out)
     return 0
@@ -1237,6 +1328,8 @@ def main(argv=None) -> int:
     sub.add_parser("reset")
 
     args = parser.parse_args(argv)
+    # Everything here is read by other users, whatever the umask of the SSH session is.
+    os.umask(0o022)
     try:
         if args.command == "status":
             return cmd_status(short=args.short, as_json=args.json)

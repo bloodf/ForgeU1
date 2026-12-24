@@ -58,9 +58,11 @@ export default async function Guide(props: Props) {
       return (
         <Tag id={id}>
           {children}
-          <a href={"#" + id} className="permalink" aria-label="Link to this section">
-            <Link2 size={17} />
-          </a>
+          {id && (
+            <a href={"#" + id} className="permalink" aria-label="Link to this section">
+              <Link2 size={17} />
+            </a>
+          )}
         </Tag>
       );
     };

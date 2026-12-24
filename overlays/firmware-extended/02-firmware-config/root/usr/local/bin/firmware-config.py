@@ -9,18 +9,22 @@ import functools
 import glob
 import gzip
 import importlib.util
+import ipaddress
 import json
 import os
 import pwd
 import re
+import runpy
 import shutil
 import signal
+import socket
 import subprocess
 import tarfile
 import tempfile
 import threading
 import time
 import fcntl
+import urllib.error
 import urllib.request
 import yaml
 import zlib
@@ -76,6 +80,10 @@ EXTENDED_CFG = os.environ.get("EXTENDED_CFG", "/home/lava/printer_data/config/ex
 EXTENDED_DIR = os.environ.get("EXTENDED_DIR", "/home/lava/printer_data/config/extended")
 MOONRAKER_URL = os.environ.get("MOONRAKER_URL", "http://127.0.0.1:7125")
 MOONRAKER_TIMEOUT = 2
+KLIPPY_SOCK_PATH = os.environ.get("KLIPPY_SOCK_PATH", "/home/lava/printer_data/comms/klippy.sock")
+MOONRAKER_SOCK_PATH = os.environ.get("MOONRAKER_SOCK_PATH", "/home/lava/printer_data/comms/moonraker.sock")
+HOSTNAME_PATH = os.environ.get("HOSTNAME_PATH", "/etc/hostname")
+DHCP_DOMAIN_DIR = os.environ.get("DHCP_DOMAIN_DIR", "/run/dhcp-domain")
 FULLVERSION_PATH = os.environ.get("FULLVERSION_PATH", "/etc/FULLVERSION")
 BASE_VERSION_PATH = os.environ.get("BASE_VERSION_PATH", "/etc/BASE_VERSION")
 BUILD_PROFILE_PATH = os.environ.get("BUILD_PROFILE_PATH", "/etc/BUILD_PROFILE")
@@ -291,6 +299,70 @@ def web_flag(key):
         return True
     return cfg.get("web", key, fallback="true").strip().lower() != "false"
 
+def unix_socket_request(path, method, params=None):
+    """Send one request to the API socket of Klipper or Moonraker. Returns its result, or None."""
+    request = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}
+    deadline = time.monotonic() + MOONRAKER_TIMEOUT
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+            sock.settimeout(MOONRAKER_TIMEOUT)
+            sock.connect(path)
+            sock.sendall(json.dumps(request).encode() + b"\x03")
+            buf = b""
+            # Moonraker sends notifications on the same socket, so wait for the matching id.
+            while time.monotonic() < deadline:
+                data = sock.recv(4096)
+                if not data:
+                    break
+                *messages, buf = (buf + data).split(b"\x03")
+                for message in messages:
+                    response = json.loads(message)
+                    if response.get("id") == 1:
+                        return response.get("result")
+    except (OSError, ValueError, AttributeError) as e:
+        log(f"No answer from {path}: {e}")
+    return None
+
+def klippy_print_state():
+    """The print state from Klipper itself, or None if it does not answer. Needs no login."""
+    result = unix_socket_request(KLIPPY_SOCK_PATH, "objects/query", {"objects": {"print_stats": ["state"]}})
+    if not isinstance(result, dict):
+        return None
+    try:
+        return str(result["status"]["print_stats"]["state"])
+    except (KeyError, TypeError):
+        return None
+
+# Returned as the print state when Moonraker answers but refuses to tell it.
+PRINT_STATE_LOCKED = "unknown (auth required)"
+
+def printer_hostnames():
+    """Names that this printer goes by, without `.local`."""
+    names = {_read_text(HOSTNAME_PATH), _read_extended_value("network", "hostname")}
+    alias = _read_extended_value("network", "mdns_hostname_alias")
+    if alias.lower() not in ("true", "false", "1", "0", "yes", "no", "on", "off"):
+        names.add(alias)
+    names = {name.lower() for name in names if name}
+    domains = " ".join(_read_text(path) for path in glob.glob(os.path.join(DHCP_DOMAIN_DIR, "*"))).lower().split()
+    return names | {f"{name}.{domain.strip('.')}" for name in names for domain in domains}
+
+def is_local_host(netloc):
+    """Whether a `Host` header names this printer.
+
+    A page can point its own domain at the address of the printer, which makes its requests
+    same-origin. It cannot do that with an IP address, a local-only name or the printer's name.
+    """
+    try:
+        host = (urlparse(f"//{netloc}").hostname or "").rstrip(".")
+    except ValueError:
+        return False
+    try:
+        ipaddress.ip_address(host)
+        return True
+    except ValueError:
+        pass
+    return host == "localhost" or host.endswith((".local", ".lan")) or host in printer_hostnames()
+
 ACTIONS_CGROUP = os.path.join(os.environ.get("CGROUP_ROOT", "/sys/fs/cgroup"), "ext", "actions")
 
 def outside_service_cgroup(cmd):
@@ -406,20 +478,39 @@ _SAFE_PATH_RE = r"[A-Za-z0-9_./:+-]+"
 _EXT_CFG_BIN = "/usr/local/bin/extended-config.py"
 _WEB_THEME_BIN = "/usr/local/share/firmware-config/bin/web-theme"
 _AI_CTL_BIN = "/usr/local/share/firmware-config/bin/ai-detection-ctl"
+_RFID_MAPPING_BIN = "/usr/local/bin/rfid_reader_mapping.py"
 _SECTION_HEADER_RE_CACHE = {}
 
 _TEST_SINGLE_RE = re.compile(rf"^test\s+-([efdxLs])\s+({_SAFE_PATH_RE})$")
 _TEST_FILE_AND_NOT_RE = re.compile(
     rf"^test\s+-f\s+({_SAFE_PATH_RE})\s+-a\s+!\s+-f\s+({_SAFE_PATH_RE})$"
 )
-_BRACKET_SINGLE_RE = re.compile(rf"^\[\s*-(s|L|e|f|d)\s+({_SAFE_PATH_RE})\s*\]$")
-_BRACKET_NOT_E_AND_S_RE = re.compile(
-    rf"^\[\s*!\s+-e\s+({_SAFE_PATH_RE})\s*\]\s*&&\s*\[\s*-s\s+({_SAFE_PATH_RE})\s*\]$"
+_EXT_GET = (
+    rf"{_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)"
+    r"""\s+(''|""|[A-Za-z0-9_.:/-]+)(?:\s+2>/dev/null)?"""
 )
-_BRACKET_FORK_CHECK_RE = re.compile(
-    rf"^\[\s*!\s+-e\s+({_SAFE_PATH_RE})\s*\]\s*&&\s*\[\s*-s\s+({_SAFE_PATH_RE})\s*\]\s*"
-    rf'&&\s*\[\s*"\$\({_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)(?:\s+(?!2>/dev/null)([^\s")]+))?(?:\s+2>/dev/null)?\)"\s*(=|!=)\s*"([^"]*)"\s*\]$'
+_BRACKET_PATH_RE = re.compile(rf"\[\s+(!\s+)?-([efdxLs])\s+({_SAFE_PATH_RE})\s+\]")
+_BRACKET_EXT_GET_RE = re.compile(rf'\[\s+"\$\({_EXT_GET}\)"\s+(=|!=)\s+"([^"$`\\]*)"\s+\]')
+_CAT_RE = re.compile(rf'cat\s+({_SAFE_PATH_RE})(?:\s+2>/dev/null\s+\|\|\s+echo\s+([A-Za-z0-9_-]+))?')
+_EXT_GET_OPENRFID_RE = re.compile(rf"{_EXT_GET}\s*\|\s*grep\s+-qE\s+'\^openrfid\(-generic\)\?\$'")
+_SED_CASE_RE = re.compile(
+    rf"""VALUE=\$\(sed -n 's/\^([a-z0-9_]+): \*\\\(\[0-9\.\]\*\\\)\.\*/\\1/p' ({_SAFE_PATH_RE}) 2>/dev/null\)\n"""
+    r"""case "\$VALUE" in\n((?:\s*[0-9.]+\) echo "[^"$`\\]*" ;;\n)+)\s*\*\) echo "([^"$`\\]*)" ;;\nesac"""
 )
+_SED_CASE_ITEM_RE = re.compile(r'([0-9.]+)\) echo "([^"]*)"')
+
+# Parts of the `if ...; elif ...; else ...; fi` scripts that `_parse_if_chain` understands.
+_CHAIN_SET_RE = re.compile(rf"([A-Z_]+)=({_SAFE_PATH_RE})")
+_CHAIN_SET_EXT_RE = re.compile(rf"([A-Z_]+)=\$\({_EXT_GET}\)")
+_CHAIN_IF_RE = re.compile(r"(if|elif)\s+(.+);\s+then")
+_CHAIN_ECHO_RE = re.compile(r'echo\s+"([^"$`\\]*)"')
+_CHAIN_PATH = rf'(?:"\$([A-Z_]+)({_SAFE_PATH_RE})?"|({_SAFE_PATH_RE}))'
+_CHAIN_TEST_RE = re.compile(rf"(?:test\s+-([ef])\s+{_CHAIN_PATH}|\[\s+(!\s+)?-([ef])\s+{_CHAIN_PATH}\s+\])")
+_CHAIN_GREP_RE = re.compile(
+    rf"grep -q '\^([A-Za-z0-9_:# ]*)(\[\[:space:\]\]\*)?([A-Za-z0-9]*)' {_CHAIN_PATH} 2>/dev/null"
+)
+_CHAIN_HAS_RE = re.compile(rf'{_EXT_CFG_BIN}\s+has\s+{_CHAIN_PATH}\s+"([A-Za-z0-9_./ -]+)"\s+&>/dev/null')
+_CHAIN_VAR_RE = re.compile(r'\[\s+(?:-z\s+"\$([A-Z_]+)"|"\$([A-Z_]+)"\s+=\s+"([^"$`\\]*)")\s+\]')
 _TEST_N_EXT_GET_RE = re.compile(
     rf'^test\s+-n\s+"\$\({_EXT_CFG_BIN}\s+get\s+({_SAFE_PATH_RE})\s+([A-Za-z0-9_.-]+)\s+([A-Za-z0-9_.-]+)(?:\s+(?!2>/dev/null)(?:\'\'|""|[^\s")]+))?(?:\s+2>/dev/null)?\)"$'
 )
@@ -564,6 +655,144 @@ def _fast_ai_detection_get(key):
     return 0, "enabled" if value else "disabled"
 
 
+def _bracket_term(term):
+    """Function that evaluates one `[ ... ]` test, or None if it is not a known one."""
+    m = _BRACKET_PATH_RE.fullmatch(term)
+    if m:
+        return lambda: _fast_path_test(m.group(2), m.group(3)) != bool(m.group(1))
+    m = _BRACKET_EXT_GET_RE.fullmatch(term)
+    if m:
+        cfg_file, section, key, default, operator, expected = m.groups()
+        return lambda: (
+            _fast_ext_get(cfg_file, section, key, _unquote_default(default))[1] == expected
+        ) == (operator == "=")
+    return None
+
+
+def _fast_bracket_list(text):
+    """Evaluate `[ ... ] && [ ... ]` or `[ ... ] || [ ... ]`."""
+    combine, separator = (any, "||") if "||" in text else (all, "&&")
+    terms = [_bracket_term(term.strip()) for term in text.split(separator)]
+    if None in terms:
+        return None
+    return (0, "") if combine(term() for term in terms) else (1, "")
+
+
+def _read_lines(path):
+    """Lines of a file as `grep` and `sed` see them, or none if it cannot be read."""
+    try:
+        with open(path, encoding="utf-8", newline="\n") as f:
+            return f.read().split("\n")
+    except OSError:
+        return []
+
+
+def _chain_condition(text):
+    """Function that evaluates one condition of an `if` chain with the shell variables, or None."""
+    def path(variables, name, suffix, literal):
+        return variables[name] + (suffix or "") if name else literal
+
+    m = _CHAIN_TEST_RE.fullmatch(text)
+    if m:
+        g = m.groups()
+        flag, where, negate = (g[0], g[1:4], False) if g[0] else (g[5], g[6:9], bool(g[4]))
+        return lambda v: _fast_path_test(flag, path(v, *where)) != negate
+    m = _CHAIN_GREP_RE.fullmatch(text)
+    if m:
+        # The `C` locale meaning of `[:space:]`.
+        pattern = re.compile(
+            re.escape(m.group(1)) + (r"[ \t\r\f\v]*" if m.group(2) else "") + re.escape(m.group(3))
+        )
+        return lambda v: any(pattern.match(line) for line in _read_lines(path(v, *m.groups()[3:6])))
+    m = _CHAIN_HAS_RE.fullmatch(text)
+    if m:
+        return lambda v: _fast_ext_has(path(v, *m.groups()[:3]), m.group(4))[0] == 0
+    m = _CHAIN_VAR_RE.fullmatch(text)
+    if m:
+        name, expected = (m.group(1), "") if m.group(1) else (m.group(2), m.group(3))
+        return lambda v: v[name] == expected
+    return None
+
+
+@functools.lru_cache(maxsize=128)
+def _parse_if_chain(script):
+    """Parse variables and an `if` chain where every branch only echoes a constant.
+
+    Returns ([(name, function)], [(condition, text)]), or None if any line is something else.
+    """
+    lines = [line.strip() for line in script.splitlines() if line.strip()]
+    variables, branches = [], []
+    while lines:
+        m = _CHAIN_SET_RE.fullmatch(lines[0])
+        if m:
+            variables.append((m.group(1), lambda value=m.group(2): value))
+        else:
+            m = _CHAIN_SET_EXT_RE.fullmatch(lines[0])
+            if not m:
+                break
+            args = (*m.groups()[1:4], _unquote_default(m.group(5)))
+            variables.append((m.group(1), lambda args=args: _fast_ext_get(*args)[1]))
+        lines.pop(0)
+
+    if len(lines) < 5 or len(lines) % 2 == 0 or lines[-3] != "else" or lines[-1] != "fi":
+        return None
+    for i in range(0, len(lines) - 1, 2):
+        echo = _CHAIN_ECHO_RE.fullmatch(lines[i + 1])
+        if not echo:
+            return None
+        if i == len(lines) - 3:
+            condition = lambda _variables: True
+        else:
+            m = _CHAIN_IF_RE.fullmatch(lines[i])
+            if not m or (m.group(1) == "if") != (i == 0):
+                return None
+            condition = _chain_condition(m.group(2))
+        if condition is None:
+            return None
+        branches.append((condition, echo.group(1)))
+    return variables, branches
+
+
+def _fast_script(script):
+    """Evaluate the read-only scripts of settings that only look at files and `extended2.cfg`."""
+    try:
+        chain = _parse_if_chain(script)
+        if chain:
+            variables = {name: read() for name, read in chain[0]}
+            return 0, next(text for condition, text in chain[1] if condition(variables)).strip()
+        m = _SED_CASE_RE.fullmatch(script)
+        if m:
+            key, path, cases, default = m.groups()
+            line_re = re.compile(rf"{key}: *([0-9.]*)")
+            found = [hit.group(1) for hit in map(line_re.match, _read_lines(path)) if hit]
+            value = "\n".join(found).rstrip("\n")
+            return 0, dict(reversed(_SED_CASE_ITEM_RE.findall(cases))).get(value, default).strip()
+    except (KeyError, UnicodeDecodeError):
+        # An unset variable, or bytes that `grep` and `sed` treat in their own way.
+        pass
+    return None
+
+
+@functools.lru_cache(maxsize=1)
+def _load_rfid_mapping(path, _mtime_ns):
+    return runpy.run_path(path, run_name="rfid_reader_mapping")
+
+
+def _fast_rfid_mapping(command):
+    """Run a read command of `rfid_reader_mapping.py` in this process, with its own code."""
+    try:
+        module = _load_rfid_mapping(_RFID_MAPPING_BIN, os.stat(_RFID_MAPPING_BIN).st_mtime_ns)
+        mapping, rfid_mode, external_mode = module["read_settings"]()
+    except Exception as e:
+        log(f"Cannot run {_RFID_MAPPING_BIN} in this process: {e}")
+        return None
+    if command == "mapping":
+        return 0, ",".join(str(value) for value in mapping)
+    if command == "external":
+        return 0, external_mode
+    return (0 if rfid_mode == "external" else 1), ""
+
+
 def _try_fast_read_cmd(cmd):
     """Evaluate common read-only commands in-process; return None to fall back to subprocess."""
     if isinstance(cmd, (list, tuple)):
@@ -576,6 +805,8 @@ def _try_fast_read_cmd(cmd):
             return _fast_web_theme_get()
         if len(cmd) == 3 and cmd[0] == _AI_CTL_BIN and cmd[1] == "get":
             return _fast_ai_detection_get(cmd[2])
+        if len(cmd) == 2 and cmd[0] == _RFID_MAPPING_BIN and cmd[1] in ("mapping", "external"):
+            return _fast_rfid_mapping(cmd[1])
         if len(cmd) == 3 and cmd[0] == "bash" and cmd[1] == "-c" and isinstance(cmd[2], str):
             script = cmd[2].strip()
             m = _BASH_TEST_ECHO_RE.match(script)
@@ -594,6 +825,7 @@ def _try_fast_read_cmd(cmd):
             if m:
                 _, val = _fast_ext_get(m.group(2), m.group(3), m.group(4), "")
                 return 0, m.group(5) if val else m.group(6)
+            return _fast_script(script)
         return None
 
     if isinstance(cmd, str):
@@ -605,20 +837,21 @@ def _try_fast_read_cmd(cmd):
         if m:
             ok = os.path.isfile(m.group(1)) and not os.path.isfile(m.group(2))
             return (0, "") if ok else (1, "")
-        m = _BRACKET_SINGLE_RE.match(text)
+        if text.startswith("["):
+            return _fast_bracket_list(text)
+        if text == f"{_RFID_MAPPING_BIN} is-external":
+            return _fast_rfid_mapping("is-external")
+        m = _CAT_RE.fullmatch(text)
         if m:
-            return (0, "") if _fast_path_test(m.group(1), m.group(2)) else (1, "")
-        m = _BRACKET_NOT_E_AND_S_RE.match(text)
+            try:
+                with open(m.group(1), encoding="utf-8", errors="replace") as f:
+                    return 0, f.read().strip()
+            except OSError:
+                return (0, m.group(2)) if m.group(2) else (1, "")
+        m = _EXT_GET_OPENRFID_RE.fullmatch(text)
         if m:
-            ok = (not os.path.exists(m.group(1))) and _fast_path_test("s", m.group(2))
-            return (0, "") if ok else (1, "")
-        m = _BRACKET_FORK_CHECK_RE.match(text)
-        if m:
-            if os.path.exists(m.group(1)) or not _fast_path_test("s", m.group(2)):
-                return 1, ""
-            _, val = _fast_ext_get(m.group(3), m.group(4), m.group(5), _unquote_default(m.group(6)))
-            ok = (val == m.group(8)) if m.group(7) == "=" else (val != m.group(8))
-            return (0, "") if ok else (1, "")
+            _, val = _fast_ext_get(*m.groups()[:3], _unquote_default(m.group(4)))
+            return (0, "") if val in ("openrfid", "openrfid-generic") else (1, "")
         m = _TEST_N_EXT_GET_RE.match(text)
         if m:
             _, val = _fast_ext_get(m.group(1), m.group(2), m.group(3), "")
@@ -783,6 +1016,9 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/api/status":
             self.handle_status()
+        elif path == "/api/enabled":
+            # `S99modular-confirm` checks this, so it must stay fast and must not need a login.
+            self.send_json({"enabled": True})
         elif path == "/api/capabilities":
             self.handle_capabilities()
         elif path == "/api/settings":
@@ -836,7 +1072,12 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
         origin = self.headers.get("Origin")
         if origin is None:
             return True
-        return urlparse(origin).netloc.lower() == self.headers.get("Host", "").lower()
+        host = self.headers.get("Host", "").lower()
+        try:
+            same_host = urlparse(origin).netloc.lower() == host
+        except ValueError:
+            return False
+        return same_host and is_local_host(host)
 
     def _moonraker_auth_context(self):
         """Extract Authorization (header or moonraker_token cookie), X-Api-Key, and ?token=."""
@@ -858,23 +1099,55 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
         query_token = (parse_qs(urlparse(self.path).query).get("token") or [""])[0].strip()
         return headers, query_token
 
-    def _is_print_protected(self):
-        """Return the print state if a print is active and protected, otherwise None."""
-        if not web_flag("protect_active_print"):
-            return None
-        # With Web Authentication on, Moonraker wants the login of the user even from localhost.
-        headers, query_token = self._moonraker_auth_context()
+    @staticmethod
+    def _moonraker_print_state(headers, query_token=""):
+        """Ask Moonraker for the print state. Returns (state or None, whether it wants a login)."""
         url = f"{MOONRAKER_URL}/printer/objects/query?print_stats"
         if query_token:
             url += "&" + urlencode({"token": query_token})
         request = urllib.request.Request(url, headers=headers)
         try:
             with urllib.request.urlopen(request, timeout=MOONRAKER_TIMEOUT) as response:
-                state = json.load(response)["result"]["status"]["print_stats"]["state"]
+                return json.load(response)["result"]["status"]["print_stats"]["state"], False
+        except urllib.error.HTTPError as e:
+            e.close()
+            log(f"Cannot read the print state from Moonraker: {e}")
+            return None, e.code == 401
         except Exception as e:
-            log(f"Cannot read the print state, not blocking: {e}")
+            log(f"Cannot read the print state from Moonraker: {e}")
+            return None, False
+
+    def _print_state(self):
+        """The print state, None if nothing answers, or PRINT_STATE_LOCKED if Moonraker refuses it."""
+        # With Web Authentication on, Moonraker wants the login of the user even from localhost.
+        headers, query_token = self._moonraker_auth_context()
+        # A `?token=` works once, and nginx has already used it to check this request.
+        if query_token:
+            state = klippy_print_state()
+            if state is not None:
+                return state
+        state, denied = self._moonraker_print_state(headers, query_token)
+        if denied and not query_token:
+            state = klippy_print_state()
+        if not denied or state is not None:
+            return state
+        # Moonraker trusts its own socket.
+        api_key = unix_socket_request(MOONRAKER_SOCK_PATH, "access.get_api_key")
+        if isinstance(api_key, str) and api_key.strip():
+            state, denied = self._moonraker_print_state({"X-Api-Key": api_key.strip()})
+            if not denied:
+                return state
+        return PRINT_STATE_LOCKED
+
+    def _is_print_protected(self):
+        """Return the print state if a print is active and protected, otherwise None."""
+        if not web_flag("protect_active_print"):
             return None
-        return state if state in ("printing", "paused") else None
+        state = self._print_state()
+        if state is None:
+            # Klipper or Moonraker is down. Settings must keep working to repair that.
+            log("Print state unknown, not blocking")
+        return state if state in ("printing", "paused", PRINT_STATE_LOCKED) else None
 
     def _refuse_while_printing(self, body_read=False):
         """Send a 409 and return True if a protected print is active."""
@@ -950,6 +1223,14 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
     def _finish_text_stream(self):
         pass
 
+    @staticmethod
+    def _drain(process):
+        """Read the rest of the output. Closing the pipe would kill the command with SIGPIPE."""
+        with process.stdout:
+            for _line in process.stdout:
+                pass
+        process.wait()
+
     def _stream_command(self, cmd, stop_token=None, env=None):
         self.read_pool.invalidate()
         process = subprocess.Popen(
@@ -962,18 +1243,23 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             env=env,
             start_new_session=True
         )
+        draining = False
         try:
             for line in iter(process.stdout.readline, ""):
                 self._write_stream_chunk(line)
                 if stop_token and stop_token in line:
+                    # `systemUpgrade.sh` still has to reach its forced reset.
+                    threading.Thread(target=self._drain, args=(process,), daemon=True).start()
+                    draining = True
                     return 0, True
             process.wait()
             return process.returncode, False
         finally:
-            try:
-                process.stdout.close()
-            except Exception:
-                pass
+            if not draining:
+                try:
+                    process.stdout.close()
+                except Exception:
+                    pass
             self.read_pool.invalidate()
 
     @exclusive

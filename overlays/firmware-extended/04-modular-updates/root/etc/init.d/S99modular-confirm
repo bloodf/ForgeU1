@@ -2,30 +2,63 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-PackageHomePage: https://github.com/bloodf/ForgeU1
 
-# Confirm a pending modular layer boot only after Moonraker answers HTTP 200/401.
+# Confirm a pending modular layer boot only when all of these work:
+# - Moonraker answers HTTP 200 or 401
+# - Firmware Config answers HTTP 200, unless `[web] firmware_config` is `false`
+# - the Klipper process runs. It does not have to be `ready`, because a mistake in
+#   `printer.cfg` is not the fault of the layer
 # Leaves `.boot-pending` intact on timeout so the 2-boot rollback guard triggers.
 
-MOD_BIN="/usr/local/bin/extended-module"
-BOOT_PENDING="/oem/modules/extended/.boot-pending"
-ACTIVE_LAYER="/run/modular-layer/active.json"
-HEALTH_URL="http://127.0.0.1:7125/server/info"
+MOD_BIN="${MOD_BIN:-/usr/local/bin/extended-module}"
+BOOT_PENDING="${BOOT_PENDING:-/oem/modules/extended/.boot-pending}"
+ACTIVE_LAYER="${ACTIVE_LAYER:-/run/modular-layer/active.json}"
+MOONRAKER_HEALTH_URL="http://127.0.0.1:7125/server/info"
+FIRMWARE_CONFIG_HEALTH_URL="http://127.0.0.1:9091/api/enabled"
+EXTENDED_CFG="${EXTENDED_CFG:-/home/lava/printer_data/config/extended/extended2.cfg}"
+EXTENDED_CONFIG_PY="${EXTENDED_CONFIG_PY:-/usr/local/bin/extended-config.py}"
+KLIPPER_PIDFILE="${KLIPPER_PIDFILE:-/var/run/klipper.pid}"
+PROC_DIR="${PROC_DIR:-/proc}"
+MAX_TRIES="${MAX_TRIES:-30}"
 
-if [ -x /usr/local/bin/curl ]; then
-    CURL_BIN="/usr/local/bin/curl"
-else
-    CURL_BIN="curl"
+if [ -z "$CURL_BIN" ]; then
+    if [ -x /usr/local/bin/curl ]; then
+        CURL_BIN="/usr/local/bin/curl"
+    else
+        CURL_BIN="curl"
+    fi
 fi
+
+http_code() {
+    "$CURL_BIN" -s -o /dev/null -w '%{http_code}' --max-time 3 "$1" 2>/dev/null
+}
+
+moonraker_ok() {
+    case "$(http_code "$MOONRAKER_HEALTH_URL")" in
+        200|401) return 0 ;;
+    esac
+    return 1
+}
+
+firmware_config_ok() {
+    enabled=$("$EXTENDED_CONFIG_PY" get "$EXTENDED_CFG" web firmware_config true 2>/dev/null)
+    [ "$enabled" = "false" ] && return 0
+    [ "$(http_code "$FIRMWARE_CONFIG_HEALTH_URL")" = "200" ]
+}
+
+klipper_running() {
+    pid=$(cat "$KLIPPER_PIDFILE" 2>/dev/null)
+    [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && return 0
+    # The backslash keeps this from matching the command line of `grep` itself.
+    grep -qs 'klippy\.py' "$PROC_DIR"/[0-9]*/cmdline
+}
 
 confirm_when_ready() {
     i=0
-    while [ "$i" -lt 30 ]; do
-        code=$("$CURL_BIN" -s -o /dev/null -w '%{http_code}' --max-time 3 "$HEALTH_URL" 2>/dev/null || echo "000")
-        case "$code" in
-            200|401)
-                "$MOD_BIN" confirm-boot >/dev/null 2>&1 || true
-                exit 0
-                ;;
-        esac
+    while [ "$i" -lt "$MAX_TRIES" ]; do
+        if moonraker_ok && firmware_config_ok && klipper_running; then
+            "$MOD_BIN" confirm-boot >/dev/null 2>&1 || true
+            exit 0
+        fi
         sleep 3
         i=$((i + 1))
     done

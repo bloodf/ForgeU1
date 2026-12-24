@@ -1,25 +1,47 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+// SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+
+// Keep the behaviour in sync with `web/src/lib/firmware-releases.ts`.
+
 export const DEFAULT_REPO = "bloodf/ForgeU1";
 export const CACHE_SECONDS = 60;
+const ERROR_CACHE_SECONDS = 5;
 
-function parseSemverKey(ver) {
-  const text = String(ver || "").trim().replace(/^v/i, "");
-  const m = text.match(/^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)(?:[._-]?(\d+))?)?$/i);
+const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)(?:-([A-Za-z0-9._-]+))?(?:\+[A-Za-z0-9._-]+)?$/;
+const STABLE_RANK = 4;
+const PRERELEASE_RANKS = new Map([["rc", 3], ["beta", 2], ["alpha", 1]]);
+
+export function parseSemverKey(ver) {
+  const m = String(ver || "").trim().replace(/^v/i, "").match(SEMVER_RE);
   if (!m) return null;
-  const tag = (m[4] || "").toLowerCase();
-  const rank = !tag ? 3 : { alpha: 0, beta: 1, rc: 2 }[tag] ?? 0;
-  const num = m[5] !== undefined ? Number(m[5]) : 0;
-  return [Number(m[1]), Number(m[2]), Number(m[3]), rank, num];
+  const core = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (!m[4]) return { core, rank: STABLE_RANK, tokens: [] };
+  const tokens = (m[4].toLowerCase().match(/\d+|[a-z]+/g) || []).map((t) => (/^\d/.test(t) ? Number(t) : t));
+  return { core, rank: PRERELEASE_RANKS.get(tokens[0]) ?? 0, tokens };
+}
+
+// Numbers sort by value and before words. A shorter list sorts first when it is a prefix.
+function compareTokens(a, b) {
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    const x = a[i];
+    const y = b[i];
+    if (x === y) continue;
+    if (typeof x !== typeof y) return typeof x === "number" ? -1 : 1;
+    return x < y ? -1 : 1;
+  }
+  return Math.sign(a.length - b.length);
 }
 
 export function compareSemver(a, b) {
   const ka = parseSemverKey(a);
   const kb = parseSemverKey(b);
   if (!ka || !kb) return null;
-  for (let i = 0; i < ka.length; i++) {
-    if (ka[i] < kb[i]) return -1;
-    if (ka[i] > kb[i]) return 1;
-  }
-  return 0;
+  return (
+    compareTokens(ka.core, kb.core) ||
+    Math.sign(ka.rank - kb.rank) ||
+    compareTokens(ka.tokens, kb.tokens)
+  );
 }
 
 // Tag of the single rolling pre-release that `.github/workflows/develop.yaml`
@@ -29,19 +51,46 @@ export function compareSemver(a, b) {
 // per push.
 export const DEVELOP_RELEASE_TAG = "rolling";
 
+const PROFILE_RE = /^[A-Za-z0-9-]{1,64}$/;
+
+export function isValidBuildProfile(value) {
+  return PROFILE_RE.test(value);
+}
+
+// The version comes from the tag. Only the rolling release, whose tag never
+// changes, carries it in its name.
+export function resolveReleaseVersion(release) {
+  const tag = (release.tag_name || "").trim();
+  if (tag && tag.toLowerCase() !== DEVELOP_RELEASE_TAG) {
+    return tag.replace(/^v/i, "");
+  }
+  return (release.name || tag).replace(/^(?:Rolling:\s*)?v/i, "");
+}
+
+function httpError(message, status) {
+  const err = new Error(message);
+  err.status = status;
+  return err;
+}
+
 // Cached on `path` alone (ignoring the `Authorization` header, which affects
 // only rate-limiting, not the data returned), separately from the outer
 // per-endpoint response cache `cached()` below keys on the incoming device
 // request. This is what lets `latest.js` and `upgrade_desc.js` — two
 // separate device requests that each resolve the same release — share one
-// upstream GitHub API call instead of doubling it.
+// upstream GitHub API call instead of doubling it. Errors are kept for
+// `ERROR_CACHE_SECONDS`, because the responses built from them are `no-store`.
 async function githubApi(path, env) {
   const apiUrl = `https://api.github.com${path}`;
   const cacheKey = new Request(apiUrl);
   const cache = caches.default;
 
   const hit = await cache.match(cacheKey);
-  if (hit) return hit.json();
+  if (hit) {
+    const status = Number(hit.headers.get("x-github-error-status"));
+    if (status) throw httpError(await hit.text(), status);
+    return hit.json();
+  }
 
   const headers = {
     "User-Agent": "snapmakeru1-extended-firmware-worker",
@@ -51,9 +100,14 @@ async function githubApi(path, env) {
 
   const res = await fetch(apiUrl, { headers });
   if (!res.ok) {
-    const err = new Error(`GitHub API ${path} returned ${res.status}`);
-    err.status = res.status;
-    throw err;
+    const message = `GitHub API ${path} returned ${res.status}`;
+    await cache.put(cacheKey, new Response(message, {
+      headers: {
+        "cache-control": `public, max-age=${ERROR_CACHE_SECONDS}`,
+        "x-github-error-status": String(res.status),
+      },
+    }));
+    throw httpError(message, res.status);
   }
 
   const body = await res.json();
@@ -71,26 +125,29 @@ async function githubApi(path, env) {
 // newest overall — release or pre-release, whichever was published last —
 // skipping the rolling `develop` release, which is otherwise always the
 // newest since CI overwrites it on every push. `develop` fetches that
-// rolling release directly by its fixed tag.
+// rolling release directly by its fixed tag, or the latest stable release
+// when there is no rolling one. Returns `{ release, channel }` with the channel
+// that the release really belongs to.
 export async function findRelease(channel, env) {
   const repo = env.GITHUB_REPO || DEFAULT_REPO;
 
   if (channel === "stable") {
-    return getLatestRelease(env);
+    return { release: await getLatestRelease(env), channel };
   }
 
   if (channel === "develop") {
-    return getReleaseByTag(DEVELOP_RELEASE_TAG, env);
+    try {
+      return { release: await getReleaseByTag(DEVELOP_RELEASE_TAG, env), channel };
+    } catch (err) {
+      if (err.status !== 404) throw err;
+      return { release: await getLatestRelease(env), channel: "stable" };
+    }
   }
 
-  const releases = await githubApi(`/repos/${repo}/releases?per_page=5`, env);
-  const release = releases.find((r) => r.tag_name !== DEVELOP_RELEASE_TAG);
-  if (!release) {
-    const err = new Error("no releases found");
-    err.status = 404;
-    throw err;
-  }
-  return release;
+  const releases = await githubApi(`/repos/${repo}/releases?per_page=10`, env);
+  const release = releases.find((r) => !r.draft && r.tag_name !== DEVELOP_RELEASE_TAG);
+  if (!release) throw httpError("no releases found", 404);
+  return { release, channel };
 }
 
 export async function getLatestRelease(env) {
@@ -104,17 +161,16 @@ async function getReleaseByTag(tag, env) {
 }
 
 export async function getReleaseByNumericId(id, env) {
-  if (!/^\d+$/.test(String(id))) {
-    const err = new Error("invalid release id");
-    err.status = 400;
-    throw err;
-  }
+  if (!/^\d+$/.test(String(id))) throw httpError("invalid release id", 400);
   const repo = env.GITHUB_REPO || DEFAULT_REPO;
-  return githubApi(`/repos/${repo}/releases/${id}`, env);
+  const release = await githubApi(`/repos/${repo}/releases/${id}`, env);
+  // A token with write access also sees drafts.
+  if (release.draft) throw httpError(`release '${id}' not found`, 404);
+  return release;
 }
 
 export function findAsset(release, prefix, suffix) {
-  return release.assets.find((asset) => asset.name.startsWith(prefix) && asset.name.endsWith(suffix));
+  return (release.assets || []).find((asset) => asset.name.startsWith(prefix) && asset.name.endsWith(suffix));
 }
 
 // Ordered most to least stable; `findReleaseAsset()` falls back along it.
@@ -130,13 +186,12 @@ export const CHANNELS = ["stable", "testing", "develop"];
 // actually found on; throws a 404 if no channel has it.
 export async function findReleaseAsset(channel, prefix, suffix, env) {
   for (const candidate of CHANNELS.slice(CHANNELS.indexOf(channel))) {
-    const release = await findRelease(candidate, env);
+    const { release, channel: resolved } = await findRelease(candidate, env);
     const asset = findAsset(release, prefix, suffix);
-    if (asset) return { release, asset, channel: candidate };
+    if (asset) return { release, asset, channel: resolved };
   }
 
-  const err = new Error(`no '${prefix}*${suffix}' asset on the '${channel}' channel or any less-stable one`);
-  err.status = 404;
+  const err = httpError(`no '${prefix}*${suffix}' asset on the '${channel}' channel or any less-stable one`, 404);
   err.noAsset = true;
   throw err;
 }
@@ -193,27 +248,27 @@ export function extractChecksums(body, assetName) {
     if (cells.length !== 4 || cells[0] !== assetName) continue;
 
     const [, md5, sha256, size] = cells;
-    if (!/^[0-9a-f]{32}$/.test(md5) || !/^[0-9a-f]{64}$/.test(sha256) || !/^\d+$/.test(size)) continue;
+    if (!/^[0-9a-f]{32}$/i.test(md5) || !/^[0-9a-f]{64}$/i.test(sha256) || !/^\d+$/.test(size)) continue;
 
-    return { md5, sha256, size: Number(size) };
+    return { md5: md5.toLowerCase(), sha256: sha256.toLowerCase(), size: Number(size) };
   }
   return null;
 }
 
-export function jsonResponse(body, status = 200) {
+export function jsonResponse(body, status = 200, { noStore = false } = {}) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "content-type": "application/json",
-      "cache-control": `public, max-age=${CACHE_SECONDS}`,
+      "cache-control": status >= 400 || noStore ? "no-store" : `public, max-age=${CACHE_SECONDS}`,
     },
   });
 }
 
-// Caches every response — success or error alike — so a burst of identical
-// requests (e.g. many printers on the same channel) only hits the GitHub API
-// once per TTL, whichever TTL `jsonResponse()` picked for that status.
+// Caches a response in the edge cache unless it is `no-store`, as errors are.
 export function cached(cache, waitUntil, request, response) {
-  waitUntil(cache.put(request, response.clone()));
+  if (response.headers.get("cache-control") !== "no-store") {
+    waitUntil(cache.put(request, response.clone()));
+  }
   return response;
 }

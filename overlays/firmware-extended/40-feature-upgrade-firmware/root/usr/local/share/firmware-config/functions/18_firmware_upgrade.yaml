@@ -22,14 +22,22 @@ quick_actions:
             import subprocess
             import sys
 
+            # Keep in sync with `parse_semver_key` in `fork-firmware-upgrade.py`.
             def parse_semver_key(ver):
-                m = re.match(r"^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)(?:[._-]?(\d+))?)?$", str(ver or "").strip().lstrip("vV"), re.IGNORECASE)
+                m = re.fullmatch(
+                    r"([0-9]+)\.([0-9]+)\.([0-9]+)(?:-([A-Za-z0-9._-]+))?(?:\+[A-Za-z0-9._-]+)?",
+                    re.sub(r"^[vV]", "", str(ver or "").strip()),
+                )
                 if not m:
                     return None
-                tag = (m.group(4) or "").lower()
-                rank = 3 if not tag else {"alpha": 0, "beta": 1, "rc": 2}[tag]
-                num = int(m.group(5)) if m.group(5) is not None else 0
-                return (int(m.group(1)), int(m.group(2)), int(m.group(3)), rank, num)
+                core = tuple(int(part) for part in m.group(1, 2, 3))
+                if not m.group(4):
+                    return (core, 4, ())
+                tokens = tuple(
+                    (0, int(token), "") if token.isdigit() else (1, 0, token)
+                    for token in re.findall(r"[0-9]+|[a-z]+", m.group(4).lower())
+                )
+                return (core, {"rc": 3, "beta": 2, "alpha": 1}.get(tokens[0][2], 0) if tokens else 0, tokens)
 
             LATEST_JSON = "/tmp/.firmware-upgrade-latest.json"
             DESC_JSON = "/tmp/.firmware-upgrade-latest-desc.json"
@@ -43,10 +51,13 @@ quick_actions:
 
             def curl_json(url):
                 out = subprocess.run(
-                    ["curl", "-L", "-f", "-sS", url],
+                    ["curl", "-L", "-f", "-sS", "--", url],
                     capture_output=True, text=True, check=True,
                 )
-                return json.loads(out.stdout)
+                data = json.loads(out.stdout)
+                if not isinstance(data, dict):
+                    raise ValueError("unexpected response")
+                return data
 
             def main():
                 cleanup(LATEST_JSON, DESC_JSON)
@@ -71,8 +82,12 @@ quick_actions:
                     print(f"ERROR: {latest.get('msg')}")
                     return 1
 
+                note_url = (latest.get("data") or {}).get("note")
+                if not note_url:
+                    print("ERROR: The update server sent no release details.")
+                    return 1
                 try:
-                    desc = curl_json(latest["data"]["note"])
+                    desc = curl_json(note_url)
                 except Exception as e:
                     print(f"ERROR: Failed to fetch release notes: {e}")
                     return 1
@@ -80,7 +95,10 @@ quick_actions:
                 if latest.get("notice"):
                     print(f"NOTE: {latest['notice']}")
 
-                fullversion = desc.get("fullversion")
+                fullversion = str(desc.get("fullversion") or "").strip()
+                if not fullversion:
+                    print("ERROR: The update server sent no firmware version.")
+                    return 1
                 try:
                     with open("/etc/FULLVERSION") as f:
                         current_fullversion = f.read().strip()
@@ -89,7 +107,8 @@ quick_actions:
 
                 ka = parse_semver_key(fullversion)
                 kb = parse_semver_key(current_fullversion)
-                is_rolling = "-develop-" in current_fullversion.lower() or "channel=develop" in update_url
+                # Rolling builds differ only by commit hash, which has no order.
+                is_rolling = "-develop-" in fullversion.lower()
                 if fullversion == current_fullversion or (not is_rolling and ka is not None and kb is not None and ka <= kb):
                     print(f"Already up to date ({current_fullversion}).")
                     return 0
@@ -97,7 +116,7 @@ quick_actions:
                 print()
                 print(f"Update available: {desc.get('name')}")
                 print(f"Version: {fullversion} (current: {current_fullversion})")
-                print(f"Size: {desc.get('size', 0) // 1024 // 1024} MB")
+                print(f"Size: {(desc.get('size') or 0) // 1024 // 1024} MB")
                 print()
                 print("Release notes:")
                 notes = desc.get("release_notes") or {}
@@ -155,14 +174,17 @@ quick_actions:
                     print('ERROR: No pending firmware upgrade. Run "Check for Firmware Upgrade" first.')
                     return 1
 
-                bin_url = latest["data"]["url"]
-                expected_sha256 = desc["sha256"]
-                expected_size = desc["size"]
+                bin_url = (latest.get("data") or {}).get("url")
+                expected_sha256 = str(desc.get("sha256") or "").strip().lower()
+                expected_size = desc.get("size")
+                if not bin_url or not expected_sha256 or not expected_size:
+                    print('ERROR: Pending firmware upgrade is incomplete. Run "Check for Firmware Upgrade" again.')
+                    return 1
                 tmp_file = BIN_FILE + ".tmp"
 
                 print("Downloading firmware upgrade...")
                 remove_quiet(tmp_file)
-                if subprocess.run(["curl", "-L", "-f", "--progress-bar", bin_url, "-o", tmp_file]).returncode != 0:
+                if subprocess.run(["curl", "-L", "-f", "--progress-bar", "-o", tmp_file, "--", bin_url]).returncode != 0:
                     print("ERROR: Failed to download firmware upgrade file.")
                     remove_quiet(tmp_file)
                     return 1
@@ -178,7 +200,7 @@ quick_actions:
                 with open(tmp_file, "rb") as f:
                     for chunk in iter(lambda: f.read(1024 * 1024), b""):
                         digest.update(chunk)
-                actual_sha256 = digest.hexdigest()
+                actual_sha256 = digest.hexdigest().lower()
                 if actual_sha256 != expected_sha256:
                     print("ERROR: SHA256 mismatch.")
                     print(f"  expected: {expected_sha256}")
@@ -198,7 +220,7 @@ quick_actions:
                 sys.stdout.flush()
                 proc = subprocess.Popen(
                     ["/home/lava/bin/systemUpgrade.sh", "upgrade", "all", BIN_FILE],
-                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", bufsize=1,
                 )
                 for line in iter(proc.stdout.readline, ""):
                     print(line, end="")

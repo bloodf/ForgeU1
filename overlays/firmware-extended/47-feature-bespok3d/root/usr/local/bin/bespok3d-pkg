@@ -6,11 +6,14 @@
 
 import argparse
 import configparser
+import errno
+import glob
 import hashlib
 import json
 import os
 import posixpath
 import re
+import shlex
 import shutil
 import stat
 import subprocess
@@ -24,6 +27,7 @@ DEFAULT_ROOT = "/oem/bespok3d"
 DEFAULT_INDEX_URL = "https://raw.githubusercontent.com/Bespok3d/main-index/main/index.json"
 DEFAULT_CURL = "/usr/local/bin/curl"
 DEFAULT_INIT_SCRIPT = "/etc/init.d/S99bespok3d-plugins"
+NGINX_BIN = "/usr/sbin/nginx"
 DEFAULT_EXTENDED_CFG = "/home/lava/printer_data/config/extended/extended2.cfg"
 
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
@@ -320,6 +324,10 @@ def load_installed(paths):
     return installed
 
 
+def _data_dirs(rec):
+    return {d for d in rec.get("data_dirs") or [] if isinstance(d, str)}
+
+
 def build_status(paths):
     enabled = is_enabled(paths)
     cached = read_json(paths["catalog"], {}) or {}
@@ -579,8 +587,46 @@ def run_init(paths, action, svc_name):
     return res.returncode
 
 
-def _check_writable_dirs(dest_paths):
+def _nginx_test_cmd():
+    override = os.environ.get("BESPOK3D_NGINX_TEST_CMD")
+    if override:
+        return shlex.split(override)
+    return [NGINX_BIN, "-t"] if os.path.exists(NGINX_BIN) else None
+
+
+def _validate_nginx(paths):
+    """Raise PluginError if nginx rejects its configuration. A bad snippet stops it from starting."""
+    cmd = _nginx_test_cmd()
+    if cmd is None:
+        return
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=30)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise PluginError(f"Cannot check the nginx configuration in {paths['nginx']}: {exc}") from exc
+    if res.returncode != 0:
+        detail = (res.stderr or res.stdout or f"exit {res.returncode}").strip()
+        raise PluginError(f"nginx rejected the configuration in {paths['nginx']}: {detail}")
+
+
+def _unlink_nginx_snippets(paths):
+    for snippet in glob.glob(os.path.join(glob.escape(paths["nginx"]), "bespok3d-*")):
+        if os.path.islink(snippet):
+            try:
+                os.unlink(snippet)
+            except OSError as exc:
+                print(f"WARNING: failed to unlink {snippet}: {exc}", file=sys.stderr)
+
+
+def _restore_interrupted_swap(plugin_dir):
+    """Put back the previous version when an install stopped between its two renames."""
+    if os.path.isdir(plugin_dir + ".old") and not os.path.lexists(plugin_dir):
+        os.replace(plugin_dir + ".old", plugin_dir)
+        print(f"Restored {plugin_dir} from an interrupted install.")
+
+
+def _check_writable_dirs(paths, dest_paths):
     checked = set()
+    code_dirs = {os.path.abspath(paths[key]) for key in ("klipper_extras", "moonraker_components")}
     for dest in dest_paths:
         parent = os.path.dirname(os.path.abspath(dest))
         while parent and not os.path.exists(parent):
@@ -597,8 +643,14 @@ def _check_writable_dirs(dest_paths):
             os.close(fd)
             os.unlink(probe)
         except OSError as exc:
+            hint = ""
+            if exc.errno == errno.EROFS and parent in code_dirs:
+                hint = (
+                    ". Klipper extras and Moonraker components need an active modular layer, which makes "
+                    'this directory writable. Install one with "Check for Modular Update" and reboot'
+                )
             raise PluginError(
-                f"Destination directory '{parent}' is not writable (possibly mounted read-only): {exc}"
+                f"Destination directory '{parent}' is not writable (possibly mounted read-only): {exc}{hint}"
             ) from exc
 
 
@@ -704,8 +756,24 @@ def install_from_archive(paths, archive_path, expected_fingerprint=None, source_
                 raise PluginError(
                     f"Service file collision with plugin '{other_name}': {', '.join(file_overlap)}"
                 )
+            # A disabled plugin has no symlinks on disk that the check above could find.
+            place_overlap = sorted(
+                {dest for _c, _s, dest, _r in planned_places} & set(other_rec.get("placed_paths") or [])
+            )
+            if place_overlap:
+                raise PluginError(
+                    f"Destination collision with plugin '{other_name}': {', '.join(place_overlap)}"
+                )
+            data_overlap = sorted(set(data_dirs) & _data_dirs(other_rec))
+            if data_overlap:
+                raise PluginError(
+                    f"Data directory collision with plugin '{other_name}': {', '.join(data_overlap)}"
+                )
+        enabled = is_enabled(paths)
+        _restore_interrupted_swap(plugin_dir)
         # Preflight writeability before stopping running services or changing disk state.
         _check_writable_dirs(
+            paths,
             [plugin_dir, os.path.join(paths["installed"], f"{plugin_name}.json")]
             + [dest for _c, _s, dest, _r in planned_places]
             + list(owned_paths)
@@ -775,6 +843,11 @@ def install_from_archive(paths, archive_path, expected_fingerprint=None, source_
                     os.unlink(stale)
 
             for dest_class, src_rel, dest, _render in planned_places:
+                # Recorded even when plugins are disabled: `relink` places them once enabled.
+                placed_paths.append(dest)
+                placed_links.append({"class": dest_class, "src": src_rel, "dest": dest})
+                if not enabled:
+                    continue
                 os.makedirs(os.path.dirname(dest), exist_ok=True)
                 src_live = os.path.join(plugin_dir, src_rel)
                 tmp_link = dest + ".b3new"
@@ -782,8 +855,8 @@ def install_from_archive(paths, archive_path, expected_fingerprint=None, source_
                     os.unlink(tmp_link)
                 os.symlink(src_live, tmp_link)
                 os.replace(tmp_link, dest)
-                placed_paths.append(dest)
-                placed_links.append({"class": dest_class, "src": src_rel, "dest": dest})
+            if enabled and any(dest_class == "web-location" for dest_class, *_rest in planned_places):
+                _validate_nginx(paths)
 
             for ddir in data_dirs:
                 os.makedirs(ddir, exist_ok=True)
@@ -852,7 +925,7 @@ def install_from_archive(paths, archive_path, expected_fingerprint=None, source_
                         f.write(raw_bytes)
                 except OSError:
                     pass
-            if existing and is_enabled(paths):
+            if existing and enabled:
                 for svc in existing.get("services") or []:
                     if isinstance(svc, dict) and svc.get("name") and svc.get("autostart", True):
                         run_init(paths, "restart", svc["name"])
@@ -860,10 +933,15 @@ def install_from_archive(paths, archive_path, expected_fingerprint=None, source_
         else:
             shutil.rmtree(old_dir, ignore_errors=True)
 
-        if is_enabled(paths):
-            for svc in planned_services:
-                if svc.get("autostart", True):
-                    run_init(paths, "restart", svc["name"])
+        if not enabled:
+            print(
+                f"Installed {plugin_name} {record['version']} without activating it: "
+                "Bespok3d plugins are disabled. Enable them in Firmware Config to activate it."
+            )
+            return 0
+        for svc in planned_services:
+            if svc.get("autostart", True):
+                run_init(paths, "restart", svc["name"])
 
         print(f"Installed {plugin_name} {record['version']}.")
         return 0
@@ -956,14 +1034,20 @@ def cmd_relink(paths):
         print(f"Bespok3d plugins disabled; unlinked {unlinked} placement(s).")
         return 0
     linked = 0
+    has_web_location = False
     for name, rec in sorted(installed.items()):
         plugin_dir = os.path.join(paths["plugins"], name)
+        try:
+            _restore_interrupted_swap(plugin_dir)
+        except OSError as exc:
+            print(f"WARNING: failed to restore {plugin_dir}: {exc}", file=sys.stderr)
         if os.path.isdir(plugin_dir) and not os.path.islink(plugin_dir):
             try:
                 _ensure_readable_tree(plugin_dir)
             except OSError as exc:
                 print(f"WARNING: failed to repair permissions for {name}: {exc}", file=sys.stderr)
-        for _dest_class, src_rel, dest in _links_for_record(paths, name, rec):
+        for dest_class, src_rel, dest in _links_for_record(paths, name, rec):
+            has_web_location = has_web_location or dest_class == "web-location"
             try:
                 norm_src = normalize_rel_path(src_rel)
             except PluginError as exc:
@@ -992,6 +1076,12 @@ def cmd_relink(paths):
                 linked += 1
             except OSError as exc:
                 print(f"WARNING: failed to relink {dest} -> {src_live}: {exc}", file=sys.stderr)
+    if has_web_location:
+        try:
+            _validate_nginx(paths)
+        except PluginError as exc:
+            _unlink_nginx_snippets(paths)
+            print(f"WARNING: unlinked the web locations of all plugins: {exc}", file=sys.stderr)
     print(f"Relinked {linked} Bespok3d plugin placement(s).")
     return 0
 
@@ -1004,6 +1094,7 @@ def cmd_uninstall(paths, name, purge_data=False):
         raise PluginError(f"Plugin '{name}' is not installed.")
 
     _check_writable_dirs(
+        paths,
         [rec_path, os.path.join(paths["plugins"], name)]
         + [p for p in rec.get("placed_paths") or [] if isinstance(p, str)]
         + [sp for sp in rec.get("service_files") or [] if isinstance(sp, str)]
@@ -1025,8 +1116,16 @@ def cmd_uninstall(paths, name, purge_data=False):
     shutil.rmtree(plugin_dir, ignore_errors=True)
 
     if purge_data:
-        for ddir in rec.get("data_dirs") or []:
-            if isinstance(ddir, str) and ddir.startswith(paths["data"] + os.sep):
+        others = {
+            ddir: other_name
+            for other_name, other_rec in load_installed(paths).items()
+            if other_name != name
+            for ddir in _data_dirs(other_rec)
+        }
+        for ddir in sorted(_data_dirs(rec)):
+            if ddir in others:
+                print(f"Kept {ddir}: plugin '{others[ddir]}' uses it.")
+            elif ddir.startswith(paths["data"] + os.sep):
                 shutil.rmtree(ddir, ignore_errors=True)
 
     if os.path.exists(rec_path):
@@ -1042,9 +1141,17 @@ def cmd_update(paths, target):
         if not to_update:
             print("All installed Bespok3d plugins are up to date.")
             return 0
+        failed = []
         for name in to_update:
-            cmd_install(paths, name)
-        return 0
+            try:
+                cmd_install(paths, name)
+            except (PluginError, OSError) as exc:
+                failed.append(name)
+                print(f"ERROR: failed to update {name}: {exc}", file=sys.stderr)
+        print(f"Updated {len(to_update) - len(failed)} of {len(to_update)} plugins.")
+        if failed:
+            print(f"Failed: {', '.join(failed)}", file=sys.stderr)
+        return 1 if failed else 0
     return cmd_install(paths, target)
 
 

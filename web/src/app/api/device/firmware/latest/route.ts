@@ -4,6 +4,7 @@
 
 import {
   CHANNELS,
+  DEVELOP_RELEASE_TAG,
   type FirmwareChannel,
   compareSemver,
   findReleaseAsset,
@@ -33,7 +34,7 @@ function upToDate(origin: string, fullversion: string, notice?: string) {
       id: 0,
       name: fullversion,
       note: noteUrl.toString(),
-      url: new URL("/firmware_upgrade", origin).toString(),
+      url: new URL("/docs/firmware_upgrade", origin).toString(),
       status: 200,
       version: fullversion,
       createDate: now,
@@ -108,7 +109,9 @@ export async function GET(request: Request): Promise<Response> {
 
   const newVersion = resolveReleaseVersion(release);
   if (fullversion) {
-    const cmp = resolvedChannel !== "develop" ? compareSemver(newVersion, fullversion) : null;
+    // Rolling builds differ only by commit hash, which has no order.
+    const isRolling = release.tag_name.toLowerCase() === DEVELOP_RELEASE_TAG;
+    const cmp = isRolling ? null : compareSemver(newVersion, fullversion);
     if (newVersion === fullversion || (cmp !== null && cmp <= 0)) {
       return jsonResponse(upToDate(origin, fullversion), 200, { noStore: true });
     }

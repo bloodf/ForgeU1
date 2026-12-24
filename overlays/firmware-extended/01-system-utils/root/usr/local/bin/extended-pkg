@@ -82,6 +82,51 @@ PKG_BINARIES=""
 PKG_CLEAN_PATHS=""
 PKG_LEGACY_DIR=""
 
+# Print the sort key of a semantic version: `major minor patch rank tokens...`.
+# Fails for anything else. Keep in sync with `extended-module`.
+semver_key() {
+    local text rest key rank=4
+    text=$(printf '%s' "${1#[vV]}" | tr '[:upper:]' '[:lower:]')
+    [[ "$text" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-([a-z0-9._-]+))?(\+[a-z0-9._-]+)?$ ]] || return 1
+    key="$((10#${BASH_REMATCH[1]})) $((10#${BASH_REMATCH[2]})) $((10#${BASH_REMATCH[3]}))"
+    rest="${BASH_REMATCH[5]}"
+    if [[ -n "$rest" ]]; then
+        rest=$(printf '%s' "$rest" | sed -e 's/[0-9][0-9]*/ & /g' -e 's/[._-]/ /g')
+        # shellcheck disable=SC2086
+        set -- $rest
+        case "${1:-}" in
+            rc) rank=3 ;;
+            beta) rank=2 ;;
+            alpha) rank=1 ;;
+            *) rank=0 ;;
+        esac
+        rest="$*"
+    fi
+    echo "$key $rank $rest"
+}
+
+# Whether version `$1` is older than `$2`. False when either is not a semantic version.
+version_older() {
+    local key_a key_b a b i LC_ALL=C
+    key_a=$(semver_key "$1") && key_b=$(semver_key "$2") || return 1
+    read -r -a a <<< "$key_a"
+    read -r -a b <<< "$key_b"
+    for ((i = 0; i < ${#b[@]}; i++)); do
+        # A shorter list sorts first when it is a prefix.
+        [[ $i -lt ${#a[@]} ]] || return 0
+        if [[ "${a[i]}" =~ ^[0-9]+$ && "${b[i]}" =~ ^[0-9]+$ ]]; then
+            ((10#${a[i]} == 10#${b[i]})) && continue
+            ((10#${a[i]} < 10#${b[i]}))
+            return
+        fi
+        [[ "${a[i]}" == "${b[i]}" ]] && continue
+        # In the C locale digits sort before letters.
+        [[ "${a[i]}" < "${b[i]}" ]]
+        return
+    done
+    return 1
+}
+
 # Apply optional data-only override written by `extended-module check`.
 # Never `source` override files; accept only four validated keys.
 apply_override() {
@@ -151,6 +196,11 @@ apply_override() {
                 ;;
         esac
     done < "$override"
+
+    if [[ "$ok" == 1 && "$has_version" == 1 ]] && version_older "$ov_version" "${PKG_VERSION:-}"; then
+        echo "Ignoring $override: $ov_version is older than $PKG_VERSION of this firmware" >&2
+        ok=0
+    fi
 
     if [[ "$ok" == 1 ]]; then
         [[ "$has_version" == 1 ]] && PKG_VERSION="$ov_version"

@@ -6,10 +6,13 @@
 """Tests for `firmware-config.py` over HTTP, with a fake Moonraker and temporary files."""
 
 import concurrent.futures
+import glob
 import importlib.util
 import io
 import json
 import os
+import random
+import re
 import socket
 import subprocess
 import sys
@@ -21,6 +24,8 @@ import unittest
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import yaml
 
 OVERLAY_DIR = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 FIRMWARE_CONFIG_PY = os.path.join(OVERLAY_DIR, "root/usr/local/bin/firmware-config.py")
@@ -50,6 +55,10 @@ class ServerTestCase(unittest.TestCase):
         # Nothing listens here, so the print state is unknown.
         self.patch("MOONRAKER_URL", "http://127.0.0.1:1")
         self.patch("ACTIONS_CGROUP", self.path("no-cgroup/ext/actions"))
+        self.patch("KLIPPY_SOCK_PATH", self.path("klippy.sock"))
+        self.patch("MOONRAKER_SOCK_PATH", self.path("moonraker.sock"))
+        self.patch("HOSTNAME_PATH", self.path("hostname"))
+        self.patch("DHCP_DOMAIN_DIR", self.path("dhcp-domain"))
         self.patch("log", lambda _msg: None)
 
     def patch(self, name, value):
@@ -239,6 +248,8 @@ class RequestGuardTest(ServerTestCase):
 
     def test_cross_origin_posts_are_refused(self):
         ran = self.path("ran")
+        with open(self.path("hostname"), "w") as f:
+            f.write("Printer\n")
         self.serve(actions=action(["touch", ran]))
         for headers in (
             {"Origin": "http://evil.example"},
@@ -258,6 +269,28 @@ class RequestGuardTest(ServerTestCase):
         ):
             with self.subTest(headers):
                 self.assertIn("SUCCESS:", self.post("/api/action/run", headers=headers))
+
+    def test_dns_rebinding_hosts_are_refused(self):
+        ran = self.path("ran")
+        with open(self.path("hostname"), "w") as f:
+            f.write("forge\n")
+        with open(self.cfg, "w") as f:
+            f.write("[network]\nhostname: Workshop\nmdns_hostname_alias: true\n")
+        os.mkdir(self.path("dhcp-domain"))
+        with open(self.path("dhcp-domain/eth0"), "w") as f:
+            f.write("home.example\n")
+        self.serve(actions=action(["touch", ran]))
+        for host in ("evil.example", "evil.example:80", "forge.evil.example", "local", "true", "127.0.0.1.evil.example",
+                     "[::1", ""):
+            with self.subTest(host):
+                self.assert_refused(403, "Cross-origin", "/api/action/run", b"{}", {"Origin": f"http://{host}", "Host": host})
+        self.assertFalse(os.path.exists(ran))
+        for host in ("192.0.2.1", "192.0.2.1:8080", "[2001:db8::1]:80", "localhost", "u1.local", "u1.lan", "forge",
+                     "workshop:80", "forge.home.example"):
+            with self.subTest(host):
+                self.assertIn("SUCCESS:", self.post("/api/action/run", None, {"Origin": f"http://{host}", "Host": host}))
+        # Clients other than browsers send no Origin, and may use any name.
+        self.assertIn("SUCCESS:", self.post("/api/action/run", None, {"Host": "u1.example"}))
 
     def test_input_validation(self):
         out = self.path("out")
@@ -405,6 +438,106 @@ class RequestGuardTest(ServerTestCase):
             self.assertEqual(f.read(), "max")
 
 
+class PrintStateFallbackTest(ServerTestCase):
+    def fake_moonraker(self, code, api_key=None, state="printing"):
+        """Answer with `code`, unless the request has `api_key`."""
+        seen = self.seen = []
+
+        class Moonraker(BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append(self.path)
+                allowed = api_key and self.headers.get("X-Api-Key") == api_key
+                self.send_response(200 if allowed else code)
+                self.end_headers()
+                if allowed:
+                    self.wfile.write(json.dumps({"result": {"status": {"print_stats": {"state": state}}}}).encode())
+
+            def log_message(self, *_args):
+                pass
+
+        server = Server(("127.0.0.1", 0), Moonraker)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        fc.MOONRAKER_URL = f"http://127.0.0.1:{server.server_address[1]}"
+
+    def fake_socket(self, name, method, result):
+        """Answer `method` on a unix socket, after an unrelated notification."""
+        path = self.path(name)
+        if os.path.exists(path):
+            os.unlink(path)
+        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.addCleanup(listener.close)
+        listener.bind(path)
+        listener.listen()
+
+        def serve():
+            while True:
+                try:
+                    client, _ = listener.accept()
+                except OSError:
+                    return
+                with client:
+                    request = json.loads(client.recv(4096).rstrip(b"\x03"))
+                    self.assertEqual(request["method"], method)
+                    client.sendall(b'{"method": "notify"}\x03' + json.dumps({"id": request["id"], "result": result}).encode() + b"\x03")
+
+        threading.Thread(target=serve, daemon=True).start()
+
+    def klippy(self, state):
+        self.fake_socket("klippy.sock", "objects/query", {"status": {"print_stats": {"state": state}}})
+
+    def test_used_one_shot_token_does_not_bypass_the_protection(self):
+        run = "/api/action/run"
+        self.serve(actions=action(["true"], block_while_printing=True))
+        self.fake_moonraker(401)
+
+        # Neither socket answers: Moonraker is there, but the state is unknown.
+        for path in (run, run + "?token=used"):
+            with self.subTest(path):
+                self.assert_refused(409, "auth required", path)
+
+        # The API key from the socket of Moonraker.
+        self.fake_socket("moonraker.sock", "access.get_api_key", "secret-key")
+        self.fake_moonraker(401, api_key="secret-key")
+        self.assert_refused(409, "active (printing)", run + "?token=used")
+        self.fake_moonraker(401, api_key="secret-key", state="complete")
+        self.assertIn("SUCCESS:", self.post(run + "?token=used"))
+        self.fake_moonraker(401, api_key="other-key")
+        self.assert_refused(409, "auth required", run + "?token=used")
+
+        # Klipper answers without a login, and the token is not sent again.
+        self.klippy("paused")
+        self.fake_moonraker(401)
+        self.assert_refused(409, "active (paused)", run + "?token=used")
+        self.assertEqual(self.seen, [])
+        self.assert_refused(409, "active (paused)", run)
+        self.klippy("standby")
+        self.assertIn("SUCCESS:", self.post(run + "?token=used"))
+
+    def test_moonraker_down_does_not_block(self):
+        self.serve(actions=action(["true"], block_while_printing=True))
+        for code in (None, 503):
+            if code:
+                self.fake_moonraker(code)
+            for query in ("", "?token=used"):
+                with self.subTest(code=code, query=query):
+                    self.assertIn("SUCCESS:", self.post("/api/action/run" + query))
+
+
+class StopTokenTest(ServerTestCase):
+    def test_command_goes_on_after_the_stop_token(self):
+        done = self.path("done")
+        # More output than the pipe holds. SIGPIPE or a full pipe would stop it before `touch`.
+        script = ("echo 'prepare to reboot'; sleep 0.3; i=0; "
+                  "while [ $i -lt 5000 ]; do echo 'a line of at least 40 characters of output' || exit 1; i=$((i+1)); done; "
+                  f"touch {done}")
+        self.serve(actions=action(["sh", "-c", script], stop_token="prepare to reboot"))
+        self.assertIn("SUCCESS:", self.post("/api/action/run"))
+        self.assertFalse(os.path.exists(done))
+        self.wait_for(done)
+
+
 class ConfigRestoreTest(ServerTestCase):
     def setUp(self):
         super().setUp()
@@ -535,6 +668,66 @@ class DocsFallbackTest(ServerTestCase):
         self.assertEqual(ref["source_sha256"], data["generated"]["source_sha256"])
 
 
+RISKY_COMMAND_RE = re.compile(
+    r"(?:^|[\s;&|(])(?:/etc/init\.d/S60klipper\s+restart|(?:/sbin/)?reboot)(?:\s|$|[;&|)])"
+)
+# The same in the argument list of a Python helper.
+RISKY_PYTHON_RE = re.compile(r"""S60klipper["'],\s*["']restart|["'](?:/sbin/)?reboot["']""")
+HELPER_PATH_RE = re.compile(r"/usr/local/[A-Za-z0-9_./-]+")
+
+
+def load_repo_functions():
+    merged = fc.load_functions_from_dir("/nonexistent")
+    pattern = os.path.join(os.path.dirname(OVERLAY_DIR), "*/root/usr/local/share/firmware-config/functions/*.yaml")
+    for path in sorted(glob.glob(pattern)):
+        with open(path, encoding="utf-8") as f:
+            fc.deep_merge(merged, yaml.safe_load(f) or {})
+    return merged
+
+
+def is_risky_script(text, helper_roots=(), visited=frozenset()):
+    """Whether a script restarts Klipper or reboots, itself or in a helper found in `helper_roots`."""
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith(("#", "echo ")):
+            continue
+        if RISKY_COMMAND_RE.search(stripped) or RISKY_PYTHON_RE.search(stripped):
+            return True
+        for helper in set(HELPER_PATH_RE.findall(stripped)) - visited:
+            for root in helper_roots:
+                path = os.path.join(root, helper.lstrip("/"))
+                if os.path.isfile(path):
+                    with open(path, encoding="utf-8", errors="replace") as f:
+                        if is_risky_script(f.read(), helper_roots, visited | {helper}):
+                            return True
+    return False
+
+
+def missing_print_blocks(functions, helper_roots=()):
+    """Options and actions that restart Klipper or reboot without `block_while_printing`.
+
+    Pass the `root/` folders of the overlays as `helper_roots` to look into helper scripts too.
+    """
+    def risky(config):
+        cmd = config.get("cmd") or ""
+        # The script of `bash -c`, or the command line of a program.
+        script = cmd if isinstance(cmd, str) else cmd[-1] if "\n" in cmd[-1] or "-c" in cmd[1:2] else " ".join(cmd)
+        return is_risky_script(script, helper_roots)
+
+    missing = []
+    for group, group_config in functions.get("settings", {}).items():
+        for name, config in (group_config.get("items") or {}).items():
+            for key, option in (config.get("options") or {}).items():
+                if risky(option) and not (config.get("block_while_printing") or option.get("block_while_printing")):
+                    missing.append(f"settings.{group}.{name}.{key}")
+    for kind in ("actions", "quick_actions"):
+        for group, group_config in functions.get(kind, {}).items():
+            for name, config in (group_config.get("items") or {}).items():
+                if risky(config) and not config.get("block_while_printing"):
+                    missing.append(f"{kind}.{group}.{name}")
+    return missing
+
+
 class CapabilitiesAndBlockTest(ServerTestCase):
     def test_capabilities_default_and_extended(self):
         ver = self.path("FULLVERSION")
@@ -609,46 +802,48 @@ class CapabilitiesAndBlockTest(ServerTestCase):
         self.assertIs(items["safe"]["block_while_printing"], False)
         self.assertIs(items["safe"]["options"]["on"]["block_while_printing"], False)
 
+    def test_enabled_endpoint_for_the_boot_confirmation(self):
+        self.serve()
+        self.assertEqual(self.get("/api/enabled"), {"enabled": True})
+
     def test_all_klipper_restart_and_reboot_yamls_block_while_printing(self):
-        import glob
-        import re
-        import yaml
-
-        overlays_dir = os.path.dirname(OVERLAY_DIR)
-        cmd_re = re.compile(r"(?:^|[\s;&|])(?:/etc/init\.d/S60klipper\s+restart|(?:/sbin/)?reboot)(?:\s|$|;|&|\|)")
-
-        def executes_risky_cmd(obj):
-            cmd = obj.get("cmd")
-            if not cmd:
-                return False
-            script = cmd[-1] if isinstance(cmd, list) else str(cmd)
-            for line in script.splitlines():
-                stripped = line.strip()
-                if not stripped or stripped.startswith("#") or stripped.startswith("echo "):
-                    continue
-                if cmd_re.search(stripped):
-                    return True
-            return False
-
-        merged = fc.load_functions_from_dir(self.tmp)
-        for path in sorted(glob.glob(os.path.join(overlays_dir, "*/root/usr/local/share/firmware-config/functions/*.yaml"))):
-            with open(path, encoding="utf-8") as f:
-                data = yaml.safe_load(f) or {}
-            fc.deep_merge(merged, data)
-
-        missing = []
-        for grp, gdata in merged["settings"].items():
-            for sid, sdata in (gdata.get("items") or {}).items():
-                sbwp = bool(sdata.get("block_while_printing"))
-                for ok, ov in (sdata.get("options") or {}).items():
-                    if executes_risky_cmd(ov) and not (sbwp or ov.get("block_while_printing")):
-                        missing.append(f"settings.{grp}.{sid}.{ok}")
-        for key in ("actions", "quick_actions"):
-            for grp, gdata in merged[key].items():
-                for aid, adata in (gdata.get("items") or {}).items():
-                    if executes_risky_cmd(adata) and not adata.get("block_while_printing"):
-                        missing.append(f"{key}.{grp}.{aid}")
+        missing = missing_print_blocks(load_repo_functions())
         self.assertEqual(missing, [], f"Missing block_while_printing: {missing}")
+
+    def test_helper_scripts_that_restart_klipper_are_detected(self):
+        root = self.path("root")
+        helpers = {
+            "restart-sh": '#!/bin/sh\n/etc/init.d/S60klipper restart\n',
+            "restart-py": 'subprocess.run(["/etc/init.d/S60klipper", "restart"], check=True)\n',
+            "reboot-sh": '#!/bin/sh\nsync && reboot\n',
+            "nested": '#!/bin/sh\nexec /usr/local/bin/restart-py now\n',
+            "loop": '#!/bin/sh\n/usr/local/bin/loop\n',
+            "safe": '#!/bin/sh\n# /etc/init.d/S60klipper restart\necho "reboot to apply"\n',
+        }
+        os.makedirs(os.path.join(root, "usr/local/bin"))
+        for name, text in helpers.items():
+            with open(os.path.join(root, "usr/local/bin", name), "w") as f:
+                f.write(text)
+
+        def functions(blocked):
+            return {
+                "settings": {"g": {"items": {"s": {"options": {
+                    name: {"cmd": ["bash", "-c", f"true && /usr/local/bin/{name} on"], "block_while_printing": blocked}
+                    for name in helpers
+                }}}}},
+                "actions": {"g": {"items": {
+                    "list": {"cmd": ["/usr/local/bin/restart-sh", "x"], "block_while_printing": blocked},
+                    "absent": {"cmd": ["/usr/local/bin/not-in-the-repo"]},
+                }}},
+            }
+
+        self.assertEqual(
+            missing_print_blocks(functions(False), [root]),
+            ["settings.g.s.restart-sh", "settings.g.s.restart-py", "settings.g.s.reboot-sh", "settings.g.s.nested",
+             "actions.g.list"],
+        )
+        self.assertEqual(missing_print_blocks(functions(True), [root]), [])
+        self.assertEqual(missing_print_blocks(functions(False)), [])
 
 
 class UpdatesAndBespok3dApiTest(ServerTestCase):
@@ -862,6 +1057,150 @@ class FastReadCmdTest(unittest.TestCase):
             f.write("[web]\ntheme: stock\n")
         os.replace(tmp, self.cfg)
         self.assertEqual(fc._try_fast_read_cmd(["/usr/local/bin/extended-config.py", "get", self.cfg, "web", "theme", "u1-dark"]), (0, "stock"))
+
+
+class FastReadMatchesShellTest(unittest.TestCase):
+    """Runs the read commands of every overlay both ways, on random files."""
+
+    SCENARIOS = 4
+    MIN_COMMANDS = 60
+    PATH_RE = re.compile(r"(?<![\w./-])/(?=(?:oem|home/lava|etc|run|sys|tmp)/)")
+    CONTENTS = (
+        None, None, "", "other: 1\n",
+        "timeout: 600\nmax_z_accel: 200 # note\nexhaust_min_speed: 0.2\n", "timeout:1800", "timeout: 600\ntimeout: 1200\n",
+        " timeout: 600\nmax_z_accel:  100\r\nexhaust_min_speed: 0.25\n",
+        "# tier: aggressive\nvariable_enabled: 0\n", "# tier: balanced\nvariable_enabled:\t 1\nvariable_park_clearance:  5\n",
+        "variable_enabled:0\n", " # tier: balanced\n variable_park_clearance: 5\n",
+        "[include /usr/local/share/firmware-config/tweaks/klipper/panda_breath_heater_auto.cfg]\n",
+        "  [ include /usr/local/share/firmware-config/tweaks/klipper/panda_breath_heater_manual.cfg ]  # x\n",
+    )
+    VALUES = {
+        "components": {
+            "rfid": ("external", "openrfid", "openrfid-generic", "openrfid-x", "snapmaker"),
+            "rfid_mapping": ("1,0,2,3", " 3, 2,1,0", "0,0,1,2", "x"),
+            "rfid_external_channel": ("reader", "Reader", "bad"),
+            "fork_upgrade": ("none", "stable", ""), "upgrade": ("none", "stable"),
+            "modular_updates": ("true", "false"), "bespok3d_plugins": ("true", "false"),
+        },
+        "camera": {"internal": ("paxx12", "paxx12-ai", "none"), "usb": ("paxx12", "none")},
+        "spoolman": {"host": ("http://spoolman.local:7912", ""), "force_generic_vendor": ("true", "false")},
+        "web": {"frontend": ("mainsail", "fluidd")},
+    }
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = os.path.realpath(tmp.name)
+        self.addCleanup(setattr, fc, "_RFID_MAPPING_BIN", fc._RFID_MAPPING_BIN)
+        self.addCleanup(fc._ini_cache.clear)
+        os.makedirs(os.path.join(self.root, "home/lava"))
+        os.makedirs(os.path.join(self.root, "oem/printer_data"))
+        os.symlink("../../oem/printer_data", os.path.join(self.root, "home/lava/printer_data"))
+        overlays = os.path.dirname(OVERLAY_DIR)
+        self.wrappers = {}
+        for name, source in (
+            ("/usr/local/bin/extended-config.py", os.path.join(OVERLAY_DIR, "root/usr/local/bin/extended-config.py")),
+            ("/usr/local/bin/rfid_reader_mapping.py", os.path.join(overlays, "13-patch-rfid/root/usr/local/bin/rfid_reader_mapping.py")),
+        ):
+            script, wrapper = (os.path.join(self.root, os.path.basename(name) + suffix) for suffix in ("", ".sh"))
+            with open(source) as src, open(script, "w") as dst:
+                dst.write(self.PATH_RE.sub(lambda _m: self.root + "/", src.read()))
+            with open(wrapper, "w") as f:
+                f.write(f'#!/bin/sh\nexec "{sys.executable}" -B "{script}" "$@"\n')
+            os.chmod(wrapper, 0o755)
+            self.wrappers[name] = wrapper
+        self.mapping_script = script
+
+    def rewrite(self, cmd, wrap=False):
+        if not isinstance(cmd, str):
+            return [self.rewrite(part, wrap) for part in cmd]
+        for name, wrapper in self.wrappers.items() if wrap else ():
+            cmd = cmd.replace(name, wrapper)
+        return self.PATH_RE.sub(lambda _m: self.root + "/", cmd) if not wrap else re.sub(
+            r"(?<![\w./-])/(?=(?:oem|home/lava|etc|run|sys)/)|(?<![\w./-])/(?=tmp/\.)", self.root + "/", cmd)
+
+    @staticmethod
+    def read_commands():
+        functions = load_repo_functions()
+        for kind in ("settings", "actions", "quick_actions"):
+            for group in functions[kind].values():
+                for config in (group.get("items") or {}).values():
+                    yield from (config.get("if_cmd"), config.get("get_cmd"))
+        for section in functions["status"].values():
+            yield section.get("if_cmd")
+            yield from (item.get("cmd") for item in section.get("items", []))
+
+    def write(self, path, text):
+        if os.path.lexists(path):
+            os.unlink(path)
+        if text is not None:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", newline="") as f:
+                f.write(text)
+
+    def test_fast_results_match_the_shell(self):
+        rng = random.Random(1)
+        commands = {repr(cmd): cmd for cmd in self.read_commands() if cmd}.values()
+        files = sorted({
+            path
+            for cmd in commands
+            for path in re.findall(re.escape(self.root) + r"/[\w./-]+", repr(self.rewrite(cmd)))
+            if os.path.basename(path) != "extended2.cfg"
+        } | {
+            os.path.join(self.root, "oem/printer_data/config/extended/klipper", name)
+            for name in ("dragonbreath.cfg", "panda_breath.cfg")
+        })
+        files = [path for path in files if not any(other.startswith(path.rstrip("/") + "/") for other in files)]
+        files = [path for path in files if not path.endswith("/")]
+        for scenario in range(self.SCENARIOS):
+            for path in files:
+                self.write(path, rng.choice(self.CONTENTS))
+            cfg = "".join(
+                f"[{section}]\n" + "".join(f"{key}: {rng.choice(values)}\n" for key, values in keys.items() if rng.random() < 0.7)
+                for section, keys in self.VALUES.items() if rng.random() < 0.9
+            )
+            # A duplicate key: `extended-config.py` accepts it, `rfid_reader_mapping.py` does not.
+            cfg = (None, cfg + "[x]\na: 1\na: 2\n", cfg, cfg)[scenario % 4]
+            self.write(os.path.join(self.root, "oem/printer_data/config/extended/extended2.cfg"), cfg)
+            fc._ini_cache.clear()
+
+            compared = []
+            for cmd in commands:
+                fc._RFID_MAPPING_BIN = "/usr/local/bin/rfid_reader_mapping.py"
+                fast_cmd = self.rewrite(cmd)
+                if "rfid_reader_mapping.py" in repr(cmd):
+                    fc._RFID_MAPPING_BIN = self.mapping_script
+                    fast_cmd = (
+                        fast_cmd.replace("/usr/local/bin/rfid_reader_mapping.py", self.mapping_script)
+                        if isinstance(fast_cmd, str) else [self.mapping_script, *fast_cmd[1:]]
+                    )
+                fast = fc._try_fast_read_cmd(fast_cmd)
+                if fast is not None and "/usr/local/share/firmware-config/bin/" not in cmd[0]:
+                    compared.append((cmd, self.rewrite(cmd, wrap=True), fast))
+            self.assertGreater(len(compared), self.MIN_COMMANDS)
+
+            def run(item):
+                result = subprocess.run(item[1], shell=isinstance(item[1], str), capture_output=True, text=True)
+                return result.returncode, result.stdout.strip()
+
+            with concurrent.futures.ThreadPoolExecutor(8) as pool:
+                for (cmd, _, fast), real in zip(compared, pool.map(run, compared)):
+                    self.assertEqual(fast, real, f"scenario {scenario}: {cmd}\n{cfg}")
+
+    def test_other_scripts_still_run_in_the_shell(self):
+        for script in (
+            'if test -f /a; then\n  echo "x"\nelse\n  echo "y"\nfi\nrm /a',
+            'if test -f /a; then\n  echo "$HOME"\nelse\n  echo "y"\nfi',
+            'if test -f /a; then\n  touch /b\nelse\n  echo "y"\nfi',
+            'if test -f /a || true; then\n  echo "x"\nelse\n  echo "y"\nfi',
+            'A=$(id)\nif test -f /a; then\n  echo "x"\nelse\n  echo "y"\nfi',
+            'if test -f "$UNSET/a"; then\n  echo "x"\nelse\n  echo "y"\nfi',
+        ):
+            with self.subTest(script):
+                self.assertIsNone(fc._try_fast_read_cmd(["bash", "-c", script]))
+        for cmd in ("cat /a /b", "cat /a | head", "[ -e /a ] && [ -e /b ] || [ -e /c ]", "[ -e /a ] && rm /a", "[ -e /a* ]"):
+            with self.subTest(cmd):
+                self.assertIsNone(fc._try_fast_read_cmd(cmd))
 
 
 class AuditGuardsTest(ServerTestCase):

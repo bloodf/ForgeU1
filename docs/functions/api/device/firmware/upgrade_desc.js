@@ -8,6 +8,7 @@ import {
   extractReleaseNotes,
   getReleaseByNumericId,
   jsonResponse,
+  resolveReleaseVersion,
 } from "../../../_lib/github-releases.js";
 
 export async function onRequestGet(context) {
@@ -21,10 +22,10 @@ export async function onRequestGet(context) {
   if (hit) return hit;
 
   if (!/^\d+$/.test(releaseId) || !/^\d+$/.test(assetId)) {
-    return cached(cache, waitUntil, request, jsonResponse(
+    return jsonResponse(
       { error: "invalid or missing numeric 'id'/'asset_id' query params" },
       400,
-    ));
+    );
   }
 
   // Resolved directly by id — the exact release/asset `latest.js` already
@@ -35,16 +36,16 @@ export async function onRequestGet(context) {
     release = await getReleaseByNumericId(releaseId, env);
   } catch (err) {
     const status = err.status || 502;
-    return cached(cache, waitUntil, request, jsonResponse({ error: String(err.message || err) }, status));
+    return jsonResponse({ error: String(err.message || err) }, status);
   }
 
-  const binAsset = release.assets.find((asset) => String(asset.id) === assetId);
+  const binAsset = (release.assets || []).find((asset) => String(asset.id) === assetId);
 
   if (!binAsset) {
-    return cached(cache, waitUntil, request, jsonResponse(
+    return jsonResponse(
       { error: `release '${release.tag_name}' has no asset '${assetId}'` },
       404,
-    ));
+    );
   }
 
   // `.github/scripts/append_checksums.js` appends these to the release notes
@@ -56,26 +57,17 @@ export async function onRequestGet(context) {
   const checksums = extractChecksums(release.body, binAsset.name);
 
   if (!checksums) {
-    return cached(cache, waitUntil, request, jsonResponse(
+    return jsonResponse(
       { error: `release '${release.tag_name}' has no checksums for '${binAsset.name}'` },
       404,
-    ));
+    );
   }
 
-  let version = (release.name || release.tag_name).replace(/^(?:Rolling:\s*)?v/, "");
-  let fullversion = version;
-
-  // The 1.6.0-paxx12-22 release was built with a different versioning scheme
-  // than the rest of the 1.6.x series, so we need to hardcode the fullversion
-  // for that one release.
-  if (version == "1.6.0-paxx12-22") {
-    fullversion = "1.6.0.267_20260815150420";
-  }
-
+  const version = resolveReleaseVersion(release);
   const body = {
     name: release.name || release.tag_name,
     version,
-    fullversion,
+    fullversion: version,
     size: checksums.size,
     md5: checksums.md5,
     sha256: checksums.sha256,
