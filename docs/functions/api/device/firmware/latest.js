@@ -5,6 +5,7 @@
 import {
   CHANNELS,
   cached,
+  compareSemver,
   findReleaseAsset,
   jsonResponse,
 } from "../../../_lib/github-releases.js";
@@ -21,11 +22,11 @@ function toApiTimestamp(iso) {
 // Descriptor whose `note` resolves (see `current.js`) to
 // the device's own `fullversion`, so `unisrv` sees no newer version and
 // never follows `url`.
-function upToDate(url, fullversion, buildProfile) {
+function upToDate(url, fullversion, notice) {
   const noteUrl = new URL("/api/device/firmware/current", url.origin);
   noteUrl.searchParams.set("fullversion", fullversion);
 
-  return {
+  const body = {
     code: 200,
     msg: "success",
     data: {
@@ -38,8 +39,9 @@ function upToDate(url, fullversion, buildProfile) {
       createDate: toApiTimestamp(new Date().toISOString()),
       modifiedDate: toApiTimestamp(new Date().toISOString()),
     },
-    notice: `No '${buildProfile}' build is published by this project, so no upgrade is offered for it.`,
   };
+  if (notice) body.notice = notice;
+  return body;
 }
 
 export async function onRequestGet(context) {
@@ -77,13 +79,30 @@ export async function onRequestGet(context) {
     // Off unless `NO_ASSET_UP_TO_DATE=1` (or `true`) is set in Cloudflare.
     const upToDateEnabled = ["1", "true"].includes(env.NO_ASSET_UP_TO_DATE);
     if (err.noAsset && fullversion && upToDateEnabled) {
-      return cached(cache, waitUntil, request, jsonResponse(upToDate(url, fullversion, buildProfile)));
+      return cached(
+        cache,
+        waitUntil,
+        request,
+        jsonResponse(
+          upToDate(
+            url,
+            fullversion,
+            `No '${buildProfile}' build is published by this project, so no upgrade is offered for it.`,
+          ),
+        ),
+      );
     }
     const status = err.status || 502;
     return cached(cache, waitUntil, request, jsonResponse({ code: status, msg: String(err.message || err), data: null }, status));
   }
 
   let newVersion = (release.name || release.tag_name).replace(/^(?:Rolling:\s*)?v/, "");
+  if (fullversion) {
+    const cmp = resolvedChannel !== "develop" ? compareSemver(newVersion, fullversion) : null;
+    if (newVersion === fullversion || (cmp !== null && cmp <= 0)) {
+      return cached(cache, waitUntil, request, jsonResponse(upToDate(url, fullversion)));
+    }
+  }
 
   // `upgrade_desc.js` builds this descriptor dynamically from the same
   // release, rather than us pointing at a static `_upgrade_desc.json`

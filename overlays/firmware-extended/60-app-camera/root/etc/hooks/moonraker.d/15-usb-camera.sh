@@ -21,7 +21,7 @@ if [ "${1:-}" = "start" ]; then
             h264)
                 cat > "$_u1_usb_mr_cfg" <<'EOF'
 # Managed by /etc/hooks/moonraker.d/15-usb-camera.sh
-[webcam usb_h264]
+[webcam usb]
 enabled: true
 service: iframe
 stream_url: /webcam2/player
@@ -33,7 +33,7 @@ EOF
             mjpeg)
                 cat > "$_u1_usb_mr_cfg" <<'EOF'
 # Managed by /etc/hooks/moonraker.d/15-usb-camera.sh
-[webcam usb_mjpeg]
+[webcam usb]
 enabled: true
 service: mjpegstreamer-adaptive
 stream_url: /webcam2/stream.mjpg

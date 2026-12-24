@@ -18,8 +18,18 @@ quick_actions:
           - |
             import json
             import os
+            import re
             import subprocess
             import sys
+
+            def parse_semver_key(ver):
+                m = re.match(r"^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)(?:[._-]?(\d+))?)?$", str(ver or "").strip().lstrip("vV"), re.IGNORECASE)
+                if not m:
+                    return None
+                tag = (m.group(4) or "").lower()
+                rank = 3 if not tag else {"alpha": 0, "beta": 1, "rc": 2}[tag]
+                num = int(m.group(5)) if m.group(5) is not None else 0
+                return (int(m.group(1)), int(m.group(2)), int(m.group(3)), rank, num)
 
             LATEST_JSON = "/tmp/.firmware-upgrade-latest.json"
             DESC_JSON = "/tmp/.firmware-upgrade-latest-desc.json"
@@ -77,7 +87,10 @@ quick_actions:
                 except FileNotFoundError:
                     current_fullversion = "unknown"
 
-                if fullversion == current_fullversion:
+                ka = parse_semver_key(fullversion)
+                kb = parse_semver_key(current_fullversion)
+                is_rolling = "-develop-" in current_fullversion.lower() or "channel=develop" in update_url
+                if fullversion == current_fullversion or (not is_rolling and ka is not None and kb is not None and ka <= kb):
                     print(f"Already up to date ({current_fullversion}).")
                     return 0
 

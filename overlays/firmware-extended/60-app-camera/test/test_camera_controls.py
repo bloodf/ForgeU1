@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-PackageHomePage: https://github.com/bloodf/SnapmakerU1-Extended-Firmware
 
-"""Isolated tests for `camera_controls.py` and `15-usb-camera.sh`."""
+"""Isolated tests for `camera_controls.py`, `14-internal-camera.sh`, and `15-usb-camera.sh`."""
 
 import asyncio
 import importlib.util
@@ -20,6 +20,7 @@ import unittest
 OVERLAY = pathlib.Path(__file__).resolve().parents[1]
 MOD_PATH = OVERLAY / "root/home/lava/moonraker/moonraker/components/camera_controls.py"
 HOOK_PATH = OVERLAY / "root/etc/hooks/moonraker.d/15-usb-camera.sh"
+INTERNAL_HOOK_PATH = OVERLAY / "root/etc/hooks/moonraker.d/14-internal-camera.sh"
 
 
 def load_camera_controls():
@@ -206,7 +207,7 @@ class CameraControlsTest(unittest.TestCase):
                 "U1_EXTENDED_CONFIG_BIN": str(ext_cfg_py),
             }
             for mode, expected in (
-                ("webrtc", "[webcam usb]"),
+                ("webrtc", "/webcam2/webrtc"),
                 ("h264", "/webcam2/player"),
                 ("mjpeg", "/webcam2/stream.mjpg"),
             ):
@@ -216,6 +217,10 @@ class CameraControlsTest(unittest.TestCase):
                 self.assertEqual(r.returncode, 0, r.stderr)
                 with open(mr_cfg, encoding="utf-8") as f:
                     content = f.read()
+                self.assertEqual(content.count("[webcam "), 1)
+                self.assertIn("[webcam usb]", content)
+                self.assertNotIn("[webcam usb_h264]", content)
+                self.assertNotIn("[webcam usb_mjpeg]", content)
                 self.assertIn(expected, content)
                 self.assertIn("/webcam2/", content)
                 self.assertNotIn(" /webcam/", content)
@@ -225,6 +230,64 @@ class CameraControlsTest(unittest.TestCase):
             subprocess.run(["sh", "-c", f'set -- start; . "{HOOK_PATH}"'], env=env, check=True)
             with open(mr_cfg, encoding="utf-8") as f:
                 self.assertNotIn("[webcam ", f.read())
+
+    def test_internal_camera_hook_modes_and_legacy_migration(self):
+        ext_cfg_py = OVERLAY.parent / "02-firmware-config/root/usr/local/bin/extended-config.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            ext_cfg = os.path.join(tmp, "extended2.cfg")
+            mr_cfg = os.path.join(tmp, "02_internal_camera.cfg")
+            env = {
+                **os.environ,
+                "U1_EXTENDED_CFG": ext_cfg,
+                "U1_INTERNAL_CAMERA_CFG": mr_cfg,
+                "U1_EXTENDED_CONFIG_BIN": str(ext_cfg_py),
+            }
+            # Legacy migration: old [webcam h264] + [webcam case] collapses to single [webcam case]
+            # and persists internal_stream_mode: h264 in extended2.cfg.
+            with open(ext_cfg, "w", encoding="utf-8") as f:
+                f.write("[camera]\ninternal: paxx12\n")
+            with open(mr_cfg, "w", encoding="utf-8") as f:
+                f.write("[webcam h264]\nenabled: true\nstream_url: /webcam/player\n\n[webcam case]\nenabled: true\n")
+            r = subprocess.run(["sh", "-c", f'set -- start; . "{INTERNAL_HOOK_PATH}"'], env=env, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            with open(mr_cfg, encoding="utf-8") as f:
+                content = f.read()
+            self.assertEqual(content.count("[webcam "), 1)
+            self.assertIn("[webcam case]", content)
+            self.assertIn("/webcam/player", content)
+            with open(ext_cfg, encoding="utf-8") as f:
+                self.assertIn("internal_stream_mode: h264", f.read())
+
+            for mode, expected in (
+                ("webrtc", "/webcam/webrtc"),
+                ("h264", "/webcam/player"),
+                ("mjpeg", "/webcam/stream.mjpg"),
+            ):
+                with open(ext_cfg, "w", encoding="utf-8") as f:
+                    f.write(f"[camera]\ninternal: paxx12\ninternal_stream_mode: {mode}\n")
+                r = subprocess.run(["sh", "-c", f'set -- start; . "{INTERNAL_HOOK_PATH}"'], env=env, capture_output=True, text=True)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                with open(mr_cfg, encoding="utf-8") as f:
+                    content = f.read()
+                self.assertEqual(content.count("[webcam "), 1)
+                self.assertIn("[webcam case]", content)
+                self.assertIn(expected, content)
+
+            # internal: none clears [webcam ...] sections.
+            with open(ext_cfg, "w", encoding="utf-8") as f:
+                f.write("[camera]\ninternal: none\ninternal_stream_mode: webrtc\n")
+            subprocess.run(["sh", "-c", f'set -- start; . "{INTERNAL_HOOK_PATH}"'], env=env, check=True)
+            with open(mr_cfg, encoding="utf-8") as f:
+                self.assertNotIn("[webcam ", f.read())
+
+            # internal: snapmaker leaves 02_internal_camera.cfg untouched.
+            with open(mr_cfg, "w", encoding="utf-8") as f:
+                f.write("# stock sentinel\n")
+            with open(ext_cfg, "w", encoding="utf-8") as f:
+                f.write("[camera]\ninternal: snapmaker\ninternal_stream_mode: webrtc\n")
+            subprocess.run(["sh", "-c", f'set -- start; . "{INTERNAL_HOOK_PATH}"'], env=env, check=True)
+            with open(mr_cfg, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "# stock sentinel\n")
 
 
 if __name__ == "__main__":

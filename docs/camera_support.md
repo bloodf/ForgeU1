@@ -69,7 +69,7 @@ Navigate to the [firmware-config](firmware_config.md) web interface, go to the C
 - **Snapmaker** (`snapmaker`) stops `S99v4l2-mpp-mipi` and restarts `S90lmd` on the stock camera path.
 - **Disabled** (`none`) prompts for confirmation and stops both `S99v4l2-mpp-mipi` and `S90lmd`, which turns off the touchscreen until the printer reboots or the internal camera is re-enabled.
 
-When `camera-internal` is set to `paxx12`, **Internal Camera Stream Mode** (`camera-internal-stream-mode`) also appears in the Camera section with `WebRTC` (default), `H.264`, and `MJPEG` options. Changing it updates `/home/lava/printer_data/config/extended/moonraker/02_internal_camera.cfg` and restarts Moonraker immediately without a full reboot.
+When `camera-internal` is set to `paxx12`, **Internal Camera Stream Mode** (`camera-internal-stream-mode`) also appears in the Camera section with `WebRTC` (default), `H.264`, and `MJPEG` options. Changing it saves `[camera] internal_stream_mode` in `extended2.cfg` and restarts Moonraker so `/etc/hooks/moonraker.d/14-internal-camera.sh` updates the single `[webcam case]` entry in `/home/lava/printer_data/config/extended/moonraker/02_internal_camera.cfg` in place without creating duplicate webcams.
 
 #### Manual Setup (advanced)
 
@@ -147,7 +147,7 @@ aspect_ratio: 16:9
 
 To disable USB camera, set `usb: none` in extended2.cfg.
 
-When enabled, USB cameras are accessible at `http://<printer-ip>/webcam2/`, and Moonraker's `03_usb_camera.cfg` is synced automatically from `[camera] usb` and `[camera] usb_stream_mode` (`webrtc`, `h264`, `mjpeg`).
+When enabled, USB cameras are accessible at `http://<printer-ip>/webcam2/`, and Moonraker's `03_usb_camera.cfg` is synced automatically by `/etc/hooks/moonraker.d/15-usb-camera.sh` from `[camera] usb` and `[camera] usb_stream_mode` (`webrtc`, `h264`, `mjpeg`), always reusing the single `[webcam usb]` section.
 
 JSON camera control APIs are available at `/webcam/api/controls` (internal) and `/webcam2/api/controls` (USB), backed by `/server/camera_controls/*` (see [U1 Extended APIs and Contracts](u1_apis.md)).
 

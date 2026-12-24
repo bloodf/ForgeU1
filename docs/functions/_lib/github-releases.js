@@ -1,6 +1,27 @@
 export const DEFAULT_REPO = "bloodf/ForgeU1";
 export const CACHE_SECONDS = 60;
 
+function parseSemverKey(ver) {
+  const text = String(ver || "").trim().replace(/^v/i, "");
+  const m = text.match(/^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)(?:[._-]?(\d+))?)?$/i);
+  if (!m) return null;
+  const tag = (m[4] || "").toLowerCase();
+  const rank = !tag ? 3 : { alpha: 0, beta: 1, rc: 2 }[tag] ?? 0;
+  const num = m[5] !== undefined ? Number(m[5]) : 0;
+  return [Number(m[1]), Number(m[2]), Number(m[3]), rank, num];
+}
+
+export function compareSemver(a, b) {
+  const ka = parseSemverKey(a);
+  const kb = parseSemverKey(b);
+  if (!ka || !kb) return null;
+  for (let i = 0; i < ka.length; i++) {
+    if (ka[i] < kb[i]) return -1;
+    if (ka[i] > kb[i]) return 1;
+  }
+  return 0;
+}
+
 // Tag of the single rolling pre-release that `.github/workflows/develop.yaml`
 // overwrites (via `ncipollo/release-action`'s `allowUpdates`) on every push
 // to `develop`. Its `name` carries the real build version; the tag itself

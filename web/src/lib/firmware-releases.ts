@@ -38,6 +38,29 @@ export function resolveReleaseVersion(release: GitHubRelease): string {
   return (release.name || tag).replace(/^(?:Rolling:\s*)?v/i, "");
 }
 
+type SemverKey = [number, number, number, number, number];
+
+function parseSemverKey(ver: string): SemverKey | null {
+  const text = (ver || "").trim().replace(/^v/i, "");
+  const m = text.match(/^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)(?:[._-]?(\d+))?)?$/i);
+  if (!m) return null;
+  const tag = (m[4] || "").toLowerCase();
+  const rank = !tag ? 3 : { alpha: 0, beta: 1, rc: 2 }[tag] ?? 0;
+  const num = m[5] !== undefined ? Number(m[5]) : 0;
+  return [Number(m[1]), Number(m[2]), Number(m[3]), rank, num];
+}
+
+export function compareSemver(a: string, b: string): number | null {
+  const ka = parseSemverKey(a);
+  const kb = parseSemverKey(b);
+  if (!ka || !kb) return null;
+  for (let i = 0; i < ka.length; i++) {
+    if (ka[i] < kb[i]) return -1;
+    if (ka[i] > kb[i]) return 1;
+  }
+  return 0;
+}
+
 export interface GitHubAsset {
   id: number;
   name: string;
@@ -115,7 +138,7 @@ async function githubApi<T>(path: string): Promise<T> {
 
   const res = await fetch(`https://api.github.com${path}`, {
     headers,
-    next: { revalidate: CACHE_SECONDS },
+    cache: "no-store",
   });
   const expiresAt = Date.now() + CACHE_SECONDS * 1000;
   if (!res.ok) {
@@ -284,15 +307,19 @@ export function isNoAssetError(err: unknown): boolean {
   return err instanceof HttpError && Boolean(err.noAsset);
 }
 
-export function jsonResponse(body: unknown, status = 200): Response {
+export function jsonResponse(
+  body: unknown,
+  status = 200,
+  opts?: { noStore?: boolean },
+): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "content-type": "application/json",
       "cache-control":
-        status >= 400
+        status >= 400 || opts?.noStore
           ? "no-store"
-          : `public, max-age=${CACHE_SECONDS}, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=30`,
+          : `public, max-age=${CACHE_SECONDS}, s-maxage=${CACHE_SECONDS}`,
     },
   });
 }

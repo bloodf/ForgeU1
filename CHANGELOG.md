@@ -5,6 +5,26 @@ All notable changes to ForgeU1 are documented in this file.
 Releases follow [Semantic Versioning](https://semver.org/): `vMAJOR.MINOR.PATCH` (`v1.0.0`, `v1.0.1`, `v1.1.0`, `v2.0.0`).
 Upstream Snapmaker U1 base firmware version (`2.2.0.262`) is tracked in `vars.mk` as `FIRMWARE_VERSION`.
 
+## [1.0.4] - 2026-12-24
+
+Fixes for touchscreen OTA version comparison, Settings category tab wrapping, and duplicate Moonraker webcam entries.
+
+### Bug Fixes
+
+- **Touchscreen OTA version comparison and stale cache (`web/`, `docs/functions/`, `40-feature-upgrade-firmware`)**: disable Next.js Data Cache (`cache: "no-store"`) in `web/src/lib/firmware-releases.ts`, remove `stale-while-revalidate` and send `cache-control: no-store` on `/api/device/firmware/latest`, and add SemVer comparison (`compareSemver` / `parse_semver_key`) across the Vercel API, Cloudflare Functions, and `18_firmware_upgrade.yaml` so running `v1.0.3` never offers an older release such as `v1.0.2`.
+- **Settings category tab bar wrapping (`02-firmware-config`)**: replace horizontal overflow clipping (`overflow-x: auto`) on `.category-strip` in `style.css` with `flex-wrap: wrap` so all category pills wrap cleanly across multiple rows.
+- **Single Moonraker webcam per physical camera (`60-app-camera`)**: add `/etc/hooks/moonraker.d/14-internal-camera.sh` (with legacy `h264`/`mjpeg` migration into `[camera] internal_stream_mode`), update `15-usb-camera.sh` to reuse `[webcam usb]` for WebRTC/H.264/MJPEG instead of creating `[webcam usb_h264]`/`[webcam usb_mjpeg]`, and update `15_settings_camera.yaml` to persist `internal_stream_mode` and restart Moonraker across stream-mode and internal-driver changes so `[webcam case]` and `[webcam usb]` update in place without duplicates.
+
+### Documentation
+
+- Update [Camera Support](docs/camera_support.md) and [Firmware Upgrade](docs/firmware_upgrade.md) to reflect single-section webcam updates and Base `/etc/FULLVERSION` OTA checks.
+
+### Contributors
+
+- Heitor Ramon Ribeiro
+
+**Full Changelog**: https://github.com/bloodf/ForgeU1/compare/v1.0.3...v1.0.4
+
 ## [1.0.3] - 2026-12-24
 
 Post-`v1.0.2` audit fixes, OpenRFID and OpenSpool correctness updates, and bundled application updates.

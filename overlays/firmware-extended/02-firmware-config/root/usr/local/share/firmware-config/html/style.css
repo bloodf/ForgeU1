@@ -1237,10 +1237,8 @@ button, input, select, textarea {
 .category-strip {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
-  overflow-x: auto;
-  padding-bottom: 2px;
-  scrollbar-width: thin;
 }
 
 .compact-category {

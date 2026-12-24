@@ -5,6 +5,7 @@
 import {
   CHANNELS,
   type FirmwareChannel,
+  compareSemver,
   findReleaseAsset,
   getErrorStatus,
   getPublicOrigin,
@@ -20,12 +21,12 @@ export const dynamic = "force-dynamic";
 const BIN_ASSET_PREFIX = "U1_";
 const BIN_ASSET_SUFFIX = "_upgrade.bin";
 
-function upToDate(origin: string, fullversion: string, buildProfile: string) {
+function upToDate(origin: string, fullversion: string, notice?: string) {
   const noteUrl = new URL("/api/device/firmware/current", origin);
   noteUrl.searchParams.set("fullversion", fullversion);
   const now = toApiTimestamp(new Date().toISOString());
 
-  return {
+  const body: Record<string, unknown> = {
     code: 200,
     msg: "success",
     data: {
@@ -38,8 +39,11 @@ function upToDate(origin: string, fullversion: string, buildProfile: string) {
       createDate: now,
       modifiedDate: now,
     },
-    notice: `No '${buildProfile}' build is published by this project, so no upgrade is offered for it.`,
   };
+  if (notice) {
+    body.notice = notice;
+  }
+  return body;
 }
 
 export async function GET(request: Request): Promise<Response> {
@@ -81,7 +85,15 @@ export async function GET(request: Request): Promise<Response> {
     ));
   } catch (err) {
     if (isNoAssetError(err) && fullversion) {
-      return jsonResponse(upToDate(origin, fullversion, buildProfile));
+      return jsonResponse(
+        upToDate(
+          origin,
+          fullversion,
+          `No '${buildProfile}' build is published by this project, so no upgrade is offered for it.`,
+        ),
+        200,
+        { noStore: true },
+      );
     }
     const status = getErrorStatus(err);
     return jsonResponse(
@@ -95,6 +107,12 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   const newVersion = resolveReleaseVersion(release);
+  if (fullversion) {
+    const cmp = resolvedChannel !== "develop" ? compareSemver(newVersion, fullversion) : null;
+    if (newVersion === fullversion || (cmp !== null && cmp <= 0)) {
+      return jsonResponse(upToDate(origin, fullversion), 200, { noStore: true });
+    }
+  }
   const noteUrl = new URL("/api/device/firmware/upgrade_desc", origin);
   noteUrl.searchParams.set("id", String(release.id));
   noteUrl.searchParams.set("asset_id", String(binAsset.id));
@@ -118,5 +136,5 @@ export async function GET(request: Request): Promise<Response> {
     body.notice = `No '${buildProfile}' build is published on the '${channel}' channel; offering the '${resolvedChannel}' build instead.`;
   }
 
-  return jsonResponse(body);
+  return jsonResponse(body, 200, { noStore: true });
 }
