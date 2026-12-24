@@ -120,7 +120,7 @@ file, which belongs in `root/` instead.
 - Mods are not guaranteed to work together. If combining two mods breaks
   something, that's for the mods involved to sort out, not this repo.
 - Mods are excluded from stable releases by default. The maintained
-  `afc` and `multiace` profiles are available in rolling builds only; they
-  remain experimental and are separate firmware images.
+  `afc` and `multiace` profiles ship in stable releases and rolling builds
+  as separate, experimental firmware images.
 - A mod that reaches decent maturity can be promoted into
   `overlays/firmware-extended/` through a normal PR.

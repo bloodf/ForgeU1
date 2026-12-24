@@ -729,9 +729,12 @@ static int pack(const char *outfile, const char *indir) {
     goto error;
   }
 
-  printf("Packed UPFILE to %s\n", outfile);
+  if (fclose(outfp) != 0) {
+    perror("fclose");
+    return -1;
+  }
 
-  fclose(outfp);
+  printf("Packed UPFILE to %s\n", outfile);
   return 0;
 
 error:

@@ -129,6 +129,15 @@ the split Klipper modules (`ace_drivers.py`, `ace_unit.py`, `ace_swap.py` and
 others) as required managed-package files. ForgeU1 bind-mounts each of them into
 the Klipper `extras` tree.
 
+While multiACE is enabled, `filament_feed_ace.py` and `extruder_ace.py` replace
+`filament_feed.py` and `extruder.py`, so these ForgeU1 patches are inactive:
+
+- `09_park_detector_settle`
+- `12_per_extruder_pa_lockout`
+- `09_fan_gcode_sync` (the `extruder.py` hunk only)
+- `18_filament_feed_phase3_duty_ramp`
+- the higher `preload_length` cap from `39-feature-filament-feeders`
+
 The `v2.01.1` managed archive ships `tools/merge_ace_cfg.py`, so ForgeU1 invokes the
 provider helper during package refresh to merge new template options into an
 existing user `ace.cfg`.
@@ -144,6 +153,5 @@ firmware packaging, component selection, device permissions, and activation
 problems in the ForgeU1 issue tracker at
 https://github.com/bloodf/ForgeU1/issues.
 
-The PR adds `overlays/mods/multiace/` and a separate `extended-multiace`
-rolling image; it does not add multiACE to the stable release workflow or
-combine it with the AFC profile.
+The `extended-multiace` image is separate from the AFC profile; no image
+combines them.
