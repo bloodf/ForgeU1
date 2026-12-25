@@ -22,6 +22,7 @@ ForgeU1 provides backward-compatible HTTP, WebSocket, Klipper status, and G-code
 - `block_while_printing_complete`: `true`
 - `features`: list of active feature identifiers
 - `endpoints`: map of Moonraker route paths
+- `spoollink_status` and `spoollink_assign` are listed in `features` and `endpoints` only when `[spoolman] host` is set in `extended2.cfg`
 - `cameras`: array describing `/webcam/` (`internal`) and `/webcam2/` (`usb` when `[camera] usb: paxx12`)
 
 ## Authentication
@@ -42,6 +43,8 @@ All Firmware Config settings and actions that restart `S60klipper`, restart `S61
 
 - Klipper `purifier` status adds `exhaust_manual_lock` (bool), `exhaust_manual_override` (bool), and `exhaust_min_speed` (float).
 - Moonraker `GET /server/spoollink/status` returns `enabled`, `spoolman_connected`, `mirror_location`, `printer_name`, `tag_store` (`"card_uids"` or `"native"`), and `assign_supported`.
+- Moonraker `POST /server/spoollink/assign` (`channel` `0`-`3`, `spool_id`, optional `card_uid`) assigns a spool without G-code; `spool_id: 0` clears it. See [Assign Endpoint](spoolman.md#assign-endpoint).
+- Both SpoolLink routes return `404` when `[spoolman] host` is not set, because the component is not loaded.
 
 ## RFID API
 
@@ -110,6 +113,6 @@ Closed-source firmware binaries such as `fluid-u1` are not bundled because they 
 - `CHAMBER_SOAK TARGET=<25..65> [HOLD=600] [BED_TEMP=100] [HEATER_TEMP=<target>] [INNER_FAN=0.5] [TIMEOUT=3600]` and `CHAMBER_SOAK_CANCEL` with Klipper status object `u1_chamber_soak` (calls `SET_PURIFIER_MODE` with `DESIRE_TEMP`, using `MODE=2` while heating, `MODE=3` while holding, and `MODE=0` on cancel/timeout).
 - `u1_pause_at_layer` Klipper status object (`enabled`, `target_layer`, `current_layer`, `total_layer`, `pause_next_layer`, `macro`) aligned with stock `SET_PAUSE_AT_LAYER`.
 - `U1_QUIET_MODE ENABLE=1|0 [VELOCITY=200] [ACCEL=4000] [Z_ACCEL=150] [CAVITY_FAN_CAP=0.5] [LED=0.2]` with Klipper status object `u1_quiet_mode` (runtime caps without Klipper restart, restored on disable). Motion limits must be finite and within stock bounds (`velocity <= 500`, `accel <= 20000`, `z_accel <= 500`).
-- `GET /server/night_mode/status`, `POST /server/night_mode/config`, and `POST /server/night_mode/toggle`: persistent scheduled quiet/night mode (`HH:MM` overnight or same-day window) stored at `/oem/printer_data/config/extended/night_mode.json` with optional touchscreen backlight dimming (`/sys/class/backlight/backlight/brightness`, `bl_power=1` when `backlight_pct=0`), `manual_override` that auto-clears at the next schedule boundary, and `notify_night_mode_changed` (`night_mode:changed`) WebSocket event. Motion limits reject non-finite or out-of-range values (`velocity <= 500`, `accel <= 20000`, `z_accel <= 500`).
+- `GET /server/night_mode/status`, `POST /server/night_mode/config`, and `POST /server/night_mode/toggle`: persistent scheduled quiet/night mode (`HH:MM` overnight or same-day window) stored at `/oem/printer_data/config/extended/night_mode.json` with optional touchscreen backlight dimming (`/sys/class/backlight/backlight/brightness`, `bl_power=1` when `backlight_pct=0`), `manual_override` that auto-clears at the next schedule boundary, and `notify_night_mode_changed` (`night_mode:changed`) WebSocket event. `toggle` takes two optional booleans: `enable` turns night mode on or off as a manual override (without it, the current state flips), and `clear_override: true` drops the override, returns to the schedule, and ignores `enable`. Motion limits reject non-finite or out-of-range values (`velocity <= 500`, `accel <= 20000`, `z_accel <= 500`).
 - `GET /screen/mode`: returns `{"view_only":true|false}` backed by `/run/remote-screen-view-only` and `[web] remote_screen_view_only`. When `true`, `POST /screen/touch` returns `403` while `/screen/snapshot` and `/screen/stream` stay active.
 - `u1_toolchange_stats` Klipper status object combining live switch timings and park exceptions with `extruder_switch_recorder`.

@@ -777,6 +777,45 @@ class ExtendedModuleTests(unittest.TestCase):
         self.assertTrue(self._boot())
         self.assertEqual((layer / em.INSTALLED_BASE_NAME).read_text(), "1.0.5\n")
 
+    def test_corrupt_layer_metadata_is_disabled_or_rolled_back(self):
+        self.full.write_text("1.0.3\n")
+        for name, data in (
+            ("manifest.json", b"null"), ("manifest.json", b"[]"), ("manifest.json", b'"text"'),
+            ("manifest.json", b'{"version": "\xff"}'), ("manifest.json", b"{"),
+            (em.INSTALLED_BASE_NAME, b"1.0.3\xff\n"),
+        ):
+            for previous in (None, "layer-1.0.4"):
+                with self.subTest(name=name, data=data, previous=previous):
+                    good = self._layer("1.0.4", "1.0.3")
+                    bad = self._layer("1.0.5", "1.0.3")
+                    (bad / name).write_bytes(data)
+                    if previous:
+                        (self.ext_dir / "previous").symlink_to(previous)
+                    out = io.StringIO()
+                    for kwargs in ({}, {"short": True}, {"as_json": True}):
+                        self.assertEqual(em.cmd_status(
+                            extended_dir=str(self.ext_dir), pkg_override_dir=str(self.pkg_over),
+                            fullversion_path=str(self.full), base_version_path=str(self.base),
+                            build_profile_path=str(self.prof), out=out, **kwargs,
+                        ), 0)
+                    self.assertEqual(self._boot(), bool(previous))
+                    if previous:
+                        self.assertEqual(os.readlink(self.ext_dir / "active"), previous)
+                    self.assertIn("version=1.0.5", (self.ext_dir / ".last-rollback").read_text())
+                    self.assertFalse(self.active_status.exists())
+                    em.shutil.rmtree(good)
+                    em.shutil.rmtree(bad)
+
+    def test_unreadable_config_uses_the_defaults(self):
+        self.cfg.write_bytes(b"[components]\nfork_upgrade: none\nmodular_updates: false\n")
+        self.assertEqual(em.read_channel(str(self.cfg)), "none")
+        self.assertFalse(em.is_modular_enabled(str(self.cfg)))
+        for tail in (b"no separator\n", b"# " + b"x" * 20000 + b"\n\xff\n"):
+            with self.subTest(tail=tail[-20:]):
+                self.cfg.write_bytes(b"[components]\nfork_upgrade: none\nmodular_updates: false\n" + tail)
+                self.assertEqual(em.read_channel(str(self.cfg)), "auto")
+                self.assertTrue(em.is_modular_enabled(str(self.cfg)))
+
     def test_install_ignores_umask_records_base_and_checks_channel(self):
         self.full.write_text("1.0.3\n")
         blob = _make_layer_tar(self.root / "l.tar.gz", {

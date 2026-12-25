@@ -14,9 +14,11 @@ if [ "$1" = start ]; then
     DEFAULT_FORK_UPGRADE_URL="https://forgeu1.vercel.app/api/device/firmware/latest"
 
     FIRMWARE_IMPOSTER=$("$EXTENDED_CONFIG_PY" get "$EXTENDED_CFG" components fork_upgrade "" 2>/dev/null || true)
-    if [ -z "$FIRMWARE_IMPOSTER" ]; then
+    # Firmware Config offers the legacy `upgrade` channel only on builds with an upgrade URL.
+    if [ -z "$FIRMWARE_IMPOSTER" ] && [ -e "$UPGRADE_URL_FILE" ]; then
         FIRMWARE_IMPOSTER=$("$EXTENDED_CONFIG_PY" get "$EXTENDED_CFG" components upgrade auto 2>/dev/null || echo "auto")
     fi
+    FIRMWARE_IMPOSTER="${FIRMWARE_IMPOSTER:-auto}"
 
     FULLVERSION=$(cat "$FULLVERSION_FILE" 2>/dev/null || true)
     if [ "$FIRMWARE_IMPOSTER" = "auto" ]; then

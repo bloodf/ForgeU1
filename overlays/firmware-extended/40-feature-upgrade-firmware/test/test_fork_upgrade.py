@@ -572,6 +572,20 @@ class ForkUpgradeTests(unittest.TestCase):
             out = run_hook("[components]\nfork_upgrade: none\n")
             self.assertEqual(out, "|1")
 
+            # the legacy channel counts only on builds with an upgrade URL
+            url = p / "UPGRADE_URL"
+            url.write_text("https://example.com/latest\n", encoding="utf-8")
+            for legacy, with_url in (("none", "|1"), ("testing", "https://example.com/latest?channel=testing&")):
+                cfg_text = f"[components]\nupgrade: {legacy}\n"
+                self.assertIn("channel=stable&", run_hook(cfg_text))
+                self.assertTrue(run_hook(cfg_text, url_file=url).startswith(with_url))
+                self.assertIn("channel=develop&", run_hook(cfg_text + "fork_upgrade: rolling\n", url_file=url))
+
+            # an unreadable config means `auto`, as in fork-firmware-upgrade.py and extended-module
+            out = run_hook("[components]\nfork_upgrade: none\nno separator\n")
+            self.assertIn("channel=stable&", out)
+            self.assertEqual(fu.read_fork_upgrade_channel(str(cfg)), "auto")
+
             # upstream paxx12 mirror is refused on fork build
             out = run_hook("[components]\nfork_upgrade: stable\n", url_file=bad_url)
             self.assertEqual(out, "|1")

@@ -11,7 +11,7 @@ source "$ROOT_DIR/vars.mk"
 
 DEFAULT_VERSION="${FORGEU1_VERSION:-1.0.0}"
 SEMVER_RE='^v([0-9]+)\.([0-9]+)\.([0-9]+)$'
-EXPLICIT_RE='^v?([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?)$'
+EXPLICIT_RE='^v?([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)$'
 
 latest_semver_tag() {
   git -C "$ROOT_DIR" tag --list 'v[0-9]*' \

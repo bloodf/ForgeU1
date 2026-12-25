@@ -243,7 +243,8 @@ def _read_cfg(cfg_path: str = EXTENDED_CFG_PATH) -> configparser.RawConfigParser
         try:
             cfg.read(cfg_path, encoding="utf-8")
         except (configparser.Error, OSError, UnicodeDecodeError):
-            pass
+            # Use the defaults, as `extended-config.py get` does, not the part that was read.
+            return configparser.RawConfigParser(strict=False)
     return cfg
 
 
@@ -523,15 +524,22 @@ def sync_apps_manifest(
     return changes
 
 
+def _read_layer_manifest(layer_dir: str) -> dict:
+    """Raises `OSError` or `ValueError` when it is missing or corrupt."""
+    with open(os.path.join(layer_dir, "manifest.json"), "r", encoding="utf-8") as f:
+        manifest = json.load(f)
+    if not isinstance(manifest, dict):
+        raise ValueError("manifest.json is not a JSON object")
+    return manifest
+
+
 def _active_layer_version(extended_dir: str = EXTENDED_DIR) -> str:
     active = os.path.join(extended_dir, "active")
     if not os.path.islink(active):
         return ""
-    manifest_path = os.path.join(active, "manifest.json")
     try:
-        with open(manifest_path, "r", encoding="utf-8") as f:
-            return str(json.load(f).get("version") or "").strip()
-    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return str(_read_layer_manifest(active).get("version") or "").strip()
+    except (ValueError, UnicodeDecodeError, TypeError, OSError):
         return ""
 
 
@@ -1130,19 +1138,21 @@ def cmd_boot_activate(
             _sync_fs()
 
     layer_dir = os.path.realpath(active_link)
-    manifest_path = os.path.join(layer_dir, "manifest.json")
     try:
-        with open(manifest_path, "r", encoding="utf-8") as f:
-            manifest = json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        manifest = _read_layer_manifest(layer_dir)
+    except (ValueError, UnicodeDecodeError, TypeError, OSError):
         disable_or_rollback("Active modular layer manifest is missing or corrupt.")
+        return 0
+    try:
+        installed_base = _read_text(os.path.join(layer_dir, INSTALLED_BASE_NAME))
+    except (ValueError, UnicodeDecodeError, TypeError, OSError):
+        disable_or_rollback(f"Active modular layer has a corrupt {INSTALLED_BASE_NAME} file.")
         return 0
 
     expected_profile = _read_text(build_profile_path, "extended")
     expected_base = _read_text(base_version_path, "")
     expected_full = _read_text(fullversion_path, "")
 
-    installed_base = _read_text(os.path.join(layer_dir, INSTALLED_BASE_NAME))
     if installed_base and expected_full and installed_base != expected_full:
         return clear_layer(
             f"Base image changed from {installed_base} to {expected_full}; clearing older layer."

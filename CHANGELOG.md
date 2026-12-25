@@ -5,6 +5,42 @@ All notable changes to ForgeU1 are documented in this file.
 Releases follow [Semantic Versioning](https://semver.org/): `vMAJOR.MINOR.PATCH` (`v1.0.0`, `v1.0.1`, `v1.1.0`, `v2.0.0`).
 Upstream Snapmaker U1 base firmware version (`2.2.0.262`) is tracked in `vars.mk` as `FIRMWARE_VERSION`.
 
+## [1.0.5] - 2026-12-24
+
+Fixes a login regression from `v1.0.4` with Web Authentication and Fluidd `v1.39.0`, and 20 smaller findings from four read-only audits of `v1.0.4` (`b6fbac92`).
+
+### Bug Fixes
+
+- **Fluidd login with Web Authentication (`02-firmware-config`, `62-app-fluidd`)**: read the token key and login state that Fluidd `v1.39.0` uses in `topbar.js`. In `v1.0.4`, Firmware Config, the remote screen, and protected cameras stayed locked after a successful Fluidd login. The build now fails if a Fluidd update renames that token key.
+- **Firmware Config with Moonraker stopped (`02-firmware-config`)**: open Firmware Config when Moonraker is down and Web Authentication is off, so Moonraker can be restarted from there. It returned `500` before. With Web Authentication on, access stays refused.
+- **SpoolLink capabilities (`02-firmware-config`)**: list `spoollink_status` and `spoollink_assign` in `/firmware-config/api/capabilities` only when `[spoolman] host` is set. The routes return `404` without it.
+- **USB SSH recovery (`02-firmware-config`)**: check that SSH is really enabled before `enable-ssh.txt` is deleted. With a malformed `extended2.cfg`, the trigger file now stays, and the log points to `extended-recover.txt`.
+- **Tool change duration (`46-feature-u1-apis`)**: stop counting printing time between tool changes as part of the tool change in `u1_toolchange_stats`.
+- **Pressure advance on AFC lanes (`11-patch-klipper`)**: stop `SET_PRESSURE_ADVANCE` on an AFC lane from shutting down Klipper.
+- **Spoolman tag migration (`38-feature-spoollink`)**: report a failure when Spoolman answers with an error, and migrate all spools, not only the first 1000.
+- **AI detection stop (`mods/paxx12`)**: stop `S99detect-rknn` when the internal camera is set to `none`.
+- **RFID writer status (`13-patch-rfid`)**: report a disabled RFID tag writer as `writer_disabled`, not as a failed request.
+- **RFID holder mapping (`13-patch-rfid`)**: keep the saved mapping when `extended2.cfg` has a duplicate key. It was reset to the default order before.
+- **Camera services (`60-app-camera`)**: stop only the camera's own processes and remove stale PID files in `S99v4l2-mpp-mipi` and `S99v4l2-mpp-usb`, and accept `?token=` on the camera player pages.
+- **Service supervisor crash (`03-extended-runtime`)**: fix a crash in `fake-service` on log lines that start with a timestamp such as `[12:34:56.789]`.
+- **Corrupt modular layer metadata (`04-modular-updates`)**: disable the layer, or roll back to the previous one, when `manifest.json` or `.installed-base` is corrupt. `extended-module` crashed on every boot before.
+- **Update channel (`40-feature-upgrade-firmware`, `04-modular-updates`)**: ignore the legacy `[components] upgrade` value on fork builds, so the touchscreen follows the same channel as Firmware Config. When `extended2.cfg` cannot be parsed, the touchscreen, Firmware Config, and modular updates all use the default `auto` channel.
+
+### Security & Reliability
+
+- **Firmware image tools (`tools/`)**: make `img_unpack` stop with an error on truncated images, failed writes, and MD5 mismatches, fix a buffer overflow in `resource_tool --unpack`, and refuse entries that would be written outside the output directory.
+- **Release versions (`scripts/next_version.sh`)**: refuse versions with `+` build metadata, such as `1.0.5+hotfix`, because update checks cannot handle them.
+
+### Documentation
+
+- Document the SpoolLink `404`, `POST /server/spoollink/assign`, and the `/server/night_mode/toggle` parameters in [U1 APIs](https://forgeu1.vercel.app/docs/u1_apis), and shorten [Fork Changes](https://forgeu1.vercel.app/docs/fork_changes) to keep the offline docs within their size limit.
+
+### Contributors
+
+- Heitor Ramon Ribeiro
+
+**Full Changelog**: https://github.com/bloodf/ForgeU1/compare/v1.0.4...v1.0.5
+
 ## [1.0.4] - 2026-12-24
 
 Fixes for touchscreen OTA version comparison, Settings category tab wrapping, duplicate Moonraker webcam entries, and confirmed findings from a six-model read-only audit of `develop` (`85c25501`).
