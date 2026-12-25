@@ -79,9 +79,20 @@ class ReaderMappingTests(unittest.TestCase):
         self.assertEqual(config["gpio_enabled_rfid_reader slot_0_reader"]["gpio_pins_high"], "upper_rfid_coils_enable_pin")
         self.assertEqual(config["gpio_enabled_rfid_reader slot_2_reader"]["rfid_reader"], "rfid_reader_left_side")
 
+    def test_duplicate_keys_keep_the_saved_mapping(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "extended2.cfg"
+            path.write_text("[camera]\ninternal: none\ninternal: paxx12\n\n"
+                            "[components]\nrfid: external\nrfid_mapping: 1,0,3,2\n"
+                            "rfid_external_channel: reader\n\n[camera]\nusb: none\n")
+            for strict in (False, True):
+                with self.subTest(strict=strict):
+                    self.assertEqual(rfid_reader_mapping.read_settings(str(path), strict=strict),
+                                     ((1, 0, 3, 2), "external", "reader"))
+
     def test_malformed_config_falls_back_on_read_and_fails_on_strict(self):
         with tempfile.NamedTemporaryFile("w", suffix=".cfg", delete=False) as cfg:
-            cfg.write("[components]\nrfid: snapmaker\nrfid_mapping: 0,1,2,3\n\nrfid_mapping: 1,0,2,3\n")
+            cfg.write("[components]\nrfid: external\nrfid_mapping: 1,0,2,3\nnot a setting\n")
             path = Path(cfg.name)
         try:
             self.assertEqual(

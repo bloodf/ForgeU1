@@ -170,6 +170,15 @@ class RfidApiTest(unittest.TestCase):
         self.assertFalse(sres["writer_enabled"])
         self.assertEqual(sres["error_code"], "writer_disabled")
 
+        # Klipper's `webhooks.py` error when `[filament_tag_writer]` is not loaded
+        apis.responses["filament_tag_writer/peek"] = RuntimeError(
+            "webhooks: No registered callback for path 'filament_tag_writer/peek'")
+        pres = asyncio.run(server.endpoints[("/server/rfid/peek", "POST")](FakeRequest({"channel": 2})))
+        self.assertIs(pres["writer_enabled"], False)
+        self.assertEqual(pres["state"], "disabled")
+        self.assertEqual(pres["error_code"], "writer_disabled")
+        self.assertEqual(pres["channel"], 2)
+
         apis.responses["filament_tag_writer/status"] = RuntimeError("Tag UID missing in request")
         eres = asyncio.run(server.endpoints[("/server/rfid/status", "GET")](FakeRequest()))
         self.assertTrue(eres["writer_enabled"])

@@ -68,7 +68,8 @@ class RfidApi:
         except Exception as exc:
             msg = str(exc)
             lower = msg.lower()
-            if any(tok in lower for tok in ("unknown endpoint", "no handler", "not registered", "method not found")):
+            if any(tok in lower for tok in ("unknown endpoint", "no handler", "not registered",
+                                            "no registered callback", "method not found")):
                 return _disabled_payload(channel=channel)
             payload = _disabled_payload(channel=channel, message=msg)
             payload["writer_enabled"] = True

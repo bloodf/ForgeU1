@@ -13,20 +13,23 @@ enabled, so not take effect." message even though no calibration is
 scheduled for that extruder.
 
 Consult flow_calib_extruders[self.extruder_index] so the lockout only
-applies to the extruder(s) actually being calibrated.
+applies to the extruder(s) actually being calibrated. Steppers without an
+extruder index, such as AFC lane steppers, are never flow-calibrated, so
+they skip the lookup.
 ---
- klippy/kinematics/extruder.py | 3 ++-
- 1 file changed, 2 insertions(+), 1 deletion(-)
+ klippy/kinematics/extruder.py | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
 
 diff --git a/klippy/kinematics/extruder.py b/klippy/kinematics/extruder.py
 --- a/klippy/kinematics/extruder.py
 +++ b/klippy/kinematics/extruder.py
-@@ -354,7 +354,8 @@ class ExtruderStepper:
+@@ -354,7 +354,9 @@ class ExtruderStepper:
              print_stats_state = print_stats.get_status(self.reactor.monotonic())["state"]
          print_config = self.printer.lookup_object('print_task_config', None)
          if print_config is not None and print_stats is not None and \
 -                print_config.print_task_config['flow_calibrate'] == True:
 +                print_config.print_task_config['flow_calibrate'] == True and \
++                self.extruder_index is not None and \
 +                print_config.print_task_config['flow_calib_extruders'][self.extruder_index]:
              if print_stats_state in ['printing', 'paused']:
                  gcmd.respond_info("flow calibration enabled, so not take effect.")

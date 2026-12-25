@@ -88,7 +88,7 @@ def render_openrfid_mapping(mapping):
 
 
 def read_settings(config_file=CONFIG_FILE, strict=False):
-    config = configparser.RawConfigParser(interpolation=None)
+    config = configparser.RawConfigParser(strict=False, interpolation=None)
     try:
         config.read(config_file)
         raw_mapping = config.get("components", "rfid_mapping", fallback="0,1,2,3")

@@ -8,7 +8,7 @@
 +        self._rfid_mode = 'snapmaker'
 +        self._external_rfid_channel = 'toolhead'
 +        import configparser
-+        config = configparser.RawConfigParser(interpolation=None)
++        config = configparser.RawConfigParser(strict=False, interpolation=None)
 +        try:
 +            config.read("/oem/printer_data/config/extended/extended2.cfg")
 +            self._rfid_mode = config.get('components', 'rfid', fallback='snapmaker').strip().lower()
@@ -44,9 +44,13 @@
          if (fm175xx_reader.FM175XX_CARD_INFO_READ == operation):
              if (fm175xx_reader.FM175XX_MIFARE_CARD_TYPE_M1 == card_type and  fm175xx_reader.FM175XX_OK == result):
                  logging.info("channel[%d] m1 card data parsing....", channel)
-@@ -157,1 +191,1 @@ class FilamentDetector:
+@@ -155,5 +189,5 @@ class FilamentDetector:
+         self._state[channel] = FILAMENT_DT_STATE_DETECTING
+         if self._fm175xx_reader is not None:
 -            self._fm175xx_reader.request_read_card_info(channel)
 +            self._fm175xx_reader.request_read_card_info(self._head_to_reader[channel])
+
+     def request_clear_filament_info(self, channel):
 @@ -165,6 +199,6 @@ class FilamentDetector:
          if self._fm175xx_reader is not None:
              self._state[channel] = FILAMENT_DT_STATE_DETECTING

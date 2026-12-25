@@ -16,3 +16,11 @@
                  /etc/init.d/S90lmd restart &&
                  /etc/init.d/S61moonraker restart
            none:
+@@ -113,6 +115,7 @@
+               - |
+                 /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg camera internal none &&
+                 /etc/init.d/S99v4l2-mpp-mipi stop &&
++                /etc/init.d/S99detect-rknn stop &&
+                 /etc/init.d/S90lmd stop &&
+                 /etc/init.d/S61moonraker restart
+         default: paxx12

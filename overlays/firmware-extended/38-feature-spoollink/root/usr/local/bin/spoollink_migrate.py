@@ -27,6 +27,11 @@ import urllib.error
 import urllib.request
 
 TAG_API_MIN_VERSION = (0, 27, 0)
+PAGE_SIZE = 1000
+
+
+class NativeTagsUnsupported(RuntimeError):
+    pass
 
 
 def log(msg):
@@ -56,7 +61,18 @@ class Spoolman:
         return str(self.request("GET", "/info")[1].get("version") or "")
 
     def spools(self):
-        return self.request("GET", "/spool?limit=1000&allow_archived=true")[1]
+        spools = {}
+        offset = 0
+        while True:
+            page = self.request(
+                "GET", f"/spool?limit={PAGE_SIZE}&offset={offset}&allow_archived=true")[1] or []
+            known = len(spools)
+            spools.update((spool["id"], spool) for spool in page)
+            if len(page) < PAGE_SIZE:
+                return list(spools.values())
+            if len(spools) == known:
+                raise RuntimeError(f"Spoolman repeated the same spools at offset {offset}")
+            offset += len(page)
 
     def set_card_uids(self, spool_id, uids):
         self.request("PATCH", f"/spool/{spool_id}",
@@ -105,7 +121,7 @@ def check_native(sm):
     version = sm.version()
     m = re.match(r"v?(\d+)\.(\d+)\.(\d+)", version)
     if not m or tuple(int(g) for g in m.groups()) < TAG_API_MIN_VERSION:
-        raise RuntimeError(
+        raise NativeTagsUnsupported(
             f"Spoolman {version or '?'} has no native tags; v0.27.0 or newer is required")
 
 
@@ -156,7 +172,7 @@ def to_native(sm):
 def to_card_uids(sm):
     try:
         check_native(sm)
-    except RuntimeError:
+    except NativeTagsUnsupported:
         return 0, 0  # an older server cannot hold native tags
     sm.ensure_card_uids_field()
     spools = sm.spools()
