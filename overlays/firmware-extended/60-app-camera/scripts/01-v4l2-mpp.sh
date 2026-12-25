@@ -37,4 +37,14 @@ stat "$1/usr/local/bin/stream-rtsp" >/dev/null
 stat "$1/usr/local/bin/stream-webrtc" >/dev/null
 stat "$1/usr/local/bin/stream-http.py" >/dev/null
 stat "$1/usr/local/bin/control-v4l2.py" >/dev/null
+
+echo ">> Patching stream-http.py to serve pages requested with a query string..."
+STREAM_HTTP="$1/usr/local/bin/stream-http.py"
+if ! grep -qF 'ALLOWED_PATHS[path]' "$STREAM_HTTP"; then
+  echo "ERROR: ALLOWED_PATHS[path] not found in $STREAM_HTTP, check whether this patch is still needed"
+  exit 1
+fi
+sed -i 's/ALLOWED_PATHS\[path\]/ALLOWED_PATHS[parsed_path]/' "$STREAM_HTTP"
+grep -qF 'ALLOWED_PATHS[parsed_path]' "$STREAM_HTTP" || { echo "ERROR: could not patch $STREAM_HTTP"; exit 1; }
+
 echo ">> v4l2-mpp installation completed successfully."

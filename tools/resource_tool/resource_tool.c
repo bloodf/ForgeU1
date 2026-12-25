@@ -1241,11 +1241,14 @@ static bool mkdirs(char *path)
 {
 	char *tmp = path;
 	char *pos = NULL;
-	char buf[MAX_INDEX_ENTRY_PATH_LEN];
+	char buf[MAX_INDEX_ENTRY_PATH_LEN * 2 + 1];
 	bool ret = true;
 	while ((pos = memchr(tmp, '/', strlen(tmp)))) {
-		strcpy(buf, path);
-		buf[pos - path] = '\0';
+		size_t len = pos - path;
+		if (len >= sizeof(buf))
+			return false;
+		memcpy(buf, path, len);
+		buf[len] = '\0';
 		tmp = pos + 1;
 		LOGD("mkdir:%s", buf);
 		if (!mkdir(buf, 0755)) {
@@ -1255,6 +1258,21 @@ static bool mkdirs(char *path)
 	if (!ret)
 		LOGD("Failed to mkdir(%s)!", path);
 	return ret;
+}
+
+/* Entry paths come from the image: accept only paths that stay in unpack_dir. */
+static bool is_safe_path(const char *path)
+{
+	if (!path[0] || path[0] == '/')
+		return false;
+	while (path) {
+		if (!strncmp(path, "..", 2) && (path[2] == '/' || !path[2]))
+			return false;
+		path = strchr(path, '/');
+		if (path)
+			path++;
+	}
+	return true;
 }
 
 static bool dump_file(FILE *file, const char *unpack_dir,
@@ -1372,6 +1390,14 @@ static int unpack_image(const char *dir)
 
 		if (memcmp(entry.tag, INDEX_TBL_ENTR_TAG, sizeof(entry.tag))) {
 			LOGE("Something wrong with index entry:%d!", i);
+			goto end;
+		}
+		if (!memchr(entry.path, '\0', sizeof(entry.path))) {
+			LOGE("Path of index entry:%d is not terminated!", i);
+			goto end;
+		}
+		if (!is_safe_path(entry.path)) {
+			LOGE("Unsafe path in index entry:%d: %s", i, entry.path);
 			goto end;
 		}
 		/* switch for be. */

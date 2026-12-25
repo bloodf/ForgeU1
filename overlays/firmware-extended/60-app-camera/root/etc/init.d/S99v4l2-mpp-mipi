@@ -34,6 +34,10 @@ CMD_CTRL_ARGS="/usr/local/bin/control-v4l2.py --device /dev/v4l-subdev2 --sock /
 
 CMD_RTSP="/usr/local/bin/stream-rtsp --h264-sock /tmp/capture-mipi-h264.sock --rtsp-port 8554 --max-clients 4"
 
+# Pidfile names in /var/run, without .pid
+SUPERVISED="stream-mipi-rtsp stream-mipi-http stream-mipi-webrtc capture-mipi-mpp"
+CONTROL="control-mipi-v4l2"
+
 start() {
     if [ "$CAMERA_INTERNAL" != "paxx12" ]; then
         echo "Internal MIPI camera is not set to 'paxx12', not starting."
@@ -75,27 +79,50 @@ start() {
     fi
 }
 
+# True while the PID in the pidfile still runs a process of this camera. A stale
+# pidfile can hold the PID of an unrelated process, so check its command line.
+is_running() {
+    _pid=$(cat "/var/run/$1.pid" 2>/dev/null)
+    [ -n "$_pid" ] || return 1
+    tr '\0' ' ' 2>/dev/null < "/proc/$_pid/cmdline" | grep -q '/tmp/capture-mipi-\|/tmp/v4l2-control-mipi\.sock'
+}
+
+signal_all() {
+    for _name in $SUPERVISED; do
+        is_running "$_name" && start-stop-daemon -K -q -p "/var/run/$_name.pid" -x "$CMD_FAKE_SERVICE" -s "$1"
+    done
+    # No -x here: it would match any Python service. is_running checks the socket path.
+    is_running "$CONTROL" && start-stop-daemon -K -q -p "/var/run/$CONTROL.pid" -s "$1"
+}
+
+any_running() {
+    for _name in $SUPERVISED $CONTROL; do
+        is_running "$_name" && return 0
+    done
+    return 1
+}
+
 stop() {
-    if [ -f /var/run/stream-mipi-rtsp.pid ]; then
-        printf "Stopping stream-rtsp: "
-        start-stop-daemon -K -q -p /var/run/stream-mipi-rtsp.pid
-        echo "OK"
+    printf "Stopping MIPI camera services: "
+    signal_all TERM
+    # Wait for the supervisors and their children to exit, so a restart never
+    # runs two instances on the same device and sockets.
+    _i=0
+    while any_running && [ "$_i" -lt 10 ]; do
+        sleep 1
+        _i=$((_i + 1))
+    done
+    if any_running; then
+        echo "still running after 10s, sending KILL"
+        if [ -w /sys/fs/cgroup/ext/camera-mipi/cgroup.kill ]; then
+            echo 1 > /sys/fs/cgroup/ext/camera-mipi/cgroup.kill 2>/dev/null || true
+        fi
+        signal_all KILL
+        sleep 1
     fi
-
-    printf "Stopping stream-http: "
-    start-stop-daemon -K -q -p /var/run/stream-mipi-http.pid
-    echo "OK"
-
-    printf "Stopping stream-webrtc: "
-    start-stop-daemon -K -q -p /var/run/stream-mipi-webrtc.pid
-    echo "OK"
-
-    printf "Stopping capture-mipi-mpp: "
-    start-stop-daemon -K -q -p /var/run/capture-mipi-mpp.pid
-    echo "OK"
-
-    printf "Stopping control-v4l2: "
-    start-stop-daemon -K -q -p /var/run/control-mipi-v4l2.pid
+    for _name in $SUPERVISED $CONTROL; do
+        rm -f "/var/run/$_name.pid"
+    done
     echo "OK"
 }
 

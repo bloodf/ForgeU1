@@ -80,9 +80,11 @@ static void signal_handler(int sig)
 static const char *strip_timestamp(const char *line)
 {
     int h, m, s;
-    int n;
+    int n = 0;
 
-    if (sscanf(line, "[%d:%d:%d]%n", &h, &m, &s, &n) != 3) {
+    // sscanf() returns 3 without setting n when the "]" does not match, as in
+    // "[12:34:56.789]".
+    if (sscanf(line, "[%d:%d:%d]%n", &h, &m, &s, &n) != 3 || n <= 0) {
         return line;
     }
     if (h < 0 || h > 23 || m < 0 || m > 59 || s < 0 || s > 59) {
