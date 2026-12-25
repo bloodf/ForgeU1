@@ -1415,6 +1415,8 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
         remote_screen_view_only = (
             _read_extended_value("web", "remote_screen_view_only", "false").lower() == "true"
         )
+        # Moonraker loads SpoolLink only with a host, see `10-spoollink.sh`.
+        spoollink_enabled = bool(_read_extended_value("spoolman", "host"))
         internal_enabled = internal_driver in ("paxx12", "snapmaker", "paxx12-ai")
         internal_paxx = internal_driver in ("paxx12", "paxx12-ai")
         cameras = [
@@ -1464,8 +1466,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                 "offline_docs",
                 "u1_web_theme",
                 "x_api_key_auth",
-                "spoollink_status",
-                "spoollink_assign",
+                *(["spoollink_status", "spoollink_assign"] if spoollink_enabled else []),
                 "purifier_exhaust_status",
                 "rfid_api",
                 "print_schedule",
@@ -1483,8 +1484,10 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                 *(["bespok3d_plugins"] if os.path.isfile(BESPOK3D_PKG_BIN) else []),
             ],
             "endpoints": {
-                "spoollink_status": "/server/spoollink/status",
-                "spoollink_assign": "/server/spoollink/assign",
+                **({
+                    "spoollink_status": "/server/spoollink/status",
+                    "spoollink_assign": "/server/spoollink/assign",
+                } if spoollink_enabled else {}),
                 "rfid_api": "/server/rfid",
                 "print_schedule": "/server/print_schedule",
                 "calibration": "/server/calibration/summary",

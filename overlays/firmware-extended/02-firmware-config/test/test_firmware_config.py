@@ -802,7 +802,6 @@ class CapabilitiesAndBlockTest(ServerTestCase):
         self.assertFalse(caps["remote_screen_view_only"])
         self.assertTrue(caps["block_while_printing_complete"])
         self.assertEqual([c["id"] for c in caps["cameras"]], ["internal"])
-        self.assertIn("spoollink_status", caps["endpoints"])
         self.assertEqual(caps["endpoints"]["night_mode_status"], "/server/night_mode/status")
         self.assertEqual(caps["endpoints"]["print_preflight_reprint"], "/server/print_preflight/reprint")
         self.assertEqual(caps["endpoints"]["remote_screen_mode"], "/screen/mode")
@@ -820,6 +819,22 @@ class CapabilitiesAndBlockTest(ServerTestCase):
         self.assertTrue(caps2["remote_screen_view_only"])
         self.assertEqual([c["id"] for c in caps2["cameras"]], ["internal", "usb"])
         self.assertEqual(caps2["cameras"][1]["controls_api"], "/webcam2/api/controls")
+
+    def test_capabilities_list_spoollink_only_with_a_spoolman_host(self):
+        self.serve()
+        names = ("spoollink_status", "spoollink_assign")
+        for text, configured in (
+            ("[spoolman]\n", False),
+            ("[spoolman]\nhost:\n", False),
+            ("[spoolman]\nhost: http://192.0.2.1:7912\n", True),
+        ):
+            with open(self.cfg, "w", encoding="utf-8") as f:
+                f.write(text)
+            caps = self.get("/api/capabilities")
+            for name in names:
+                with self.subTest(text=text, name=name):
+                    self.assertEqual(name in caps["features"], configured)
+                    self.assertEqual(name in caps["endpoints"], configured)
 
     def test_settings_always_expose_boolean_block_while_printing(self):
         self.serve(settings={"g": {"items": {

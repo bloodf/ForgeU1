@@ -102,8 +102,17 @@ start() {
     if [ -f /mnt/udisk/enable-ssh.txt ] || [ -f /mnt/udisk/enable-ssh.txt.txt ]; then
         echo "Enabling SSH from USB trigger..."
         if /usr/local/bin/extended-config.py add "$EXTENDED_DIR/extended2.cfg" remote_access ssh true; then
-            rm -f /mnt/udisk/enable-ssh.txt /mnt/udisk/enable-ssh.txt.txt
-            SSH_RESULT="ok (remote_access.ssh=true)"
+            # `add` edits lines and succeeds even if the file does not parse. Read the value
+            # back the way `S50dropbear` does, with the parse error included.
+            SSH_VALUE=$(/usr/local/bin/extended-config.py get "$EXTENDED_DIR/extended2.cfg" remote_access ssh false 2>&1)
+            if [ "$SSH_VALUE" = "true" ]; then
+                rm -f /mnt/udisk/enable-ssh.txt /mnt/udisk/enable-ssh.txt.txt
+                SSH_RESULT="ok (remote_access.ssh=true)"
+            else
+                SSH_VALUE=$(printf '%s' "$SSH_VALUE" | tr '\r\n' '  ')
+                echo "Warning: SSH is not enabled, extended2.cfg reads back: $SSH_VALUE" >&2
+                SSH_RESULT="failed (extended2.cfg reads back: $SSH_VALUE; trigger file kept; add extended-recover.txt to the USB drive to reset the extended config)"
+            fi
         else
             echo "Warning: failed to enable SSH in extended2.cfg; keeping USB trigger file." >&2
             SSH_RESULT="failed (could not update extended2.cfg; trigger file kept)"

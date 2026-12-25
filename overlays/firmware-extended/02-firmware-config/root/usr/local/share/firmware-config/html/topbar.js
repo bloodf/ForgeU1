@@ -156,7 +156,8 @@
         const store = getVueStore();
         if (store?.state?.config?.apiUrl === api) {
           // Stock Fluidd hashes the API URL. Share only its key name with standalone pages.
-          const key = store.getters?.['config/getTokenKeys']?.['user-token'];
+          const keys = store.getters?.['config/getTokenKeys'];
+          const key = keys?.userToken || keys?.['user-token'];
           if (/^user-token-[a-f0-9]{32}$/.test(key)) {
             try {
               if (localStorage.getItem(lookup) !== key) localStorage.setItem(lookup, key);
@@ -303,7 +304,7 @@
       if (fluiddStore && typeof fluiddStore.watch === 'function') {
         fluiddUnwatch = fluiddStore.watch(
           function (s) {
-            return (s.config && s.config.apiUrl) + '|' + Boolean(s.auth && s.auth.authenticated);
+            return (s.config && s.config.apiUrl) + '|' + Boolean(s.auth && (s.auth.currentUser || s.auth.authenticated));
           },
           syncAuthCookie
         );

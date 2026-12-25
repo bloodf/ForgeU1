@@ -97,6 +97,17 @@ class NginxAuthContractsTest(unittest.TestCase):
         self.assertIn("proxy_set_header Authorization $http_authorization;", api_body)
         self.assertIn("proxy_set_header X-Api-Key $http_x_api_key;", api_body)
 
+    def test_firmware_config_auth_check_when_moonraker_is_down(self):
+        code = strip_comments(FW_CONF.read_text(encoding="utf-8"))
+        body = extract_location(code, "location = /firmware-config/auth_check {")
+        self.assertIn("error_page 502 504 = @fwcfg_auth_down;", body)
+        security = (OVERLAYS / "02-firmware-config/root/usr/local/share/firmware-config/functions"
+                    / "15_settings_security.yaml").read_text(encoding="utf-8")
+        auth_cfg = re.search(r"test -f (\S+/authorization\.cfg) && echo \"enabled\"", security).group(1)
+        down = extract_location(code, "location @fwcfg_auth_down {")
+        self.assertRegex(down, r"^\s*internal;\s*if \(-f " + re.escape(auth_cfg) +
+                         r"\) \{\s*return 401;\s*\}\s*return 204;\s*$")
+
     def test_remote_screen_auth_check(self):
         self.assert_valid_auth_block(
             AUTH_CHECK, "location = /auth_check {",

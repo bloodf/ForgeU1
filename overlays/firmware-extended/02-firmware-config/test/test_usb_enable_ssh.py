@@ -270,6 +270,24 @@ class UsbEnableSshTests(unittest.TestCase):
             log_text = f.read()
         self.assertIn("ssh_enable: failed", log_text)
 
+    def test_keeps_trigger_when_config_does_not_parse(self):
+        os.makedirs(self.extended)
+        with open(os.path.join(self.extended, "extended2.cfg"), "w", encoding="utf-8") as f:
+            f.write("[web]\nthis line does not parse\n\n[remote_access]\nssh: false\n")
+        trigger = os.path.join(self.udisk, "enable-ssh.txt")
+        self._touch(trigger)
+
+        result = self._run_init_script()
+
+        self.assertTrue(os.path.exists(trigger))
+        self.assertIn("Warning: SSH is not enabled", result.stderr)
+        with open(os.path.join(self.udisk, "enable-ssh-log.txt"), "r", encoding="utf-8") as f:
+            log_lines = f.read().splitlines()
+        ssh_line = next(line for line in log_lines if line.startswith("ssh_enable:"))
+        self.assertIn("ssh_enable: failed", ssh_line)
+        self.assertIn("this line does not parse", ssh_line)
+        self.assertIn("extended-recover.txt", ssh_line)
+
     def test_enable_ssh_log_replaces_symlink(self):
         outside = os.path.join(self.tmpdir, "outside-target.txt")
         with open(outside, "w", encoding="utf-8") as f:

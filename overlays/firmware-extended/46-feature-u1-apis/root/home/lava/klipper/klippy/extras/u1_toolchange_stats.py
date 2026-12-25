@@ -22,7 +22,8 @@ class U1ToolchangeStats:
             }
             for i in range(4)
         }
-        self._last_switch_time = None
+        self._switch_start = None
+        self.printer.register_event_handler('klippy:connect', self._handle_connect)
         self.printer.register_event_handler(
             'print_stats:update_exception_info', self._on_exception)
         self.printer.register_event_handler(
@@ -36,6 +37,28 @@ class U1ToolchangeStats:
         if not 0 <= idx < 4:
             return None
         return 'extruder' if idx == 0 else f'extruder{idx}'
+
+    def _handle_connect(self):
+        # Stock Klipper sends no event when a switch starts, and `extruder_switch_recorder` keeps
+        # only counts. `_cmd_SWITCH_EXTRUDER` calls `set_grab_complete(False)` right after the
+        # queued moves finish, with `activating_move` set, so take the start time from there.
+        toolhead = self.printer.lookup_object('toolhead', None)
+        set_grab_complete = getattr(toolhead, 'set_grab_complete', None)
+        if set_grab_complete is None:
+            return
+
+        def timed_set_grab_complete(enable):
+            set_grab_complete(enable)
+            # The call that ends a switch comes after `activating_move` is cleared.
+            self._switch_start = (
+                self.reactor.monotonic() if not enable and self._switching() else None)
+
+        toolhead.set_grab_complete = timed_set_grab_complete
+
+    def _switching(self):
+        return any(
+            getattr(self.printer.lookup_object(name, None), 'activating_move', False)
+            for name in self.per_tool)
 
     def _on_exception(self, module_id, index, code, msg, level=2):
         text = str(msg or '').lower()
@@ -54,21 +77,20 @@ class U1ToolchangeStats:
             if ext is None or not hasattr(ext, 'get_name'):
                 return
             extruder_name = ext.get_name()
-        now = self.reactor.monotonic()
+        start, self._switch_start = self._switch_start, None
         entry = self.per_tool.get(extruder_name)
         if entry is None:
             return
         entry['switches'] += 1
-        if self._last_switch_time is not None:
-            dur = max(0.0, now - self._last_switch_time)
-            if dur < 60.0:
-                entry['last_duration_s'] = round(dur, 3)
-                entry['max_duration_s'] = round(max(entry['max_duration_s'], dur), 3)
-                entry['_total_duration_s'] += dur
-                entry['_duration_samples'] += 1
-                entry['avg_duration_s'] = round(
-                    entry['_total_duration_s'] / entry['_duration_samples'], 3)
-        self._last_switch_time = now
+        # `ACTIVATE_EXTRUDER` sends the same event without moving a tool, so it has no start.
+        if start is not None:
+            dur = max(0.0, self.reactor.monotonic() - start)
+            entry['last_duration_s'] = round(dur, 3)
+            entry['max_duration_s'] = round(max(entry['max_duration_s'], dur), 3)
+            entry['_total_duration_s'] += dur
+            entry['_duration_samples'] += 1
+            entry['avg_duration_s'] = round(
+                entry['_total_duration_s'] / entry['_duration_samples'], 3)
 
     def get_status(self, eventtime=None):
         recorder = self.printer.lookup_object('extruder_switch_recorder', None)

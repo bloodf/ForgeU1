@@ -234,6 +234,8 @@ class KlipperExtrasTest(unittest.TestCase):
             data = {"extruder3": {"switch_count": 50, "retry_count": 3, "error_count": 2, "fan_error_count": 0}}
 
         class Ext:
+            activating_move = False
+
             def __init__(self, name):
                 self._name = name
 
@@ -241,24 +243,50 @@ class KlipperExtrasTest(unittest.TestCase):
                 return self._name
 
         class Toolhead:
-            active = Ext("extruder")
+            grab_complete = True
 
             def get_extruder(self):
                 return self.active
 
+            def set_grab_complete(self, enable):
+                self.grab_complete = enable
+
         th = Toolhead()
-        printer = FakePrinter({"extruder_switch_recorder": Rec(), "toolhead": th})
+        tools = {name: Ext(name) for name in ("extruder", "extruder3")}
+        th.active = tools["extruder"]
+        printer = FakePrinter({"extruder_switch_recorder": Rec(), "toolhead": th, **tools})
         stats = mod.load_config(FakeConfig(printer))
-        printer.reactor.now = 10.0
+        printer.handlers["klippy:connect"]()
+
+        def switch(name, start, end, complete=True):
+            # Same order of calls as `_cmd_SWITCH_EXTRUDER` in stock `extruder.py`.
+            printer.reactor.now = start
+            tools[name].activating_move = True
+            th.set_grab_complete(False)
+            self.assertFalse(th.grab_complete)
+            printer.reactor.now = end
+            tools[name].activating_move = False
+            if complete:
+                th.active = tools[name]
+                printer.handlers["extruder:activate_extruder"]()
+            th.set_grab_complete(complete)
+
+        switch("extruder", 10.0, 14.0)
+        # 26 s of printing between the switches is not counted.
+        switch("extruder3", 40.0, 44.5)
+        # Neither is a failed attempt, or `ACTIVATE_EXTRUDER`, which moves nothing.
+        switch("extruder3", 50.0, 70.0, complete=False)
+        printer.reactor.now = 80.0
         printer.handlers["extruder:activate_extruder"]()
-        printer.reactor.now = 14.5
-        th.active = Ext("extruder3")
-        printer.handlers["extruder:activate_extruder"]()
+        switch("extruder3", 90.0, 95.5)
         printer.handlers["print_stats:update_exception_info"](523, 3, 1, "park error", 2)
         st = stats.get_status()
+        self.assertEqual(st["tools"]["extruder"]["last_duration_s"], 4.0)
         self.assertEqual(st["tools"]["extruder3"]["switches"], 50)
         self.assertEqual(st["tools"]["extruder3"]["park_errors"], 2)
-        self.assertEqual(st["tools"]["extruder3"]["last_duration_s"], 4.5)
+        self.assertEqual(st["tools"]["extruder3"]["last_duration_s"], 5.5)
+        self.assertEqual(st["tools"]["extruder3"]["avg_duration_s"], 5.0)
+        self.assertEqual(st["tools"]["extruder3"]["max_duration_s"], 5.5)
 
     def test_quiet_mode_rejects_bad_values_without_side_effects(self):
         mod = load_extra("u1_quiet_mode")
