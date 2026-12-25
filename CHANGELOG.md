@@ -11,11 +11,11 @@ Fixes a login regression from `v1.0.4` with Web Authentication and Fluidd `v1.39
 
 ### Bug Fixes
 
-- **Fluidd login with Web Authentication (`02-firmware-config`, `62-app-fluidd`)**: read the token key and login state that Fluidd `v1.39.0` uses in `topbar.js`. In `v1.0.4`, Firmware Config, the remote screen, and protected cameras stayed locked after a successful Fluidd login. The build now fails if a Fluidd update renames that token key.
+- **Fluidd login with Web Authentication (`02-firmware-config`, `62-app-fluidd`)**: read the token key and login state that Fluidd `v1.39.0` uses in `topbar.js`. In `v1.0.4`, Firmware Config, the remote screen, and protected cameras stayed locked after a successful Fluidd login. The build now fails if a Fluidd update renames that token key or auth state.
 - **Firmware Config with Moonraker stopped (`02-firmware-config`)**: open Firmware Config when Moonraker is down and Web Authentication is off, so Moonraker can be restarted from there. It returned `500` before. With Web Authentication on, access stays refused.
 - **SpoolLink capabilities (`02-firmware-config`)**: list `spoollink_status` and `spoollink_assign` in `/firmware-config/api/capabilities` only when `[spoolman] host` is set. The routes return `404` without it.
 - **USB SSH recovery (`02-firmware-config`)**: check that SSH is really enabled before `enable-ssh.txt` is deleted. With a malformed `extended2.cfg`, the trigger file now stays, and the log points to `extended-recover.txt`.
-- **Tool change duration (`46-feature-u1-apis`)**: stop counting printing time between tool changes as part of the tool change in `u1_toolchange_stats`.
+- **Tool change duration (`46-feature-u1-apis`)**: time each successful switch in `u1_toolchange_stats` from `toolhead.set_grab_complete(False)` while `activating_move` is set until `extruder:activate_extruder`, instead of measuring the full interval (including printing) between switches.
 - **Pressure advance on AFC lanes (`11-patch-klipper`)**: stop `SET_PRESSURE_ADVANCE` on an AFC lane from shutting down Klipper.
 - **Spoolman tag migration (`38-feature-spoollink`)**: report a failure when Spoolman answers with an error, and migrate all spools, not only the first 1000.
 - **AI detection stop (`mods/paxx12`)**: stop `S99detect-rknn` when the internal camera is set to `none`.
@@ -33,7 +33,7 @@ Fixes a login regression from `v1.0.4` with Web Authentication and Fluidd `v1.39
 
 ### Documentation
 
-- Document the SpoolLink `404`, `POST /server/spoollink/assign`, and the `/server/night_mode/toggle` parameters in [U1 APIs](https://forgeu1.vercel.app/docs/u1_apis), and shorten [Fork Changes](https://forgeu1.vercel.app/docs/fork_changes) to keep the offline docs within their size limit.
+- Document the SpoolLink `404`, `POST /server/spoollink/assign`, the `/server/night_mode/toggle` parameters, Moonraker-down Firmware Config auth behavior, and `u1_toolchange_stats` timing semantics in [U1 APIs](https://forgeu1.vercel.app/docs/u1_apis); note USB SSH recovery error handling in [Firmware Configuration](https://forgeu1.vercel.app/docs/firmware_config) and [SSH Access](https://forgeu1.vercel.app/docs/ssh_access); and shorten [Fork Changes](https://forgeu1.vercel.app/docs/fork_changes) to keep the offline docs within their size limit.
 
 ### Contributors
 

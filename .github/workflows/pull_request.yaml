@@ -62,6 +62,7 @@ jobs:
           overlays/firmware-extended/38-feature-spoollink/test/location_mirror_test.py \
           overlays/firmware-extended/38-feature-spoollink/test/test_klipper_hook.py \
           overlays/firmware-extended/38-feature-spoollink/test/test_spoollink_klipper.py \
+          overlays/firmware-extended/38-feature-spoollink/test/test_spoollink_migrate.py \
           overlays/firmware-extended/35-feature-klipper-hooks/test/test_print_hooks.py \
           overlays/firmware-extended/36-feature-print-preferences/test/test_smart_flow_vars_hook.py \
           overlays/firmware-extended/01-system-utils/test/test_extended_pkg.py \

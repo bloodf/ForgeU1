@@ -169,7 +169,7 @@ section:
 The **Spoolman Tag Storage** setting in firmware-config switches the store. It stops
 Moonraker, runs `spoollink_migrate.py --host {url} {store}`, sets `tag_store` only if the
 migration succeeded, and starts Moonraker again. The script lists every spool
-(`limit=1000&allow_archived=true`) and moves each link into the selected store.
+(`limit=1000&offset=...&allow_archived=true`, paginated across all pages) and moves each link into the selected store.
 
 To `native`, for each `card_uids` entry:
 

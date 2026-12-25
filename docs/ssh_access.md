@@ -28,10 +28,13 @@ you can enable SSH on boot with a FAT32 USB drive:
    extensions).
 2. Insert the USB drive into the printer and restart it.
 3. During boot, `S49extended-config` sets `[remote_access]` `ssh` to `true` in
-   `extended2.cfg`, deletes the trigger file on success, writes a diagnostic
-   log to `enable-ssh-log.txt` on the USB drive (UTC timestamp, SSH enable
-   result, and IPv4 addresses on `eth0` and `wlan0`), and syncs the drive.
-   `S50dropbear` then starts SSH.
+   `extended2.cfg`, deletes the trigger file only if `[remote_access]` `ssh`
+   reads back as `true`, writes a diagnostic log to `enable-ssh-log.txt` on
+   the USB drive (UTC timestamp, SSH enable result, and IPv4 addresses on
+   `eth0` and `wlan0`), and syncs the drive. If `extended2.cfg` cannot be
+   parsed or `ssh` does not read back as `true`, `enable-ssh.txt` stays on the
+   USB drive and `enable-ssh-log.txt` records the error and suggests
+   `extended-recover.txt`. `S50dropbear` then starts SSH.
 4. Remove the USB drive and check `enable-ssh-log.txt` if you need to confirm
    the result or look up the printer's IP address.
 

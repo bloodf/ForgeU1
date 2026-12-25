@@ -33,7 +33,7 @@ Nginx internal auth checks (`/firmware-config/auth_check`, `/auth_check`, `/webc
 - `X-Api-Key`
 - query `?token=` oneshot tokens
 
-Anonymous requests return `401` when `force_logins: true` is enabled. `[authorization]` in `authorization.cfg` sets `enable_api_key: true`.
+Anonymous requests return `401` when `force_logins: true` is enabled. `[authorization]` in `authorization.cfg` sets `enable_api_key: true`. When Moonraker is unreachable (`502`/`504`), `/firmware-config/` stays accessible (`200`) if Web Authentication is off (`/oem/printer_data/config/extended/moonraker/authorization.cfg` is absent) and returns `401` if Web Authentication is on.
 
 ## Print-protection metadata
 
@@ -80,7 +80,7 @@ Opt-in Klipper tweaks in Firmware Config (default `disabled`, `block_while_print
 
 ## Health telemetry
 
-- `GET /server/u1_health`: returns `emmc` (`pre_eol`, `pre_eol_label`, `life_time_a`, `life_time_b`, `life_time_a_pct`, `life_time_b_pct`), `memory` (RAM, swap, `ext/*` cgroups and `oom_kills`), `thermal` (`cpu_c` read directly from `/sys/class/thermal/thermal_zone0/temp`, `mainboard_c` from the optional Klipper `temperature_sensor Mainboard` host temperature sensor which is off by default and `null` until enabled in Firmware Config, `cavity_c` from `temperature_sensor cavity`, `tmc2240`), `modular_layer` (`active`, `previous`, `pending_confirmation`, `rolled_back`, `base_version`, `profile`), `toolchanger` (from `u1_toolchange_stats` on `extruder:activate_extruder` and `extruder_switch_recorder`), and `alerts`.
+- `GET /server/u1_health`: returns `emmc` (`pre_eol`, `pre_eol_label`, `life_time_a`, `life_time_b`, `life_time_a_pct`, `life_time_b_pct`), `memory` (RAM, swap, `ext/*` cgroups and `oom_kills`), `thermal` (`cpu_c` read directly from `/sys/class/thermal/thermal_zone0/temp`, `mainboard_c` from the optional Klipper `temperature_sensor Mainboard` host temperature sensor which is off by default and `null` until enabled in Firmware Config, `cavity_c` from `temperature_sensor cavity`, `tmc2240`), `modular_layer` (`active`, `previous`, `pending_confirmation`, `rolled_back`, `base_version`, `profile`), `toolchanger` (from `u1_toolchange_stats` and `extruder_switch_recorder`), and `alerts`.
 - WebSocket event `notify_u1_health_alert` (`u1_health:alert`) emits when a new alert code appears.
 
 ## Camera controls API
@@ -115,4 +115,4 @@ Closed-source firmware binaries such as `fluid-u1` are not bundled because they 
 - `U1_QUIET_MODE ENABLE=1|0 [VELOCITY=200] [ACCEL=4000] [Z_ACCEL=150] [CAVITY_FAN_CAP=0.5] [LED=0.2]` with Klipper status object `u1_quiet_mode` (runtime caps without Klipper restart, restored on disable). Motion limits must be finite and within stock bounds (`velocity <= 500`, `accel <= 20000`, `z_accel <= 500`).
 - `GET /server/night_mode/status`, `POST /server/night_mode/config`, and `POST /server/night_mode/toggle`: persistent scheduled quiet/night mode (`HH:MM` overnight or same-day window) stored at `/oem/printer_data/config/extended/night_mode.json` with optional touchscreen backlight dimming (`/sys/class/backlight/backlight/brightness`, `bl_power=1` when `backlight_pct=0`), `manual_override` that auto-clears at the next schedule boundary, and `notify_night_mode_changed` (`night_mode:changed`) WebSocket event. `toggle` takes two optional booleans: `enable` turns night mode on or off as a manual override (without it, the current state flips), and `clear_override: true` drops the override, returns to the schedule, and ignores `enable`. Motion limits reject non-finite or out-of-range values (`velocity <= 500`, `accel <= 20000`, `z_accel <= 500`).
 - `GET /screen/mode`: returns `{"view_only":true|false}` backed by `/run/remote-screen-view-only` and `[web] remote_screen_view_only`. When `true`, `POST /screen/touch` returns `403` while `/screen/snapshot` and `/screen/stream` stay active.
-- `u1_toolchange_stats` Klipper status object combining live switch timings and park exceptions with `extruder_switch_recorder`.
+- `u1_toolchange_stats` Klipper status object combining per-tool switch timings (`last_duration_s`, `avg_duration_s`, `max_duration_s`) and park exceptions with `extruder_switch_recorder`. Durations time each successful switch from `toolhead.set_grab_complete(False)` (after queued moves and any switch homing finish, while `activating_move` is set) until `extruder:activate_extruder` confirms the pick, attributing the sample to the picked tool. Park, pick, sensor checks, and fan wait are included; printing, heating, post-switch purge/wipe, failed attempts, and `ACTIVATE_EXTRUDER` are excluded; samples reset on Klipper restart.

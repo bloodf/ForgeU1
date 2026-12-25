@@ -531,7 +531,9 @@ To enable SSH on boot without the touchscreen or web interface:
 4. During boot, `S49extended-config` sets `[remote_access]` `ssh` to `true` in
    `extended2.cfg`, writes `/mnt/udisk/enable-ssh-log.txt` with the result and
    current IPv4 addresses, and deletes the trigger file only if the update
-   succeeds; then `S50dropbear` starts SSH
+   succeeds and `[remote_access]` `ssh` reads back as `true`; otherwise
+   `enable-ssh.txt` stays on the USB drive and the log records the error and
+   suggests `extended-recover.txt`. Then `S50dropbear` starts SSH
 5. Remove the USB drive
 
 You can place `enable-ssh.txt` alongside `extended-recover.txt` (or

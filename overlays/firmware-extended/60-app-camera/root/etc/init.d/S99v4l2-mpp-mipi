@@ -83,8 +83,9 @@ start() {
 # pidfile can hold the PID of an unrelated process, so check its command line.
 is_running() {
     _pid=$(cat "/var/run/$1.pid" 2>/dev/null)
-    [ -n "$_pid" ] || return 1
-    tr '\0' ' ' 2>/dev/null < "/proc/$_pid/cmdline" | grep -q '/tmp/capture-mipi-\|/tmp/v4l2-control-mipi\.sock'
+    case "$_pid" in ''|*[!0-9]*) return 1 ;; esac
+    [ -r "/proc/$_pid/cmdline" ] || return 1
+    tr '\0' ' ' < "/proc/$_pid/cmdline" 2>/dev/null | grep -qE '/tmp/capture-mipi-|/tmp/v4l2-control-mipi\.sock'
 }
 
 signal_all() {
