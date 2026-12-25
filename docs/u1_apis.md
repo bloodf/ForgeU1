@@ -33,7 +33,7 @@ Nginx internal auth checks (`/firmware-config/auth_check`, `/auth_check`, `/webc
 - `X-Api-Key`
 - query `?token=` oneshot tokens
 
-Anonymous requests return `401` when `force_logins: true` is enabled. `[authorization]` in `authorization.cfg` sets `enable_api_key: true`. When Moonraker is unreachable (`502`/`504`), `/firmware-config/` stays accessible (`200`) for trusted LAN/VPN clients (`10.0.0.0/8`, `127.0.0.0/8`, `169.254.0.0/16`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, `fe80::/10`, `::1`) if Web Authentication is off (`/oem/printer_data/config/extended/moonraker/authorization.cfg` is absent), and returns `401` if Web Authentication is on or the client address is outside those ranges.
+Anonymous requests return `401` when `force_logins: true` is enabled. `[authorization]` in `authorization.cfg` sets `enable_api_key: true`. When Moonraker is unreachable (`502`/`504`), `/firmware-config/api/` stays accessible (`200`) for trusted LAN/VPN clients (`10.0.0.0/8`, `127.0.0.0/8`, `169.254.0.0/16`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, `fe80::/10`, `::1`) if Web Authentication is off (`/oem/printer_data/config/extended/moonraker/authorization.cfg` is absent), and returns `401` if Web Authentication is on or the client address is outside those ranges.
 
 ## Print-protection metadata
 
