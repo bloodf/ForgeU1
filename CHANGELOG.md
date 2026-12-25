@@ -12,7 +12,7 @@ Fixes a login regression from `v1.0.4` with Web Authentication and Fluidd `v1.39
 ### Bug Fixes
 
 - **Fluidd login with Web Authentication (`02-firmware-config`, `62-app-fluidd`)**: read the token key and login state that Fluidd `v1.39.0` uses in `topbar.js`. In `v1.0.4`, Firmware Config, the remote screen, and protected cameras stayed locked after a successful Fluidd login. The build now fails if a Fluidd update renames that token key or auth state.
-- **Firmware Config with Moonraker stopped (`02-firmware-config`)**: open Firmware Config when Moonraker is down and Web Authentication is off, so Moonraker can be restarted from there. It returned `500` before. With Web Authentication on, access stays refused.
+- **Firmware Config with Moonraker stopped (`02-firmware-config`)**: open Firmware Config for trusted LAN/VPN clients when Moonraker is down and Web Authentication is off, so Moonraker can be restarted from there. It returned `500` before. Access stays refused (`401`) when Web Authentication is on or from untrusted addresses.
 - **SpoolLink capabilities (`02-firmware-config`)**: list `spoollink_status` and `spoollink_assign` in `/firmware-config/api/capabilities` only when `[spoolman] host` is set. The routes return `404` without it.
 - **USB SSH recovery (`02-firmware-config`)**: check that SSH is really enabled before `enable-ssh.txt` is deleted. With a malformed `extended2.cfg`, the trigger file now stays, and the log points to `extended-recover.txt`.
 - **Tool change duration (`46-feature-u1-apis`)**: time each successful switch in `u1_toolchange_stats` from `toolhead.set_grab_complete(False)` while `activating_move` is set until `extruder:activate_extruder`, instead of measuring the full interval (including printing) between switches.

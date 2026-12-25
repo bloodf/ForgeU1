@@ -1,7 +1,7 @@
 --- a/etc/init.d/S99v4l2-mpp-mipi
 +++ b/etc/init.d/S99v4l2-mpp-mipi
-@@ -23,8 +23,8 @@
- CMD_RTSP="/usr/local/bin/stream-rtsp --h264-sock /tmp/capture-mipi-h264.sock --rtsp-port 8554 --max-clients 4"
+@@ -39,8 +39,8 @@
+ CONTROL="control-mipi-v4l2"
  
  start() {
 -    if [ "$CAMERA_INTERNAL" != "paxx12" ]; then

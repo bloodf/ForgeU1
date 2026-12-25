@@ -4,6 +4,7 @@
 
 """Contract tests for nginx auth_request blocks (JWT, cookie, X-Api-Key, oneshot)."""
 
+import ipaddress
 import pathlib
 import re
 import unittest
@@ -105,8 +106,50 @@ class NginxAuthContractsTest(unittest.TestCase):
                     / "15_settings_security.yaml").read_text(encoding="utf-8")
         auth_cfg = re.search(r"test -f (\S+/authorization\.cfg) && echo \"enabled\"", security).group(1)
         down = extract_location(code, "location @fwcfg_auth_down {")
-        self.assertRegex(down, r"^\s*internal;\s*if \(-f " + re.escape(auth_cfg) +
-                         r"\) \{\s*return 401;\s*\}\s*return 204;\s*$")
+        match = re.match(
+            r"^\s*internal;\s*if \(-f " + re.escape(auth_cfg) +
+            r"\) \{\s*return 401;\s*\}\s*"
+            r'if \(\$remote_addr !~\* "([^"]+)"\) \{\s*return 401;\s*\}\s*'
+            r"return 204;\s*$",
+            down,
+        )
+        self.assertIsNotNone(match, down)
+        pattern = match.group(1)
+        trusted_nets = tuple(ipaddress.ip_network(n) for n in (
+            "10.0.0.0/8",
+            "127.0.0.0/8",
+            "169.254.0.0/16",
+            "172.16.0.0/12",
+            "192.168.0.0/16",
+            "100.64.0.0/10",
+            "fe80::/10",
+            "::1/128",
+        ))
+        addrs = (
+            "10.0.0.1", "10.255.255.254",
+            "127.0.0.1", "127.255.255.254",
+            "169.254.0.1", "169.254.255.254",
+            "172.16.0.0", "172.24.10.5", "172.31.255.255",
+            "192.168.0.1", "192.168.255.254",
+            "100.64.0.0", "100.100.100.200", "100.127.255.255",
+            "fe80::1", "febf::1234", "FE80::1",
+            "::1",
+            "::ffff:192.168.1.5", "::ffff:10.0.0.1", "::ffff:100.64.0.1", "::ffff:8.8.8.8",
+            "9.255.255.255", "11.0.0.1",
+            "126.255.255.255", "128.0.0.1",
+            "169.253.255.255", "169.255.0.1",
+            "172.15.255.255", "172.32.0.1",
+            "192.167.255.255", "192.169.0.1",
+            "100.63.255.255", "100.128.0.1",
+            "8.8.8.8", "1.1.1.1",
+            "::2", "::10", "fe7f::1", "fec0::1", "fd00::1", "2001:db8::1",
+        )
+        for addr in addrs:
+            ip = ipaddress.ip_address(addr)
+            check_ip = ip.ipv4_mapped if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped else ip
+            expected = any(check_ip in net for net in trusted_nets)
+            with self.subTest(addr):
+                self.assertEqual(bool(re.search(pattern, addr, re.I)), expected)
 
     def test_remote_screen_auth_check(self):
         self.assert_valid_auth_block(
