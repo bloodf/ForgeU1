@@ -242,6 +242,20 @@ class KlipperExtrasTest(unittest.TestCase):
             def get_name(self):
                 return self._name
 
+            def _cmd_SWITCH_EXTRUDER(self, start, end, complete=True, flush_fails=False):
+                # Follow the stock order, including a flush failure inside cleanup.
+                printer.reactor.now = start
+                self.activating_move = True
+                th.set_grab_complete(False)
+                self.activating_move = False
+                printer.reactor.now = end
+                if flush_fails:
+                    raise ValueError("flush_step_generation failed")
+                if complete:
+                    th.active = self
+                    printer.handlers["extruder:activate_extruder"]()
+                th.set_grab_complete(complete)
+
         class Toolhead:
             grab_complete = True
 
@@ -258,27 +272,18 @@ class KlipperExtrasTest(unittest.TestCase):
         stats = mod.load_config(FakeConfig(printer))
         printer.handlers["klippy:connect"]()
 
-        def switch(name, start, end, complete=True):
-            # Same order of calls as `_cmd_SWITCH_EXTRUDER` in stock `extruder.py`.
-            printer.reactor.now = start
-            tools[name].activating_move = True
-            th.set_grab_complete(False)
-            self.assertFalse(th.grab_complete)
-            printer.reactor.now = end
-            tools[name].activating_move = False
-            if complete:
-                th.active = tools[name]
-                printer.handlers["extruder:activate_extruder"]()
-            th.set_grab_complete(complete)
-
-        switch("extruder", 10.0, 14.0)
+        tools["extruder"]._cmd_SWITCH_EXTRUDER(10.0, 14.0)
         # 26 s of printing between the switches is not counted.
-        switch("extruder3", 40.0, 44.5)
+        switch = tools["extruder3"]._cmd_SWITCH_EXTRUDER
+        switch(40.0, 44.5)
         # Neither is a failed attempt, or `ACTIVATE_EXTRUDER`, which moves nothing.
-        switch("extruder3", 50.0, 70.0, complete=False)
+        switch(50.0, 70.0, complete=False)
+        with self.assertRaisesRegex(ValueError, "flush_step_generation failed"):
+            switch(72.0, 75.0, flush_fails=True)
         printer.reactor.now = 80.0
         printer.handlers["extruder:activate_extruder"]()
-        switch("extruder3", 90.0, 95.5)
+        self.assertEqual(stats.get_status()["tools"]["extruder3"]["last_duration_s"], 4.5)
+        switch(90.0, 95.5)
         printer.handlers["print_stats:update_exception_info"](523, 3, 1, "park error", 2)
         st = stats.get_status()
         self.assertEqual(st["tools"]["extruder"]["last_duration_s"], 4.0)

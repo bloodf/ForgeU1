@@ -24,6 +24,8 @@ class U1ToolchangeStats:
         }
         self._switch_start = None
         self.printer.register_event_handler('klippy:connect', self._handle_connect)
+        self.printer.register_event_handler('klippy:shutdown', self._clear_switch_start)
+        self.printer.register_event_handler('klippy:disconnect', self._clear_switch_start)
         self.printer.register_event_handler(
             'print_stats:update_exception_info', self._on_exception)
         self.printer.register_event_handler(
@@ -48,12 +50,30 @@ class U1ToolchangeStats:
             return
 
         def timed_set_grab_complete(enable):
+            self._clear_switch_start()
             set_grab_complete(enable)
-            # The call that ends a switch comes after `activating_move` is cleared.
-            self._switch_start = (
-                self.reactor.monotonic() if not enable and self._switching() else None)
+            if not enable and self._switching():
+                self._switch_start = self.reactor.monotonic()
 
         toolhead.set_grab_complete = timed_set_grab_complete
+        for name in self.per_tool:
+            extruder = self.printer.lookup_object(name, None)
+            switch = getattr(extruder, '_cmd_SWITCH_EXTRUDER', None)
+            if switch is not None:
+                extruder._cmd_SWITCH_EXTRUDER = self._wrap_switch(switch)
+
+    def _wrap_switch(self, switch):
+        def clear_after_switch(*args, **kwargs):
+            try:
+                return switch(*args, **kwargs)
+            finally:
+                # A failure in the stock cleanup can skip the final set_grab_complete.
+                self._clear_switch_start()
+
+        return clear_after_switch
+
+    def _clear_switch_start(self):
+        self._switch_start = None
 
     def _switching(self):
         return any(
@@ -69,6 +89,7 @@ class U1ToolchangeStats:
             self.per_tool[name]['park_errors'] += 1
 
     def _on_extruder_activated(self, extruder_name=None):
+        start, self._switch_start = self._switch_start, None
         if extruder_name is None:
             toolhead = self.printer.lookup_object('toolhead', None)
             if toolhead is None or not hasattr(toolhead, 'get_extruder'):
@@ -77,7 +98,6 @@ class U1ToolchangeStats:
             if ext is None or not hasattr(ext, 'get_name'):
                 return
             extruder_name = ext.get_name()
-        start, self._switch_start = self._switch_start, None
         entry = self.per_tool.get(extruder_name)
         if entry is None:
             return
