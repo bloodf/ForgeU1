@@ -117,7 +117,7 @@ pidfiles() {
 pidfiles > "$BUNDLE/pidfiles.txt" 2>&1
 
 # Redact the value of every line that mentions a password, token, key, secret
-# or auth, any indented continuation lines that follow it, and embedded URL
+# or PSK, any indented continuation lines that follow it, and embedded URL
 # credentials (scheme://user:pass@host).
 redact_cfg() {
     if [ ! -f "$EXTENDED_CFG" ]; then
@@ -127,7 +127,7 @@ redact_cfg() {
     awk '
         /^[ \t]/ && cont { next }
         { cont = 0 }
-        tolower($0) ~ /pass|token|key|secret|auth|webhook/ {
+        tolower($0) ~ /pass|psk|token|key|secret|auth|webhook/ {
             if (match($0, /[:=]/)) {
                 print substr($0, 1, RSTART) " [redacted]"
             } else {
