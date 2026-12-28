@@ -1,0 +1,285 @@
+---
+title: "Alterações do fork"
+---
+
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+
+# Alterações do fork {#fork-changes}
+
+[ForgeU1](https://github.com/bloodf/ForgeU1) é um fork `GPL-3.0-or-later` de [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware). Ele combina o firmware original Snapmaker U1 `2.2.0.262` com patches da comunidade e adaptações de `Snapmaker/u1-klipper` e `Snapmaker/u1-moonraker`. O ForgeU1 não é afiliado à Snapmaker.
+
+## Identidade do fork e configuração de compilação {#fork-identity-and-build-configuration}
+
+- **Repositório**: `bloodf/ForgeU1` (renomeado de `bloodf/SnapmakerU1-Extended-Firmware`; avisos em [README.md](../README.md), [RELEASE.md](../RELEASE.md) e [RELEASE.dev.md](../RELEASE.dev.md)).
+- **Base original**: `2.2.0.262` (`U1_2.2.0.262_20261207151246_upgrade.bin`, configurada em [vars.mk](../vars.mk)).
+- **Esquema de versões**: Os lançamentos seguem o versionamento semântico (`vMAJOR.MINOR.PATCH`, começando em `v1.0.0`, padrão em `FORGEU1_VERSION` em [vars.mk](../vars.mk)) por meio de [`scripts/next_version.sh`](../scripts/next_version.sh) e [`scripts/generate_changelog.py`](../scripts/generate_changelog.py), ignorando tags upstream antigas `*-paxx12-*`. Pré-visualizações rolling manuais usam `v<next>-develop-<sha>`, e pull requests usam `v<next>-pr<num>`. `GET /firmware-config/api/capabilities` mantém `"fork": "bloodf"` e `"codename": "bloodf"` para compatibilidade com `u1control`.
+- **Atualizações OTA**: Toda compilação incorpora `https://github.com/bloodf/ForgeU1` (`FORK_SOURCE_URL` em [vars.mk](../vars.mk)) em `/etc/FIRMWARE_SOURCE_URL` e recusa espelhos de atualização upstream `paxx12` durante a compilação e a inicialização. Impressoras existentes gravadas com `bloodf/SnapmakerU1-Extended-Firmware` continuam autorizadas a baixar arquivos de lançamento `bloodf/ForgeU1`. **Firmware Upgrade Channel** no Firmware Config usa `auto` por padrão (`stable` em compilações de lançamento, `rolling` em compilações rolling), suporta `testing` e `none`, verifica o prefixo do repositório, perfil de compilação, tamanho e soma SHA-256 antes da gravação e usa `/usr/local/bin/curl` com redirecionamentos somente HTTPS. A atualização local por USB no [Guia de instalação](install.md) continua disponível.
+- **Proteção do Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) é restrito a `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` para que envios ao fork não executem publicações da documentação upstream.
+- **Modelo de sincronização upstream**: Alterações upstream são integradas por `git merge upstream/develop`, mantendo os arquivos de identidade do fork e branches de PRs incorporados sobre os commits upstream.
+
+## ForgeU1 1.1.0 {#forgeu1-110}
+
+- O Firmware Config e o Filament Manager compartilham uma configuração de idioma do navegador. Os painéis web e o site oferecem suporte a 15 idiomas, incluindo hebraico. Os [guias offline](firmware_config.md) permanecem em inglês. As [traduções personalizadas da tela sensível ao toque](touchscreen_translations.md) seguem `#1032` upstream.
+- O SpoolLink e o Filament Manager paginam resultados do Spoolman além de 1.000 bobinas. O OpenRFID lê a segunda cor de etiquetas Bambu de duas cores na ordem correta de bytes (`OpenRFID#50`).
+- Uma troca de ferramenta malsucedida limpa o temporizador. [Purga inteligente na troca de ferramenta](u1_apis.md#smart-toolchange-prime) (`u1-klipper#21`), aumento da ventoinha do driver (`#932`) e resfriamento rápido do bico (`#903`) exigem ativação. Verifique o suporte da placa e o comportamento da impressão antes de usar.
+- [Regras de dispositivos USB](data_persistence.md#usb-device-rules) exigem ativação separada e usam um formato restrito de regras (`#1046`, `#1047`). Redes Wi-Fi salvas persistem após reinicializações (`#592`). Diagnósticos ocultam valores de `psk`. A exposição da câmera interna é automática por padrão (`#862`).
+- Instale a nova imagem Base para [HTTPS](https.md) (`#848`), [Syncthing](syncthing.md) (`#1042`) e Pushraker `0.4.9` (`#1048`). HTTPS e Syncthing vêm desativados. O Pushraker limita o uso de memória ao ler arquivos de impressão grandes.
+- [Ask AI](assistant.md) é uma implementação separada e somente de leitura. Ela usa guias locais e um modelo opcional no navegador. Não executa modelos na impressora e não inclui código de `paxx12/ai-assistant`.
+- O empacotador de recursos do host processa inteiros com bit alto e nomes de arquivos curtos. As verificações de pull request também compilam `extended-paxx12`.
+
+## Pull requests upstream integrados {#integrated-upstream-pull-requests}
+
+Estes pull requests upstream estão integrados ao fork `develop`. Todos os patches de Klipper, `fluidd.cfg` e Moonraker foram verificados com aplicação simulada contra as fontes originais `2.2.0`. Testes na impressora ainda são necessários antes do uso diário.
+
+| PR | Título | Notas |
+|---|---|---|
+| `#853` | `fix: do not copy stray Python caches into the image` | Em [`scripts/create_firmware.sh`](../scripts/create_firmware.sh). |
+| `#1025` | `OpenRFID: carry PR #49 (Moonraker subscription retry) until merged` | O OpenRFID tenta novamente sua inscrição no Moonraker na inicialização. |
+| `#827` | `Remote screen: proxy /screen/stream` | Consulte [Acesso remoto à tela](remote_screen.md). |
+| `#1027` | `Match the Firmware Config button by hostname and open it in a new tab` | Compara nomes de host sem portas em `topbar.js`. |
+| `#993` | `Run Firmware Config read commands in a small thread pool` | Com testes unitários. |
+| `#950` | `Wait for Firmware Config settings to refresh after saving` | Mantém confirmações de ações durante a atualização e limita o tempo de leituras paradas. |
+| `#963` | `41-feature-generic-purifier: drop the exhaust fan M106 mapping (#706)` | Estendido para `printer_v2.cfg` (`gd32h757`), com testes unitários. |
+| `#930` | `fix(klipper): allow PCTG on a 0.2 mm nozzle` | `09_pctg_allowed_on_02_nozzle.patch` |
+| `#869` | `Patch Klipper: Resume after a skipped object (u1-klipper#22)` | `10_exclude_object_manual_move.patch` |
+| `#1013` | `Expire SpoolLink card cache entries after 14 days` | Consulte [Integração Spoolman](spoolman.md). |
+| `#748` | `feat(spoollink): implement resilience and recovery guardrails` | Melhor tratamento de erros HTTP e recuperação de canal quando o Spoolman reconecta. |
+| `#987` | `feat(spoollink): mirror loaded spools to Spoolman location` | Substitui o local no carregamento; limpa apenas `<printer> T<n>` no descarregamento. |
+| `#999` | `SpoolLink/RFID: combined stacked changes for bulk review (#952 #954 #955 #957 #965 #967)` | Apenas cherry-pick: códigos de subtipo OpenRFID 9–18 e alternativa para subtipo desconhecido, além de `2.2.0` `Gradient` (`19`). |
+| `#999` (`6d5ae7e5`) | `openrfid: derive SKU from card UID` | Um `SKU` estável e diferente de zero, para que `print_task_config` não descarte trocas OpenSpool. |
+| `#942` | `Add configurable RFID holder mapping` | Mapeamento de suportes, bloqueio da prévia de troca e relatório de falhas de reinicialização. |
+| `#938` | `Wait for the park detector to settle before post-park/pre-pick checks` | `09_park_detector_settle.patch` |
+| `#787` | `Synchronize part cooling fan (M106/M107) with the motion queue` | `09_fan_gcode_sync.patch`; mantém a velocidade sem escala durante trocas de ferramenta. |
+| `#929` | `fix(klipper): check mixed nozzle diameters per file tool, not per head` | `09_nozzle_diameter_per_tool.patch` |
+| `#989` | `Fix false Top Cover disconnect warning after Klipper restart` | Movido para `11-patch-klipper` como `11_purifier_startup_detection.patch`; o `2.2.0` original ainda tem o erro. |
+| `#750` | `fix(moonraker): strip unescaped quotes in slicer metadata` | Apenas patch do Moonraker, sem a alteração `toolchange_guard.cfg` do Klipper. |
+| `#960` | `12-patch-moonraker: fix .thumbs paths for G-code in subdirectories (#941)` | Também atualiza o patch de miniaturas `extended-afc`. |
+| `#971` | `12-patch-moonraker: fix .thumbs paths for UFP thumbnails in subdirectories (sibling of #941)` | `03-metadata-thumbnail-subdir-path-cura.patch` |
+| `#937` | `Add pubkey_only SSH mode and persistent SSH keys` | As chaves são armazenadas em `/oem/printer_data/dropbear/`, fora da raiz de configuração do Moonraker. Consulte [Acesso SSH](ssh_access.md). |
+| `#891` | `Start lmd with the stock camera on an unknown [camera] internal value` | Reaplicado sobre o contexto `libv4l2-imposter.so`. |
+| `#896` | `fix(gui): redirect DRM connector status blanking to backlight bl_power` | `14-patch-gui-screen` (`libgui-screen-fix.so`), que também desativa a sondagem do conector DRM. |
+| `#933` | `Add Fluidd camera mods: zoom and status overlay` | Consulte [Suporte a câmeras](camera_support.md). |
+| `#962` | `AFC Lite + full AFC add-on: refuse the combination that halts Klipper (#709)` | Consulte [Compilação a partir do código-fonte](development.md). |
+| `#1010` | `Update multiACE to v2.01` | Consulte [multiACE](multiace.md). |
+| `#763` | `Park safely when pausing a print-by-object job` | Adaptado novamente para `2.2.0` `fluidd.cfg` original: `INNER_PAUSE` passa acima de objetos finalizados mais altos e `INNER_RESUME` move `XY` primeiro. |
+| `#1043` | `Add a skew correction guide for extended/klipper/` | Consulte [Correção de inclinação](skew_correction.md). |
+| `OpenRFID#43` | `Runtime: don't drop a read request that arrives during export` | `07-runtime-keep-read-request-during-export.patch` |
+| `OpenRFID#38` | `OpenSpool: read alpha as decimal number or hex string` | `08-openspool-numeric-alpha.patch`, reaplicado sobre o patch de gradiente `05`. |
+
+## Correções voltadas ao upstream (`wave-3`) {#upstream-targeted-fixes-wave-3}
+
+Estas branches são baseadas diretamente em `upstream/develop` (`7a94b56a`) e integradas ao fork `develop`:
+
+| Issue / Branch | Resumo | Notas de integração |
+|---|---|---|
+| `chore/helixscreen-1.1.4` | Atualiza o HelixScreen incluído de `1.1.3` para `1.1.4` | SHA-256 e estrutura do arquivo verificados em `69-app-helixscreen` `extended-pkg/helixscreen` (relacionado a `#1012`/`#1021`). |
+| `#977` (`fix/octoeverywhere-oom-supervision-977`) | Aumenta o limite de cgroup do OctoEverywhere para `128M` e supervisiona com `fake-service --retry 5` | Protege a rotação de logs, remove o filtro de correspondência `-u lava` com defeito em `S99cloud` e corrige o tratamento de `$DIR`/`$STATE_DIR` em `octoeverywhered`. |
+| `#1028` (`fix/usb-enable-ssh-1028`) | Suporta acionamento USB por `enable-ssh.txt` e `enable-ssh.txt.txt` em `S49extended-config` | Reativa `[remote_access] ssh = true` antes do início de `S50dropbear` e documenta o comportamento de recuperação em [Configuração do firmware](firmware_config.md) e [Acesso SSH](ssh_access.md). |
+| `#986` (`fix/spoollink-direct-assign-986`) | Adiciona `POST /server/spoollink/assign` (`server.spoollink.assign`) e Klipper `status: "clear"` | Contorna a fila de G-code do Filament Manager (recorre a `SET_SPOOL_ID` somente em `-32601`). Não executa `FLOW_RESET_K` ao limpar. |
+
+Resolvido em `wave-4`: o SpoolLink agora aceita os valores sentinela `-` e `none` no campo `variant` do Spoolman para indicar um subtipo explicitamente vazio, preservando a alternativa Snapmaker `Basic` quando o formulário deixa `variant` vazio ou `'""'`.
+
+## Proteções, correções e opções do Firmware Config da onda 4 {#wave-4-hardening-fixes-and-firmware-config-toggles}
+
+- **Firmware Config**: `extended-config.py` usa um parser tolerante, bloqueio de arquivos e gravações atômicas. O backend web adiciona verificações CSRF de mesma origem, uma ação por vez (`409`), proteção durante impressão ativa, entradas opcionais e backup e restauração da configuração como `.tar.gz`. As ações são executadas em seu próprio cgroup e continuam após a desconexão do cliente. `S49extended-config` não reinicia mais em loop com uma unidade USB somente de leitura, e arquivos de ajustes v1 são removidos em `gd32h757`.
+- **Execução e diagnósticos**: `fake-service` reinicia serviços com espera exponencial e redefinição após 60 s de estabilidade. Ele supervisiona os serviços de VPN, nuvem, tela remota e exportador Prometheus. Adiciona o arquivo tar `extended-diag` com dados ocultados e um painel de estado de memória e cgroup, torna `extended-pkg` atômico com limites de tempo para downloads e recusa armazenamentos de chaves SSH que sejam links simbólicos.
+- **Moonraker, OTA e câmera**: corrige a condição de corrida `notify_klippy_ready` / `_klippy_started` e buscas de miniaturas em subpastas (também para `extended-afc`), adiciona `fork-firmware-upgrade.py` (GitHub Releases com verificação SHA-256) e adiciona um modo de transmissão da câmera interna e links de controle da câmera.
+- **SpoolLink e RFID**: limita cores a 5, passa `SKU` da etiqueta, serializa o espelhamento de localização por canal e o reaplica na reconexão, e não bloqueia mais a inicialização do Moonraker. Adiciona proteção contra UID duplicado (`#694`), cores com gradiente e alfa (`#818`), diagnósticos de descarte de ID de bobina (`#1003`), valores sentinela `variant` (`#897`) e preservação de `CARD_UID` (`#847`). Inclui o exportador de socket Unix do PR OpenRFID `#45`. O Filament Manager sanitiza argumentos de G-code e pausa consultas em abas ocultas.
+- **Segurança do Klipper**: torna configurável a pausa segura de impressão por objeto, adiciona hooks de ciclo de vida com isolamento de erros (`print_hooks.py`), executa `_CANCEL_PRINT_` após `TURN_OFF_HEATERS` e remove configurações não usadas do driver TMC de `tmc_autotune.cfg`.
+- **CI e compilação**: corrige correspondência de tags do changelog, notas de lançamento rolling e chaves de cache, resolve comentários de PR pelo SHA do commit, executa mais testes unitários em pull requests, fixa `AFC-Klipper-Add-On` e adiciona `scripts/check_patches.sh` e `upstream_sync_check.yaml`.
+
+### Novas páginas e opções do Firmware Config {#new-firmware-config-pages-and-toggles}
+
+| Seção | Chave / ID | Controle | Padrão |
+|---|---|---|---|
+| Web | `protect_active_print` | Protect Active Prints (`true` / `false`) | `true` |
+| Web | `config_restore` | Extended Config Restore (`true` / `false`) | `true` |
+| Recovery (ação) | `export-extended-config` | Export Extended Config Backup (`tar -czhf`) | — |
+| Camera | `camera-internal-stream-mode` | Internal Camera Stream Mode (`webrtc` / `h264` / `mjpeg`) | `webrtc` |
+| Camera (links) | `internal-camera-controls`, `usb-camera-controls` | `/webcam/control`, `/webcam2/control` | — |
+| Services (ação) | `restart-cameras` | Restart Camera Streams | — |
+| Integrations | `fork-firmware-upgrade` | Fork Firmware Updates (GitHub) (`none` / `stable` / `rolling`) | `none` |
+| Upgrades (ações) | `fork-firmware-upgrade-check`, `fork-firmware-upgrade-install` | Verificar e instalar atualização de lançamento do GitHub | — |
+| Integrations | `spoolman_mirror_location` | Mirror Spoolman Location (agora visível, `PRINTER_NAME` opcional) | `disabled` |
+| Integrations | `spoolman_duplicate_uid_guard` | Duplicate-UID Guard (`#694`) | `true` |
+| Integrations | `spoolman_extended_colors` | Extended Color Metadata (`#818`) | `true` |
+| Integrations | `spoolman_drop_logging` | Spool-ID Drop Diagnostics (`#1003`) | `false` |
+| Snapmaker Components | `openrfid_transport` | OpenRFID Moonraker Transport (`socket` / `http`) | `socket` |
+| Print Preferences | `pbo_safe_pause` | Print-by-Object Safe Pause (`enabled_2mm` / `enabled_5mm` / `disabled`) | `enabled_2mm` |
+| Tweaks | `klipper_hooks` | Klipper Lifecycle Hooks (`enabled` / `disabled`) | `enabled` |
+| Tweaks | `wlan_powersave_disable` | Disable Wi-Fi Power Save (`true` / `false`) | `true` |
+| Monitoring & Debugging | `service_supervisor` | Service Auto-Restart Supervisor (`true` / `false`) | `true` |
+| Monitoring & Debugging | `memory_status` | Extended Memory Status Panel (`true` / `false`) | `true` |
+| Status | `memory` | Painel Memory & Cgroups (`ext/*`, `oom_kill`, `memory.peak`) | — |
+| Troubleshooting (ação) | `collect-extended-diag` | Collect Extended Diagnostics (arquivo tar com dados ocultados) | — |
+
+## Contratos `u1control` da onda 7, independência da tela de IA e APIs modulares {#wave-7-u1control-contracts-ai-screen-independence-and-modular-apis}
+
+Consulte [APIs e contratos ForgeU1](u1_apis.md) para esquemas de solicitações e respostas e objetos de estado do Klipper. Todas as adições da onda 7 ficam em caminhos `04-modular-updates` (`U1_layer_*.tar.gz`).
+
+- **Contratos**: nginx `auth_request` com `X-Api-Key`, JWT, cookie ou token de uso único; `block_while_printing: true` em cada configuração e ação que reinicia o Klipper ou a impressora; estado da exaustão do purificador; estado do SpoolLink; e `GET /firmware-config/api/capabilities`.
+- **APIs**: RFID com leituras NTAG213 somente de leitura, agendador de impressão, resumo e artefatos de calibração, telemetria de saúde, controles de câmera e verificação prévia da impressão.
+- **Objetos e ajustes do Klipper**: `CHAMBER_SOAK`, `u1_pause_at_layer`, `U1_QUIET_MODE`, `u1_toolchange_stats` e os opcionais `phase_stepping_unlocked` e `adaptive_pa_coil`.
+- **Detecção de defeitos por IA**: funciona com qualquer uma das telas (`25-ai-detection-guard.sh`, `17_defect_detection_webhooks_reply.patch`).
+
+## Correções adaptadas do Snapmaker `u1-klipper` e `u1-moonraker` {#backported-fixes-from-snapmaker-u1-klipper-and-u1-moonraker}
+
+| PR upstream | Patch | Resumo |
+| --- | --- | --- |
+| `Snapmaker/u1-klipper#39` | `18_filament_feed_phase3_duty_ramp.patch` | Altera `max(1.0, duty + 0.05)` para `min(1.0, duty + 0.05)` para que novas tentativas de carregamento na fase 3 aumentem `0.85` gradualmente até `1.0` em vez de saltar para `1.0`–`1.20`. |
+| `Snapmaker/u1-klipper#37` | `19_flow_calibrator_keep_file_temp.patch` | Mantém a temperatura de bico validada do arquivo G-code em `FLOW_CALIBRATE` mesmo que outro campo de velocidade seja rejeitado. |
+| `Snapmaker/u1-klipper#36` | `20_toolhead_max_z_status.patch` | Informa `max_z_velocity` e `max_z_accel` no estado de `toolhead` quando definidos em `self.kin`. |
+| `Snapmaker/u1-klipper#28` | `21_exclude_object_lift_before_travel.patch` | Eleva em Z antes do primeiro deslocamento XY após sair de um objeto ignorado (sobre `#24`). |
+| `Snapmaker/u1-klipper#27` | `22_print_task_config_keep_flow_on_runout.patch` | Mantém o fator de fluxo medido quando o mesmo filamento é realimentado durante uma pausa por falta de filamento. |
+| `Snapmaker/u1-moonraker#14` | `09-job-state-copy-initial-print-stats.patch` | Copia `result.get("print_stats", {})` com `dict(...)` para que eventos de pausa e cancelamento ocorram sem cliente WebSocket conectado. |
+| `Snapmaker/u1-moonraker#13` | `10-metadata-base-slicer-u1-parsers.patch` | Adiciona os cinco stubs ausentes do parser `BaseSlicer` U1 para que fatiadores diferentes do Orca (como Cura) não gerem `AttributeError`. |
+| `Snapmaker/u1-moonraker#8` | `11-cors-allow-x-request-id.patch` | Adiciona `X-Request-Id` a `Access-Control-Allow-Headers` nas respostas CORS do Moonraker. |
+
+Ignorados do upstream Snapmaker: `u1-fluidd` (`1.36.2`, anterior ao `v1.39.0` do ForgeU1), `u1-moonraker#12` (conflita com `extended-afc`; `01_fix_unescaped_quotes.patch` já remove as aspas), `u1-moonraker#11` (já presente no `2.2.0` original), `u1-klipper#19` e `u1-moonraker#16` (marcados apenas para revisão), `u1-klipper#26` (PR em massa com 198 arquivos) e `u1-klipper#16` (nova tentativa de estacionamento não testada com referência XY novamente).
+
+As páginas estáticas do Filament Manager não têm nginx `auth_request`, pois carregamentos de página não enviam um token Bearer e retornariam `401` com `force_logins`. Seus dados ainda usam o WebSocket autenticado do Moonraker.
+
+## Atualizações de aplicativos e preparação para lançamento da onda 5 {#wave-5-application-updates-and-release-readiness}
+
+| Componente | Anterior | Atualizado | Notas |
+|---|---|---|---|
+| Fluidd (`62-app-fluidd`) | `v1.38.2` | `v1.39.0` | `01-sw-extended-pages.sh` aceita a nova navegação exclusiva da raiz `allowlist`. |
+| `multiACE` (`mods/multiace`) | `v2.01` | `v2.01.1` | Pré-lançamento de correção do commit `ce7017c`. |
+| `prometheus-klipper-exporter` (`67-app-monitoring`) | `9eacec28` | `7c0c8206` | Define `GOTOOLCHAIN=auto`, pois `go.mod` precisa de `go 1.25`. |
+| `pandabreath-klipper` (`37-feature-chamber-heater`) | `2fc8c03b` | `28541550` | Compatível com `v1.0.3` e `v1.0.4`. |
+| `AFC-Klipper-Add-On` (`mods/afc`) | `9d18ca2b` | `790e74d4` | PR apenas de documentação `#992`. |
+
+- [`.github/workflows/release.yaml`](../.github/workflows/release.yaml) é executado em tags de versionamento semântico ou por acionamento manual. Ele compila `extended`, `extended-afc` e `extended-multiace`, anexa as camadas modulares e o manifesto de aplicativos e escreve notas de lançamento a partir de [CHANGELOG.md](../CHANGELOG.md) com somas de verificação.
+- `extended-config.py` mantém seus arquivos de bloqueio como arquivos com ponto inicial, ocultos no Fluidd.
+- `extended-diag` também oculta chaves `auth` e credenciais dentro de URLs.
+- `S99cloud` encerra o cgroup do OctoEverywhere se ele não terminar em 10 s.
+- `01-check-ssh-config.patch` recusa diretórios `.ssh` que sejam links simbólicos.
+
+Também tratados: `#981` (memória esgotada no Firmware Config: pool de leitura, limite de cgroup `64M` e `fake-service`), `#883` (`02-subscription-cache-exclusions.patch`), `#835` (códigos de subtipo `#999`) e `#792` (opção **RFID Reader Power (Slots 3 and 4)**).
+
+## Incorporações upstream, correções e opções do Firmware Config da onda 6 {#wave-6-upstream-grabs-fixes-and-firmware-config-toggles}
+
+- **Compilação e documentação**: compila `rsync 3.2.7` a partir do código-fonte com OpenSSL 3 (`#970`, `#632`), adiciona verificações de shebang, finais de linha e ambiente de compilação e cache atômico de downloads (`#801`), e documenta AllMyPrinters (`#1011`), arquivos de recuperação (`#926`) e compatibilidade Wi-Fi (`#877`).
+- **Klipper**: bloqueio de avanço de pressão por extrusora (`#745`), larguras de linha percentuais na calibração de fluxo e tarefas de impressão (`#824`), limite de tempo de inicialização do purificador (`#989`), bloqueio manual e velocidade mínima do exaustor (`#851`, `#895`), espera opcional de resfriamento do Panda Breath (`#708`, `#552`) e ajustes de `#842`, `#766`, `#735` e `#913`. `14_resonance_tester_debug_shapers.patch` corrige um `TEST_RESONANCES` `TypeError`. A calibração inteligente de fluxo (`#906`, `#556`) foi reformulada e compartilha `[save_variables]` com `multiACE`.
+- **Moonraker, autenticação e câmera**: suporte a metadados `#824`, alias de nome de host mDNS (`#975`) e reinicialização e desligamento do host pelo Fluidd por meio da camada `sudo` de Desterly (`#783`), recusados com `409` durante uma impressão. O OctoEverywhere funciona com autenticação web (`#752`). Transmissões de câmera podem exigir login (`#653`); RTSP em `:8554` e `:8555` permanece aberto.
+- **SpoolLink e RFID**: corrige a colisão `SET_SPOOL_ID` em `extended-afc` e remove espaços nas extremidades dos nomes de material e fornecedor (`#617`), atualiza cartões em cache do Spoolman (`#902`), mantém o subtipo da etiqueta (`#366`), pode atribuir a bobina selecionada no Fluidd (`#617`) e documenta `SPOOLMAN_CORS_ORIGIN` (`#703`). O OpenRFID recebe cores em gradiente OpenSpool (`#818`), materiais de suporte Bambu (`#762`) e limpeza opcional de uma bobina sem etiqueta (`#999`). Um gravador opcional trata etiquetas OpenSpool NTAG215 e NTAG216 (`#1030`).
+- **Sistema**: nome de host do dispositivo (`#979`), ignorar gravações de MCU atualizadas (`#1024`), servidor de controle Tailscale personalizado como Headscale (`#517`) e log de diagnóstico SSH em USB (`#1031`).
+- **Idiomas da tela sensível ao toque**: polonês, italiano e português europeu (`#1007`, `#917`), com o binário original `gui` inalterado.
+
+### Novas configurações do Firmware Config da onda 6 {#new-wave-6-firmware-config-settings}
+
+| Seção | Chave / ID | Controle | Padrão |
+|---|---|---|---|
+| Web | `host_power_actions` | Host Reboot and Shutdown from Fluidd (`true` / `false`) | `true` |
+| Remote Access | `protect_cameras` | Protect Camera Streams (`true` / `false`) | `false` |
+| Remote Access | `vpn_login_server` | Optional Tailscale Control Server URL (`LOGIN_SERVER`) | — |
+| Network | `hostname_mode` / `hostname` | Hostname (`stock` / `auto` / `override`) | `stock` |
+| Network | `mdns_hostname_alias` | mDNS Hostname Alias (`true` / `false`) | `true` |
+| Filament Detection | `rfid_tag_writer` | RFID Tag Writer (`true` / `false`) | `false` |
+| Filament Detection | `rfid_clear_stale` | Clear Spool Without Tag (`true` / `false`) | `false` |
+| Snapmaker Components | `gui_language` | Touchscreen Language (`stock` / `pl-PL` / `it-IT` / `pt-PT`) | `stock` |
+| Integrations | `skip_current_mcu_flash` | Skip Up-to-Date MCU Flash (`true` / `false`) | `false` |
+| Integrations | `spoolman_cache_reconcile` | Spoolman Card Cache Cleanup (`true` / `false`) | `true` |
+| Integrations | `spoolman_keep_tag_subtype` | Keep Tag Subtype (`true` / `false`) | `true` |
+| Integrations | `spoolman_fluidd_assign` | Assign Spool Selected in Fluidd (`true` / `false`) | `false` |
+| Integrations | `panda_wait_cooldown` | Panda Breath Cool-Down Wait (`enabled` / `disabled`) | `enabled` |
+| Print Preferences | `smart_flow_calibration` | Smart Flow Calibration (`disabled` / `enabled`) | `disabled` |
+| Print Preferences | `exhaust_manual_lock` | Exhaust Fan Manual Lock (`disabled` / `enabled`) | `disabled` |
+| Print Preferences | `exhaust_min_speed` | Exhaust Fan Minimum Speed (`0` / `10` / `20` / `30`) | `0` |
+| Tweaks | `host_temperature_sensor` | Mainboard Temperature Sensor (`disabled` / `enabled`) | `disabled` |
+| Tweaks | `z_accel` | Z Acceleration (`stock` / `300` / `200` / `100`) | `stock` |
+| Tweaks | `idle_timeout` | Idle Timeout (`stock` / `600` / `1200` / `1800` / `3600`) | `stock` |
+| Tweaks | `gcode_arcs` | Arc Resolution (`stock` / `fine`) | `stock` |
+| Tweaks | `shaper_graphs` | Input Shaper Graphs (`disabled` / `enabled`) | `disabled` |
+
+### Refinamentos da onda 6.1 e verificação do `2.2.0.262` original {#wave-61-polish-and-stock-220262-verification}
+
+- **Proteção de energia (`08-guard-power-during-print.patch`)**: `/machine/reboot` e `/machine/shutdown` retornam `409` enquanto `systemUpgrade.sh` ou `rk_ota` estiver em execução, inclusive com o Klipper inacessível ou `protect_active_print` desativado.
+- **Alias mDNS (`07-mdns-hostname-alias.patch`)**: não registra `U1.local` no modo de nome de host `stock`, evitando colisões entre várias impressoras. Em outros modos, o `U1` original resolve para o nome de host do sistema. Valores `mdns_hostname` personalizados são sempre registrados.
+- **Calibração inteligente de fluxo (`15_flow_calibrator_end_result.patch`)**: ignora a calibração somente quando a extrusora de destino tem um `current_k` e registra o valor aplicado.
+- **Análise NDEF (`12-add-ntag-raw-tag-access.patch`)**: é estrita somente com `[components] rfid_tag_writer` ativado, mantendo etiquetas antigas e clonadas legíveis sem essa opção.
+- **Verificado contra o rootfs original `2.2.0.262` (Docker, sem impressora)**: arquivos de nome de host, `matplotlib 3.8.2`, `systemUpgrade.sh`, `nginx -t` com os quatro locais de câmera protegidos, a compilação `rsync 3.2.7` sob o carregador original e os patches `41-feature-generic-purifier` em `printer.cfg` e `printer_v2.cfg`.
+
+## Sincronização upstream (`5f58921a`) e atualizações dos aplicativos incluídos {#upstream-sync-5f58921a-and-bundled-app-updates}
+
+- **`upstream/develop` mesclado (`5f58921a`)**: inclui `Update HelixScreen to v1.1.4 (#1035)`.
+- **HelixScreen `1.1.6`** (após `1.1.5`): adiciona correções para falta de filamento da U1, seletor de ferramenta na tela inicial, malha de mesa longa e nova tentativa de reconexão.
+- **`prometheus-klipper-exporter` `v0.18.0`** (`61658f12`): adiciona o módulo opcional `snapmaker_purifier` para métricas da tampa superior.
+- **Mainsail `v2.20.0` (`#1039`)**: incorpora `1f26f66b` por cherry-pick.
+- **DragonBreath `v1.1.22`**: restaura a curva de temperatura NTC original (corrigindo o desvio de ~2 °C) e filtra picos isolados do ADC PTC com uma mediana de 3 amostras.
+- **Relatórios do gravador de etiquetas RFID (`#1030`)**: incorpora `01f49801` por cherry-pick. `FILAMENT_TAG_PEEK` informa ausência de etiqueta e falhas de leitura no console, sem gerar exceções na tela da U1, e `FILAMENT_TAG_WRITE` aguarda até `30 s` pelas verificações de etiqueta.
+- **Suporte à leitura NTAG213 (`#1033`)**: `13-read-ntag213.patch` para na página 45, a menos que a etiqueta informe NTAG215 ou NTAG216. Consulte [Suporte a RFID](design/rfid.md).
+- **Limpeza de etiqueta ausente no SpoolLink (`#1034`)**: **Clear Spool When Tag Missing** (`[spoolman] clear_missing_card`, padrão `true`).
+- **Documentação de recuperação de gravação (`#1037`)**: incorpora `37437566` por cherry-pick no [Guia de instalação](install.md).
+- **Chaves de host SSH (`30-feature-ssh`)**: recusa uma chave de host Ed25519 que seja link simbólico e impõe `root:root` e `0600`.
+- **Atualizações de firmware exclusivas do fork**: as compilações e o hook de inicialização recusam espelhos upstream, e `fork_upgrade` usa `auto` por padrão. Consulte [Atualização de firmware](firmware_upgrade.md).
+- **Atualizações modulares divididas de firmware (`04-modular-updates`)**: montagem de camadas somente de leitura em `BASE_VERSION` exato, substituições de aplicativos apenas de dados, reversão após 2 inicializações não confirmadas e limpeza de recuperação USB. Consulte [Atualizações modulares divididas de firmware](modular_updates.md).
+
+## Interface Snapmaker U1 Studio, documentação de ajuda offline e temas Fluidd/Mainsail {#snapmaker-u1-studio-ui-offline-help-docs-and-fluiddmainsail-themes}
+
+- [Configuração do firmware](firmware_config.md) redesenhada com a paleta U1 Studio Dark e Light, barra de navegação responsiva, paleta de comandos (`/` ou `Ctrl+K`/`⌘K`), cartões de telemetria (sistema, rede, desgaste do eMMC, memória), filtros por categoria e itens modificados, diagrama `T0–T3` de troca de suporte RFID e painel de execução com temporizador e log ao vivo.
+- Adicionada documentação offline, agrupada por `scripts/build_docs_bundle.py` em `docs-bundle.json` (documentação do operador e índice completo) e `docs-reference.json` (documentação de desenvolvimento e projeto, carregada sob demanda). Um renderizador Markdown que usa apenas DOM e protege contra XSS a mostra em uma tela **Help & Docs** e em um painel de ajuda contextual.
+- Adicionados temas U1 Studio para Fluidd e Mainsail (`[web] theme`: `u1-dark`, `u1-light` ou `stock`, padrão `u1-dark`). A parada de emergência permanece em vermelho de alto contraste, as substituições de usuário `.theme/` e `.fluidd-theme/` continuam válidas e ambos os aplicativos recebem o logotipo `u1.svg` de 4 cabeçotes.
+
+## Problemas upstream conhecidos de `2.2.0` {#known-220-upstream-issues}
+
+- **Perda de conexão do HelixScreen (`#1012`, `#1021`)**: Issues upstream abertas relatam perda de conexão do HelixScreen (`disconnected`) ou falhas ao conectar e atualizar em compilações rolling `2.2.0` (`v2.2.0-paxx12-develop-f312e3a`, `v2.2.0-paxx12-develop-12cdc9c`). A onda 4 adiciona `03-fix-klippy-ready-state.patch` em `12-patch-moonraker` para corrigir a condição de corrida `notify_klippy_ready` / `_klippy_started` que expunha `startup` durante notificações de prontidão; verifique o HelixScreen em uma impressora antes de ativar `gui: helixscreen`.
+- **Quedas intermitentes de rede (relatos de `#973`)**: Vários usuários relataram desconexões de Wi-Fi/rede a cada 2–3 minutos e picos de ping acima de `3000 ms` em compilações `2.2.0.262`, enquanto outros relataram conectividade normal. Verifique a estabilidade da conexão na impressora de destino antes de impressões longas.
+- **Ajustes TMC e compensação de vibração do motor (não testado)**: `32-feature-klipper-tweaks` (`tmc_autotune.cfg` e `tmc_current.cfg`) substitui parâmetros dos drivers TMC2240/TMC2209 em placas principais equipadas com TMC (oculto em placas `gd32h757`; consulte [Ajustes do Klipper](tweaks.md) e [Versões da impressora](design/printer_versions.md)). A interação dessas substituições com a compensação de vibração do motor `2.2.0` não foi verificada no hardware.
+- **Detecção de aglomeração com `[camera] internal: paxx12` (não testada)**: Quando `[camera] internal` é `paxx12`, `60-app-camera` inicia `lmd` com `libv4l2-imposter.so` (`1920x1080` NV12 por `/tmp/capture-mipi-raw.sock` e `/dev/video11`). A detecção de aglomeração original `2.2.0` não foi verificada com o serviço substituto de câmera `paxx12`.
+
+## Lista de verificação de segurança da impressora {#printer-safety-verification-checklist}
+
+Conclua estas verificações em uma impressora de teste antes de usar uma compilação do fork diariamente.
+
+### Verificações pendentes da versão 1.1.0 {#pending-110-checks}
+
+Estas verificações exigem aprovação do operador e uma impressora física. Testes locais e emulação não podem confirmá-las.
+
+- Verifique o login no Fluidd, câmeras protegidas, tela remota e Firmware Config com o Moonraker em execução e parado. Confirme a recuperação HTTPS e a autenticação de clientes.
+- Instale uma atualização modular sobre uma Base antiga. Verifique confirmação, reversão após falha de inicialização, recuperação por USB, reconexão Wi-Fi e permissões de dispositivos USB.
+- Compare o tempo de troca de ferramenta após uma troca malsucedida. Verifique purga inicial, temperatura para referência precisa de Z, limpeza, purga, calibração inteligente de fluxo e restauração da ventoinha após conclusão e cancelamento.
+- Verifique o resfriamento do driver em placas compatíveis, exposição manual da câmera, detecção de aglomeração no bico, idiomas da tela sensível ao toque e reconexão do HelixScreen.
+- Registre os picos de memória em repouso e durante a impressão ao transferir com Syncthing. Compare a memória da impressora com Ask AI ativado e desativado. Meça a memória do navegador separadamente.
+
+### Gravação de firmware nas MCUs {#mcu-flashing}
+
+- Confirme que o perfil de destino compila sem erros, sem fuzz ou rejeições de patch (`./dev.sh make build PROFILE=extended OUTPUT_FILE=firmware/U1_extended.bin`, além de qualquer perfil de mod).
+- Mantenha uma imagem original ou `.bin` anterior comprovadamente funcional em uma unidade USB FAT32 para recuperação.
+- Após a atualização local por USB, verifique se `mcu0` e todas as MCUs dos cabeçotes conectados (`head0`–`head3`) informam as versões esperadas e se o Klipper chega a `ready` sem falhas `check-restore` na inicialização.
+
+### Movimento {#motion}
+
+- Verifique o homing `G28` e todas as transições de encaixe e desencaixe dos quatro cabeçotes, procurando falhas falsas do detector de estacionamento (`#938`).
+- Execute um teste de pausa e retomada de objeto ignorado (`#869`) e um teste de espaço livre na pausa e retomada de impressão por objeto com um objeto alto já impresso (`#763`).
+- Em placas TMC, se ativar `tmc_autotune.cfg` ou `tmc_current.cfg`, teste impressões curtas para verificar perda de passos, deslocamentos de camada, ruído anormal ou aquecimento do motor em relação à compensação de vibração `2.2.0`. Confirme que placas `gd32h757` não carregam configurações TMC.
+
+### Temperatura e ventoinhas {#thermal-and-fans}
+
+- Verifique se as temperaturas da mesa e do hotend são lidas corretamente em temperatura ambiente e no valor definido, e confirme que `Heated Bed Type` (`Stock` ou `R3men Graphite Bed`) corresponde ao hardware instalado.
+- Verifique as transições de velocidade da ventoinha de resfriamento da peça e o tempo de `M106`/`M107` nas trocas de ferramenta (`#787`).
+- Verifique `[fan_generic exhaust_fan]` e `[fan_generic circulation_fan]` (`#963`) e a detecção de presença da tampa superior após reinicializações do Klipper (`#989`).
+
+### Verificações de início de impressão {#print-start-gating}
+
+- Envie arquivos G-code em subdiretórios (incluindo arquivos com aspas nos metadados de filamento do fatiador e miniaturas UFP) e verifique se miniaturas e parâmetros de início de impressão são analisados corretamente (`#750`, `#960`, `#971`).
+- Verifique as checagens de bicos diferentes (`#929`) e a permissão de PCTG `0.2 mm` (`#930`) em relação aos mapeamentos de ferramenta esperados.
+- Confirme que `afc-lite` e o mod completo `afc` não podem ser ativados juntos (`#962`) e verifique se os [hooks de impressão do Klipper](klipper_hooks.md) são acionados em `PRINT_START`, `PRINT_END` e `CANCEL_PRINT`.
+
+### Bloqueio de acesso SSH {#ssh-lockout}
+
+- Verifique se o login SSH root existente funciona e se as chaves públicas são armazenadas de forma persistente antes de mudar para o modo `pubkey_only` (`#937`).
+- Teste o login por chave em uma nova sessão de terminal antes de fechar uma sessão root ativa.
+- Confirme que a [configuração do firmware](firmware_config.md) continua acessível por HTTP caso `Reset Extended to Defaults` seja necessário.
+
+### Tela {#display}
+
+- Deixe a tela sensível ao toque original entrar em repouso e despertar por vários ciclos para confirmar que o LCD físico se recupera sem erros DRM/IOMMU de tela preta (`#896`).
+- Verifique se o [acesso remoto à tela](remote_screen.md) (`/screen/stream`, `#827`) exibe e atualiza quadros com a iluminação física ligada e desligada.
+- Se testar o HelixScreen, monitore o estado das conexões Moonraker e Klipper durante reinicializações e períodos ociosos (`#1012`, `#1021`), e mantenha `[camera] internal` definido como `paxx12` ou `snapmaker` para que `lmd` inicie.
+
+### Identidade do filamento {#filament-identity}
+
+- Verifique se os quatro slots de alimentação detectam etiquetas originais Snapmaker e OpenRFID após a inicialização e a reinicialização do Klipper (`#1025`), e confira a ordem física dos suportes e o comportamento de troca (`#942`).
+- Verifique a decodificação dos subtipos Snapmaker (códigos `#999` 9–18, `Gradient` = 19 e alternativa `Basic` para subtipo desconhecido).
+- Se usar Spoolman, verifique a expiração do cache de cartões após 14 dias (`#1013`), a recuperação após reiniciar o Spoolman (`#748`) e o espelhamento de localização da bobina carregada (`#987`).
