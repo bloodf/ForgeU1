@@ -25,10 +25,6 @@ settings:
             label: Stock
             confirm: "Show English on the touchscreen again?\n\nThe touchscreen UI restarts to apply the change."
             cmd:
-              - bash
-              - -xec
-              - |
-                /usr/local/bin/extended-config.py add /oem/printer_data/config/extended/extended2.cfg components gui_language stock
-                echo ""
-                echo ">> Stock touchscreen languages selected. Restarting the touchscreen UI..."
-                /etc/init.d/S90lmd restart
+              - /usr/local/share/gui-i18n/bin/gui-i18n.py
+              - select
+              - stock

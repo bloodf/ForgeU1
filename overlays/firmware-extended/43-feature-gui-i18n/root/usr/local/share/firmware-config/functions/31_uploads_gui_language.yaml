@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+gui_language_upload:
+  select:
+    block_while_printing: true
+  delete:
+    block_while_printing: true

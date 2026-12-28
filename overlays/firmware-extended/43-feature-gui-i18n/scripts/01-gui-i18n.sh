@@ -28,6 +28,10 @@ if [[ "$failed" != 0 ]]; then
   exit 1
 fi
 
+# Upload validation needs the pristine English files even while a translation is mounted.
+install -Dm644 "$STOCK/locales/en-GB.json" "$I18N/stock/locales/en-GB.json"
+install -Dm644 "$STOCK/text/exception_en-GB.json" "$I18N/stock/text/exception_en-GB.json"
+
 # One option per language, appended to the template: <code> <name>
 option() {
   cat <<YAML
@@ -35,13 +39,9 @@ option() {
             label: "$2 ($1)"
             confirm: "Show $2 on the touchscreen?\n\nSelect English on the touchscreen to see it. Only the stock Snapmaker UI is translated, not HelixScreen.\n\nThe touchscreen UI restarts to apply the change."
             cmd:
-              - bash
-              - -xec
-              - |
-                /usr/local/bin/extended-config.py add /oem/printer_data/config/extended/extended2.cfg components gui_language $1
-                echo ""
-                echo ">> $2 ($1) selected. Restarting the touchscreen UI..."
-                /etc/init.d/S90lmd restart
+              - /usr/local/share/gui-i18n/bin/gui-i18n.py
+              - select
+              - $1
 YAML
 }
 

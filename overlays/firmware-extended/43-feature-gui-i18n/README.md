@@ -18,6 +18,17 @@ memory: selecting `stock` removes them at the next `lmd` start and there is
 nothing to undo on disk. pushraker reads `exception_en-GB.json` too, so its
 error notifications use the selected language.
 
+Uploaded translations are stored as one JSON pair per language in
+`/oem/printer_data/gui-i18n/`. The API validates them against pristine stock
+files sampled at build time. At startup the hook merges the pair against live
+stock files, retaining English for missing and incompatible entries. It mounts
+the merged files from `/run`. The selected code lives in `extended2.cfg`, so
+the existing USB config reset restores the stock language selection.
+
+The helper scripts, base references and fonts live in `usr/local/share/gui-i18n`.
+That directory and `etc/hooks` are included in modular overlays. The feature
+uses the existing Python and build-time `jq` dependencies.
+
 ## What the build does
 
 `scripts/01-gui-i18n.sh` runs `scripts/compare_keys.py` on all
@@ -52,8 +63,9 @@ not named like `pl-PL.json`.
    `docs/firmware_config.md`.
 3. Run the build. It prints `OK` for each file, or what to fix.
 
-The GUI draws English with the Roboto font, which has Latin and Cyrillic
-characters only.
+The stock GUI uses Roboto. For `ar-SA` and `ro-RO`, the font hook mounts
+replacements from `fonts/`. The license and modification notices are in each
+font directory. These fonts are separate from the GPL-licensed overlay code.
 
 For a new stock firmware, translate the keys that the build reports as missing
 and update those whose English text changed.

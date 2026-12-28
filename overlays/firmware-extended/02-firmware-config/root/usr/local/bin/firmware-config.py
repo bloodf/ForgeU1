@@ -97,6 +97,7 @@ EXTENDED_PKG_APPS_DIR = os.environ.get("EXTENDED_PKG_APPS_DIR", "/oem/apps")
 EXTENDED_PKG_BIN = os.environ.get("EXTENDED_PKG_BIN", "/usr/local/bin/extended-pkg")
 BESPOK3D_PKG_BIN = os.environ.get("BESPOK3D_PKG_BIN", "/usr/local/bin/bespok3d-pkg")
 AUTH_CFG_PATH = os.environ.get("AUTH_CFG_PATH", "/oem/printer_data/config/extended/moonraker/authorization.cfg")
+GUI_LANGUAGE_HELPER = "/usr/local/share/gui-i18n/bin/gui-i18n.py"
 
 PKG_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 PKG_KV_RE = re.compile(r'^(PKG_[A-Z0-9_]+)=(?:"([^"]*)"|\'([^\']*)\'|([^\s#]*))')
@@ -381,6 +382,13 @@ def outside_service_cgroup(cmd):
         return cmd
     join = '{ echo $$ > "$0/cgroup.procs"; } 2>/dev/null; exec "$@"'
     return ["/bin/sh", "-c", join, ACTIONS_CGROUP, *cmd]
+
+@functools.lru_cache(maxsize=1)
+def load_gui_languages(path):
+    spec = importlib.util.spec_from_file_location("gui_i18n", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 MIB = 1024 * 1024
 RESTORE_MAX_UPLOAD = 10 * MIB
@@ -1027,6 +1035,8 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             self.handle_capabilities()
         elif path == "/api/settings":
             self.handle_get_settings()
+        elif path == "/api/gui-language":
+            self.handle_gui_language_request()
         elif path == "/api/links":
             self.handle_get_links()
         elif path == "/api/quick-actions":
@@ -1163,10 +1173,13 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
         return True
 
     def do_POST(self):
+        parsed = urlparse(self.path)
+        if parsed.path == "/api/gui-language":
+            self.handle_gui_language_request()
+            return
         if not self._check_same_origin():
             self._reject(403, "Cross-origin request refused")
             return
-        parsed = urlparse(self.path)
         if parsed.path == "/api/upgrade/url":
             self.handle_upgrade_url()
         elif parsed.path == "/api/config/restore":
@@ -1527,6 +1540,81 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
         if not isinstance(data, dict):
             raise ValueError("JSON object expected")
         return data
+
+    def handle_gui_language_request(self):
+        # The printer exposes this localhost backend through nginx's Moonraker auth_request.
+        if (
+            not ipaddress.ip_address(self.client_address[0]).is_loopback
+            or not self._check_same_origin()
+            or not is_local_host(self.headers.get("Host", ""))
+        ):
+            self._reject(403, "Cross-origin request refused", body_read=self._content_length() > 64 * 1024)
+            return
+        config = self.functions.get("gui_language_upload")
+        if not config or not os.path.isfile(GUI_LANGUAGE_HELPER):
+            self._send_json_status(404, {"available": False})
+            return
+        helper = load_gui_languages(GUI_LANGUAGE_HELPER)
+        languages = helper.Languages(config=EXTENDED_CFG)
+        if self.command == "GET":
+            try:
+                self.send_json({"available": True, **languages.status()})
+            except helper.LanguageError as exc:
+                self._send_json_status(500, {"error": exc.key})
+            except (OSError, subprocess.SubprocessError) as exc:
+                log(f"Cannot read touchscreen languages: {exc}")
+                self._send_json_status(500, {"error": "backendError"})
+            return
+
+        length = self._content_length()
+        if length > helper.MAX_REQUEST_BYTES:
+            self._send_json_status(413, {"error": "fileTooLarge"})
+            return
+        if not length or self.headers.get_content_type() != "application/json":
+            self._send_json_status(400, {"error": "invalidJson"})
+            return
+        self.handle_gui_language_change(helper, languages, config, length)
+
+    @exclusive
+    def handle_gui_language_change(self, helper, languages, config, length):
+        try:
+            raw = self.rfile.read(length)
+            if len(raw) != length:
+                raise ValueError("Incomplete request")
+            data = helper.parse_json(raw.decode("utf-8"))
+            action = data.get("action") if isinstance(data, dict) else None
+            if action not in ("upload", "select", "delete"):
+                raise ValueError("Unknown action")
+        except (ValueError, RecursionError):
+            self._send_json_status(400, {"error": "invalidJson"})
+            return
+
+        if action != "upload" and config.get(action, {}).get("block_while_printing") is not True:
+            self._send_json_status(500, {"error": "backendError"})
+            return
+        if action != "upload" and self._refuse_while_printing(body_read=True):
+            return
+
+        def restart():
+            cmd = [os.path.join(os.path.dirname(GUI_LANGUAGE_HELPER), "gui-restart.sh")]
+            subprocess.run(outside_service_cgroup(cmd), check=True, timeout=55, start_new_session=True)
+
+        try:
+            if action == "upload":
+                languages.upload(data.get("uiName"), data.get("ui"), data.get("errorsName"), data.get("errors"))
+            elif action == "select":
+                languages.select(data.get("code"), restart)
+            else:
+                languages.delete(data.get("code"), restart)
+            self.read_pool.invalidate()
+            self.send_json({"available": True, **languages.status()})
+        except helper.LanguageError as exc:
+            code = {"notFound": 404, "activeUpload": 409, "restartFailed": 500}.get(exc.key, 400)
+            log(f"Touchscreen language {action} rejected: {exc.key}")
+            self._send_json_status(code, {"error": exc.key, "detail": exc.detail[:200]})
+        except (OSError, subprocess.SubprocessError) as exc:
+            log(f"Touchscreen language {action} failed: {exc}")
+            self._send_json_status(500, {"error": "backendError"})
 
     def handle_updates_overview(self):
         active_status = _read_json_file(ACTIVE_LAYER_STATUS_PATH)
