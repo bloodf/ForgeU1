@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/bloodf/ForgeU1
+
+settings:
+  integrations:
+    items:
+      ai-assistant:
+        label: Ask AI (Experimental)
+        description: Show Ask AI in the web interface for local troubleshooting guidance. Reload the page after changing this setting.
+        block_while_printing: true
+        get_cmd:
+          - /usr/local/bin/extended-config.py
+          - get
+          - /home/lava/printer_data/config/extended/extended2.cfg
+          - components
+          - ai_assistant
+          - "false"
+        options:
+          "true":
+            label: Enabled
+            cmd:
+              - /usr/local/bin/extended-config.py
+              - add
+              - /home/lava/printer_data/config/extended/extended2.cfg
+              - components
+              - ai_assistant
+              - "true"
+          "false":
+            label: Disabled
+            cmd:
+              - /usr/local/bin/extended-config.py
+              - add
+              - /home/lava/printer_data/config/extended/extended2.cfg
+              - components
+              - ai_assistant
+              - "false"
+        default: "false"
