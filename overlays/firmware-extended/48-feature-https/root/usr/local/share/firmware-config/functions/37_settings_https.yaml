@@ -4,6 +4,7 @@ settings:
   remote_access:
     items:
       https-mode:
+        if_cmd: test -x /usr/local/sbin/forgeu1-https
         label: HTTPS certificate
         description: Encrypt the printer web interface and its proxies. Reopen the printer using HTTPS after enabling it. Manual and ACME settings use root-only files.
         help_url: https://github.com/bloodf/ForgeU1/blob/develop/docs/https.md
@@ -28,6 +29,7 @@ settings:
             confirm: "Ask the configured certificate authority for a certificate and enable HTTPS?"
             cmd: [/usr/local/sbin/forgeu1-https, acme]
       https-mtls:
+        if_cmd: test -x /usr/local/sbin/forgeu1-https
         label: Client certificates
         description: Enable preflight and visit `/https-check` using HTTPS. Require client certificates only after the test reports SUCCESS.
         help_url: https://github.com/bloodf/ForgeU1/blob/develop/docs/https.md

@@ -5,6 +5,7 @@ settings:
   integrations:
     items:
       ai-assistant:
+        if_cmd: test -f /usr/local/share/forgeu1-assistant/inject.js
         label: Ask AI (Experimental)
         description: Show Ask AI in the web interface for local troubleshooting guidance. Reload the page after changing this setting.
         block_while_printing: true

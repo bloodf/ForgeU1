@@ -58,6 +58,9 @@ class ServerTestCase(unittest.TestCase):
         self.patch("KLIPPY_SOCK_PATH", self.path("klippy.sock"))
         self.patch("MOONRAKER_SOCK_PATH", self.path("moonraker.sock"))
         self.patch("HOSTNAME_PATH", self.path("hostname"))
+        self.patch("HTTPS_HOSTNAMES", self.path("https-hostnames"))
+        self.patch("ASSISTANT_SCRIPT", self.path("inject.js"))
+        self.patch("SYNCTHING_INIT", self.path("S99syncthing"))
         self.patch("DHCP_DOMAIN_DIR", self.path("dhcp-domain"))
         self.patch("log", lambda _msg: None)
 
@@ -178,6 +181,8 @@ class ReadPoolTest(ServerTestCase):
                 "no": setting(["touch", ran], if_cmd="false"),
                 "yes": setting(["echo", "v"], if_cmd="true"),
             }}},
+            links={k: {"url": k, "icon": "", "label": k, "condition": {"setting": k, "value": v}}
+                   for k, v in (("no", "def"), ("yes", "v"))},
             actions={"g": {"items": {"no": {"if_cmd": "false"}, "yes": {"if_cmd": "true"}, "always": {}}}},
         )
         status = self.get("/api/status")
@@ -186,6 +191,7 @@ class ReadPoolTest(ServerTestCase):
         self.assertEqual([(i["id"], i["current"], i["default"]) for i in self.get("/api/settings")["g"]["items"]],
                          [("yes", "v", "def")])
         self.assertEqual([i["id"] for i in self.get("/api/actions")["g"]["items"]], ["yes", "always"])
+        self.assertEqual([i["url"] for i in self.get("/api/links")], ["yes"])
         self.assertFalse(os.path.exists(ran))
 
     def test_failed_command_uses_the_default(self):
@@ -291,6 +297,20 @@ class RequestGuardTest(ServerTestCase):
                 self.assertIn("SUCCESS:", self.post("/api/action/run", None, {"Origin": f"http://{host}", "Host": host}))
         # Clients other than browsers send no Origin, and may use any name.
         self.assertIn("SUCCESS:", self.post("/api/action/run", None, {"Host": "u1.example"}))
+
+    def test_only_exact_active_https_names_are_trusted(self):
+        with open(fc.HTTPS_HOSTNAMES, "w") as f:
+            f.write("Printer.Example.\nsecond.example\n")
+        os.mkdir(self.path("dhcp-domain"))
+        with open(self.path("dhcp-domain/eth0"), "w") as f:
+            f.write("home.example\n")
+        self.serve(actions=action(["true"]))
+        for host in ("printer.example:443", "second.example"):
+            self.assertIn("SUCCESS:", self.post("/api/action/run", headers={"Host": host, "Origin": f"https://{host}"}))
+        for host in ("sub.printer.example", "printer.example.home.example", "other.example"):
+            self.assert_refused(403, "Cross-origin", "/api/action/run", headers={"Host": host, "Origin": f"https://{host}"})
+        os.unlink(fc.HTTPS_HOSTNAMES)
+        self.assertFalse(fc.is_local_host("printer.example"))
 
     def test_api_reads_need_a_local_host(self):
         self.serve()
@@ -766,6 +786,17 @@ def missing_print_blocks(functions, helper_roots=()):
 
 
 class CapabilitiesAndBlockTest(ServerTestCase):
+    def test_assistant_requires_opt_in_and_installed_script(self):
+        self.serve()
+        with open(fc.ASSISTANT_SCRIPT, "w"):
+            pass
+        self.assertFalse(self.get("/api/capabilities")["ai_assistant"])
+        with open(self.cfg, "w") as f:
+            f.write("[components]\nai_assistant: true\n")
+        self.assertTrue(self.get("/api/capabilities")["ai_assistant"])
+        os.unlink(fc.ASSISTANT_SCRIPT)
+        self.assertFalse(self.get("/api/capabilities")["ai_assistant"])
+
     def test_capabilities_default_and_extended(self):
         ver = self.path("FULLVERSION")
         base = self.path("BASE_VERSION")
@@ -991,6 +1022,15 @@ class UpdatesAndBespok3dApiTest(ServerTestCase):
             headers={"Content-Type": "application/json"},
         )
 
+    def test_syncthing_package_actions_require_service_lock(self):
+        with open(os.path.join(self.pkg_dir, "syncthing"), "w"):
+            pass
+        self.assert_refused(503, "Syncthing service", "/api/apps/syncthing/clean")
+        os.symlink(self.ext_pkg_bin, fc.SYNCTHING_INIT)
+        for verb, expected in (("download", "install"), ("upgrade", "upgrade"), ("clean", "remove")):
+            result = json.loads(self.post(f"/api/apps/syncthing/{verb}"))
+            self.assertEqual(result["output"], f"ran:{expected}")
+
     def test_print_active_blocks_app_and_bespok3d_mutations(self):
         class PrintingHandler(BaseHTTPRequestHandler):
             def do_GET(self):
@@ -1009,6 +1049,10 @@ class UpdatesAndBespok3dApiTest(ServerTestCase):
         self.patch("MOONRAKER_URL", f"http://127.0.0.1:{mr.server_address[1]}")
 
         self.assert_refused(409, "print is active", "/api/apps/helixscreen/upgrade")
+        with open(os.path.join(self.pkg_dir, "syncthing"), "w"):
+            pass
+        os.symlink(self.ext_pkg_bin, fc.SYNCTHING_INIT)
+        self.assert_refused(409, "print is active", "/api/apps/syncthing/clean")
         self.assert_refused(
             409,
             "print is active",

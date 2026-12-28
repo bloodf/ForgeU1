@@ -83,6 +83,9 @@ MOONRAKER_TIMEOUT = 2
 KLIPPY_SOCK_PATH = os.environ.get("KLIPPY_SOCK_PATH", "/home/lava/printer_data/comms/klippy.sock")
 MOONRAKER_SOCK_PATH = os.environ.get("MOONRAKER_SOCK_PATH", "/home/lava/printer_data/comms/moonraker.sock")
 HOSTNAME_PATH = os.environ.get("HOSTNAME_PATH", "/etc/hostname")
+HTTPS_HOSTNAMES = "/oem/forgeu1-https/active/hostnames"
+SYNCTHING_INIT = "/etc/init.d/S99syncthing"
+ASSISTANT_SCRIPT = "/usr/local/share/forgeu1-assistant/inject.js"
 DHCP_DOMAIN_DIR = os.environ.get("DHCP_DOMAIN_DIR", "/run/dhcp-domain")
 FULLVERSION_PATH = os.environ.get("FULLVERSION_PATH", "/etc/FULLVERSION")
 BASE_VERSION_PATH = os.environ.get("BASE_VERSION_PATH", "/etc/BASE_VERSION")
@@ -362,7 +365,11 @@ def is_local_host(netloc):
         return True
     except ValueError:
         pass
-    return host == "localhost" or host.endswith((".local", ".lan", ".ts.net")) or host in printer_hostnames()
+    if host == "localhost" or host.endswith((".local", ".lan", ".ts.net")) or host in printer_hostnames():
+        return True
+    # Only the exact DNS names of the active certificate. Never expand them with DHCP suffixes.
+    return bool(host) and any(host == name.strip().lower().rstrip(".")
+                              for name in _read_text(HTTPS_HOSTNAMES).splitlines())
 
 ACTIONS_CGROUP = os.path.join(os.environ.get("CGROUP_ROOT", "/sys/fs/cgroup"), "ext", "actions")
 
@@ -1472,6 +1479,8 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             ),
             "auth_mode": "force_logins" if os.path.exists(AUTH_CFG_PATH) else "none",
             "screen_gui": screen_gui,
+            "ai_assistant": (os.path.isfile(ASSISTANT_SCRIPT) and
+                             _read_extended_value("components", "ai_assistant", "false").lower() == "true"),
             "remote_screen_view_only": remote_screen_view_only,
             "block_while_printing_complete": True,
             "features": [
@@ -1647,6 +1656,13 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
         if not PKG_NAME_RE.match(pkg_name) or not os.path.isfile(os.path.join(EXTENDED_PKG_DIR, pkg_name)):
             self._send_json_status(404, {"ok": False, "error": f"Unknown package: {pkg_name}"})
             return
+        cmd = [EXTENDED_PKG_BIN, pkg_name, action]
+        if pkg_name == "syncthing":
+            # Serialize package changes with start/stop under the service lock.
+            cmd = [SYNCTHING_INIT, {"download": "install", "upgrade": "upgrade", "clean": "remove"}[action]]
+            if not os.path.isfile(SYNCTHING_INIT) or not os.access(SYNCTHING_INIT, os.X_OK):
+                self._send_json_status(503, {"ok": False, "error": "Syncthing service is not available"})
+                return
         if not os.path.isfile(EXTENDED_PKG_BIN) or not os.access(EXTENDED_PKG_BIN, os.X_OK):
             self._send_json_status(503, {"ok": False, "error": "extended-pkg is not available"})
             return
@@ -1660,7 +1676,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
         self.read_pool.invalidate()
         try:
             res = subprocess.run(
-                outside_service_cgroup([EXTENDED_PKG_BIN, pkg_name, action]),
+                outside_service_cgroup(cmd),
                 capture_output=True,
                 text=True,
                 errors="replace",
@@ -1831,21 +1847,22 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
     def handle_get_links(self):
         try:
             links = self.functions.get('links', {})
-            settings_cache = {}
+            settings = {}
+            for link in links.values():
+                condition = link.get("condition")
+                if condition and condition["setting"] not in settings:
+                    key = condition["setting"]
+                    config = self._get_setting_config(key)
+                    if config:
+                        settings[key] = config
 
-            for _, link_config in links.items():
-                condition = link_config.get("condition")
-                if condition:
-                    setting_key = condition["setting"]
-                    if setting_key not in settings_cache:
-                        setting_config = self._get_setting_config(setting_key)
-                        if setting_config:
-                            settings_cache[setting_key] = (
-                                self.read_pool.submit(setting_config.get("get_cmd")),
-                                setting_config.get("default", "")
-                            )
-
-            settings_cache = {key: self._read_result(*read) for key, read in settings_cache.items()}
+            reads = self._submit_reads([
+                (config.get("if_cmd"), [config.get("get_cmd")]) for config in settings.values()
+            ])
+            settings_cache = {
+                key: self._read_result(values[0], config.get("default", ""))
+                for (key, config), values in zip(settings.items(), reads) if values is not None
+            }
 
             links_list = []
             for _, link_config in links.items():
@@ -1860,9 +1877,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                 else:
                     setting_key = condition["setting"]
                     required_value = condition["value"]
-                    current_value = settings_cache.get(setting_key)
-
-                    if current_value == required_value:
+                    if setting_key in settings_cache and settings_cache[setting_key] == required_value:
                         links_list.append({
                             "url": link_config["url"],
                             "icon": link_config["icon"],

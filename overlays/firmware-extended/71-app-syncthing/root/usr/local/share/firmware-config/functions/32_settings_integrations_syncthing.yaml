@@ -14,7 +14,7 @@ links:
 status:
   syncthing:
     title: Syncthing
-    if_cmd: test "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg components syncthing false)" = "true"
+    if_cmd: test -x /etc/init.d/S99syncthing && test "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg components syncthing false)" = "true"
     items:
       - label: Status
         cmd: /etc/init.d/S99syncthing status
@@ -23,6 +23,7 @@ settings:
   integrations:
     items:
       syncthing:
+        if_cmd: test -x /etc/init.d/S99syncthing
         label: Syncthing (experimental)
         description: Sync files with other devices. Set a GUI username and password as soon as you enable it.
         help_url: https://forgeu1.vercel.app/docs/syncthing
