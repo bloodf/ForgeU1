@@ -17,6 +17,7 @@ In `vars.mk`, `FIRMWARE_VERSION` identifies the Snapmaker U1 series (`2.2.0`) an
 
 ### Fixed
 
+- Check that nginx serves the renewed certificate on consecutive connections before reporting success.
 - Release the Firmware Config lock before sending app, plugin and touchscreen language results so the next request can start immediately.
 - Fetch all Spoolman pages in SpoolLink and Filament Manager. Clear tool change timing after a failed switch and read the second color of Bambu tags correctly.
 - Save Wi-Fi networks across reboots and redact pre-shared keys in diagnostics.

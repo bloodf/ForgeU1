@@ -253,14 +253,18 @@ def confirm_certificate(path):
     context.check_hostname = False
     context.verify_mode = ssl.CERT_NONE
     deadline = time.monotonic() + 6
+    # During a graceful reload, old and new nginx workers briefly share the listener.
+    previous_match = False
     while time.monotonic() < deadline:
         try:
             with socket.create_connection(TLS_LOCAL, timeout=1) as sock:
                 with context.wrap_socket(sock) as tls:
-                    if tls.getpeercert(binary_form=True) == expected:
-                        return
+                    matches = tls.getpeercert(binary_form=True) == expected
         except OSError:
-            pass
+            matches = False
+        if matches and previous_match:
+            return
+        previous_match = matches
         time.sleep(0.15)
     raise SetupError("nginx did not serve the new certificate after reload.")
 
