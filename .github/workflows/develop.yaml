@@ -18,7 +18,7 @@ jobs:
       contents: write
     steps:
     - name: Checkout
-      uses: actions/checkout@v3
+      uses: actions/checkout@v6
       with:
         fetch-depth: 0
         submodules: recursive
@@ -94,9 +94,9 @@ jobs:
         # Repository variable, set only on the upstream repository
         FIRMWARE_UPGRADE_URL: ${{ vars.FIRMWARE_UPGRADE_DEVELOP_URL }}
       run: |
-        for profile in $(sed -e 's/#.*//' -e '/^\s*$/d' .github/rolling-profiles.txt); do
-          ./dev.sh make build PROFILE=$profile OUTPUT_FILE=U1_${profile}_${{ env.GIT_VERSION }}_upgrade.bin
-        done
+        while read -r profile; do
+          ./dev.sh make build PROFILE="$profile" OUTPUT_FILE="U1_${profile}_${GIT_VERSION}_upgrade.bin" </dev/null
+        done < <(sed -e 's/#.*//' -e '/^\s*$/d' .github/rolling-profiles.txt)
 
     - name: Generate modular apps manifest
       run: |

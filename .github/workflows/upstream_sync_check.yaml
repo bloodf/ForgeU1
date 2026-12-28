@@ -20,7 +20,7 @@ jobs:
       contents: read
     steps:
     - name: Checkout
-      uses: actions/checkout@v3
+      uses: actions/checkout@v6
       with:
         fetch-depth: 0
         submodules: recursive
@@ -76,5 +76,6 @@ jobs:
         for profile in extended extended-afc extended-multiace; do
           echo "=== Checking patches for profile: $profile ==="
           overlays=$(make --no-print-directory overlays PROFILE="$profile")
-          ./dev.sh ./scripts/check_patches.sh "$ROOTFS_DIR" $overlays
+          read -r -a overlay_paths <<< "${overlays:?No overlays for $profile}"
+          ./dev.sh ./scripts/check_patches.sh "$ROOTFS_DIR" "${overlay_paths[@]}"
         done
