@@ -1,5 +1,8 @@
-"""Compare the built HTML with the printer's offline documentation."""
+"""Check built pages against canonical documentation and message catalogs."""
 
+import argparse
+import json
+import re
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
@@ -9,6 +12,8 @@ WEB = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(WEB.parent / "scripts"))
 import build_docs_bundle as bundle
 
+LOCALES = ("en-GB", "pt-BR", "pt-PT", "es-ES", "fr-FR", "de-DE", "it-IT", "pl-PL", "tr-TR", "ja-JP", "ko-KR", "zh-CN", "zh-TW", "ru-RU", "he-IL")
+
 
 class Page(HTMLParser):
     def __init__(self, path):
@@ -17,11 +22,14 @@ class Page(HTMLParser):
         self.headings = []
         self.ids = set()
         self.links = set()
+        self.html = {}
         self.feed(path.read_text(encoding="utf-8"))
         self.close()
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        if tag == "html":
+            self.html = attrs
         if tag == "article":
             self.article = True
         if self.article and tag in ("h1", "h2", "h3", "h4"):
@@ -36,21 +44,77 @@ class Page(HTMLParser):
             self.article = False
 
 
+def explicit_ids(body):
+    ids = []
+    fence = None
+    for line in body.splitlines():
+        marker = re.match(r"^[ \t]{0,3}(`{3,}|~{3,})(.*)$", line)
+        if marker:
+            if fence is None:
+                fence = marker[1]
+            elif marker[1].startswith(fence) and not marker[2].strip():
+                fence = None
+            continue
+        heading = re.match(r"^[ \t]{0,3}(#{1,4})[ \t]+", line) if fence is None else None
+        if heading:
+            match = re.search(r"\{#([^}]+)\}\s*$", line)
+            ids.append((len(heading.group(1)), match.group(1) if match else None))
+    return ids
+
+
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--allow-missing", action="store_true", help="Allow untranslated documents to use English fallback")
+    args = parser.parse_args()
     output = WEB / ".next/server/app"
-    pages = {"/": Page(output / "index.html")}
     errors = []
-    count = 0
-    for category, _ in bundle.CATEGORIES:
-        for slug in bundle.TAXONOMY[category]:
-            route = "/docs" if slug == "index" else f"/docs/{slug}"
-            page = pages[route] = Page(output / f"{route[1:]}.html")
-            source = WEB.parent / "docs" / f"{slug}.md"
-            _, body = bundle.parse_frontmatter(source.read_text(encoding="utf-8-sig"), slug)
-            expected = [h["id"] for h in bundle.extract_headings(body)]
-            count += len(expected)
-            if page.headings != expected:
+    catalogs = {locale: json.loads((WEB / "content/messages" / f"{locale}.json").read_text()) for locale in LOCALES}
+    base = catalogs["en-GB"]
+    for locale, messages in catalogs.items():
+        if messages.keys() != base.keys():
+            errors.append(f"Message keys differ for {locale}")
+        for key in base.keys() & messages.keys():
+            placeholders = lambda value: sorted(re.findall(r"\{[A-Za-z][\w]*\}", value))
+            if placeholders(base[key]) != placeholders(messages[key]):
+                errors.append(f"Message placeholders differ for {locale}: {key}")
+
+    slugs = [slug for category, _ in bundle.CATEGORIES for slug in bundle.TAXONOMY[category]]
+    for slug in ("assistant", "https", "syncthing"):
+        if slug not in slugs and (WEB.parent / "docs" / f"{slug}.md").is_file():
+            slugs.append(slug)
+    expected = {}
+    for slug in slugs:
+        source = WEB.parent / "docs" / f"{slug}.md"
+        _, body = bundle.parse_frontmatter(source.read_text(encoding="utf-8-sig"), slug)
+        expected[slug] = [(h["level"], h["id"]) for h in bundle.extract_headings(body)]
+
+    pages = {}
+    missing = 0
+    for locale in LOCALES:
+        prefix = "" if locale == "en-GB" else f"/{locale}"
+        routes = [(prefix or "/", None)] + [(prefix + ("/docs" if slug == "index" else f"/docs/{slug}"), slug) for slug in slugs]
+        for route, slug in routes:
+            filename = "index.html" if route == "/" else route[1:] + ".html"
+            try:
+                page = pages[route] = Page(output / filename)
+            except FileNotFoundError:
+                errors.append(f"Missing built page: {route}")
+                continue
+            direction = "rtl" if locale == "he-IL" else "ltr"
+            if page.html.get("lang") != locale or page.html.get("dir") != direction:
+                errors.append(f"Wrong html language or direction on {route}")
+            if slug is None:
+                continue
+            if page.headings != [heading_id for _, heading_id in expected[slug]]:
                 errors.append(f"Heading IDs differ from the offline bundle on {route}")
+            if locale != "en-GB":
+                translated = WEB / "content/docs" / locale / f"{slug}.md"
+                if translated.is_file():
+                    _, body = bundle.parse_frontmatter(translated.read_text(encoding="utf-8-sig"), slug)
+                    if explicit_ids(body) != expected[slug]:
+                        errors.append(f"Explicit heading IDs differ from English in {translated.relative_to(WEB)}")
+                else:
+                    missing += 1
 
     for route, page in pages.items():
         for link in sorted(page.links):
@@ -65,9 +129,19 @@ def main():
                 continue
             errors.append(f"Broken link on {route}: {link!r}")
 
+    try:
+        primary, reference, stats = bundle.build_bundles(str(WEB.parent))
+        if any(not doc["source_path"].startswith("docs/") for doc in json.loads(primary)["docs"]):
+            errors.append("Offline bundle includes a non-English source path")
+        json.loads(reference)
+    except bundle.DocsBundleError as exc:
+        errors.append(f"Offline bundle validation failed: {exc}")
+    if missing and not args.allow_missing:
+        errors.append(f"{missing} documents use English fallback; complete translations before release")
     if errors:
         sys.exit("\n".join(errors))
-    print(f"Checked the homepage, {len(pages) - 1} docs, {count} heading IDs and local links.")
+    print(f"Checked {len(pages)} pages, {len(LOCALES)} catalogs, links and canonical headings. {missing} documents use English fallback.")
+    print(f"Offline bundles: {stats['primary_bytes']} B ({stats['primary_gzip_bytes']} B gzip), {stats['reference_bytes']} B ({stats['reference_gzip_bytes']} B gzip).")
 
 
 if __name__ == "__main__":

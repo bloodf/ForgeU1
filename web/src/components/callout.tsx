@@ -1,3 +1,4 @@
+import type { Messages } from "@/lib/messages";
 import { Children, cloneElement, isValidElement, type ReactNode } from "react";
 import { CircleAlert, FlaskConical, Info, Lightbulb, OctagonAlert, TriangleAlert } from "lucide-react";
 
@@ -10,7 +11,7 @@ const labels = {
   experimental: ["Experimental", FlaskConical],
 } as const;
 
-export function Callout({ children }: { children?: ReactNode }) {
+export function Callout({ children, messages }: { children?: ReactNode; messages: Messages }) {
   const blocks = Children.toArray(children);
   const index = blocks.findIndex((block) => typeof block !== "string" || block.trim());
   const first = blocks[index];
@@ -40,7 +41,8 @@ export function Callout({ children }: { children?: ReactNode }) {
     }
     if (kind) {
       const name = kind.toLowerCase() as keyof typeof labels;
-      const [label, Icon] = labels[name];
+      const [, Icon] = labels[name];
+      const label = messages[name];
       blocks.splice(index, 1, ...(content.some(Boolean) ? [cloneElement(first, {}, content)] : []));
       return (
         <blockquote className={`callout ${name}`}>

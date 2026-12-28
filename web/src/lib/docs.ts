@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { getMessages } from "./messages";
+import { defaultLocale, type Locale } from "./i18n";
 import path from "node:path";
 import { parse } from "yaml";
 import { docUrl, repo } from "./site";
@@ -27,6 +29,7 @@ const TAXONOMY = {
     "vpn",
     "monitoring",
     "notifications",
+    ...["assistant", "https", "syncthing"].filter((slug) => existsSync(path.resolve(process.cwd(), "..", "docs", slug + ".md"))),
   ],
   design: [
     "development",
@@ -72,24 +75,44 @@ function extractHeadings(markdown: string) {
     const match = !fence && line.match(/^[ \t]{0,3}(#{1,4})[ \t]+(.+)/);
     if (!match) continue;
     const raw = match[2].replace(/[ \t]+#+[ \t]*$/, "").trim();
+    const explicit = raw.match(/\s*\{#([^}]+)\}\s*$/);
+    const headingText = explicit ? raw.slice(0, explicit.index).trim() : raw;
     if (!raw) continue;
-    const text = plain(raw);
+    const text = plain(headingText);
     const base =
       text
         .toLowerCase()
         .replaceAll(" ", "-")
         .replace(/[^\p{L}\p{M}\p{N}_-]/gu, "") || "section";
-    let id = base;
-    for (let n = 1; seen.has(id); n++) id = `${base}-${n}`;
+    let id = explicit?.[1] || base;
+    if (!explicit) for (let n = 1; seen.has(id); n++) id = `${base}-${n}`;
     seen.add(id);
     headings.push({ level: match[1].length, text, id });
   }
   return headings;
 }
 
-export const docs = CATEGORIES.flatMap(([category, categoryLabel]) =>
+function stripHeadingIds(markdown: string) {
+  let fence = "";
+  return markdown.split("\n").map((line) => {
+    const marker = line.match(/^[ \t]{0,3}(`{3,}|~{3,})(.*)$/);
+    if (marker) {
+      if (!fence) fence = marker[1];
+      else if (marker[1].startsWith(fence) && !marker[2].trim()) fence = "";
+      return line;
+    }
+    return fence ? line : line.replace(/^( {0,3}#{1,4}[^\n]*?)\s*\{#[^}]+\}\s*$/, "$1");
+  }).join("\n");
+}
+
+export function getDocs(locale: Locale = defaultLocale) {
+const m = getMessages(locale);
+const labels = { start: m.catStart, updates: m.catUpdates, tweaks: m.catTweaks, filament: m.catFilament, access: m.catAccess, design: m.catDesign };
+return CATEGORIES.flatMap(([category]) =>
   TAXONOMY[category].map((slug) => {
-    const file = path.resolve(process.cwd(), "..", "docs", slug + ".md");
+    const translated = path.resolve(process.cwd(), "content", "docs", locale, slug + ".md");
+    const fallback = locale !== defaultLocale && !existsSync(translated);
+    const file = locale !== defaultLocale && !fallback ? translated : path.resolve(process.cwd(), "..", "docs", slug + ".md");
     const source = readFileSync(file, "utf8")
       .replace(/^\uFEFF/, "")
       .replace(/\r\n?/g, "\n");
@@ -103,27 +126,31 @@ export const docs = CATEGORIES.flatMap(([category, categoryLabel]) =>
     const title: string = metadata.title || headings.find((h) => h.level === 1)?.text || slug;
     const first = markdown.split(/\n\s*\n/).find((p) => !/^(#|!|\[!|>|\||```|<)/.test(p));
     const excerpt = plain(first || title).slice(0, 250);
-    return { slug, title, category, categoryLabel, markdown, headings, excerpt };
+    return { slug, title, category, categoryLabel: labels[category], markdown: stripHeadingIds(markdown), headings, excerpt, fallback };
   }),
 );
+}
 
-export const searchIndex = docs.map(({ slug, title, category, categoryLabel, headings, excerpt }) => ({
+export const docs = getDocs();
+export function getSearchIndex(docs: ReturnType<typeof getDocs>) { return docs.map(({ slug, title, category, categoryLabel, headings, excerpt }) => ({
   slug,
   title,
   category,
   categoryLabel,
   headings,
   excerpt,
-}));
+})); }
+export const searchIndex = getSearchIndex(docs);
 export type SearchItem = (typeof searchIndex)[number];
 
-export const guideGroups = CATEGORIES.map(([category, label]) => ({
+export function getGuideGroups(docs: ReturnType<typeof getDocs>) { return CATEGORIES.map(([category]) => ({
   category,
-  label,
+  label: docs.find((doc) => doc.category === category)?.categoryLabel || category,
   guides: docs
     .filter((doc) => doc.category === category)
     .map(({ slug, title, excerpt }) => ({ slug, title, excerpt })),
-}));
+})); }
+export const guideGroups = getGuideGroups(docs);
 
 export type GuideGroup = (typeof guideGroups)[number];
 
@@ -136,9 +163,9 @@ const aliases: Record<string, string> = {
 };
 
 // Called after react-markdown has parsed the links, including raw HTML images.
-export function resolveUrl(url: string, slug: string) {
+export function resolveUrl(url: string, slug: string, locale: Locale = defaultLocale) {
   if (url === "https://afcproject.dev/initial-startup/01-overview.html#snapmaker-u1")
-    return "/docs/development#experimental-afc-mod";
+    return docUrl("development", locale) + "#experimental-afc-mod";
   const local = url
     .replace(/^https:\/\/(?:forgeu1\.vercel\.app|forgeu1\.dev)\/docs(?=\/|#|$)/, "")
     .replace(/^https:\/\/(?:forgeu1\.vercel\.app|forgeu1\.dev)\//, "/")
@@ -173,5 +200,5 @@ export function resolveUrl(url: string, slug: string) {
   const target = relative.replace(/\.(md|html)$/, "") || "index";
   const key = target + (fragment ? "#" + fragment : "");
   const [page, anchor] = (Object.hasOwn(aliases, key) ? aliases[key] : key).split("#");
-  return docUrl(page) + (anchor ? "#" + anchor : "");
+  return docUrl(page, locale) + (anchor ? "#" + anchor : "");
 }

@@ -1,8 +1,11 @@
 "use client";
 
+import { useMessages } from "@/components/messages";
 import { useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
+import { docUrl } from "@/lib/site";
+import type { Locale } from "@/lib/i18n";
 
 const tools = [
   ["#ff853d", "Filament detection", "design/filament_detect"],
@@ -59,13 +62,16 @@ function Tool() {
   );
 }
 
-export function Gantry() {
+export function Gantry({ locale }: { locale: Locale }) {
+  const m = useMessages();
   const [active, setActive] = useState(0);
-  const [color, feature, href] = tools[active];
+  const [color, , href] = tools[active];
+  const names = [m.gantryFilament, m.gantryFlow, m.gantrySpool, m.gantryChanges];
+  const feature = names[active];
   return (
     <figure className="gantry panel">
       <div className="gantry-label">
-        <h3>Toolhead features</h3>
+        <h3>{m.gantryTitle}</h3>
         <span>
           <i style={{ color }} /> T{active}
         </span>
@@ -74,7 +80,7 @@ export function Gantry() {
         viewBox="0 0 680 390"
         className="assembly"
         role="img"
-        aria-label="Schematic of the four Snapmaker U1 toolheads on a rail"
+        aria-label={m.gantryImage}
       >
         <defs>
           {Object.entries({
@@ -163,12 +169,12 @@ export function Gantry() {
           </g>
         ))}
       </svg>
-      <div role="group" aria-label="Explore toolhead features" className="tool-buttons">
-        {tools.map(([c, label], i) => (
+      <div role="group" aria-label={m.gantryExplore} className="tool-buttons">
+        {tools.map(([c], i) => (
           <button
-            key={label}
+            key={i}
             aria-pressed={i === active}
-            aria-label={`T${i} — ${label}`}
+            aria-label={`T${i} — ${names[i]}`}
             onClick={() => setActive(i)}
             style={{ borderColor: i === active ? c : undefined }}
           >
@@ -177,9 +183,9 @@ export function Gantry() {
         ))}
       </div>
       <figcaption className="flex justify-center items-center gap-3" aria-live="polite">
-        <span>Inspect T{active}</span>
+        <span>{m.gantryInspect.replace("{tool}", `T${active}`)}</span>
         <span style={{ color }}>/</span>
-        <Link href={"/docs/" + href}>
+        <Link href={docUrl(href, locale)}>
           {feature}
           <ArrowUpRight size={14} />
         </Link>

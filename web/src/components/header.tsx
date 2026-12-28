@@ -5,11 +5,13 @@ import { usePathname } from "next/navigation";
 import { ArrowUpRight, FileText, Hash, Menu, Moon, Search, Sun, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { SearchItem } from "@/lib/docs";
+import { useMessages } from "@/components/messages";
 import { docUrl, releases, repo } from "@/lib/site";
+import { isLocale, localeNames, locales, localizedPath, type Locale } from "@/lib/i18n";
 
-export function Brand() {
+export function Brand({ locale = "en-GB" }: { locale?: Locale }) {
   return (
-    <Link href="/" className="brand inline-flex items-center gap-2">
+    <Link href={localizedPath("/", locale)} className="brand inline-flex items-center gap-2">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/forge.svg" alt="" width={32} height={32} />
       ForgeU1
@@ -27,12 +29,12 @@ function toggleTheme() {
   }
 }
 
-function results(index: SearchItem[], query: string) {
+function results(index: SearchItem[], query: string, locale: Locale) {
   const term = query.toLowerCase().trim();
   const matches = (s: string) => s.toLowerCase().includes(term);
   return index
     .flatMap(({ title, slug, categoryLabel, category, excerpt, headings }) => {
-      const url = docUrl(slug);
+      const url = docUrl(slug, locale);
       const items = [];
       const titleMatch = matches(title) || matches(slug);
       if (titleMatch || matches(categoryLabel) || matches(category) || matches(excerpt)) {
@@ -53,25 +55,28 @@ function results(index: SearchItem[], query: string) {
 const searchEvent = "forge:search";
 
 export function SearchDocs() {
+  const m = useMessages();
   return (
     <button
       className="btn"
       aria-haspopup="dialog"
       onClick={() => window.dispatchEvent(new Event(searchEvent))}
     >
-      <Search size={16} /> Search docs <kbd>⌘K</kbd>
+      <Search size={16} /> {m.search} <kbd>⌘K</kbd>
     </button>
   );
 }
 
-export function Header({ index }: { index: SearchItem[] }) {
+export function Header({ index, locale }: { index: SearchItem[]; locale: Locale }) {
+  const m = useMessages();
   const path = usePathname();
   const [menu, setMenu] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
-  const hits = results(index, query);
+  const hits = results(index, query, locale);
+  const unprefixed = path.replace(/^\/(?:pt-BR|pt-PT|es-ES|fr-FR|de-DE|it-IT|pl-PL|tr-TR|ja-JP|ko-KR|zh-CN|zh-TW|ru-RU|he-IL)(?=\/|$)/, "") || "/";
 
   function open() {
     setMenu(false);
@@ -105,41 +110,52 @@ export function Header({ index }: { index: SearchItem[] }) {
     <header className="site-header">
       <div className="header-inner flex items-center h-full">
         <div onClick={() => setMenu(false)}>
-          <Brand />
+          <Brand locale={locale} />
         </div>
-        <nav aria-label="Main" id="main-nav" data-open={menu} onClick={() => setMenu(false)}>
-          <Link href="/#features">Features</Link>
-          <Link href="/#modular">Modular</Link>
-          <Link href="/#plugins">OrcaSlicer plugins</Link>
-          <Link className="mobile-only" href="/#profiles">
-            Profiles
+        <nav aria-label={m.navigation} id="main-nav" data-open={menu} onClick={() => setMenu(false)}>
+          <Link href={localizedPath("/", locale) + "#features"}>{m.features}</Link>
+          <Link href={localizedPath("/", locale) + "#modular"}>{m.modular}</Link>
+          <Link href={localizedPath("/", locale) + "#plugins"}>{m.plugins}</Link>
+          <Link className="mobile-only" href={localizedPath("/", locale) + "#profiles"}>
+            {m.profiles}
           </Link>
-          <Link href="/docs" aria-current={path.startsWith("/docs") ? "page" : undefined}>
-            Docs
+          <Link href={docUrl("index", locale)} aria-current={unprefixed.startsWith("/docs") ? "page" : undefined}>
+            {m.docs}
           </Link>
           <a className="mobile-only" href={releases}>
-            Releases <ArrowUpRight size={14} />
+            {m.releases} <ArrowUpRight size={14} />
           </a>
           <a href={repo} className="mobile-only">
             GitHub <ArrowUpRight size={14} />
           </a>
         </nav>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ms-auto flex items-center gap-2">
+          <label>
+            <span className="sr-only">{m.language}</span>
+            <select aria-label={m.language} value={locale} onChange={(event) => {
+              const selected = event.target.value;
+              if (!isLocale(selected)) return;
+              try { localStorage.setItem("locale", selected); } catch { /* Storage is optional. */ }
+              window.location.assign(localizedPath(unprefixed, selected) + window.location.search + window.location.hash);
+            }}>
+              {locales.map((item) => <option key={item} value={item} lang={item}>{localeNames[item]}</option>)}
+            </select>
+          </label>
           <button
             type="button"
             className="search-btn"
-            aria-label="Search documentation"
+            aria-label={m.searchLabel}
             aria-keyshortcuts="Meta+k Control+k"
             onClick={open}
           >
             <Search size={16} />
-            <span>Search docs</span>
+            <span>{m.search}</span>
             <kbd>⌘K</kbd>
           </button>
           <button
             type="button"
             className="icon-btn theme"
-            aria-label="Toggle light and dark mode"
+            aria-label={m.theme}
             onClick={toggleTheme}
           >
             <Sun size={19} />
@@ -149,11 +165,11 @@ export function Header({ index }: { index: SearchItem[] }) {
             <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.8.1-.7.1-.7 1.2.1 1.8 1.3 1.8 1.3 1.1 1.9 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.3.5-2.4 1.3-3.2-.2-.3-.6-1.6.1-3.2 0 0 1-.4 3.3 1.2a11 11 0 0 1 6 0c2.3-1.6 3.3-1.2 3.3-1.2.7 1.6.3 2.9.1 3.2.8.8 1.3 1.9 1.3 3.2 0 4.7-2.8 5.7-5.5 6 .4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z" />
             </svg>
-            Releases <ArrowUpRight size={14} />
+            {m.releases} <ArrowUpRight size={14} />
           </a>
           <button
             className="icon-btn menu-btn"
-            aria-label="Toggle navigation"
+            aria-label={m.navigation}
             aria-expanded={menu}
             aria-controls="main-nav"
             onClick={() => setMenu(!menu)}
@@ -164,7 +180,7 @@ export function Header({ index }: { index: SearchItem[] }) {
       </div>
       <dialog
         ref={dialog}
-        aria-label="Search docs"
+        aria-label={m.search}
         className="search-dialog"
         onClick={(e) => {
           if (e.target === e.currentTarget) dialog.current?.close();
@@ -175,12 +191,12 @@ export function Header({ index }: { index: SearchItem[] }) {
           <input
             ref={input}
             type="search"
-            aria-label="Search documentation"
+            aria-label={m.searchLabel}
             role="combobox"
             aria-expanded="true"
             aria-controls="results"
             aria-activedescendant={hits.length ? "hit-" + active : undefined}
-            placeholder="Search documentation…"
+            placeholder={m.searchLabel + "…"}
             className="flex-1 min-w-0 outline-none"
             value={query}
             onChange={(e) => {
@@ -196,12 +212,12 @@ export function Header({ index }: { index: SearchItem[] }) {
               }
             }}
           />
-          <button className="icon-btn" aria-label="Close search" onClick={() => dialog.current?.close()}>
+          <button className="icon-btn" aria-label={m.closeSearch} onClick={() => dialog.current?.close()}>
             <X size={18} />
           </button>
         </div>
-        <div id="results" role="listbox" aria-label="Results">
-          {!hits.length && <p className="p-5">No matching pages or sections.</p>}
+        <div id="results" role="listbox" aria-label={m.results}>
+          {!hits.length && <p className="p-5">{m.noResults}</p>}
           {hits.map((hit, i) => (
             <Link
               href={hit.url}

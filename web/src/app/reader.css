@@ -112,7 +112,7 @@
 .docs-banner button {
   grid-column: 2;
   grid-row: 1/4;
-  margin-right: min(24vw, 360px);
+  margin-inline-end: min(24vw, 360px);
   box-shadow:
     0 8px 24px #0002,
     inset 0 1px var(--shine);
@@ -173,7 +173,7 @@
   overflow-wrap: anywhere;
 }
 .guide-count {
-  margin-left: auto;
+  margin-inline-start: auto;
   border-radius: 6px;
   padding: 2px 6px;
   background: var(--well);
@@ -261,8 +261,8 @@
   color: var(--muted);
   padding: 7px 10px 7px 14px;
   overflow-wrap: anywhere;
-  border-left: 2px solid var(--line);
-  margin-left: 11px;
+  border-inline-start: 2px solid var(--line);
+  margin-inline-start: 11px;
 }
 .docs-side a:hover,
 .article-toc a:hover,
@@ -282,7 +282,7 @@
 }
 .article-toc a {
   padding: 6px 3px;
-  margin-left: 6px;
+  margin-inline-start: 6px;
 }
 article {
   margin: 0 auto 20px;
@@ -342,7 +342,7 @@ article .permalink:focus-visible {
 }
 article ul,
 article ol {
-  padding-left: 1.5em;
+  padding-inline-start: 1.5em;
   list-style: disc;
 }
 article ol {
@@ -350,7 +350,7 @@ article ol {
 }
 article li {
   margin: 0.38em 0;
-  padding-left: 0.22em;
+  padding-inline-start: 0.22em;
 }
 article li::marker {
   color: var(--muted);
@@ -367,7 +367,7 @@ article blockquote {
   padding: 16px 18px;
   background: color-mix(in srgb, var(--tone) 7%, var(--well));
   border: 1px solid color-mix(in srgb, var(--tone) 26%, var(--line));
-  border-left: 3px solid var(--tone);
+  border-inline-start: 3px solid var(--tone);
   border-radius: 6px 10px 10px 6px;
   font-size: 15px;
 }
@@ -497,7 +497,7 @@ article :not(pre) > code {
   background: var(--surface);
 }
 article table {
-  text-align: left;
+  text-align: start;
   width: 100%;
   font-size: 14px;
   line-height: 1.65;
@@ -539,7 +539,7 @@ article tbody tr:hover {
 }
 .page-turn .next {
   align-items: flex-end;
-  text-align: right;
+  text-align: end;
   grid-column: 2;
 }
 @media (max-width: 1150px) {
@@ -599,7 +599,7 @@ article tbody tr:hover {
   .docs-banner button {
     grid-column: 1;
     grid-row: auto;
-    margin-right: 0;
+    margin-inline-end: 0;
     justify-self: start;
     min-height: 42px;
   }
@@ -630,8 +630,8 @@ article tbody tr:hover {
     margin: 30px 0;
   }
   .hub-card .tile-icons {
-    float: left;
-    margin-right: 12px;
+    float: inline-start;
+    margin-inline-end: 12px;
   }
   .hub-card .tile-icons svg:last-child {
     display: none;

@@ -2,7 +2,9 @@ import Link from "next/link";
 import { ArrowUpRight, Clock3, Download, Layers3, List, Pencil, Puzzle, Settings2 } from "lucide-react";
 import { SearchDocs } from "@/components/header";
 import { CategoryIcon } from "@/components/reader";
-import { docs, guideGroups } from "@/lib/docs";
+import type { getDocs, getGuideGroups } from "@/lib/docs";
+import { getMessages } from "@/lib/messages";
+import type { Locale } from "@/lib/i18n";
 import { docUrl, repo } from "@/lib/site";
 
 const quickStart = [
@@ -17,7 +19,8 @@ const quickStart = [
   [Puzzle, "Companion plugins", "plugins", "Connect OrcaSlicer, Spoolman and other tools."],
 ] as const;
 
-export function DocsBanner({ doc }: { doc: (typeof docs)[number] }) {
+export function DocsBanner({ doc, locale }: { doc: ReturnType<typeof getDocs>[number]; locale: Locale }) {
+  const m = getMessages(locale);
   const minutes = Math.max(1, Math.ceil(doc.markdown.split(/\s+/).length / 200));
   const sections = doc.headings.filter((heading) => heading.level > 1).length;
   return (
@@ -41,25 +44,25 @@ export function DocsBanner({ doc }: { doc: (typeof docs)[number] }) {
         height={1880}
       />
       <div className="crumb">
-        <Link href="/docs">Docs</Link> /{" "}
+        <Link href={docUrl("index", locale)}>{m.docs}</Link> /{" "}
         <span>
           <CategoryIcon category={doc.category} />
           {doc.categoryLabel}
         </span>
       </div>
-      <div className="guide-title">ForgeU1 documentation</div>
+      <div className="guide-title">{m.title}</div>
       <div className="guide-meta">
         <span>
           <Clock3 size={15} />
-          {minutes} min read
+          {minutes} {m.minutes}
         </span>
         <span>
           <List size={16} />
-          {sections} {sections === 1 ? "section" : "sections"}
+          {sections} {m.sections}
         </span>
         <a href={`${repo}/edit/develop/docs/${doc.slug}.md`}>
           <Pencil size={14} />
-          Edit on GitHub
+          {m.edit}
         </a>
       </div>
       <SearchDocs />
@@ -67,23 +70,26 @@ export function DocsBanner({ doc }: { doc: (typeof docs)[number] }) {
   );
 }
 
-export function Hub() {
+export function Hub({ docs, guideGroups, locale }: { docs: ReturnType<typeof getDocs>; guideGroups: ReturnType<typeof getGuideGroups>; locale: Locale }) {
+  const m = getMessages(locale);
+  const titles: Record<string, string> = { install: m.install, modular_updates: m.modularUpdates, firmware_config: m.config, plugins: m.companions };
+  const summaries: Record<string, string> = { install: m.quickInstall, modular_updates: m.quickUpdates, firmware_config: m.quickConfig, plugins: m.quickPlugins };
   return (
     <div className="hub">
-      <h2>Quick start</h2>
+      <h2>{m.quickStart}</h2>
       <div className="quick-start">
         {quickStart.map(([Icon, title, slug, summary]) => (
-          <Link className="hub-card panel" href={docUrl(slug)} key={slug}>
+          <Link className="hub-card panel" href={docUrl(slug, locale)} key={slug}>
             <div className="tile-icons">
               <Icon />
               <ArrowUpRight size={17} />
             </div>
-            <h3>{title}</h3>
-            <p>{summary}</p>
+            <h3>{titles[slug] || title}</h3>
+            <p>{summaries[slug] || summary}</p>
           </Link>
         ))}
       </div>
-      <h2>Browse all {docs.length} guides</h2>
+      <h2>{m.browseAll} ({docs.length})</h2>
       <div className="categories">
         {guideGroups.map(({ category, label, guides }) => (
           <section className="panel" key={category}>
@@ -95,7 +101,7 @@ export function Hub() {
             <ul>
               {guides.map(({ slug, title }) => (
                 <li key={slug}>
-                  <Link href={slug === "index" ? "#guide-reader" : docUrl(slug)}>{title}</Link>
+                  <Link href={slug === "index" ? "#guide-reader" : docUrl(slug, locale)}>{title}</Link>
                 </li>
               ))}
             </ul>

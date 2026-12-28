@@ -17,9 +17,11 @@ import {
   SquareTerminal,
   X,
 } from "lucide-react";
+import { useMessages } from "@/components/messages";
 import { docUrl } from "@/lib/site";
 import { useEffect, useRef, useState } from "react";
 import type { Heading, GuideGroup } from "@/lib/docs";
+import type { Locale } from "@/lib/i18n";
 
 export function CategoryIcon({ category }: { category: GuideGroup["category"] }) {
   const Icon = {
@@ -34,16 +36,17 @@ export function CategoryIcon({ category }: { category: GuideGroup["category"] })
 }
 
 export function CodeBlock({ language, children }: { language: string; children: React.ReactNode }) {
+  const m = useMessages();
   const pre = useRef<HTMLPreElement>(null);
-  const [state, setState] = useState("Copy");
+  const [state, setState] = useState(m.copy);
   async function copy() {
     try {
       await navigator.clipboard.writeText(pre.current?.textContent ?? "");
-      setState("Copied");
+      setState(m.copied);
     } catch {
-      setState("Select text to copy");
+      setState(m.copyError);
     }
-    setTimeout(() => setState("Copy"), 2200);
+    setTimeout(() => setState(m.copy), 2200);
   }
   return (
     <div className="sample">
@@ -53,7 +56,7 @@ export function CodeBlock({ language, children }: { language: string; children: 
           {language}
         </span>
         <button onClick={copy} aria-live="polite">
-          {state === "Copied" ? <Check size={14} /> : <Copy size={14} />}
+          {state === m.copied ? <Check size={14} /> : <Copy size={14} />}
           {state}
         </button>
       </div>
@@ -63,6 +66,7 @@ export function CodeBlock({ language, children }: { language: string; children: 
 }
 
 export function Contents({ headings }: { headings: Heading[] }) {
+  const m = useMessages();
   const [active, setActive] = useState("");
   const nav = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -90,16 +94,16 @@ export function Contents({ headings }: { headings: Heading[] }) {
   }, [active]);
   if (!headings.length) return null;
   return (
-    <nav className="article-toc panel" ref={nav} aria-label="On this page">
+    <nav className="article-toc panel" ref={nav} aria-label={m.contents}>
       <strong>
-        <List size={16} /> On this page
+        <List size={16} /> {m.contents}
       </strong>
       {headings.map((h) => (
         <a
           key={h.id}
           href={"#" + h.id}
           aria-current={active === h.id ? "location" : undefined}
-          style={{ paddingLeft: 12 * (h.level - 1) }}
+          style={{ paddingInlineStart: 12 * (h.level - 1) }}
         >
           {h.text}
         </a>
@@ -108,7 +112,8 @@ export function Contents({ headings }: { headings: Heading[] }) {
   );
 }
 
-export function Sidebar({ groups, slug }: { groups: GuideGroup[]; slug: string }) {
+export function Sidebar({ groups, slug, locale }: { groups: GuideGroup[]; slug: string; locale: Locale }) {
+  const m = useMessages();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const nav = useRef<HTMLElement>(null);
@@ -151,21 +156,21 @@ export function Sidebar({ groups, slug }: { groups: GuideGroup[]; slug: string }
         aria-expanded={open}
         aria-controls="guide-browser"
       >
-        {open ? <X size={17} /> : <PanelLeft size={17} />} Documentation
+        {open ? <X size={17} /> : <PanelLeft size={17} />} {m.documentation}
       </button>
       <div id="guide-browser">
         <label className="filter-guides">
           <Search size={16} />
           <input
             type="search"
-            aria-label="Filter guides"
-            placeholder="Filter guides…"
+            aria-label={m.filter}
+            placeholder={m.filter}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
-        <nav aria-label="Documentation" ref={nav}>
-          {!filtered.length && <p role="status">No matching guides.</p>}
+        <nav aria-label={m.documentation} ref={nav}>
+          {!filtered.length && <p role="status">{m.noGuides}</p>}
           {filtered.map(({ category, label, guides }) => (
             <details
               key={category + Boolean(term)}
@@ -179,7 +184,7 @@ export function Sidebar({ groups, slug }: { groups: GuideGroup[]; slug: string }
               </summary>
               {guides.map((guide) => (
                 <Link
-                  href={docUrl(guide.slug)}
+                  href={docUrl(guide.slug, locale)}
                   key={guide.slug}
                   aria-current={guide.slug === slug ? "page" : undefined}
                   onClick={() => setOpen(false)}

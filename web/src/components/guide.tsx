@@ -6,33 +6,20 @@ import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
 import rehypeHighlight from "rehype-highlight";
-import { guideGroups, docs, resolveUrl } from "@/lib/docs";
+import { getGuideGroups, getDocs, resolveUrl } from "@/lib/docs";
+import { getMessages } from "@/lib/messages";
+import { defaultLocale, type Locale } from "@/lib/i18n";
 import { docUrl } from "@/lib/site";
 import { CodeBlock, Contents, Sidebar } from "@/components/reader";
-import { DocsBanner, Hub } from "./overview";
-import { Callout } from "./callout";
-import "./reader.css";
+import { DocsBanner, Hub } from "@/components/docs-overview";
+import { Callout } from "@/components/callout";
 
-type Props = { params: Promise<{ slug?: string[] }> };
 
-export const dynamicParams = false;
-
-export function generateStaticParams() {
-  return docs.map(({ slug }) => ({ slug: slug === "index" ? [] : slug.split("/") }));
-}
-
-async function getDoc({ params }: Props) {
-  const slug = (await params).slug?.join("/") || "index";
-  return docs.find((d) => d.slug === slug) ?? notFound();
-}
-
-export async function generateMetadata(props: Props) {
-  const doc = await getDoc(props);
-  return { title: doc.title, description: doc.excerpt };
-}
-
-export default async function Guide(props: Props) {
-  const doc = await getDoc(props);
+export function Guide({ slug, locale = defaultLocale }: { slug: string; locale?: Locale }) {
+  const m = getMessages(locale);
+  const docs = getDocs(locale);
+  const guideGroups = getGuideGroups(docs);
+  const doc = docs.find((d) => d.slug === slug) ?? notFound();
   const position = docs.indexOf(doc);
   const previous = docs[position - 1];
   const next = docs[position + 1];
@@ -59,7 +46,7 @@ export default async function Guide(props: Props) {
         <Tag id={id}>
           {children}
           {id && (
-            <a href={"#" + id} className="permalink" aria-label="Link to this section">
+            <a href={"#" + id} className="permalink" aria-label={m.sectionLink}>
               <Link2 size={17} />
             </a>
           )}
@@ -70,12 +57,14 @@ export default async function Guide(props: Props) {
 
   return (
     <main id="content" className="reader">
-      <DocsBanner doc={doc} />
-      {doc.slug === "index" && <Hub />}
+      <DocsBanner doc={doc} locale={locale} />
+      {doc.slug === "index" && <Hub docs={docs} guideGroups={guideGroups} locale={locale} />}
       <div className="reading-grid" id="guide-reader">
-        <Sidebar key={doc.slug} slug={doc.slug} groups={guideGroups} />
+        <Sidebar key={doc.slug} slug={doc.slug} groups={guideGroups} locale={locale} />
         <div className="article-wrap min-w-0">
           <article className="panel">
+            {doc.fallback && <p role="status">{m.fallback}</p>}
+            <div lang={doc.fallback ? "en-GB" : locale} dir={doc.fallback ? "ltr" : undefined}>
             <Markdown
               remarkPlugins={[remarkGfm]}
               rehypePlugins={[
@@ -84,13 +73,13 @@ export default async function Guide(props: Props) {
                 [rehypeHighlight, { aliases: { ini: ["cfg"] } }],
                 anchorHeadings,
               ]}
-              urlTransform={(url) => defaultUrlTransform(resolveUrl(url, doc.slug))}
+              urlTransform={(url) => defaultUrlTransform(resolveUrl(url, doc.slug, locale))}
               components={{
                 h1: heading("h1"),
                 h2: heading("h2"),
                 h3: heading("h3"),
                 h4: heading("h4"),
-                blockquote: Callout,
+                blockquote: ({ children }) => <Callout messages={m}>{children}</Callout>,
                 pre: ({ node, children }) => {
                   const code = node?.children[0];
                   const classes = code?.type === "element" ? code.properties.className : null;
@@ -113,20 +102,21 @@ export default async function Guide(props: Props) {
             >
               {doc.markdown}
             </Markdown>
+            </div>
           </article>
-          <nav className="page-turn" aria-label="Adjacent guides">
+          <nav className="page-turn" aria-label={m.adjacentGuides}>
             {previous && (
-              <Link className="panel" href={docUrl(previous.slug)}>
+              <Link className="panel" href={docUrl(previous.slug, locale)}>
                 <span>
-                  <ArrowLeft size={14} /> Previous
+                  <ArrowLeft size={14} /> {m.previous}
                 </span>
                 {previous.title}
               </Link>
             )}
             {next && (
-              <Link className="panel next" href={docUrl(next.slug)}>
+              <Link className="panel next" href={docUrl(next.slug, locale)}>
                 <span>
-                  Next <ArrowRight size={14} />
+                  {m.next} <ArrowRight size={14} />
                 </span>
                 {next.title}
               </Link>
