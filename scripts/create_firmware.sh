@@ -173,7 +173,12 @@ EOF
 fi
 
 echo ">> Create squash filesystem..."
-mksquashfs "$ROOTFS_DIR" "$BUILD_DIR/rk-unpacked/rootfs-v2.img" -comp zstd
+# The kernel pinned in scripts/dev/qemu.sh lacks SquashFS Zstandard support.
+compression=zstd
+if [[ "-${PROFILE:-}-" == *-qemu-* ]]; then
+  compression=gzip
+fi
+mksquashfs "$ROOTFS_DIR" "$BUILD_DIR/rk-unpacked/rootfs-v2.img" -comp "$compression"
 
 echo ">> Replace rootfs.img in firmware..."
 mv -v "$BUILD_DIR/rk-unpacked"/{rootfs-v2,rootfs}.img

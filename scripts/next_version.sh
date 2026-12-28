@@ -9,7 +9,7 @@ ROOT_DIR="$(realpath "$(dirname "$0")/..")"
 # shellcheck source=/dev/null
 source "$ROOT_DIR/vars.mk"
 
-DEFAULT_VERSION="${FORGEU1_VERSION:-1.0.0}"
+DEFAULT_VERSION="${FORGEU1_VERSION:-1.1.0}"
 SEMVER_RE='^v([0-9]+)\.([0-9]+)\.([0-9]+)$'
 EXPLICIT_RE='^v?([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)$'
 
@@ -45,11 +45,13 @@ bump_semver() {
 next_base_version() {
   local last_tag
   last_tag="$(latest_semver_tag)"
-  if [[ -z "$last_tag" ]]; then
+  # Use the planned release as a floor for previews and automatic bumps.
+  {
     echo "v${DEFAULT_VERSION}"
-  else
-    bump_semver "$last_tag" "patch"
-  fi
+    if [[ -n "$last_tag" ]]; then
+      bump_semver "$last_tag" "${1:-patch}"
+    fi
+  } | sort -V | tail -n 1
 }
 
 cmd="${1:-patch}"
@@ -57,12 +59,7 @@ arg="${2:-}"
 
 case "$cmd" in
   patch|minor|major)
-    last_tag="$(latest_semver_tag)"
-    if [[ -z "$last_tag" ]]; then
-      echo "v${DEFAULT_VERSION}"
-    else
-      bump_semver "$last_tag" "$cmd"
-    fi
+    next_base_version "$cmd"
     ;;
   dev)
     if [[ -z "$arg" ]]; then
