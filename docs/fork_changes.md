@@ -17,6 +17,16 @@ title: Fork Changes
 - **Cloudflare Pages guard**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) is restricted to `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` so fork pushes do not run upstream docs deployments.
 - **Upstream sync model**: Upstream changes are integrated via `git merge upstream/develop`, keeping fork identity files and carried PR branches layered on top of upstream commits.
 
+## ForgeU1 1.1.0
+
+- Firmware Config and Filament Manager share a browser language setting. The web panels and website support 15 languages, including Hebrew. The [offline guides](firmware_config.md) stay in English. [Custom touchscreen translations](touchscreen_translations.md) follow upstream `#1032`.
+- SpoolLink and Filament Manager page through Spoolman results beyond 1,000 spools. OpenRFID reads the second color of two-color Bambu tags in the correct byte order (`OpenRFID#50`).
+- A failed tool change clears the timer. [Smart tool change priming](u1_apis.md#smart-toolchange-prime) (`u1-klipper#21`), driver fan boost (`#932`) and fast nozzle cooldown (`#903`) are opt-in. Check board support and print behavior before use.
+- [USB device rules](data_persistence.md#usb-device-rules) use a separate opt-in and a restricted rule format (`#1046`, `#1047`). Saved Wi-Fi networks persist across reboots (`#592`). Diagnostics redact `psk` values. Internal camera exposure defaults to automatic (`#862`).
+- Install the new Base image for [HTTPS](https.md) (`#848`), [Syncthing](syncthing.md) (`#1042`) and Pushraker `0.4.9` (`#1048`). HTTPS and Syncthing default to off. Pushraker limits memory use when reading large print files.
+- [Ask AI](assistant.md) is a separate read-only implementation. It uses local guides and an optional browser model. It runs no model on the printer and includes no code from `paxx12/ai-assistant`.
+- The host resource packer handles high-bit integers and short filenames. Pull request checks also build `extended-paxx12`.
+
 ## Integrated upstream pull requests
 
 These upstream pull requests are integrated into fork `develop`. All Klipper, `fluidd.cfg`, and Moonraker patches were dry-run verified against stock `2.2.0` sources. On-printer testing remains required before daily-driver use.
@@ -221,6 +231,16 @@ Also addressed: `#981` (Firmware Config out of memory: read pool, `64M` cgroup l
 ## Printer-safety verification checklist
 
 Complete these checks on a test printer before using a fork build as a daily driver.
+
+### Pending 1.1.0 checks
+
+These checks require operator approval and a physical printer. Local tests and emulation cannot confirm them.
+
+- Check Fluidd login, protected cameras, the remote screen and Firmware Config with Moonraker running and stopped. Confirm HTTPS recovery and client authentication.
+- Install a modular update over an older Base. Check confirmation, failed-boot rollback, USB recovery, Wi-Fi reconnection and USB device permissions.
+- Compare tool change timing after a failed switch. Check priming, precise Z homing temperature, wipe, purge, Smart Flow Calibration and fan restoration after completion and cancellation.
+- Check driver cooling on supported boards, manual camera exposure, nozzle clumping detection, touchscreen languages and HelixScreen reconnection.
+- Record idle and printing memory peaks during Syncthing transfers. Compare printer memory with Ask AI on and off. Measure browser memory separately.
 
 ### MCU flashing
 

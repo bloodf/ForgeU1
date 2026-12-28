@@ -5,6 +5,25 @@ All notable changes to ForgeU1 are documented in this file.
 Releases follow [Semantic Versioning](https://semver.org/): `vMAJOR.MINOR.PATCH` (`v1.0.0`, `v1.0.1`, `v1.1.0`, `v2.0.0`).
 Upstream Snapmaker U1 base firmware version (`2.2.0.262`) is tracked in `vars.mk` as `FIRMWARE_VERSION`.
 
+## [1.1.0] - Unreleased
+
+### Added
+
+- Firmware Config, Filament Manager and the website support 15 languages. Hebrew uses a right-to-left layout. The printer keeps English offline guides.
+- Upload, enable and remove custom touchscreen translations in Firmware Config.
+- Enable HTTPS with self-signed, manual or ACME certificates and optional client authentication. Pair trusted devices with optional Syncthing.
+- Ask AI shows a read-only printer snapshot and local guidance. An optional model runs in the browser.
+- Opt into smart tool change priming, fast nozzle cooldown, driver fan boost on supported boards, manual camera exposure and persistent USB device rules.
+
+### Fixed
+
+- Fetch all Spoolman pages in SpoolLink and Filament Manager. Clear tool change timing after a failed switch and read the second color of Bambu tags correctly.
+- Save Wi-Fi networks across reboots and redact pre-shared keys in diagnostics.
+- Update Pushraker to `0.4.9` for large G-code files and security fixes.
+- Fix integer conversion and filename handling in the host resource tool. Build `extended-paxx12` in pull request checks. Use gzip for the QEMU kernel.
+
+Install a matching Base image for the new system services and bundled applications. Physical verification is pending.
+
 ## [1.0.5] - 2026-12-24
 
 Fixes a login regression from `v1.0.4` with Web Authentication and Fluidd `v1.39.0`, and 20 smaller findings from four read-only audits of `v1.0.4` (`b6fbac92`).

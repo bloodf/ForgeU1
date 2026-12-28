@@ -23,7 +23,7 @@ ForgeU1 is a fork of [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https
 
 Download the firmware from [ForgeU1 releases](https://github.com/bloodf/ForgeU1/releases). Read the [release notes](https://github.com/bloodf/ForgeU1/releases/latest) and follow the [installation guide](install.md).
 
-Open **Help & Docs** in [Firmware Config](firmware_config.md) to read the guides offline on the printer.
+Open **Help & Docs** in [Firmware Config](firmware_config.md) to read the English guides offline. The website, Firmware Config and Filament Manager support 15 languages.
 
 ### Companion plugins
 
@@ -54,7 +54,10 @@ Join the [Snapmaker Discord](https://discord.com/invite/snapmaker-official-10865
 - [Camera Support](camera_support.md) - Hardware-accelerated camera stack with WebRTC streaming for internal and USB cameras
 - [Remote Screen](remote_screen.md) - View and control the printer screen remotely, with optional view-only mode
 - [HelixScreen Touchscreen GUI](helixscreen.md) - Replace the stock touchscreen interface with the third-party HelixScreen Klipper UI
-- [Touchscreen Translations](touchscreen_translations.md) - Show the stock touchscreen UI in Polish, Italian or Portuguese
+- [Touchscreen Translations](touchscreen_translations.md) - Choose Polish, Italian or Portuguese, or upload a custom translation
+- [HTTPS](https.md) - Set up server certificates and optional client authentication
+- [Syncthing](syncthing.md) - Synchronize selected folders with trusted devices
+- [Ask AI](assistant.md) - Check printer status and find local guides with an optional browser model
 - Timelapse Support - Record print timelapses with automatic cleanup
 - [Timelapse Recovery Tool](https://github.com/horzadome/snapmaker-u1-timelapse-recovery) - Recover unplayable timelapse videos
 
