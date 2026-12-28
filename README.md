@@ -1,75 +1,101 @@
-# ForgeU1
+# [![ForgeU1 — Modular firmware for Snapmaker U1](.github/assets/forgeu1.svg)](https://forgeu1.vercel.app)
 
-[![Latest release](https://img.shields.io/github/v/release/bloodf/ForgeU1)](https://github.com/bloodf/ForgeU1/releases/latest)
-[![Pre-release](https://img.shields.io/github/v/release/bloodf/ForgeU1?include_prereleases&label=pre-release)](https://github.com/bloodf/ForgeU1/releases)
+<p align="center">
+  <strong><a href="https://github.com/bloodf/ForgeU1/releases/latest" title="Latest stable release">Download</a></strong> ·
+  <a href="#install-forgeu1">Install</a> ·
+  <a href="docs/install.md#troubleshooting">Recovery</a> ·
+  <a href="https://forgeu1.vercel.app/docs">Guides</a>
+</p>
 
-[ForgeU1](https://github.com/bloodf/ForgeU1) is open-source modular custom firmware for the Snapmaker U1 4-toolhead 3D printer, based on stock `2.2.0.262`. Documentation and release overview are live at [forgeu1.vercel.app](https://forgeu1.vercel.app).
+**ForgeU1** is open-source firmware for the Snapmaker U1, based on stock `2.2.0.262`.
+Open **Firmware Config** in your browser to track spools across all four toolheads, check cameras and manage apps.
+A typical [modular update](docs/modular_updates.md) downloads **8–15 MB** and leaves the Base firmware in place.
 
-ForgeU1 is a fork of [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware) licensed under `GPL-3.0-or-later`. ForgeU1 is independent and is not affiliated with Snapmaker.
+[![Firmware Config overview with the installed Base and layer versions, update controls and shortcuts to cameras and Filament Manager](docs/screenshots/firmware-config.png)](docs/screenshots/firmware-config.png)
 
-> **Warning**: While installing custom firmware does not automatically void the product warranty, any damage caused by or attributable to the installation or use of custom firmware is not covered under warranty. Use at your own risk. See [Snapmaker Terms of Use](https://www.snapmaker.com/terms-of-use) for details.
->
-> Custom firmware is intended for users with appropriate technical knowledge. Ensure you understand the implications before proceeding.
+| [Settings](docs/firmware_config.md) | [Plugins](docs/bespok3d.md) |
+| --- | --- |
+| [![Settings for Fluidd, Mainsail, Remote Screen and cameras](docs/screenshots/firmware-config-settings.png)](docs/screenshots/firmware-config-settings.png) | [![Bespok3d catalog with plugin compatibility and install controls](docs/screenshots/firmware-config-updates.png)](docs/screenshots/firmware-config-updates.png) |
+| Use **Modified only** to see which settings differ from the defaults. | Check compatibility and install plugins from the Bespok3d catalog. |
 
-## Highlights
+## Install ForgeU1
 
-- **Modular split updates**: After flashing the ~260 MB base `.bin`, install ~8–15 MB `U1_layer_<profile>_<version>.tar.gz` layers and standalone app overrides with 2-boot automatic rollback.
-- **Firmware Config Studio**: Redesigned web interface at `/firmware-config/` with unified search, modified-only filters, and bundled offline **Help & Docs**.
-- **U1 Studio themes**: Dark and light Snapmaker U1 themes for Fluidd (`v1.39.0`) and Mainsail (`v2.20.0`).
-- **Wave 7 `u1control` APIs**: Capability discovery, `X-Api-Key`/JWT/cookie/`?token=` auth, RFID API, persistent print scheduler, calibration summary, `u1_health`, camera controls, chamber soak, pause-at-layer, quiet mode, night schedule, pre-print preflight, quick reprint, and Remote Screen view-only mode.
-- **Screen-independent AI**: Keep defect detection active with either `snapmaker` or `helixscreen` selected for `[components] gui`.
-- **Snapmaker U1 upstream fixes**: Stock `2.2.0.262` plus backported fixes from `Snapmaker/u1-klipper` and `Snapmaker/u1-moonraker` (`filament_feed`, `flow_calibrator`, `toolhead`, `exclude_object`, `print_task_config`, `job_state`, `metadata`, CORS).
+> [!WARNING]
+> Installing custom firmware does not automatically void your warranty. Snapmaker excludes damage caused by custom firmware from warranty coverage.
+> Read the [warranty terms](https://www.snapmaker.com/terms-of-use) and make sure you know how to [restore stock firmware](docs/install.md#reverting-to-stock-firmware) before proceeding. Install at your own risk.
 
-## Companion plugins and tools
+Download the **Base `.bin`** from the [latest stable release](https://github.com/bloodf/ForgeU1/releases/latest).
+Choose the file that matches your hardware. For a standard U1, use `U1_extended_<version>_upgrade.bin`.
 
-- [U1 Control (`u1control`)](https://github.com/bloodf/u1control) — OrcaSlicer 2.5+ plugin for print setup with toolhead mapping, live cameras, RFID filament profiles, Spoolman sync, file manager, and ForgeU1 settings
-- [Spooler](https://github.com/bloodf/spooler) — Spoolman inventory for OrcaSlicer with auto-synced filament profiles and live printer slots
-- [Orca Print Calculator](https://github.com/bloodf/orca_print_calculator) — Build-plate pricing with Spoolman filament cost, energy, labor, fees, batch pricing, and quotes
-- [Embedder](https://github.com/bloodf/embedder) — Magnet and NFC pockets with automatic print pauses for OrcaSlicer 2.5+
-- [Orca Organizer](https://github.com/bloodf/orca_organizer) — True-shape plate arrangement so concave parts interlock
-- [Spoolancer](https://github.com/bloodf/spoolancer) — Open-source ESP32-S3 filament scale with NFC, local web inventory, optional Spoolman, and printable CAD
-- [PeekForge](https://github.com/bloodf/peekforge) — macOS Quick Look for 3D printing / CAD files (STL, multi-color 3MF, STEP, IGES, GLB, OBJ) and Markdown
+| Your setup | Build profile |
+| --- | --- |
+| Standard Snapmaker U1 | **`extended`** |
+| [Full AFC hardware over CAN](docs/development.md#experimental-afc-mod) | `extended-afc` (experimental) |
+| [Anycubic ACE via multiACE](docs/multiace.md) | `extended-multiace` (experimental) |
 
-See [Companion Plugins and Tools](docs/plugins.md) for setup details and how `u1control` discovers ForgeU1 APIs.
+1. Copy the `.bin` file to the root of a FAT32 USB drive and insert it into the printer.
+2. On the touchscreen, go to **Settings > About > Firmware Version > Local Update**. Select the file, confirm and wait for the printer to restart.
+3. Enable **Settings > Maintenance > Advanced Mode** and restart once more.
+4. Open **Firmware Config** from the top bar of Fluidd or Mainsail, or go to `/firmware-config/` on your printer.
 
-## Download
+[Full installation guide](docs/install.md) · [Troubleshooting](docs/install.md#troubleshooting) · [Restore stock firmware](docs/install.md#reverting-to-stock-firmware)
 
-Download the firmware from [ForgeU1 releases](https://github.com/bloodf/ForgeU1/releases) and follow the [installation guide](docs/install.md).
+## Update an existing installation
 
-To update ForgeU1, open **Firmware Config** and select **Check for Modular Update** (layer updates) or **Check for Firmware Upgrade** (full `.bin` images). ForgeU1 blocks OTA checks against Snapmaker and `paxx12` servers.
+Check the [changelog](CHANGELOG.md) for Base requirements, then open **Firmware Config**.
 
-## Documentation
+| Choose | When to use it |
+| --- | --- |
+| [Check for Modular Update](docs/modular_updates.md) | Install a layer for the same Base version and build profile. If two consecutive boots go unconfirmed, ForgeU1 restores the previous layer or starts from the Base. |
+| [Check for Firmware Upgrade](docs/firmware_upgrade.md) | Install a full Base image (about 260 MB) when the operating system, kernel or early boot files change. |
 
-Browse the guides online at [forgeu1.vercel.app/docs](https://forgeu1.vercel.app/docs), in [docs/index.md](docs/index.md), or open **Help & Docs** in Firmware Config to read them offline on the printer. The Next.js site for Vercel uses `web/`.
+The updater checks [ForgeU1 releases](https://github.com/bloodf/ForgeU1/releases) and verifies the file size and SHA-256 before installation. It blocks OTA checks against Snapmaker and `paxx12` servers.
 
-## Building from source
+## Set up your printer
 
-Follow the [build guide](docs/development.md) to build ForgeU1 with Docker.
+- **Web interface** — Choose Fluidd or Mainsail and switch between light and dark [U1 Studio themes](docs/firmware_config.md).
+- **Filament** — [Read NFC tags](docs/nfc_spoolman_setup.md) and [sync loaded spools with Spoolman](docs/spoolman.md).
+- **Monitoring** — [Stream your cameras](docs/camera_support.md), [view the touchscreen remotely](docs/remote_screen.md) or [set up print notifications](docs/notifications.md).
+- **Touchscreen** — Keep the stock interface or try [HelixScreen](docs/helixscreen.md). [AI defect detection](docs/u1_apis.md#screen-independent-ai-defect-detection) works with either screen.
+- **Automation** — Use the [ForgeU1 APIs](docs/u1_apis.md) to schedule a print, check calibration, read RFID tags or review tool changes.
 
-## Dependent projects
+Browse the [online guides](https://forgeu1.vercel.app/docs) or the [documentation in this repository](docs/index.md).
+For offline help in English, open **Help & Docs** in Firmware Config.
 
-- [v4l2-mpp](https://github.com/paxx12/v4l2-mpp) - Hardware-accelerated camera stack with WebRTC streaming, V4L2 controls, and settings persistence
-- [screen-apps](https://github.com/paxx12/screen-apps) - U1 touchscreen applications and UI components
-- [prometheus-klipper-exporter](https://github.com/scross01/prometheus-klipper-exporter) - Prometheus metrics exporter for Klipper
-- [snapmaker-u1-timelapse-recovery](https://github.com/horzadome/snapmaker-u1-timelapse-recovery) - Tool to recover corrupted timelapse videos
-- [rockchip-linux/kernel](https://github.com/rockchip-linux/kernel) - Rockchip kernel source for building additional kernel modules
+## Companion tools
 
-## Community
+[U1 Control](https://github.com/bloodf/u1control) brings ForgeU1 into OrcaSlicer 2.5+. Map toolheads, check live cameras and match RFID profiles to the filament loaded on the printer. [Connect OrcaSlicer to your U1](docs/plugins.md#using-u1-control-with-forgeu1).
 
-Join the [Snapmaker Discord](https://discord.com/invite/snapmaker-official-1086575708903571536) and visit the **#u1-printer** channel to connect with other users using ForgeU1, share experiences, and get help.
+| Tool | What it does |
+| --- | --- |
+| [Spooler](https://github.com/bloodf/spooler) | Syncs Spoolman inventory and filament profiles with OrcaSlicer. |
+| [Orca Print Calculator](https://github.com/bloodf/orca_print_calculator) | Estimates the cost of a plate from filament, energy, labor and fees. |
+| [Embedder](https://github.com/bloodf/embedder) | Adds magnet or NFC pockets and pauses the print for insertion. |
+| [Orca Organizer](https://github.com/bloodf/orca_organizer) | Arranges parts on a plate using their actual outlines. |
+| [Spoolancer](https://github.com/bloodf/spoolancer) | Weighs spools and reads NFC tags with an ESP32-S3 scale. |
+| [PeekForge](https://github.com/bloodf/peekforge) | Previews 3MF, STL and CAD files in macOS Quick Look. |
 
-## Issues
+## Development and support
 
-Check whether the issue also occurs on stock firmware. Report ForgeU1 bugs in the [ForgeU1 issue tracker](https://github.com/bloodf/ForgeU1/issues).
+[Build with Docker](docs/development.md) · [Changes from upstream](docs/fork_changes.md) · [Contribute](CONTRIBUTING.md) · [Contributors](HEROES.md)
 
-Pull requests are the preferred way to propose changes and are reviewed before merging.
+For help, visit **#u1-printer** on the [Snapmaker Discord](https://discord.com/invite/snapmaker-official-1086575708903571536).
+When [reporting a bug](https://github.com/bloodf/ForgeU1/issues), include your firmware version, build profile and whether you have seen the same behavior on stock firmware.
 
-## Contributing
+<details>
+<summary>Projects ForgeU1 builds on</summary>
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for information about contributing to this project.
+- [v4l2-mpp](https://github.com/paxx12/v4l2-mpp) provides hardware-accelerated video streaming and camera controls.
+- [screen-apps](https://github.com/paxx12/screen-apps) provides touchscreen apps and UI components.
+- [prometheus-klipper-exporter](https://github.com/scross01/prometheus-klipper-exporter) exports Klipper metrics to Prometheus.
+- [snapmaker-u1-timelapse-recovery](https://github.com/horzadome/snapmaker-u1-timelapse-recovery) recovers damaged timelapse videos.
+- [rockchip-linux/kernel](https://github.com/rockchip-linux/kernel) supplies the source for additional kernel modules.
 
-See [HEROES.md](HEROES.md) for contributors who made significant contributions to each release.
+</details>
 
-## License
+## License and credits
 
-ForgeU1 uses the [GNU General Public License](LICENSE), version 3 or later (`GPL-3.0-or-later`). Individual tools and dependencies list their licenses in their own directories.
+ForgeU1 is an independent, open-source fork of [Snapmaker U1 Extended Firmware](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware) by [@paxx12](https://github.com/paxx12).
+It includes fixes from Snapmaker’s [Klipper](https://github.com/Snapmaker/u1-klipper) and [Moonraker](https://github.com/Snapmaker/u1-moonraker) repositories. ForgeU1 is not affiliated with Snapmaker.
+
+ForgeU1 uses the [GNU General Public License, version 3 or later](LICENSE) (`GPL-3.0-or-later`). Individual tools and dependencies retain their own licenses.

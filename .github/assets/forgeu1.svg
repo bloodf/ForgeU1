@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="420" viewBox="0 0 1500 420" role="img" aria-labelledby="title desc">
+  <title id="title">ForgeU1 — Modular firmware for Snapmaker U1</title>
+  <desc id="desc">Four toolheads on a rail. The first nozzle lays down a line of orange filament.</desc>
+  <defs>
+    <linearGradient id="background">
+      <stop stop-color="#0a0c10"/><stop offset=".5" stop-color="#111620"/><stop offset="1" stop-color="#202b39"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#ff7b22" stop-opacity=".65"/><stop offset="1" stop-color="#ff7018" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="metal">
+      <stop stop-color="#20242d"/><stop offset=".23" stop-color="#9eabb8"/><stop offset=".56" stop-color="#515e6d"/>
+      <stop offset=".82" stop-color="#1d222b"/><stop offset="1" stop-color="#747d8b"/>
+    </linearGradient>
+    <linearGradient id="brass">
+      <stop stop-color="#955b2b"/><stop offset=".25" stop-color="#ffe2a2"/><stop offset=".5" stop-color="#da9f52"/>
+      <stop offset=".82" stop-color="#88532c"/><stop offset="1" stop-color="#ffcf87"/>
+    </linearGradient>
+    <linearGradient id="case" x2="0" y2="1">
+      <stop stop-color="#546070"/><stop offset=".15" stop-color="#34404d"/><stop offset="1" stop-color="#11151d"/>
+    </linearGradient>
+    <linearGradient id="blade">
+      <stop stop-color="#778595"/><stop offset=".5" stop-color="#36414f"/><stop offset="1" stop-color="#151b23"/>
+    </linearGradient>
+    <linearGradient id="rail" x2="0" y2="1">
+      <stop stop-color="#93a0ad"/><stop offset=".1" stop-color="#252d35"/><stop offset=".38" stop-color="#545d69"/>
+      <stop offset=".5" stop-color="#10141a"/><stop offset=".92" stop-color="#31363c"/><stop offset="1" stop-color="#090d12"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#8ea0b7" opacity=".15"/>
+    </pattern>
+    <pattern id="teeth" width="7" height="10" patternUnits="userSpaceOnUse">
+      <path d="M2 0v10" stroke="#656e76" stroke-width="3"/>
+    </pattern>
+    <pattern id="ticks" width="40" height="16" patternUnits="userSpaceOnUse">
+      <path d="M0 0v16M10 0v6M20 0v6M30 0v6" stroke="#b3bfd0" stroke-width="2"/>
+    </pattern>
+    <!-- Static version of the gantry on the ForgeU1 website. -->
+    <g id="bolt">
+      <circle r="4" fill="#11161e" stroke="#8895a3"/>
+      <path d="m-2 0 1-2h2l1 2-1 2h-2Z" fill="#616873"/>
+    </g>
+    <path id="vane" d="M-7-13Q-15-30 0-40L14-37Q0-29 0-13Z" fill="url(#blade)" stroke="#171a1e"/>
+    <g id="quarter">
+      <use href="#vane"/><use href="#vane" transform="rotate(30)"/><use href="#vane" transform="rotate(60)"/>
+    </g>
+    <g id="head">
+      <rect x="-12" y="-31" width="24" height="22" rx="4" fill="url(#metal)" stroke="#14161c"/>
+      <path d="M-15-23h30M-21-9h42" stroke="#11161f" stroke-width="6"/>
+      <path d="M-21-14h42V8h-42zM-28 166v22l12 10h32l12-10v-22" fill="url(#metal)" stroke="#05080b"/>
+      <path d="M-20 184h40m-40 5h40m-40 5h40m-40 5h40" stroke="#a3acb9" stroke-width="3"/>
+      <path d="M-12 201h24v10L3 222h-6l-9-11Z" fill="url(#brass)" stroke="#21180d"/>
+      <path d="M-12 211h24" stroke="#53391d"/>
+      <path d="M-60 11-47 0h94l13 11v136l-23 30h-74l-23-30Z" fill="url(#metal)" stroke="#939ba5"/>
+      <path d="M-60 11h120M-55 146h110" stroke="#c5d0dc" opacity=".8"/>
+      <path d="M-56 13h112v132l-22 28h-68l-22-28Z" fill="url(#case)" stroke="#080a0e" stroke-width="2"/>
+      <rect x="-49" y="21" width="98" height="119" rx="6" fill="url(#case)" stroke="#131820"/>
+      <path d="M-45 23h90" stroke="#84909f"/>
+      <rect x="-23" y="29" width="46" height="5" rx="2" fill="currentColor"/>
+      <g transform="translate(0 85)">
+        <circle r="43" fill="#080b0f" stroke="#77818e"/>
+        <use href="#quarter"/><use href="#quarter" transform="rotate(90)"/>
+        <use href="#quarter" transform="rotate(180)"/><use href="#quarter" transform="rotate(270)"/>
+        <g fill="none" stroke="#10161e" stroke-width="2">
+          <circle r="21"/><circle r="29"/><circle r="36"/><circle r="40"/>
+        </g>
+        <path d="M-29-29l58 58M-29 29l58-58" stroke="#252e38" stroke-width="4"/>
+        <circle r="15" fill="url(#metal)" stroke="#000"/>
+        <circle r="12" fill="#232830" stroke="#41484f"/>
+        <circle r="5" fill="currentColor"/>
+      </g>
+      <use href="#bolt" x="-42" y="31"/><use href="#bolt" x="42" y="31"/>
+      <use href="#bolt" x="-42" y="132"/><use href="#bolt" x="42" y="132"/>
+      <path d="M25 148h21l-13 18H21ZM-25 148h-21l13 18h12Z" fill="#090c11" stroke="#495461"/>
+      <path d="M-30 175h60" stroke="currentColor" stroke-width="2"/>
+    </g>
+    <clipPath id="frame"><rect width="1500" height="420" rx="24"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <rect width="1500" height="420" fill="url(#background)"/>
+    <rect width="1500" height="420" fill="url(#grid)"/>
+    <ellipse cx="903" cy="346" rx="290" ry="295" fill="url(#light)" opacity=".25"/>
+    <g stroke="#acbbcc" opacity=".4">
+      <path d="M792 52H1500M792 342H1500M900 0v408M1060 0v408M1220 0v408M1380 0v408" stroke-dasharray="4 6"/>
+      <path d="M792 52h16m-8-8v16M792 342h16m-8-8v16M1472 52h16m-8-8v16M1472 342h16m-8-8v16" stroke-width="2"/>
+    </g>
+    <rect x="790" y="137" width="710" height="90" fill="url(#rail)" stroke="#070a0f"/>
+    <rect x="790" y="151" width="710" height="15" fill="#121619"/>
+    <rect x="790" y="154" width="710" height="9" fill="url(#teeth)"/>
+    <path d="M790 175h710M790 212h710" stroke="#87909b" stroke-width="3"/>
+    <path d="M790 191h710" stroke="#0a0c10" stroke-width="14"/>
+    <rect x="785" y="130" width="31" height="104" rx="4" fill="url(#case)" stroke="#6b7281"/>
+    <use href="#bolt" x="800" y="145"/><use href="#bolt" x="800" y="219"/>
+    <g fill="none" stroke-width="9">
+      <path d="M900 96C900 40 808 33 808-15" stroke="#ff853d"/>
+      <path d="M1060 52C1060 22 1026 18 1026-15" stroke="#57c5f8"/>
+      <path d="M1220 52C1220 22 1254 18 1254-15" stroke="#8cd7a3"/>
+      <path d="M1380 52C1380 18 1458 20 1458-15" stroke="#c4a1ff"/>
+    </g>
+    <g font-family="Menlo, Consolas, monospace" font-size="18" font-weight="bold" text-anchor="middle" fill="currentColor">
+      <g color="#ff853d" transform="translate(900 112) scale(1.1)"><use href="#head"/><text y="164">T0</text></g>
+      <g color="#57c5f8" transform="translate(1060 68) scale(1.1)"><use href="#head"/><text y="164">T1</text></g>
+      <g color="#8cd7a3" transform="translate(1220 68) scale(1.1)"><use href="#head"/><text y="164">T2</text></g>
+      <g color="#c4a1ff" transform="translate(1380 68) scale(1.1)"><use href="#head"/><text y="164">T3</text></g>
+    </g>
+    <path d="M800 388h700v32H768Z" fill="url(#rail)"/>
+    <rect x="800" y="400" width="700" height="16" fill="url(#ticks)" opacity=".65"/>
+    <path d="M856 384h410m-404-7h410m-404-7h410" stroke="#c95519" stroke-width="6" stroke-linecap="round"/>
+    <path d="M900 355v5q0 3 5 3h378" fill="none" stroke="#ff873e" stroke-linecap="round" stroke-width="6"/>
+    <ellipse cx="900" cy="360" rx="80" ry="42" fill="url(#light)"/>
+    <ellipse cx="900" cy="360" rx="15" ry="9" fill="url(#light)"/>
+
+    <!-- ForgeU1 mark and Space Grotesk wordmark from the website. -->
+    <path transform="translate(72 109) scale(4.2)" fill="#ff7b22" d="M2 8 16 1l14 7-6 3-8-4-8 4v13l-6-3zM10 12l6-3 6 3-6 3zM10 14l5 2.5V31l-5-2.5zM17 16.5l13-6.5v6l-13 6.5zM17 25l9-4.5V26l-9 4.5z"/>
+    <g transform="translate(214 228) scale(.15)">
+      <path fill="#f1f4f9" d="M66 0V-700H506V-580H198V-411H482V-291H198V0ZM780 14Q706 14 647 -16Q588 -46 554 -103Q520 -160 520 -240V-256Q520 -336 554 -393Q588 -450 647 -480Q706 -510 780 -510Q854 -510 913 -480Q972 -450 1006 -393Q1040 -336 1040 -256V-240Q1040 -160 1006 -103Q972 -46 913 -16Q854 14 780 14ZM780 -98Q838 -98 876 -136Q914 -173 914 -243V-253Q914 -323 876 -360Q839 -398 780 -398Q722 -398 684 -360Q646 -323 646 -253V-243Q646 -173 684 -136Q722 -98 780 -98ZM1096 0V-496H1220V-440H1238Q1249 -470 1274 -484Q1300 -498 1334 -498H1394V-386H1332Q1284 -386 1253 -360Q1222 -335 1222 -282V0ZM1408 -246V-262Q1408 -340 1439 -396Q1470 -451 1522 -480Q1573 -510 1634 -510Q1702 -510 1737 -486Q1772 -462 1788 -436H1806V-496H1930V88Q1930 139 1900 170Q1870 200 1820 200H1488V90H1776Q1804 90 1804 60V-69H1786Q1776 -53 1758 -36Q1740 -20 1710 -9Q1680 2 1634 2Q1573 2 1522 -28Q1470 -57 1439 -112Q1408 -168 1408 -246ZM1670 -108Q1728 -108 1767 -145Q1806 -182 1806 -249V-259Q1806 -327 1768 -364Q1729 -400 1670 -400Q1612 -400 1573 -364Q1534 -327 1534 -259V-249Q1534 -182 1573 -145Q1612 -108 1670 -108ZM2236 14Q2162 14 2106 -18Q2049 -49 2018 -106Q1986 -164 1986 -242V-254Q1986 -332 2017 -390Q2048 -447 2104 -478Q2160 -510 2234 -510Q2307 -510 2361 -478Q2415 -445 2445 -388Q2475 -330 2475 -254V-211H2114Q2116 -160 2152 -128Q2188 -96 2240 -96Q2293 -96 2318 -119Q2343 -142 2356 -170L2459 -116Q2445 -90 2418 -60Q2392 -29 2348 -8Q2304 14 2236 14ZM2115 -305H2347Q2343 -348 2312 -374Q2282 -400 2233 -400Q2182 -400 2152 -374Q2122 -348 2115 -305Z"/>
+      <path fill="#ff7b22" d="M2793 14Q2707 14 2646 -18Q2584 -49 2552 -108Q2519 -166 2519 -246V-700H2651V-242Q2651 -178 2688 -141Q2724 -104 2793 -104Q2862 -104 2898 -141Q2935 -178 2935 -242V-700H3067V-246Q3067 -166 3034 -108Q3002 -49 2940 -18Q2879 14 2793 14ZM3327 0V-606H3309L3215 -384H3081L3224 -700H3455V0Z"/>
+    </g>
+    <text x="80" y="321" fill="#d3dbe6" font-family="Arial, Helvetica, sans-serif" font-size="39" textLength="648" lengthAdjust="spacingAndGlyphs">Modular firmware for Snapmaker U1</text>
+  </g>
+</svg>
