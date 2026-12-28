@@ -20,6 +20,7 @@ title: "Çatallamadaki değişiklikler"
 ## ForgeU1 1.1.0 {#forgeu1-110}
 
 - ForgeU1, `upstream/develop` dalındaki `cf0fc0d8` dahil tüm değişiklikleri aşağıdaki istisnalarla birleştirdi. HelixScreen `1.1.6` korundu ve `#1026` yerine ForgeU1’in kendi asistanı kullanılıyor.
+- Base `1.1.0` her istemcinin RTSP yayınına ayrı ayrı devam etmesini sağlar. Dört hotend, etkin araç ve besleyici kanalları için Prometheus metrikleri ekler.
 - Aygıt Yazılımı Yapılandırması ile Filament Yöneticisi, tarayıcı dil ayarını paylaşır. Web panelleri ve site, İbranice dahil 15 dili destekler. [Çevrimdışı kılavuzlar](firmware_config.md) İngilizce kalır. [Özel dokunmatik ekran çevirileri](touchscreen_translations.md) kaynak `#1032` projesini izler.
 - SpoolLink ve Filament Yöneticisi, 1.000 makaranın ötesindeki Spoolman sonuçlarını sayfa sayfa alır. OpenRFID, iki renkli Bambu etiketlerinin ikinci rengini doğru bayt sırasıyla okur (`OpenRFID#50`).
 - Başarısız takım değişimi zamanlayıcıyı temizler. [Akıllı takım değiştirme ön beslemesi](u1_apis.md#smart-toolchange-prime) (`u1-klipper#21`), sürücü fanı hız artırımı (`#932`) ve hızlı nozül soğutma (`#903`) elle etkinleştirilir. Kullanımdan önce kart desteğini ve baskı davranışını kontrol edin.

@@ -180,6 +180,8 @@ The setting does not apply to `snapmaker` or `paxx12-ai`. When `manual` is selec
 
 RTSP streaming is disabled by default (`v4l2-mpp` service only).
 
+Base `1.1.0` gives each RTSP client its own queue. If the queue fills, that client resumes at the next H.264 keyframe (IDR) with SPS and PPS. HTTP streaming is unchanged.
+
 #### Using firmware-config Web UI (preferred)
 
 Navigate to the [firmware-config](firmware_config.md) web interface, go to the Camera section, and enable RTSP streaming.

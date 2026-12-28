@@ -180,6 +180,8 @@ El ajuste no se aplica a `snapmaker` ni a `paxx12-ai`. Cuando se selecciona `man
 
 La transmisión RTSP está desactivada de forma predeterminada (solo servicio `v4l2-mpp`).
 
+En la Base `1.1.0`, cada cliente RTSP tiene su propia cola. Si se llena, ese cliente reanuda la transmisión en el siguiente fotograma clave H.264 (IDR) con SPS y PPS. La transmisión HTTP sigue igual.
+
 #### Usar la interfaz web de firmware-config (preferido) {#using-firmware-config-web-ui-preferred-3}
 
 Abre la interfaz web de [firmware-config](firmware_config.md), ve a la sección Camera y activa la transmisión RTSP.

@@ -1,0 +1,199 @@
+--- a/apps/stream-rtsp/main.cpp
++++ b/apps/stream-rtsp/main.cpp
+@@ -22,8 +22,7 @@
+ #include "h264_stream.h"
+ #include "log.h"
+ 
+-using Buffer = std::vector<uint8_t>;
+-using BufferPtr = std::shared_ptr<Buffer>;
++#include "rtsp_queue.h"
+ 
+ static int g_debug = 0;
+ static h264_stream_t g_h264_stream = H264_STREAM_INIT;
+@@ -39,7 +38,6 @@
+   DynamicH264Stream(UsageEnvironment& env)
+     : FramedSource(env)
+     , isRunning(false)
+-    , currentOffset(0)
+   {
+   }
+ 
+@@ -57,13 +55,13 @@
+       return;
+     }
+ 
+-    if (currentBuffer) {
+-        log_printf("Dropping frame, previous frame not sent yet\n");
+-        g_dropped_frames++;
+-        return;
+-    }
+-
+-    setNewBuffer(buf);
++    g_dropped_frames += queue.push(buf);
++  }
++
++  void resync()
++  {
++    std::unique_lock lk(lock);
++    g_dropped_frames += queue.resync();
+   }
+ 
+   void handleClosure()
+@@ -88,28 +86,16 @@
+ 
+     std::unique_lock lk(lock);
+ 
+-    if (!currentBuffer) {
+-        return;
+-    }
+-
+     if (!isCurrentlyAwaitingData()) {
+         return;
+     }
+ 
+-    size_t remaining = currentBuffer->size() - currentOffset;
+-    fFrameSize = std::min<size_t>(fMaxSize, remaining);
+-    fNumTruncatedBytes = remaining - fFrameSize;
+-
+-    memcpy(fTo, currentBuffer->data() + currentOffset, fFrameSize);
+-
+-    if (g_debug) {
+-        log_printf("Sending frame at offset %u of size %u (truncated %u)\n", currentOffset, fFrameSize, fNumTruncatedBytes);
+-    }
+-    currentOffset += fFrameSize;
+-
+-    if (currentBuffer->size() == currentOffset) {
+-        setNewBuffer(BufferPtr());
+-    }
++    fFrameSize = queue.read(fTo, fMaxSize);
++    if (!fFrameSize) {
++        return;
++    }
++    // The next read continues the same byte stream.
++    fNumTruncatedBytes = 0;
+ 
+     lk.unlock();
+     afterGetting(this);
+@@ -127,19 +113,12 @@
+     }
+ 
+     std::unique_lock lk(lock);
+-    setNewBuffer(BufferPtr());
+-  }
+-
+-  void setNewBuffer(const BufferPtr &buf)
+-  {
+-    currentBuffer = buf;
+-    currentOffset = 0;
++    queue.stop();
+   }
+ 
+   std::atomic<bool> isRunning;
+   std::mutex lock;
+-  BufferPtr currentBuffer;
+-  unsigned currentOffset;
++  RtspQueue queue{MAX_FRAME_SIZE};
+ };
+ 
+ class H264LiveServerMediaSubsession : public OnDemandServerMediaSubsession {
+@@ -182,8 +161,17 @@
+     }
+ }
+ 
+-static void h264_read_handler(void*, int) {
++static void h264_read_handler(void* context, int) {
++    auto *scheduler = static_cast<BasicTaskScheduler0*>(context);
++    const int fd = g_h264_stream.fd;
++    if (g_h264_stream.size >= MAX_FRAME_SIZE) {
++        for (auto *stream : g_streams) stream->resync();
++    }
+     h264_stream_process(&g_h264_stream, store_frame);
++    if (g_h264_stream.fd < 0) {
++        scheduler->disableBackgroundHandling(fd);
++        for (auto *stream : g_streams) stream->resync();
++    }
+ }
+ 
+ static void h264_stream_open_or_close(BasicTaskScheduler0* scheduler, const char *h264_sock) {
+@@ -191,7 +179,7 @@
+ 
+     if (g_streams.size() > 0) {
+         if (h264_stream_open(&g_h264_stream, h264_sock)) {
+-            scheduler->setBackgroundHandling(g_h264_stream.fd, SOCKET_READABLE, h264_read_handler, nullptr);
++            scheduler->setBackgroundHandling(g_h264_stream.fd, SOCKET_READABLE, h264_read_handler, scheduler);
+             if (g_debug) {
+                 log_errorf("H264 socket opened for streaming\n");
+             }
+@@ -205,8 +193,10 @@
+ static void rtsp_flush() {
+     std::unique_lock lk(g_streams_lock);
+ 
+-    for (auto *stream : g_streams) {
+-        stream->doGetNextFrame();
++    // afterGetting() may remove a source during the callback.
++    const auto streams = g_streams;
++    for (auto *stream : streams) {
++        if (g_streams.count(stream)) stream->doGetNextFrame();
+     }
+ }
+ 
+@@ -319,7 +309,7 @@
+     }
+ 
+     ServerMediaSession* sms = ServerMediaSession::createNew(*env, "stream", "H264 Live Stream", "H264 video stream");
+-    sms->addSubsession(H264LiveServerMediaSubsession::createNew(*env, True));
++    sms->addSubsession(H264LiveServerMediaSubsession::createNew(*env, False));
+     rtspServer->addServerMediaSession(sms);
+ 
+     log_printf("RTSP server started\n");
+--- a/common/stream-common/h264_frames.h
++++ b/common/stream-common/h264_frames.h
+@@ -31,7 +31,7 @@
+     uint8_t nal_type = header[0] & 0x1f;
+     if (nal_type == 1 || nal_type == 5) {
+         size_t header_offset = (size_t)(header - nal);
+-        if (nal_size <= header_offset + 1) return true;
++        if (nal_size <= header_offset + 1) return false;
+         return (header[1] & 0x80) != 0;
+     }
+     return false;
+@@ -64,7 +64,7 @@
+     const uint8_t *header = h264_nal_header(nal, nal_size);
+     if (!header) return false;
+     size_t header_offset = (size_t)(header - nal);
+-    return (header[0] & 0x1f) == 9 && nal_size == header_offset + 2 && (header[1] & 0x80) != 0;
++    return (header[0] & 0x1f) == 9 && nal_size >= header_offset + 2 && (header[1] & 0x1f) == 0x10;
+ }
+ 
+ static const uint8_t *h264_process_frames(const uint8_t *data, const uint8_t *end, void (*store_frame)(const uint8_t*, size_t)) {
+@@ -85,7 +85,8 @@
+         bool found_slice = h264_is_new_frame(start, end - start);
+ 
+         while ((next = h264_find_nal(next + 4, end - next - 4)) != NULL) {
+-            if (h264_is_aud_frame(next, end - next)) {
++            const uint8_t type = *h264_nal_header(next, end - next) & 0x1f;
++            if (found_slice && (type == 7 || type == 8 || h264_is_aud_frame(next, end - next))) {
+                 break;
+             } else if (h264_is_new_frame(next, end - next)) {
+                 if (found_slice)
+@@ -94,7 +95,8 @@
+             }
+         }
+         if (!next) {
+-            return NULL;
++            // Keep only the incomplete access unit for the next read.
++            return start;
+         }
+ 
+         store_frame(start, next - start);
+--- a/common/stream-common/h264_stream.h
++++ b/common/stream-common/h264_stream.h
+@@ -74,7 +74,7 @@
+ 
+     ssize_t n = read(stream->fd, stream->buf.data() + stream->size, stream->buf.size() - stream->size);
+     if (n < 0) {
+-        if (n == EAGAIN || n == EWOULDBLOCK) {
++        if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) {
+             return -1;
+         }
+         log_errorf("Error reading from H264 socket: %s\n", strerror(errno));

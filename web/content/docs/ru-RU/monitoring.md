@@ -68,13 +68,27 @@ klipper_exporter: :9101
 
 Укажите в Prometheus IP-адрес и порт принтера. Docker на принтере настраивать не нужно.
 
+Для этих метрик нужен образ Base `1.1.0`. Ограничьте доступ к экспортёру доверенной сетью. Замените `<printer>` сетевым именем принтера. Чтобы исключить устройства подачи филамента, уберите `&modules=snapmaker_filament_feed`.
+
+```text
+http://<printer>:9101/probe?target=127.0.0.1:7125&modules=printer_objects&modules=snapmaker_filament_feed
+```
+
+`klipper_extruder_temperature` по-прежнему показывает температуру T0. `klipper_extruders_temperature` охватывает инструменты от T0 до T3. `klipper_toolhead_active_extruder_info` указывает активный инструмент. Значение `0` у `filament_detected` означает, что канал пуст, даже если `filament_info` хранит данные последней катушки.
+
+```promql
+klipper_extruders_temperature{extruder="extruder3"}
+klipper_toolhead_active_extruder_info
+klipper_snapmaker_filament_feed_filament_detected{channel="2"}
+```
+
 ### Агент DataDog {#datadog-agent}
 
 Собирайте метрики Prometheus через [интеграцию OpenMetrics](https://docs.datadoghq.com/integrations/openmetrics/) для DataDog.
 
 **Настройка:**
 1. Создайте `/etc/datadog-agent/conf.d/openmetrics.d/snapmaker_u1.yaml` на компьютере с агентом DataDog.
-   - Пример конфигурации: [overlays/firmware-extended/66-app-monitoring/examples/example_datadog_snapmaker_u1.yaml](../overlays/firmware-extended/66-app-monitoring/examples/example_datadog_snapmaker_u1.yaml).
+   - Пример конфигурации: [overlays/firmware-extended/67-app-monitoring/examples/example_datadog_snapmaker_u1.yaml](../overlays/firmware-extended/67-app-monitoring/examples/example_datadog_snapmaker_u1.yaml).
 2. Укажите в конфигурации IP-адрес принтера.
 3. Перезапустите агент DataDog.
 

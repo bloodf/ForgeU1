@@ -180,6 +180,8 @@ USB 摄像头选项：`1080p30`、`1080p25`（默认）、`1080p5`、`720p30`、
 
 RTSP 流传输默认禁用（仅 `v4l2-mpp` 服务）。
 
+在 Base `1.1.0` 中，每个 RTSP 客户端都有独立的队列。队列满时，该客户端会从下一个包含 SPS 和 PPS 的 H.264 关键帧（IDR）恢复播放。HTTP 流传输保持不变。
+
 #### 使用 firmware-config 网页界面（推荐） {#using-firmware-config-web-ui-preferred-3}
 
 进入 [firmware-config](firmware_config.md) 网页界面的摄像头部分，启用 RTSP 流传输。

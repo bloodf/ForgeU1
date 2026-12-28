@@ -20,6 +20,7 @@ title: "分支變更"
 ## ForgeU1 1.1.0 {#forgeu1-110}
 
 - ForgeU1 已同步 `upstream/develop` 至 `cf0fc0d8`。保留 HelixScreen `1.1.6`，並使用自有助理取代 `#1026`。
+- Base `1.1.0` 支援為每個用戶端單獨恢復 RTSP 串流，並新增四個熱端、使用中工具及送料器通道的 Prometheus 指標。
 - Firmware Config 和 Filament Manager 共用瀏覽器語言設定。網頁面板及網站支援 15 種語言，包括希伯來語。[離線指南](firmware_config.md)仍為英文。[自訂觸控螢幕翻譯](touchscreen_translations.md)遵循上游 `#1032`。
 - SpoolLink 和 Filament Manager 可分頁取得 Spoolman 中超過 1,000 個線軸的結果。OpenRFID 會以正確的位元組順序讀取雙色 Bambu 標籤的第二種顏色（`OpenRFID#50`）。
 - 工具切換失敗時會清除計時器。[智慧工具切換預擠料](u1_apis.md#smart-toolchange-prime)（`u1-klipper#21`）、驅動器風扇增強（`#932`）及噴嘴快速冷卻（`#903`）均須選擇啟用。使用前請確認主機板支援情況及列印行為。

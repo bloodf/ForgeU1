@@ -68,13 +68,27 @@ prometheus-klipper-exporter를 켜면 프린터에서 실행됩니다. 설정 �
 
 Prometheus에 프린터의 IP 주소와 포트를 지정하세요. 프린터에 Docker를 설정할 필요는 없습니다.
 
+이 지표를 사용하려면 Base `1.1.0`이 필요합니다. 신뢰할 수 있는 네트워크에서만 익스포터에 접근하도록 제한하세요. `<printer>`를 프린터 호스트 이름으로 바꾸세요. 공급기를 제외하려면 `&modules=snapmaker_filament_feed`를 삭제하세요.
+
+```text
+http://<printer>:9101/probe?target=127.0.0.1:7125&modules=printer_objects&modules=snapmaker_filament_feed
+```
+
+`klipper_extruder_temperature`는 계속 T0의 온도를 표시합니다. `klipper_extruders_temperature`는 T0부터 T3까지의 온도를, `klipper_toolhead_active_extruder_info`는 활성 도구를 표시합니다. `filament_info`에 마지막 스풀 정보가 남아 있어도 `filament_detected` 값이 `0`이면 채널이 비어 있습니다.
+
+```promql
+klipper_extruders_temperature{extruder="extruder3"}
+klipper_toolhead_active_extruder_info
+klipper_snapmaker_filament_feed_filament_detected{channel="2"}
+```
+
 ### DataDog Agent {#datadog-agent}
 
 DataDog의 [OpenMetrics 통합](https://docs.datadoghq.com/integrations/openmetrics/)으로 Prometheus 지표를 수집하세요.
 
 **설정**
 1. DataDog Agent를 실행하는 컴퓨터에 `/etc/datadog-agent/conf.d/openmetrics.d/snapmaker_u1.yaml`을 만드세요.
-   - [예시 설정 파일](../overlays/firmware-extended/66-app-monitoring/examples/example_datadog_snapmaker_u1.yaml)
+   - [예시 설정 파일](../overlays/firmware-extended/67-app-monitoring/examples/example_datadog_snapmaker_u1.yaml)
 2. 설정을 편집해 프린터의 IP 주소를 지정하세요.
 3. DataDog Agent를 다시 시작하세요.
 

@@ -68,13 +68,27 @@ klipper_exporter: :9101
 
 将 Prometheus 指向打印机 IP 地址和端口（打印机上无需设置 Docker）。
 
+这些指标需要 Base `1.1.0`。请仅允许受信任的网络访问导出器。将 `<printer>` 替换为打印机的主机名。如需跳过供料器，请移除 `&modules=snapmaker_filament_feed`。
+
+```text
+http://<printer>:9101/probe?target=127.0.0.1:7125&modules=printer_objects&modules=snapmaker_filament_feed
+```
+
+`klipper_extruder_temperature` 仍显示 T0 的温度。`klipper_extruders_temperature` 显示 T0 至 T3 的温度，`klipper_toolhead_active_extruder_info` 标识当前工具。即使 `filament_info` 仍保留上一个料盘的信息，`filament_detected` 为 `0` 也表示通道内没有耗材。
+
+```promql
+klipper_extruders_temperature{extruder="extruder3"}
+klipper_toolhead_active_extruder_info
+klipper_snapmaker_filament_feed_filament_detected{channel="2"}
+```
+
 ### DataDog Agent {#datadog-agent}
 
 使用 DataDog 的 [OpenMetrics 集成](https://docs.datadoghq.com/integrations/openmetrics/)采集 Prometheus 指标。
 
 **设置：**
 1. 在运行 DataDog Agent 的计算机上创建 `/etc/datadog-agent/conf.d/openmetrics.d/snapmaker_u1.yaml`
-   - 配置示例：[overlays/firmware-extended/66-app-monitoring/examples/example_datadog_snapmaker_u1.yaml](../overlays/firmware-extended/66-app-monitoring/examples/example_datadog_snapmaker_u1.yaml)
+   - 配置示例：[overlays/firmware-extended/67-app-monitoring/examples/example_datadog_snapmaker_u1.yaml](../overlays/firmware-extended/67-app-monitoring/examples/example_datadog_snapmaker_u1.yaml)
 2. 编辑配置以设置打印机 IP 地址
 3. 重启 DataDog Agent
 

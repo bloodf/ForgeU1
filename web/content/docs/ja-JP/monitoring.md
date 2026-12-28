@@ -68,13 +68,27 @@ ForgeU1 では次の機能も使えます。
 
 Prometheus にプリンターの IP アドレスとポートを指定します。プリンター上で Docker を設定する必要はありません。
 
+これらのメトリクスには Base `1.1.0` が必要です。エクスポーターへのアクセスは信頼できるネットワークに限定してください。`<printer>` をプリンターのホスト名に置き換えます。フィーダーを除外するには `&modules=snapmaker_filament_feed` を削除します。
+
+```text
+http://<printer>:9101/probe?target=127.0.0.1:7125&modules=printer_objects&modules=snapmaker_filament_feed
+```
+
+`klipper_extruder_temperature` は引き続き T0 の温度を示します。`klipper_extruders_temperature` は T0～T3 の温度を、`klipper_toolhead_active_extruder_info` は使用中のツールを示します。`filament_info` に直前のスプールの情報が残っていても、`filament_detected` が `0` ならチャンネルは空です。
+
+```promql
+klipper_extruders_temperature{extruder="extruder3"}
+klipper_toolhead_active_extruder_info
+klipper_snapmaker_filament_feed_filament_detected{channel="2"}
+```
+
 ### DataDog Agent {#datadog-agent}
 
 DataDog の [OpenMetrics 連携](https://docs.datadoghq.com/integrations/openmetrics/)を使用して、Prometheus の指標を収集します。
 
 **設定手順**
 1. DataDog Agent を実行しているコンピューターに `/etc/datadog-agent/conf.d/openmetrics.d/snapmaker_u1.yaml` を作成します。
-   - 設定例：[overlays/firmware-extended/66-app-monitoring/examples/example_datadog_snapmaker_u1.yaml](../overlays/firmware-extended/66-app-monitoring/examples/example_datadog_snapmaker_u1.yaml)
+   - 設定例：[overlays/firmware-extended/67-app-monitoring/examples/example_datadog_snapmaker_u1.yaml](../overlays/firmware-extended/67-app-monitoring/examples/example_datadog_snapmaker_u1.yaml)
 2. 設定を編集し、プリンターの IP アドレスを指定します。
 3. DataDog Agent を再起動します。
 

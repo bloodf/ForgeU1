@@ -68,13 +68,27 @@ Etkinleştirildiğinde prometheus-klipper-exporter yazıcınızda çalışır. K
 
 Prometheus'a yazıcınızın IP adresini ve bağlantı noktasını verin. Yazıcıda Docker kurulumu gerekmez.
 
+Bu metrikler Base `1.1.0` gerektirir. Dışa aktarıcıya erişimi güvenilir bir ağla sınırlayın. `<printer>` yerine yazıcının ana bilgisayar adını yazın. Besleyicileri atlamak için `&modules=snapmaker_filament_feed` bölümünü kaldırın.
+
+```text
+http://<printer>:9101/probe?target=127.0.0.1:7125&modules=printer_objects&modules=snapmaker_filament_feed
+```
+
+`klipper_extruder_temperature` T0 sıcaklığını göstermeye devam eder. `klipper_extruders_temperature` T0 ile T3 arasındaki tüm araçları kapsar. `klipper_toolhead_active_extruder_info` etkin aracı belirtir. `filament_info` son makaranın verilerini saklasa bile `filament_detected` değerinin `0` olması kanalın boş olduğunu gösterir.
+
+```promql
+klipper_extruders_temperature{extruder="extruder3"}
+klipper_toolhead_active_extruder_info
+klipper_snapmaker_filament_feed_filament_detected{channel="2"}
+```
+
 ### DataDog Agent {#datadog-agent}
 
 Prometheus ölçümlerini toplamak için DataDog'un [OpenMetrics entegrasyonunu](https://docs.datadoghq.com/integrations/openmetrics/) kullanın.
 
 **Kurulum:**
 1. DataDog Agent'ın çalıştığı bilgisayarda `/etc/datadog-agent/conf.d/openmetrics.d/snapmaker_u1.yaml` dosyasını oluşturun
-   - Örnek yapılandırma: [overlays/firmware-extended/66-app-monitoring/examples/example_datadog_snapmaker_u1.yaml](../overlays/firmware-extended/66-app-monitoring/examples/example_datadog_snapmaker_u1.yaml)
+   - Örnek yapılandırma: [overlays/firmware-extended/67-app-monitoring/examples/example_datadog_snapmaker_u1.yaml](../overlays/firmware-extended/67-app-monitoring/examples/example_datadog_snapmaker_u1.yaml)
 2. Yapılandırmayı düzenleyip yazıcınızın IP adresini ayarlayın
 3. DataDog Agent'ı yeniden başlatın
 

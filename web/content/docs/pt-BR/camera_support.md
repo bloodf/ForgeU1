@@ -180,6 +180,8 @@ A configuração não se aplica a `snapmaker` ou `paxx12-ai`. Quando `manual` es
 
 A transmissão RTSP está desativada por padrão (somente serviço `v4l2-mpp`).
 
+Na Base `1.1.0`, cada cliente RTSP tem sua própria fila. Se a fila encher, esse cliente retoma a transmissão no próximo quadro-chave H.264 (IDR) com SPS e PPS. A transmissão HTTP continua igual.
+
 #### Usando a interface web firmware-config (preferencial) {#using-firmware-config-web-ui-preferred-3}
 
 Acesse a interface web [firmware-config](firmware_config.md), vá à seção Câmera e ative a transmissão RTSP.

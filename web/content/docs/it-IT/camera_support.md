@@ -180,6 +180,8 @@ L'impostazione non si applica a `snapmaker` o `paxx12-ai`. Quando è selezionato
 
 Lo streaming RTSP è disabilitato per impostazione predefinita (solo servizio `v4l2-mpp`).
 
+Con la Base `1.1.0`, ogni client RTSP ha una coda separata. Se la coda si riempie, il client riprende dal fotogramma chiave H.264 (IDR) successivo con SPS e PPS. Lo streaming HTTP rimane invariato.
+
 #### Uso dell'interfaccia web firmware-config (consigliato) {#using-firmware-config-web-ui-preferred-3}
 
 Apri l'interfaccia web [firmware-config](firmware_config.md), vai alla sezione Camera e abilita lo streaming RTSP.

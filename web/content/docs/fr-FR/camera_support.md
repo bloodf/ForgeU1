@@ -180,6 +180,8 @@ Le réglage ne s’applique pas à `snapmaker` ni à `paxx12-ai`. Lorsque `manua
 
 La diffusion RTSP est désactivée par défaut (service `v4l2-mpp` uniquement).
 
+Avec la Base `1.1.0`, chaque client RTSP dispose de sa propre file d’attente. Si elle est pleine, ce client reprend la lecture à la prochaine image clé H.264 (IDR) contenant les paramètres SPS et PPS. La diffusion HTTP reste inchangée.
+
 #### Avec l’interface web firmware-config (recommandé) {#using-firmware-config-web-ui-preferred-3}
 
 Ouvrez l’interface web [firmware-config](firmware_config.md), accédez à la section Camera et activez la diffusion RTSP.

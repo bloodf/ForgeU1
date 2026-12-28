@@ -180,6 +180,8 @@ Die Einstellung gilt nicht für `snapmaker` oder `paxx12-ai`. Ist `manual` ausge
 
 RTSP-Streaming ist standardmäßig deaktiviert (nur Dienst `v4l2-mpp`).
 
+Ab Base `1.1.0` hat jeder RTSP-Client eine eigene Warteschlange. Ist sie voll, setzt dieser Client die Wiedergabe beim nächsten H.264-Schlüsselbild (IDR) mit SPS und PPS fort. HTTP-Streaming bleibt unverändert.
+
 #### Über die Weboberfläche von Firmware Config (empfohlen) {#using-firmware-config-web-ui-preferred-3}
 
 Öffne [Firmware Config](firmware_config.md), wechsle zum Bereich „Kamera“ und aktiviere RTSP-Streaming.

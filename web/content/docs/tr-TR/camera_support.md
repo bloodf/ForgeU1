@@ -180,6 +180,8 @@ Ayar `snapmaker` veya `paxx12-ai` için geçerli değildir. `manual` seçiliyken
 
 RTSP yayını varsayılan olarak devre dışıdır (yalnızca `v4l2-mpp` hizmeti).
 
+Base `1.1.0` ile her RTSP istemcisinin ayrı bir kuyruğu vardır. Kuyruk dolarsa o istemci SPS ve PPS içeren bir sonraki H.264 anahtar karesinden (IDR) devam eder. HTTP yayını değişmez.
+
 #### Aygıt Yazılımı Yapılandırması Web Arayüzünü Kullanma (Önerilen) {#using-firmware-config-web-ui-preferred-3}
 
 [Aygıt Yazılımı Yapılandırması](firmware_config.md) web arayüzünde Kamera bölümüne gidin ve RTSP yayınını etkinleştirin.

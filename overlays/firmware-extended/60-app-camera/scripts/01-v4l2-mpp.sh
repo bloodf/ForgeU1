@@ -13,8 +13,21 @@ fi
 
 set -eo pipefail
 
-TARGET_DIR="$CACHE_DIR/v4l2-mpp"
-cache_git.sh "$TARGET_DIR" "$GIT_URL" "$GIT_SHA"
+SOURCE_DIR="$CACHE_DIR/v4l2-mpp"
+TARGET_DIR="$BUILD_DIR/v4l2-mpp"
+PATCH_DIR="$(dirname "$0")/../v4l2-mpp-patches"
+cache_git.sh "$SOURCE_DIR" "$GIT_URL" "$GIT_SHA"
+
+# Keep compiled dependencies in the cache and patch a fresh copy of the apps.
+if [[ "$(git -C "$SOURCE_DIR" rev-parse HEAD)" != "$GIT_SHA" ]]; then
+  echo "Error: refresh $SOURCE_DIR at $GIT_SHA (including submodules)." >&2
+  exit 1
+fi
+mkdir "$TARGET_DIR"
+git -C "$SOURCE_DIR" archive "$GIT_SHA" Makefile apps common tests | tar -xf - -C "$TARGET_DIR"
+ln -s "$SOURCE_DIR/deps" "$TARGET_DIR/deps"
+patch -F 0 --no-backup-if-mismatch -d "$TARGET_DIR" -p1 < "$PATCH_DIR/01-rtsp-recovery.patch"
+install -m 644 "$PATCH_DIR/rtsp_queue.h" "$TARGET_DIR/apps/stream-rtsp/"
 
 echo ">> Setting up cross-compilation environment..."
 export CROSS_COMPILE=aarch64-linux-gnu-

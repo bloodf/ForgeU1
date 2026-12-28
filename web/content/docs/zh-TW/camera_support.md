@@ -180,6 +180,8 @@ USB 攝影機選項：`1080p30`、`1080p25`（預設）、`1080p5`、`720p30`、
 
 RTSP 串流預設停用（僅 `v4l2-mpp` 服務）。
 
+在 Base `1.1.0` 中，每個 RTSP 用戶端都有獨立的佇列。佇列滿時，該用戶端會從下一個含有 SPS 和 PPS 的 H.264 關鍵影格（IDR）恢復播放。HTTP 串流維持不變。
+
 #### 使用 firmware-config 網頁介面（建議） {#using-firmware-config-web-ui-preferred-3}
 
 前往 [firmware-config](firmware_config.md) 網頁介面的攝影機區段，啟用 RTSP 串流。

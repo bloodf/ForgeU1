@@ -20,6 +20,7 @@ O [ForgeU1](https://github.com/bloodf/ForgeU1) é um fork `GPL-3.0-or-later` de 
 ## ForgeU1 1.1.0 {#forgeu1-110}
 
 - O ForgeU1 integra as alterações de `upstream/develop` até `cf0fc0d8`. Mantém o HelixScreen `1.1.6` e o assistente próprio em vez de `#1026`.
+- A Base `1.1.0` permite retomar a transmissão RTSP por cliente e inclui métricas do Prometheus para os quatro hotends, a ferramenta ativa e os canais dos alimentadores.
 - O Firmware Config e o Filament Manager partilham uma definição de idioma no navegador. Os painéis Web e o site suportam 15 idiomas, incluindo hebraico. Os [guias offline](firmware_config.md) permanecem em inglês. As [traduções personalizadas do ecrã tátil](touchscreen_translations.md) seguem `#1032` upstream.
 - O SpoolLink e o Filament Manager percorrem resultados do Spoolman para além de 1.000 bobinas. O OpenRFID lê a segunda cor das etiquetas Bambu de duas cores pela ordem correta dos bytes (`OpenRFID#50`).
 - Uma mudança de ferramenta falhada limpa o temporizador. O [avanço inteligente na mudança de ferramenta](u1_apis.md#smart-toolchange-prime) (`u1-klipper#21`), o reforço da ventoinha dos drivers (`#932`) e o arrefecimento rápido do bico (`#903`) são opcionais. Verifique o suporte da placa e o comportamento de impressão antes de utilizar.

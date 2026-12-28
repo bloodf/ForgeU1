@@ -68,13 +68,27 @@ klipper_exporter: :9101
 
 הגדירו ב־Prometheus את כתובת ה־IP ואת היציאה של המדפסת. אין צורך להגדיר Docker במדפסת.
 
+המדדים האלה דורשים את Base `1.1.0`. יש להגביל את הגישה ליצואן המדדים לרשת מהימנה. החליפו את `<printer>` בשם המדפסת ברשת. כדי לדלג על המזינים, הסירו את `&modules=snapmaker_filament_feed`.
+
+```text
+http://<printer>:9101/probe?target=127.0.0.1:7125&modules=printer_objects&modules=snapmaker_filament_feed
+```
+
+`klipper_extruder_temperature` עדיין מציג את הטמפרטורה של T0. המדד `klipper_extruders_temperature` מכסה את T0 עד T3. המדד `klipper_toolhead_active_extruder_info` מזהה את הכלי הפעיל. הערך `0` במדד `filament_detected` מציין ערוץ ריק, גם אם `filament_info` עדיין מכיל את נתוני הסליל האחרון.
+
+```promql
+klipper_extruders_temperature{extruder="extruder3"}
+klipper_toolhead_active_extruder_info
+klipper_snapmaker_filament_feed_filament_detected{channel="2"}
+```
+
 ### סוכן DataDog {#datadog-agent}
 
 השתמשו ב[שילוב OpenMetrics](https://docs.datadoghq.com/integrations/openmetrics/) של DataDog כדי לאסוף מדדי Prometheus.
 
 **הגדרה:**
 1. צרו את `/etc/datadog-agent/conf.d/openmetrics.d/snapmaker_u1.yaml` במחשב שמפעיל את סוכן DataDog
-   - הגדרה לדוגמה: [overlays/firmware-extended/66-app-monitoring/examples/example_datadog_snapmaker_u1.yaml](../overlays/firmware-extended/66-app-monitoring/examples/example_datadog_snapmaker_u1.yaml)
+   - הגדרה לדוגמה: [overlays/firmware-extended/67-app-monitoring/examples/example_datadog_snapmaker_u1.yaml](../overlays/firmware-extended/67-app-monitoring/examples/example_datadog_snapmaker_u1.yaml)
 2. ערכו את ההגדרות והזינו את כתובת ה־IP של המדפסת
 3. הפעילו מחדש את סוכן DataDog
 

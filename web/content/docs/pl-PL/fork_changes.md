@@ -20,6 +20,7 @@ title: "Zmiany w forku"
 ## ForgeU1 1.1.0 {#forgeu1-110}
 
 - ForgeU1 zawiera zmiany z `upstream/develop` do rewizji `cf0fc0d8` włącznie. Zachowuje HelixScreen `1.1.6` i własnego asystenta zamiast `#1026`.
+- Obraz Base `1.1.0` umożliwia wznawianie transmisji RTSP osobno dla każdego klienta i dodaje metryki Prometheus dla czterech hotendów, aktywnego narzędzia i kanałów podajników.
 - Konfiguracja oprogramowania układowego i Menedżer filamentu korzystają ze wspólnego ustawienia języka w przeglądarce. Panele WWW i witryna obsługują 15 języków, w tym hebrajski. [Przewodniki offline](firmware_config.md) pozostają po angielsku. [Własne tłumaczenia ekranu dotykowego](touchscreen_translations.md) opierają się na `#1032` z projektu źródłowego.
 - SpoolLink i Menedżer filamentu pobierają wyniki Spoolman strona po stronie, również powyżej 1000 szpul. OpenRFID odczytuje drugi kolor dwukolorowych tagów Bambu we właściwej kolejności bajtów (`OpenRFID#50`).
 - Nieudana zmiana głowicy zeruje licznik czasu. [Inteligentne przygotowanie dyszy przy zmianie głowicy](u1_apis.md#smart-toolchange-prime) (`u1-klipper#21`), przyspieszenie wentylatora sterowników (`#932`) i szybkie chłodzenie dyszy (`#903`) wymagają ręcznego włączenia. Przed użyciem sprawdź zgodność płyty i zachowanie drukarki podczas druku.

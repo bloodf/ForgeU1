@@ -180,6 +180,8 @@ Ustawienie nie dotyczy `snapmaker` ani `paxx12-ai`. Gdy wybrano `manual`, zmiana
 
 Strumieniowanie RTSP jest domyślnie wyłączone (tylko usługa `v4l2-mpp`).
 
+W obrazie Base `1.1.0` każdy klient RTSP ma osobną kolejkę. Gdy kolejka się zapełni, klient wznawia odbiór od następnej klatki kluczowej H.264 (IDR) z parametrami SPS i PPS. Transmisja HTTP pozostaje bez zmian.
+
 #### Zalecana konfiguracja przez interfejs WWW {#using-firmware-config-web-ui-preferred-3}
 
 Otwórz [Konfigurację oprogramowania układowego](firmware_config.md), przejdź do sekcji Kamery i włącz strumieniowanie RTSP.

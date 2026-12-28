@@ -68,13 +68,27 @@ prometheus-klipper-exporter ya se está ejecutando en la impresora cuando está 
 
 Configure Prometheus para que apunte a la dirección IP y el puerto de la impresora (no necesita configurar Docker en la impresora).
 
+Estas métricas requieren la Base `1.1.0`. Limita el acceso al exportador a una red de confianza. Sustituye `<printer>` por el nombre de red de la impresora. Para omitir los alimentadores, quita `&modules=snapmaker_filament_feed`.
+
+```text
+http://<printer>:9101/probe?target=127.0.0.1:7125&modules=printer_objects&modules=snapmaker_filament_feed
+```
+
+`klipper_extruder_temperature` sigue indicando la temperatura de T0. `klipper_extruders_temperature` cubre de T0 a T3. `klipper_toolhead_active_extruder_info` identifica la herramienta activa. El valor `0` en `filament_detected` indica un canal vacío aunque `filament_info` conserve los datos de la última bobina.
+
+```promql
+klipper_extruders_temperature{extruder="extruder3"}
+klipper_toolhead_active_extruder_info
+klipper_snapmaker_filament_feed_filament_detected{channel="2"}
+```
+
 ### Agente de DataDog {#datadog-agent}
 
 Use la [integración OpenMetrics](https://docs.datadoghq.com/integrations/openmetrics/) de DataDog para recopilar métricas de Prometheus.
 
 **Configuración:**
 1. Cree `/etc/datadog-agent/conf.d/openmetrics.d/snapmaker_u1.yaml` en el equipo que ejecuta DataDog Agent
-   - Ejemplo de configuración: [overlays/firmware-extended/66-app-monitoring/examples/example_datadog_snapmaker_u1.yaml](../overlays/firmware-extended/66-app-monitoring/examples/example_datadog_snapmaker_u1.yaml)
+   - Ejemplo de configuración: [overlays/firmware-extended/67-app-monitoring/examples/example_datadog_snapmaker_u1.yaml](../overlays/firmware-extended/67-app-monitoring/examples/example_datadog_snapmaker_u1.yaml)
 2. Edite la configuración para establecer la dirección IP de la impresora
 3. Reinicie DataDog Agent
 
