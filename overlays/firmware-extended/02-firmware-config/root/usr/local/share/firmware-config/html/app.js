@@ -321,7 +321,7 @@
     if (resp.status >= 500) {
       if (errorKey) state.errors.set(errorKey, { code: resp.status, message: `HTTP ${resp.status}` });
       updateNotices();
-      throw new Error(`Service unavailable (HTTP ${resp.status})`);
+      throw new Error(`${t("ui.service-unavailable", "Service unavailable")} (HTTP ${resp.status})`);
     }
     if (!resp.ok) {
       throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
@@ -565,15 +565,15 @@
     $('machine-name').textContent = dev;
     $('rail-build-text').textContent = `${profile} · ${ver}`;
 
-    const badges = [`<span class="badge badge-accent">${esc(profile)}</span>`];
-    if (slot) badges.push(`<span class="badge badge-count">Slot ${esc(slot)}</span>`);
+    const badges = [`<span class="badge badge-accent" dir="ltr">${esc(profile)}</span>`];
+    if (slot) badges.push(`<span class="badge badge-count">${esc(statusLabel('version', 'Active Firmware'))} <bdi>${esc(slot)}</bdi></span>`);
     $('machine-profile').innerHTML = badges.join('');
 
     const layerDisplay = layer === 'base' ? t("ui.base-image", "Base image") : layer;
     $('firmware-strip').innerHTML = `
-      <div><dt>Firmware</dt><dd>${esc(ver)}</dd></div>
-      <div><dt>Extended layer</dt><dd>${esc(layerDisplay)}</dd></div>
-      <div><dt>Base firmware</dt><dd>${esc(base)}</dd></div>
+      <div><dt>${message("ui.build-version", "Build version")}</dt><dd>${esc(ver)}</dd></div>
+      <div><dt>${message("ui.extended-layer", "Extended layer")}</dt><dd${layer === 'base' ? ' dir="auto"' : ''}>${esc(layerDisplay)}</dd></div>
+      <div><dt>${message("ui.base-firmware", "Base firmware")}</dt><dd>${esc(base)}</dd></div>
     `;
 
     renderVersions();
@@ -947,7 +947,7 @@
     } else {
       const known = visibleOpts.some(([k]) => k === setting.current);
       const unknownOpt = !known && setting.current !== undefined && setting.current !== ''
-        ? `<option value="${esc(setting.current)}" selected disabled>${esc(setting.current)} (unknown)</option>`
+        ? `<option value="${esc(setting.current)}" selected disabled>${esc(setting.current)} (${esc(t("ui.unknown", "Unknown"))})</option>`
         : '';
       const optsHtml = unknownOpt + visibleOpts.map(([optKey, optVal]) =>
         `<option value="${esc(optKey)}" ${messageAttr(`${prefix}.opt.${optKey}`, optVal.label, "label")}${optKey === setting.current ? ' selected' : ''}>${esc(optVal.label)}</option>`
@@ -959,7 +959,7 @@
     }
 
     if (hasCurrentInputs) {
-      controlHtml += `<button type="button" class="btn btn-secondary btn-sm" data-edit-setting="${esc(setting.id)}">Edit</button>`;
+      controlHtml += `<button type="button" class="btn btn-secondary btn-sm" data-edit-setting="${esc(setting.id)}">${message("ui.edit", "Edit")}</button>`;
     }
 
     return `<article class="setting-row" id="setting-${esc(setting.id)}" data-setting-row="${esc(setting.id)}" data-modified="${isMod}" tabindex="-1">
@@ -1134,9 +1134,10 @@
     const host = $('installed-versions');
     host.replaceChildren(strip);
     if (fw.pending_layer) {
-      host.append(element('span', 'badge badge-accent', 'Pending layer · ' + (fw.pending_layer.version || 'Ready to install')));
+      host.append(element('span', 'badge badge-accent', t("ui.pending-layer", "Pending layer") + ' · ' +
+        (fw.pending_layer.version || t("ui.ready-to-install", "Ready to install"))));
     } else if (fw.modular_enabled === false) {
-      host.append(element('span', 'badge badge-count', 'Modular updates disabled'));
+      host.append(element('span', 'badge badge-count', t("ui.modular-updates-disabled", "Modular updates disabled")));
     }
   }
 
@@ -1150,7 +1151,7 @@
       ['count-updates', layer + appCount + plugins]]) {
       $(id).hidden = !count;
       $(id).textContent = String(count);
-      $(id).title = count === 1 ? '1 update available' : count + ' updates available';
+      $(id).title = `${t("ui.updates", "Updates")}: ${count}`;
     }
   }
 
@@ -1208,7 +1209,7 @@
     const host = $('apps-grid');
     host.replaceChildren();
     if (!apps.length) {
-      host.append(element('p', 'empty-state span-full', 'No managed apps reported by the printer.'));
+      host.append(element('p', 'empty-state span-full', t("ui.no-managed-apps", "No managed apps reported by the printer.")));
     }
     for (const app of apps) {
       if (typeof app.id !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(app.id)) continue;
@@ -1251,8 +1252,10 @@
           services.append(element('span', 'service-state' + (status === 'running' ? ' running' : ''), service + ' · ' + status));
         }
         const controls = element('div', 'package-actions');
-        for (const label of [t("ui.start", "Start"), t("ui.stop", "Stop"), t("ui.restart", "Restart")]) {
-          controls.append(packageButton(label, title, 'bespok3d/service', { name, action: label.toLowerCase() }, 'ghost btn-sm'));
+        for (const [action, label] of [
+          ['start', t("ui.start", "Start")], ['stop', t("ui.stop", "Stop")], ['restart', t("ui.restart", "Restart")]
+        ]) {
+          controls.append(packageButton(label, title, 'bespok3d/service', { name, action }, 'ghost btn-sm'));
         }
         services.append(controls);
         card.append(services);
@@ -1260,7 +1263,8 @@
       if (compatible && plugin.update_available) actions.append(packageButton(t("ui.update", "Update"), title, 'bespok3d/update', { name }, 'primary'));
       const endpoints = installed.endpoints?.length ? installed.endpoints : plugin.endpoints || [];
       for (const endpoint of endpoints) {
-        const link = externalLink(endpoint.path || endpoint, endpoints.length > 1 && endpoint.label ? 'Open ' + endpoint.label : 'Open');
+        const label = endpoints.length > 1 && endpoint.label ? ' ' + endpoint.label : '';
+        const link = externalLink(endpoint.path || endpoint, t("ui.open", "Open") + label);
         if (link) actions.append(link);
       }
       actions.append(packageButton(t("ui.uninstall", "Uninstall"), title, 'bespok3d/uninstall', { name, purge_data: false }, 'danger-tonal'));
@@ -1311,7 +1315,7 @@
       grid.append(pluginCard(plugin, local));
     }
     if (!grid.childElementCount && (catalog.size || installed.size)) {
-      grid.append(element('p', 'empty-state span-full', 'No plugins match this filter.'));
+      grid.append(element('p', 'empty-state span-full', t("ui.no-matching-plugins", "No plugins match this filter.")));
     }
   }
 
@@ -1345,7 +1349,8 @@
       tab.addEventListener('click', () => selectUpdates(tab.id.slice(4)));
       tab.addEventListener('keydown', event => {
         const n = updateTabs.length;
-        const next = { ArrowRight: (index + 1) % n, ArrowLeft: (index + n - 1) % n, Home: 0, End: n - 1 }[event.key];
+        const step = document.dir === 'rtl' ? -1 : 1;
+        const next = { ArrowRight: (index + n + step) % n, ArrowLeft: (index + n - step) % n, Home: 0, End: n - 1 }[event.key];
         if (next === undefined) return;
         event.preventDefault();
         updateTabs[next].click();
@@ -1969,7 +1974,7 @@
       await onSuccess();
     } else if (isSuccess) {
       setStages([t("ui.running", "Running"), t("ui.complete", "Complete")], 2);
-      finishActionModal('Completed successfully.', 'success', t("ui.completed", "Completed"));
+        finishActionModal(t("ui.operation-complete", "Operation complete."), 'success', t("ui.completed", "Completed"));
     } else if (isFailed) {
       finishActionModal(lastLine.replace(/^ERROR:\s*/, '') || t("ui.operation-failed-review-the-output-log", "Operation failed. Review the output log."), 'error', t("ui.failed", "Failed"));
     } else {
@@ -2022,7 +2027,7 @@
   }
 
   async function doUpdateSetting(key, value, inputValues, helpUrl = null) {
-    showActionModal('Updating setting', 'Applying changes…', t("ui.running", "Running"), helpUrl);
+    showActionModal(t("ui.apply-change", "Apply change"), t("guiLanguage.working", "Applying changes…"), t("ui.running", "Running"), helpUrl);
     setStages([t("ui.apply", "Apply"), t("ui.reload", "Reload")], 0);
     try {
       const opts = { method: 'POST' };
@@ -2231,7 +2236,7 @@
         return;
       }
       if (xhr.status >= 400) {
-        finishActionModal('Upload failed (HTTP ' + xhr.status + ').', 'error', t("ui.failed", "Failed"));
+        finishActionModal(`${t("ui.upload-failed", "Upload failed.")} (HTTP ${xhr.status})`, 'error', t("ui.failed", "Failed"));
         return;
       }
       const lastLine = xhr.responseText.trim().split('\n').pop() || '';

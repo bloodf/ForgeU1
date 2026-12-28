@@ -2,7 +2,10 @@
 # SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
 # SPDX-FileCopyrightText: Copyright (c) 2026 @bloodf
 
+import json
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,6 +17,31 @@ from extract_web_i18n import SURFACES, extract, render
 
 
 class WebI18nTest(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required")
+    def test_translated_service_buttons_send_protocol_actions(self):
+        html = Path(__file__).resolve().parents[1] / "root/usr/local/share/firmware-config/html"
+        source = (html / "app.js").read_text(encoding="utf-8")
+        card = source[source.index("function pluginCard("):source.index("function renderPlugins(")]
+        catalogs = [load_catalog(html / "i18n" / f"{locale}.json") for locale in LOCALES]
+        result = subprocess.run(["node", "-e", card + """
+            const element = () => ({ append() {} });
+            const packageCard = element;
+            const actions = [];
+            function packageButton(label, title, path, body) {
+                if (path === 'bespok3d/service') actions.push([label, body]);
+            }
+            let words;
+            const t = key => words[key];
+            for (words of JSON.parse(require('fs').readFileSync(0, 'utf8'))) {
+                pluginCard({name: 'sample'}, {services: ['sample']});
+            }
+            process.stdout.write(JSON.stringify(actions));
+        """], input=json.dumps(catalogs), text=True, capture_output=True, check=True)
+        self.assertEqual(json.loads(result.stdout), [
+            [words[f"ui.{action}"], {"name": "sample", "action": action}]
+            for words in catalogs for action in ("start", "stop", "restart")
+        ])
+
     def test_reports_invalid_translation_without_losing_valid_reordered_tokens(self):
         source = {"status": "{name}: {count} of {count}", "absent": "Missing"}
         valid = {"status": "{count} von {count}: {name}", "absent": "Fehlt"}

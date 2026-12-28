@@ -230,7 +230,10 @@
                 </button>
 
                 <div class="command-actions" data-u1-assistant-slot>
-                    <select class="locale-select" data-locale-select aria-label="Language" data-i18n-aria-label="locale.language"></select>
+                    <label class="locale-picker">
+                        <span data-locale-code dir="ltr" aria-hidden="true"></span>
+                        <select data-locale-select aria-label="Language" data-i18n-aria-label="locale.language"></select>
+                    </label>
                     <a class="btn btn-ghost desktop-only" id="web-ui-link" href="/" title="Back to Fluidd or Mainsail" data-i18n-title="ui.back-to-fluidd-or-mainsail">
                         <svg class="icon-sm" aria-hidden="true"><use href="#i-web"></use></svg>
                         <span data-i18n="ui.web-ui">Web UI</span>

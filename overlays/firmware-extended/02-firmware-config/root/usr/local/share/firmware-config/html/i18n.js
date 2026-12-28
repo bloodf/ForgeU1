@@ -163,6 +163,7 @@
       root.dir = locale === 'he-IL' ? 'rtl' : 'ltr';
     }
     apply(root);
+    document.querySelectorAll('[data-locale-code]').forEach(code => { code.textContent = locale; });
     document.querySelectorAll('[data-locale-select]').forEach(select => {
       select.value = preference;
       if (select.options[0]) select.options[0].textContent = t("locale.auto", "Automatic");

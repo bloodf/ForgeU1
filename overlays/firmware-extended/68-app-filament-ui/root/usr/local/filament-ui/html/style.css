@@ -68,7 +68,7 @@ header h1 {
 }
 
 .locale-select {
-    max-inline-size: 8rem;
+    max-inline-size: 100%;
     min-height: 34px;
     padding-inline: 6px;
     border: 1px solid var(--border);
