@@ -7,10 +7,11 @@ In `vars.mk`, `FIRMWARE_VERSION` identifies the Snapmaker U1 series (`2.2.0`) an
 
 ## [1.1.0] - 2026-12-28
 
-**This release has not been tested on a physical Snapmaker U1.** See the [hardware checklist](https://github.com/bloodf/ForgeU1/issues/11) before using it for a print. Install the matching Base `.bin` for the new system services, camera and monitoring binaries. A modular update alone leaves older binaries in place.
+**This release has not been tested on a physical Snapmaker U1.** See the [hardware checklist](https://github.com/bloodf/ForgeU1/issues/11) before using it for a print.
 
 ### Features
 
+- Install the matching Base `.bin` for the new services, camera and monitoring binaries. A modular update leaves older binaries in place. Physical tests are pending.
 - Firmware Config, Filament Manager and the website support 15 languages. Hebrew uses a right-to-left layout. The printer keeps English offline guides.
 - Upload, enable and remove custom touchscreen translations in Firmware Config.
 - Enable HTTPS with self-signed, manual or ACME certificates and optional client authentication. Pair trusted devices with optional Syncthing.
