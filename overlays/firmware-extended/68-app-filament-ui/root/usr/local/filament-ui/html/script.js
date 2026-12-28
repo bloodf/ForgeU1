@@ -4,6 +4,8 @@
 
 'use strict';
 
+const { t, message, messageAttr } = window.U1I18n;
+
 // Subscribe to all fields so we get state[] push updates too
 const QUERY_OBJECTS = {
     filament_detect: null,
@@ -15,6 +17,7 @@ const FD_STATE_DETECTING = 1;
 
 let ws = null;
 let wsReady = false;
+let connecting = true;
 let requestId = 1;
 const pendingRequests = new Map();
 let channelsData = [];
@@ -50,6 +53,18 @@ document.addEventListener('DOMContentLoaded', () => {
     initializeWebSocket();
     initializeEventListeners();
     initializeModals();
+    document.addEventListener('u1-localechange', () => {
+        renderConnectionStatus();
+        renderRefreshButton();
+        if (channelsData.length) renderChannels();
+        if (document.getElementById('spoolman-modal').open) {
+            const tab = document.getElementById('spool-tab-create').classList.contains('active') ? 'create' : 'assign';
+            showSpoolTab(tab);
+            document.getElementById('spoolman-modal-title').textContent =
+                t("ui.spoolman-extruder", "Spoolman — Extruder {channel}", { channel: spoolPickerChannel + 1 });
+            if (spoolPickerSpools.length) renderSpoolList(document.getElementById('spoolman-search').value);
+        }
+    });
 });
 
 // Moonraker authentication: Get JWT from Fluidd/Mainsail localStorage
@@ -105,13 +120,15 @@ function initializeWebSocket() {
             })
             .then(() => {
                 wsReady = true;
-                setConnectionStatus(true);
+                connecting = false;
+                renderConnectionStatus();
+                renderRefreshButton();
                 loadInitialData();
             }).catch(error => {
                 if (isAuthError(error)) {
-                    showStatus('Login required. Log in to Fluidd or Mainsail in this browser, then reload this page', 'error');
+                    showStatus(t("ui.login-required-log-in-to-fluidd-or-mainsail-in-this-browser-then-reload-this-page", "Login required. Log in to Fluidd or Mainsail in this browser, then reload this page"), 'error');
                 } else {
-                    showStatus('Failed to connect to Moonraker', 'error');
+                    showStatus(t("ui.failed-to-connect-to-moonraker", "Failed to connect to Moonraker"), 'error');
                 }
             });
     };
@@ -119,12 +136,14 @@ function initializeWebSocket() {
     ws.onclose = () => {
         wsReady = false;
         subscribed = false;
-        setConnectionStatus(false);
-        showStatus('Disconnected — reconnecting…', 'error');
+        connecting = false;
+        renderConnectionStatus();
+        renderRefreshButton();
+        showStatus(t("ui.disconnected-reconnecting", "Disconnected — reconnecting…"), 'error');
         setTimeout(initializeWebSocket, 2000);
     };
 
-    ws.onerror = () => showStatus('WebSocket error', 'error');
+    ws.onerror = () => showStatus(t("ui.websocket-error", "WebSocket error"), 'error');
 
     ws.onmessage = (event) => {
         const msg = JSON.parse(event.data);
@@ -164,7 +183,7 @@ function isAuthError(error) {
 function sendRPC(method, params = {}) {
     return new Promise((resolve, reject) => {
         if (!ws || ws.readyState !== WebSocket.OPEN) {
-            reject(new Error('WebSocket not connected'));
+            reject(new Error(t("ui.websocket-not-connected", "WebSocket not connected")));
             return;
         }
         const id = requestId++;
@@ -173,7 +192,7 @@ function sendRPC(method, params = {}) {
         setTimeout(() => {
             if (pendingRequests.has(id)) {
                 pendingRequests.delete(id);
-                reject(new Error('Request timeout'));
+                reject(new Error(t("ui.request-timeout", "Request timeout")));
             }
         }, 30000);
     });
@@ -199,7 +218,7 @@ function sanitizeGcodeStr(val) {
 
 function sanitizeFilamentType(val) {
     const type = String(val ?? '').trim();
-    if (!/^[A-Za-z0-9+ _-]+$/.test(type)) throw new Error('Filament type has unsupported characters');
+    if (!/^[A-Za-z0-9+ _-]+$/.test(type)) throw new Error(t("ui.filament-type-has-unsupported-characters", "Filament type has unsupported characters"));
     return type;
 }
 
@@ -230,13 +249,21 @@ async function queryAndSubscribe() {
 
 // ── Connection status ─────────────────────────────────────────────────────
 
-function setConnectionStatus(connected) {
+function renderConnectionStatus() {
     const dot = document.getElementById('connection-status');
     const text = document.getElementById('connection-text');
-    if (dot) dot.className = 'status-dot ' + (connected ? 'connected' : 'disconnected');
-    if (text) text.textContent = connected ? 'Connected' : 'Disconnected';
+    if (dot) dot.className = 'status-dot ' + (wsReady ? 'connected' : 'disconnected');
+    if (text) text.textContent = connecting ? t("ui.connecting", "Connecting…")
+        : wsReady ? t("ui.connected", "Connected") : t("ui.disconnected", "Disconnected");
+}
+
+function renderRefreshButton() {
     const btn = document.getElementById('refresh-all');
-    if (btn && !refreshing) btn.disabled = !connected;
+    if (!btn) return;
+    btn.disabled = refreshing || !wsReady;
+    btn.querySelector('.spinner').hidden = !refreshing;
+    document.getElementById('refresh-label').textContent = refreshing
+        ? t("ui.reading", "Reading…") : t("ui.read-spool-tags", "Read spool tags");
 }
 
 // ── Initial data load (no gcodes — shows existing printer state) ──────────
@@ -278,7 +305,7 @@ async function loadInitialData() {
         rebuildFromCache();
         if (spoolmanActive) await refreshSpoolWeights();
     } catch (err) {
-        showStatus(`Load failed: ${err.message}`, 'error');
+        showStatus(t("ui.load-failed", "Load failed: {error}", { error: err.message }), 'error');
     }
 }
 
@@ -290,12 +317,22 @@ async function spoolmanRequest(requestMethod, path, options = {}) {
 }
 
 async function fetchSpoolmanList(path) {
-    const result = await spoolmanRequest('GET', path, { query: 'limit=1000' });
-    if (!Array.isArray(result)) throw new Error(`Spoolman returned an invalid list for ${path}`);
-    if (path === '/v1/spool' && result.some(spool => !Number.isSafeInteger(spool?.id))) {
-        throw new Error('Spoolman returned an invalid spool ID');
+    const limit = 1000;
+    const isSpool = path === '/v1/spool';
+    const spools = new Map();
+    for (let offset = 0;; offset += limit) {
+        const query = isSpool ? `limit=${limit}&offset=${offset}` : `limit=${limit}`;
+        const page = await spoolmanRequest('GET', path, { query });
+        if (!Array.isArray(page)) throw new Error(t("ui.spoolman-invalid-list", "Spoolman returned an invalid list for {path}", { path }));
+        if (!isSpool) return page;
+        const count = spools.size;
+        for (const spool of page) {
+            if (!Number.isSafeInteger(spool?.id)) throw new Error(t("ui.spoolman-invalid-id", "Spoolman returned an invalid spool ID"));
+            spools.set(spool.id, spool);
+        }
+        if (page.length < limit) return [...spools.values()];
+        if (spools.size === count) throw new Error(t("ui.spoolman-repeated-page", "Spoolman repeated a page of spools"));
     }
-    return result;
 }
 
 async function fetchSpoolmanSpool(id) {
@@ -356,11 +393,10 @@ function rebuildFromCache() {
 
 async function refreshAllChannels() {
     if (refreshing) return;
-    if (!wsReady) { showStatus('Waiting for connection…', 'info'); return; }
+    if (!wsReady) { showStatus(t("ui.waiting-for-connection", "Waiting for connection…"), 'info'); return; }
 
     refreshing = true;
-    const btn = document.getElementById('refresh-all');
-    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Reading…'; }
+    renderRefreshButton();
 
     try {
         const gcodes = [];
@@ -368,19 +404,19 @@ async function refreshAllChannels() {
         for (let i = 0; i < 4; i++) gcodes.push(`FILAMENT_DT_UPDATE CHANNEL=${i}`);
         await sendGcode(gcodes.join('\n'));
     } catch (err) {
-        showStatus(`Refresh failed: ${err.message}`, 'error');
+        showStatus(t("ui.refresh-failed", "Refresh failed: {error}", { error: err.message }), 'error');
     } finally {
         refreshing = false;
-        if (btn) { btn.disabled = !wsReady; btn.textContent = 'Read spool tags'; }
+        renderRefreshButton();
     }
 }
 
 async function refreshSingleChannel(channel) {
-    if (!wsReady) { showStatus('Waiting for connection…', 'info'); return; }
+    if (!wsReady) { showStatus(t("ui.waiting-for-connection", "Waiting for connection…"), 'info'); return; }
     try {
         await sendGcode(`FILAMENT_DT_CLEAR CHANNEL=${channel}\nFILAMENT_DT_UPDATE CHANNEL=${channel}`);
     } catch (err) {
-        showStatus(`Refresh failed: ${err.message}`, 'error');
+        showStatus(t("ui.refresh-failed", "Refresh failed: {error}", { error: err.message }), 'error');
     }
 }
 
@@ -538,7 +574,7 @@ function createChannelCard(channel) {
 
     const titleEl = document.createElement('span');
     titleEl.className = 'channel-title';
-    titleEl.textContent = `Extruder ${displayCh}`;
+    titleEl.textContent = t("ui.extruder-number", "Extruder {channel}", { channel: displayCh });
     header.appendChild(titleEl);
 
     const badgesDiv = document.createElement('div');
@@ -548,7 +584,7 @@ function createChannelCard(channel) {
     if (ptcSources.length === 0 && !hasUid && !present) {
         const b = document.createElement('span');
         b.className = 'tag-type-badge';
-        b.textContent = 'Empty';
+        b.textContent = t("ui.empty", "Empty");
         badgesDiv.appendChild(b);
     }
 
@@ -557,7 +593,7 @@ function createChannelCard(channel) {
         const b = document.createElement('span');
         if (src === 'official') {
             b.className = 'tag-type-badge official';
-            b.textContent = 'Official';
+            b.textContent = t("ui.official", "Official");
         } else if (src === 'spoolman') {
             b.className = 'tag-type-badge spoolman';
             b.textContent = 'Spoolman';
@@ -565,9 +601,9 @@ function createChannelCard(channel) {
                 const spool = spoolId != null ? spoolmanSpools.get(spoolId) : null;
                 if (!spool) return;
                 const rows = [{ label: 'ID', value: `#${spool.id}` }];
-                if (spool.filament.name)            rows.push({ label: 'Name',      value: spool.filament.name });
-                if (spool.filament.vendor?.name)    rows.push({ label: 'Brand',     value: spool.filament.vendor.name });
-                if (spool.filament.material)        rows.push({ label: 'Material',  value: spool.filament.material });
+                if (spool.filament.name)            rows.push({ label: t("ui.name", "Name"),      value: spool.filament.name });
+                if (spool.filament.vendor?.name)    rows.push({ label: t("ui.brand", "Brand"),     value: spool.filament.vendor.name });
+                if (spool.filament.material)        rows.push({ label: t("ui.material", "Material"),  value: spool.filament.material });
                 const smHexes = spool.filament.multi_color_hexes
                     ? spool.filament.multi_color_hexes.split(',').map(c => c.trim()).filter(Boolean)
                     : (spool.filament.color_hex ? [spool.filament.color_hex] : null);
@@ -575,23 +611,23 @@ function createChannelCard(channel) {
                     const html = smHexes.map(normalizeSwatchColor).filter(Boolean).map(c =>
                         `<span class="color-swatch" style="background:#${escHtml(c)}" title="#${escHtml(c)}"></span><span>#${escHtml(c)}</span>`
                     ).join(' ');
-                    rows.push({ label: 'Color', html });
+                    rows.push({ label: t("ui.color", "Color"), html });
                 }
-                if (spool.remaining_weight != null) rows.push({ label: 'Remaining', value: `${Math.round(spool.remaining_weight)} g` });
-                if (spool.filament.weight  != null) rows.push({ label: 'Total',     value: `${spool.filament.weight} g` });
+                if (spool.remaining_weight != null) rows.push({ label: t("ui.remaining", "Remaining"), value: `${Math.round(spool.remaining_weight)} g` });
+                if (spool.filament.weight  != null) rows.push({ label: t("ui.total", "Total"),     value: `${spool.filament.weight} g` });
                 const storedUids = parseCardUids(spool);
-                rows.push({ label: 'RFID tags', html: storedUids.length
+                rows.push({ label: t("ui.rfid-tags", "RFID tags"), html: storedUids.length
                     ? storedUids.map(uidHtml).join(', ')
-                    : 'none stored' });
+                    : message("ui.none-stored", "none stored") });
                 showPopover(b, rows);
             });
             b.addEventListener('mouseleave', hidePopover);
         } else if (src === 'unknown') {
             b.className = 'tag-type-badge unknown';
-            b.textContent = 'Unknown';
+            b.textContent = t("ui.unknown", "Unknown");
         } else {
             b.className = 'tag-type-badge user';
-            b.textContent = 'User';
+            b.textContent = t("ui.user", "User");
         }
         badgesDiv.appendChild(b);
     }
@@ -605,12 +641,12 @@ function createChannelCard(channel) {
             b.addEventListener('mouseenter', () => {
                 const rfid = channel.rfid_data;
                 const rows = [];
-                if (rfid.type     != null) rows.push({ label: 'Type',    value: rfid.type });
-                if (rfid.sub_type != null) rows.push({ label: 'Subtype', value: rfid.sub_type });
-                if (rfid.vendor   != null) rows.push({ label: 'Vendor',  value: rfid.vendor });
-                if (rfid.color    != null) rows.push({ label: 'Color',   value: `#${rfid.color}` });
-                if (rfid.bed_temp != null) rows.push({ label: 'Bed',     value: `${rfid.bed_temp} °C` });
-                if (rfid.min_temp != null) rows.push({ label: 'Hotend',  value: `${rfid.min_temp}–${rfid.max_temp ?? '?'} °C` });
+                if (rfid.type     != null) rows.push({ label: t("ui.type", "Type"),    value: rfid.type });
+                if (rfid.sub_type != null) rows.push({ label: t("ui.subtype", "Subtype"), value: rfid.sub_type });
+                if (rfid.vendor   != null) rows.push({ label: t("ui.vendor", "Vendor"),  value: rfid.vendor });
+                if (rfid.color    != null) rows.push({ label: t("ui.color", "Color"),   value: `#${rfid.color}` });
+                if (rfid.bed_temp != null) rows.push({ label: t("ui.bed", "Bed"),     value: `${rfid.bed_temp} °C` });
+                if (rfid.min_temp != null) rows.push({ label: t("ui.hotend", "Hotend"),  value: `${rfid.min_temp}–${rfid.max_temp ?? '?'} °C` });
                 rows.push({ label: 'UID', value: uid.map(b => b.toString(16).padStart(2, '0').toUpperCase()).join(':') });
                 showPopover(b, rows);
             });
@@ -620,13 +656,13 @@ function createChannelCard(channel) {
     } else if (present) {
         const b = document.createElement('span');
         b.className = 'tag-type-badge detecting';
-        b.textContent = 'Detecting';
+        b.textContent = t("ui.detecting", "Detecting");
         badgesDiv.appendChild(b);
     }
 
     const mBadge = document.createElement('span');
     mBadge.className = 'tag-type-badge' + (mismatch ? ' mismatch' : '');
-    mBadge.textContent = '⚠ Mismatch';
+    mBadge.textContent = t("ui.mismatch", "⚠ Mismatch");
     mBadge.style.display = mismatch ? '' : 'none';
     mBadge.addEventListener('click', e => { e.stopPropagation(); openMismatchModal(channel.channel); });
     badgesDiv.appendChild(mBadge);
@@ -641,7 +677,7 @@ function createChannelCard(channel) {
     if (!showBody) {
         const empty = document.createElement('div');
         empty.className = 'channel-empty';
-        empty.textContent = 'No spool detected';
+        empty.textContent = t("ui.no-spool-detected", "No spool detected");
         body.appendChild(empty);
     } else {
         const grid = document.createElement('div');
@@ -663,16 +699,16 @@ function createChannelCard(channel) {
         if (filament.type) {
             const subtypePart = filament.subtype ? ` ${filament.subtype}` : '';
             const profileName = `${displayVendor || filament.brand || 'Generic'} ${filament.type}${subtypePart}`.trim();
-            addRow('Material',
+            addRow(t("ui.material", "Material"),
                 `<span class="orca-profile-name">${escHtml(profileName)}</span>` +
                 `<button type="button" class="copy-name-btn" aria-label="Copy name">⧉</button>`);
             grid.lastElementChild.querySelector('.copy-name-btn').addEventListener('click', () => {
                 copyToClipboard(profileName)
-                    .then(() => showStatus('Filament name copied', 'success'))
-                    .catch(() => showStatus('Failed to copy filament name', 'error'));
+                    .then(() => showStatus(t("ui.filament-name-copied", "Filament name copied"), 'success'))
+                    .catch(() => showStatus(t("ui.failed-to-copy-filament-name", "Failed to copy filament name"), 'error'));
             });
         } else {
-            addRow('Material', na);
+            addRow(t("ui.material", "Material"), na);
         }
 
         if (spoolmanActive) {
@@ -685,8 +721,8 @@ function createChannelCard(channel) {
                     spoolIdHtml += ` <a href="${safeUrl}/spool/show/${encodeURIComponent(String(spoolId))}" target="_blank" rel="noopener">↗</a>`;
                 }
             }
-            addRow('Spool ID', spoolIdHtml);
-            addRow('Remaining', filament.remaining_weight != null
+            addRow(t("ui.spool-id", "Spool ID"), spoolIdHtml);
+            addRow(t("ui.remaining", "Remaining"), filament.remaining_weight != null
                 ? `<span class="spool-remaining">${escHtml(filament.remaining_weight)} g</span>`
                 : na);
         }
@@ -697,9 +733,9 @@ function createChannelCard(channel) {
                 const sh = normalizeColor(h) || 'CCCCCC';
                 return `<span class="color-swatch" style="background:#${sh}" title="#${sh}"></span><span>#${sh}</span>`;
             }).join(' ') + alphaStr;
-            addRow('Color', colorHtml);
+            addRow(t("ui.color", "Color"), colorHtml);
         } else {
-            addRow('Color', na);
+            addRow(t("ui.color", "Color"), na);
         }
 
         const uidHex = hasUid
@@ -708,7 +744,7 @@ function createChannelCard(channel) {
         const uidDisplay = uidHex
             ? `<span class="uid-value">${uidHex}</span>${card_type ? ` (${escHtml(card_type)})` : ''}`
             : na;
-        addRow('Card UID', uidDisplay);
+        addRow(t("ui.card-uid", "Card UID"), uidDisplay);
 
         body.appendChild(grid);
     }
@@ -726,11 +762,11 @@ function createChannelCard(channel) {
         return btn;
     };
 
-    actions.appendChild(mkBtn('↻ Refresh', '', () => refreshSingleChannel(channel.channel)));
-    actions.appendChild(mkBtn('✎ User', '', () => openOverwriteModal(channel.channel)));
-    actions.appendChild(mkBtn('Reset', '', () => resetChannel(channel.channel)));
+    actions.appendChild(mkBtn(t("ui.refresh", "↻ Refresh"), '', () => refreshSingleChannel(channel.channel)));
+    actions.appendChild(mkBtn(t("ui.user-message", "✎ User"), '', () => openOverwriteModal(channel.channel)));
+    actions.appendChild(mkBtn(t("ui.reset", "Reset"), '', () => resetChannel(channel.channel)));
     if (spoolmanActive) {
-        actions.appendChild(mkBtn('⊕ Spoolman', '', () => openSpoolPicker(channel.channel)));
+        actions.appendChild(mkBtn(t("ui.spoolman", "⊕ Spoolman"), '', () => openSpoolPicker(channel.channel)));
     }
 
     card.appendChild(actions);
@@ -859,29 +895,29 @@ function colorName(value) {
     const [red, green, blue] = [0, 2, 4].map(at => parseInt(color.slice(at, at + 2), 16));
     const max = Math.max(red, green, blue);
     const min = Math.min(red, green, blue);
-    if (max - min < 32) return max > 200 ? 'White' : (max < 64 ? 'Black' : 'Gray');
+    if (max - min < 32) return max > 200 ? t("ui.white", "White") : (max < 64 ? t("ui.black", "Black") : t("ui.gray", "Gray"));
 
     const degrees = 60 * (max === red
         ? (((green - blue) / (max - min)) + 6) % 6
         : max === green
             ? ((blue - red) / (max - min)) + 2
             : ((red - green) / (max - min)) + 4);
-    if (degrees >= 10 && degrees < 40 && max < 160) return 'Brown';
-    if (degrees < 15)  return 'Red';
-    if (degrees < 40)  return 'Orange';
-    if (degrees < 70)  return 'Yellow';
-    if (degrees < 165) return 'Green';
-    if (degrees < 195) return 'Cyan';
-    if (degrees < 255) return 'Blue';
-    if (degrees < 290) return 'Purple';
-    if (degrees < 330) return 'Magenta';
-    return 'Red';
+    if (degrees >= 10 && degrees < 40 && max < 160) return t("ui.brown", "Brown");
+    if (degrees < 15)  return t("ui.red", "Red");
+    if (degrees < 40)  return t("ui.orange", "Orange");
+    if (degrees < 70)  return t("ui.yellow", "Yellow");
+    if (degrees < 165) return t("ui.green", "Green");
+    if (degrees < 195) return t("ui.cyan", "Cyan");
+    if (degrees < 255) return t("ui.blue", "Blue");
+    if (degrees < 290) return t("ui.purple", "Purple");
+    if (degrees < 330) return t("ui.magenta", "Magenta");
+    return t("ui.red", "Red");
 }
 
 function defaultFilamentName(material, variant, color) {
     const parts = [cleanText(material), cleanText(variant), colorName(color)].filter(Boolean);
     const deduped = parts.filter((part, at) => at === 0 || normalizeText(part) !== normalizeText(parts[at - 1]));
-    return deduped.join(' ') || 'Custom Filament';
+    return deduped.join(' ') || t("ui.custom-filament", "Custom Filament");
 }
 
 function canCreateSpool(channel) {
@@ -938,11 +974,11 @@ function buildFilamentPayload(values, vendorId) {
     const color = normalizeColor(values?.color);
     const name = cleanText(values?.name);
     const material = cleanText(values?.material);
-    if (!name) throw new Error('Filament name is required');
-    if (!material) throw new Error('Material is required');
-    if (!color) throw new Error('A valid six-digit colour is required');
-    if (diameter == null || diameter <= 0) throw new Error('Diameter must be greater than zero');
-    if (density == null || density <= 0) throw new Error('Density must be greater than zero');
+    if (!name) throw new Error(t("ui.filament-name-is-required", "Filament name is required"));
+    if (!material) throw new Error(t("ui.material-is-required", "Material is required"));
+    if (!color) throw new Error(t("ui.a-valid-six-digit-colour-is-required", "A valid six-digit colour is required"));
+    if (diameter == null || diameter <= 0) throw new Error(t("ui.diameter-must-be-greater-than-zero", "Diameter must be greater than zero"));
+    if (density == null || density <= 0) throw new Error(t("ui.density-must-be-greater-than-zero", "Density must be greater than zero"));
 
     const payload = {
         name,
@@ -974,9 +1010,9 @@ function buildSpoolPayload(filamentId, values) {
     const uid = normalizeUid(values?.uid);
     const netWeight = finiteNumber(values?.net_weight);
     const tareWeight = finiteNumber(values?.tare_weight);
-    if (!Number.isInteger(id) || id <= 0) throw new Error('A valid filament is required');
-    if (!uid) throw new Error('A valid RFID UID is required');
-    if (netWeight == null || netWeight <= 0) throw new Error('Net weight must be greater than zero');
+    if (!Number.isInteger(id) || id <= 0) throw new Error(t("ui.a-valid-filament-is-required", "A valid filament is required"));
+    if (!uid) throw new Error(t("ui.a-valid-rfid-uid-is-required", "A valid RFID UID is required"));
+    if (netWeight == null || netWeight <= 0) throw new Error(t("ui.net-weight-must-be-greater-than-zero", "Net weight must be greater than zero"));
 
     const payload = {
         filament_id: id,
@@ -1041,14 +1077,14 @@ function uidHtml(uid) {
 }
 
 function describeSpool(spool) {
-    const name = spool?.filament?.name || spool?.filament?.material || 'Unknown filament';
-    return `Spool #${spool?.id} (${name})`;
+    const name = spool?.filament?.name || spool?.filament?.material || t("ui.unknown-filament", "Unknown filament");
+    return t("ui.spool-description", "Spool #{id} ({name})", { id: spool?.id, name });
 }
 
 function ensureChannelUid(channel, expectedUid) {
     const actualUid = currentChannelUid(channel);
     if (actualUid !== normalizeUid(expectedUid)) {
-        throw new Error(`The RFID in Extruder ${channel + 1} changed. Read the spool tag again before continuing.`);
+        throw new Error(t("ui.extruder-rfid-changed", "The RFID in Extruder {channel} changed. Read the spool tag again before continuing.", { channel: channel + 1 }));
     }
 }
 
@@ -1100,21 +1136,16 @@ async function executeSpoolAssignment(channel, targetSpool, uid) {
         }
     }
     rebuildFromCache();
-    throw new Error(`RFID ${formatUid(uid)} assignment could not be verified`);
+    throw new Error(t("ui.assignment-could-not-be-verified", "RFID {uid} assignment could not be verified", { uid: formatUid(uid) }));
 }
 
-const SPOOL_TAB_INTRO = {
-    assign: 'Assigns an existing Spoolman spool to this extruder so its remaining weight is ' +
-        'tracked while printing. A tag in the extruder is linked to that spool, and resolves ' +
-        'to it automatically next time.',
-    create: 'Creates a new Spoolman spool for the tag in this extruder and assigns it. The ' +
-        'fields are seeded from the tag when it carries filament data; a filament with the ' +
-        'same brand, material, subtype and colour is reused rather than duplicated.',
-};
+const spoolTabIntro = tab => tab === 'create'
+    ? t("ui.create-spool-intro", "Creates a Spoolman spool for this tag and assigns it to the extruder. The form uses the filament data stored on the tag and reuses a filament with the same brand, material, subtype and colour.")
+    : t("ui.assign-spool-intro", "Assigns an existing Spoolman spool and tracks its remaining weight while printing. The tag in the extruder is linked to that spool so it can find it again on the next scan.");
 
 function showSpoolTab(tab) {
     const create = tab === 'create';
-    document.getElementById('spoolman-intro').textContent = SPOOL_TAB_INTRO[tab];
+    document.getElementById('spoolman-intro').textContent = spoolTabIntro(tab);
     document.getElementById('spool-tab-assign').classList.toggle('active', !create);
     document.getElementById('spool-tab-create').classList.toggle('active', create);
     document.getElementById('spool-panel-assign').style.display = create ? 'none' : '';
@@ -1126,13 +1157,13 @@ function showSpoolTab(tab) {
 async function openSpoolPicker(channel) {
     spoolPickerChannel = channel;
     const ch = channelsData.find(item => item.channel === channel);
-    document.getElementById('spoolman-modal-title').textContent = `Spoolman — Extruder ${channel + 1}`;
+    document.getElementById('spoolman-modal-title').textContent = t("ui.spoolman-extruder", "Spoolman — Extruder {channel}", { channel: channel + 1 });
     document.getElementById('spoolman-search').value = '';
     prepareCreateSpoolForm(channel);
     document.getElementById('spool-tab-create').disabled = !canCreateSpool(ch);
     showSpoolTab('assign');
     const list = document.getElementById('spoolman-list');
-    list.innerHTML = '<div class="spoolman-loading"><span class="spinner"></span> Loading…</div>';
+    list.innerHTML = `<div class="spoolman-loading"><span class="spinner"></span> ${message("ui.loading", "Loading…")}</div>`;
     // The search box re-renders from this state, so clear the previous channel's.
     spoolPickerSpools = [];
     spoolPickerCurrentId = null;
@@ -1147,7 +1178,7 @@ async function openSpoolPicker(channel) {
             findMatchingSpools(spools, ch?.rfid_data).map(spool => Number(spool.id)));
         renderSpoolList('');
     } catch (err) {
-        list.innerHTML = `<div class="spoolman-empty">${escHtml(`Failed to load Spoolman: ${err.message}`)}</div>`;
+        list.innerHTML = `<div class="spoolman-empty">${message("ui.failed-to-load-spoolman", "Failed to load Spoolman: {error}", { error: err.message })}</div>`;
     }
 }
 
@@ -1165,7 +1196,7 @@ function spoolPickerItem(spool) {
         parent.appendChild(span);
         return span;
     }
-    const name     = spool.filament.name || spool.filament.material || 'Unknown';
+    const name     = spool.filament.name || spool.filament.material || t("ui.unknown", "Unknown");
     const vendor   = spool.filament.vendor?.name || '';
     const material = spool.filament.material || '';
     const meta     = [vendor, material].filter(Boolean).join(' · ');
@@ -1181,9 +1212,9 @@ function spoolPickerItem(spool) {
     const uids = parseCardUids(spool);
     const info = add(item, 'info');
     const title = add(info, 'name', name);
-    if (suggested) add(title, 'badge', 'suggested');
+    if (suggested) add(title, 'badge', t("ui.suggested", "suggested"));
     add(info, 'meta', meta);
-    add(info, 'uids', uids.length ? uids.map(formatUid).join(', ') : 'no RFID tags');
+    add(info, 'uids', uids.length ? uids.map(formatUid).join(', ') : t("ui.no-rfid-tags", "no RFID tags"));
     const right = add(item, 'right');
     add(right, 'weight', weight);
     add(right, 'id', '#' + spool.id);
@@ -1206,7 +1237,7 @@ function renderSpoolList(filter) {
     });
 
     if (filtered.length === 0) {
-        list.innerHTML = '<div class="spoolman-empty">No spools found</div>';
+        list.innerHTML = `<div class="spoolman-empty">${message("ui.no-spools-found", "No spools found")}</div>`;
         return;
     }
 
@@ -1220,9 +1251,9 @@ function renderSpoolList(filter) {
 
     list.innerHTML = '';
     const groups = [
-        ['Assigned to this extruder', current],
-        ['Suggested spools', suggested],
-        ['All spools', rest],
+        [t("ui.assigned-to-this-extruder", "Assigned to this extruder"), current],
+        [t("ui.suggested-spools", "Suggested spools"), suggested],
+        [t("ui.all-spools", "All spools"), rest],
     ].filter(([, spools]) => spools.length > 0);
     for (const [label, spools] of groups) {
         // A single group is the whole list, so it needs no heading.
@@ -1245,11 +1276,11 @@ async function pickSpool(spoolId) {
         const spools = await fetchSpoolmanList('/v1/spool');
         ensureChannelUid(channel, uid);
         const target = spools.find(spool => Number(spool.id) === Number(spoolId));
-        if (!target) throw new Error(`Spool #${spoolId} no longer exists`);
+        if (!target) throw new Error(t("ui.spool-no-longer-exists", "Spool #{id} no longer exists", { id: spoolId }));
 
         const owners = uid ? findUidOwners(spools, uid) : [];
         if (owners.length > 1) {
-            throw new Error(`RFID ${formatUid(uid)} is already stored on multiple spools (${owners.map(owner => `#${owner.id}`).join(', ')}). Resolve the duplicate in Spoolman first.`);
+            throw new Error(t("ui.duplicate-spool-rfid", "RFID {uid} is already stored on multiple spools ({spools}). Resolve the duplicate in Spoolman first.", { uid: formatUid(uid), spools: owners.map(owner => `#${owner.id}`).join(', ') }));
         }
         const other = owners.find(owner => Number(owner.id) !== Number(target.id)) || null;
         const targetUids = parseCardUids(target);
@@ -1257,22 +1288,22 @@ async function pickSpool(spoolId) {
         // Storing the first UID on a spool is the expected case; taking one off
         // another spool, or adding to a spool that already has tags, is not.
         if (uid && (other || (targetUids.length > 0 && !targetUids.includes(uid)))) {
-            const rows = [{ label: 'RFID tag', html: uidHtml(uid) }];
-            if (other) rows.push({ label: 'Currently on', value: describeSpool(other) });
-            rows.push({ label: other ? 'Moving to' : 'Adding to', value: describeSpool(target) });
+            const rows = [{ label: t("ui.rfid-tag", "RFID tag"), html: uidHtml(uid) }];
+            if (other) rows.push({ label: t("ui.currently-on", "Currently on"), value: describeSpool(other) });
+            rows.push({ label: other ? t("ui.moving-to", "Moving to") : t("ui.adding-to", "Adding to"), value: describeSpool(target) });
             if (targetUids.length > 0) {
-                rows.push({ label: 'Already has', html: targetUids.map(uidHtml).join(', ') });
+                rows.push({ label: t("ui.already-has", "Already has"), html: targetUids.map(uidHtml).join(', ') });
             }
-            if (!await requestConfirmation(other ? 'Move RFID' : 'Add Another RFID', rows)) return;
+            if (!await requestConfirmation(other ? t("ui.move-rfid", "Move RFID") : t("ui.add-another-rfid", "Add Another RFID"), rows)) return;
             ensureChannelUid(channel, uid);
         }
 
         closeModal('spoolman-modal');
-        showStatus('Assigning spool…', 'info');
+        showStatus(t("ui.assigning-spool", "Assigning spool…"), 'info');
         await executeSpoolAssignment(channel, target, uid);
-        showStatus(`Spool #${spoolId} assigned to Extruder ${channel + 1}`, 'success');
+        showStatus(t("ui.spool-assigned", "Spool #{id} assigned to Extruder {channel}", { id: spoolId, channel: channel + 1 }), 'success');
     } catch (err) {
-        showStatus(`Failed to assign spool: ${err.message}`, 'error');
+        showStatus(t("ui.failed-to-assign-spool", "Failed to assign spool: {error}", { error: err.message }), 'error');
     } finally {
         spoolAssignmentBusy = false;
     }
@@ -1281,21 +1312,21 @@ async function pickSpool(spoolId) {
 async function clearSpoolForChannel(channel) {
     const assigned = spoolPickerCurrentId != null ? spoolmanSpools.get(Number(spoolPickerCurrentId)) : null;
     const rows = [
-        { label: 'Extruder', value: String(channel + 1) },
-        { label: 'Assigned to', value: assigned ? describeSpool(assigned)
-            : spoolPickerCurrentId != null ? `Spool #${spoolPickerCurrentId}` : 'Nothing' },
+        { label: t("ui.extruder", "Extruder"), value: String(channel + 1) },
+        { label: t("ui.assigned-to", "Assigned to"), value: assigned ? describeSpool(assigned)
+            : spoolPickerCurrentId != null ? t("ui.spool-number", "Spool #{id}", { id: spoolPickerCurrentId }) : t("ui.nothing", "Nothing") },
     ];
     // SpoolLink unlinks the tag in the extruder too, so the next scan does not
     // reassign the same spool.
     const uid = currentChannelUid(channel);
-    if (uid) rows.push({ label: 'Unlinks RFID', html: uidHtml(uid) });
-    if (!await requestConfirmation('Clear Spool', rows)) return;
+    if (uid) rows.push({ label: t("ui.unlinks-rfid", "Unlinks RFID"), html: uidHtml(uid) });
+    if (!await requestConfirmation(t("ui.clear-spool", "Clear Spool"), rows)) return;
 
     closeModal('spoolman-modal');
     try {
-        showStatus('Clearing spool…', 'info');
+        showStatus(t("ui.clearing-spool", "Clearing spool…"), 'info');
         const confirmed = await assignSpool(channel, 0, uid);
-        showStatus(`Extruder ${channel + 1} spool cleared`, 'success');
+        showStatus(t("ui.extruder-spool-cleared", "Extruder {channel} spool cleared", { channel: channel + 1 }), 'success');
         if (uid && assigned) {
             // With the SET_SPOOL_ID fallback, the unlink runs after the gcode returns.
             if (!confirmed) await new Promise(resolve => setTimeout(resolve, 1500));
@@ -1304,7 +1335,7 @@ async function clearSpoolForChannel(channel) {
             rebuildFromCache();
         }
     } catch (err) {
-        showStatus(`Failed to clear spool: ${err.message}`, 'error');
+        showStatus(t("ui.failed-to-clear-spool", "Failed to clear spool: {error}", { error: err.message }), 'error');
     }
 }
 
@@ -1323,7 +1354,7 @@ function setCreateSpoolNotice(message, type = 'warning') {
 
 function setCreateSpoolBusy(busy) {
     if (createSpoolContext) createSpoolContext.busy = busy;
-    document.getElementById('create-spool-submit').textContent = busy ? 'Working…' : 'Create and Assign';
+    document.getElementById('create-spool-submit').textContent = busy ? t("ui.working", "Working…") : t("ui.create-and-assign", "Create and Assign");
     for (const id of ['create-spool-submit', 'create-spool-cancel',
                       'spool-tab-assign', 'spool-tab-create']) {
         document.getElementById(id).disabled = busy;
@@ -1384,8 +1415,7 @@ function prepareCreateSpoolForm(channelNumber) {
     document.getElementById('create-spool-uid').textContent = formatUid(uid);
     applyCreateSpoolDefaults(metadata);
     if (!hasTagFilament(metadata)) {
-        setCreateSpoolNotice('This tag carries no complete filament data. Fill in the filament ' +
-            'details; the new spool is linked to the tag by its UID.');
+        setCreateSpoolNotice(t("ui.tag-incomplete-filament-data", "This tag does not contain complete filament data. Fill in the filament details. The new spool links to the tag by its UID."));
     }
 }
 
@@ -1405,8 +1435,8 @@ async function ensureSpoolmanVendor(vendors, vendorName, created) {
     if (existing) return existing;
 
     const vendor = await spoolmanRequest('POST', '/v1/vendor', { body: { name: cleanText(vendorName) } });
-    if (!vendor?.id) throw new Error('Spoolman did not return the created vendor ID');
-    created.push(`vendor #${vendor.id}`);
+    if (!vendor?.id) throw new Error(t("ui.spoolman-did-not-return-the-created-vendor-id", "Spoolman did not return the created vendor ID"));
+    created.push(t("ui.created-vendor", "vendor #{id}", { id: vendor.id }));
     return vendor;
 }
 
@@ -1418,7 +1448,7 @@ async function handleCreateSpool(event) {
 
     const created = [];
     setCreateSpoolBusy(true);
-    setCreateSpoolNotice('Rechecking Spoolman before creating records…');
+    setCreateSpoolNotice(t("ui.rechecking-spoolman-before-creating-records", "Rechecking Spoolman before creating records…"));
 
     try {
         const values = Object.fromEntries(new FormData(event.currentTarget));
@@ -1426,7 +1456,7 @@ async function handleCreateSpool(event) {
         // half-created vendor behind.
         const filamentPayload = buildFilamentPayload(values, null);
         const vendorName = cleanText(values.vendor);
-        if (!vendorName) throw new Error('Brand is required');
+        if (!vendorName) throw new Error(t("ui.brand-is-required", "Brand is required"));
 
         ensureChannelUid(context.channel, context.uid);
         const [spools, vendors, filaments] = await Promise.all([
@@ -1439,15 +1469,15 @@ async function handleCreateSpool(event) {
         const owners = findUidOwners(spools, context.uid);
         if (owners.length > 1) {
             const ids = owners.map(owner => `#${owner.id}`).join(', ');
-            throw new Error(`This tag is stored on multiple spools (${ids}); resolve the duplicate in Spoolman first`);
+            throw new Error(t("ui.tag-multiple-spools", "This tag is stored on multiple spools ({spools}). Resolve the duplicate in Spoolman first.", { spools: ids }));
         }
         if (owners.length === 1) {
             // SpoolLink linked the tag while the dialog was open; honour that
             // instead of creating a spool that would fight it for the UID.
             const owner = owners[0];
-            setCreateSpoolNotice(`The tag was linked to spool #${owner.id} while this dialog was open. Assigning that spool instead…`);
+            setCreateSpoolNotice(t("ui.tag-linked-to-spool", "The tag was linked to spool #{id} while this dialog was open. Assigning that spool instead…", { id: owner.id }));
             await executeSpoolAssignment(context.channel, owner, context.uid);
-            finishCreateSpool(`Existing spool #${owner.id} assigned to Extruder ${context.channel + 1}`);
+            finishCreateSpool(t("ui.existing-spool-assigned", "Existing spool #{id} assigned to Extruder {channel}", { id: owner.id, channel: context.channel + 1 }));
             return;
         }
 
@@ -1456,8 +1486,8 @@ async function handleCreateSpool(event) {
             const vendor = await ensureSpoolmanVendor(vendors, vendorName, created);
             filament = await spoolmanRequest('POST', '/v1/filament',
                 { body: { ...filamentPayload, vendor_id: Number(vendor.id) } });
-            if (!filament?.id) throw new Error('Spoolman did not return the created filament ID');
-            created.push(`filament #${filament.id}`);
+            if (!filament?.id) throw new Error(t("ui.spoolman-did-not-return-the-created-filament-id", "Spoolman did not return the created filament ID"));
+            created.push(t("ui.created-filament", "filament #{id}", { id: filament.id }));
         }
 
         const spool = await spoolmanRequest('POST', '/v1/spool', {
@@ -1467,26 +1497,28 @@ async function handleCreateSpool(event) {
                 tare_weight: values.tare_weight,
             }),
         });
-        if (!Number.isSafeInteger(spool?.id)) throw new Error('Spoolman did not return the created spool ID');
-        created.push(`spool #${spool.id}`);
+        if (!Number.isSafeInteger(spool?.id)) throw new Error(t("ui.spoolman-did-not-return-the-created-spool-id", "Spoolman did not return the created spool ID"));
+        created.push(t("ui.created-spool", "spool #{id}", { id: spool.id }));
 
         if (spoolmanTagApi) {
-            setCreateSpoolNotice(`Spool #${spool.id} created. Attaching its RFID tag…`);
+            setCreateSpoolNotice(t("ui.attaching-spool-rfid", "Spool #{id} created. Attaching its RFID tag…", { id: spool.id }));
             await spoolmanRequest('POST', `/v1/spool/${spool.id}/tag`, { body: { uid: context.uid } });
-            created.push(`tag ${formatUid(context.uid)} on spool #${spool.id}`);
+            created.push(t("ui.created-tag", "tag {uid} on spool #{id}", { uid: formatUid(context.uid), id: spool.id }));
         }
 
-        setCreateSpoolNotice(`Spool #${spool.id} created. Linking and verifying its RFID…`);
+        setCreateSpoolNotice(t("ui.verifying-spool-rfid", "Spool #{id} created. Linking and verifying its RFID…", { id: spool.id }));
         await executeSpoolAssignment(context.channel, spool, context.uid);
-        finishCreateSpool(`Spool #${spool.id} created and assigned to Extruder ${context.channel + 1}`);
+        finishCreateSpool(t("ui.spool-created-and-assigned", "Spool #{id} created and assigned to Extruder {channel}", { id: spool.id, channel: context.channel + 1 }));
     } catch (err) {
         // Nothing is rolled back: each record is valid on its own, and a retry
         // reuses them rather than creating a second set.
         const retained = created.length
-            ? ` Records already created were kept for a safe retry: ${created.join(', ')}.`
-            : '';
-        setCreateSpoolNotice(`${err.message.replace(/\.$/, '')}.${retained}`, 'error');
-        showStatus(`Create spool failed: ${err.message}`, 'error');
+            ? t("ui.records-kept", "{error} Records already created were kept for a safe retry: {records}.", {
+                error: err.message, records: new Intl.ListFormat(window.U1I18n.locale).format(created),
+            })
+            : err.message;
+        setCreateSpoolNotice(retained, 'error');
+        showStatus(t("ui.create-spool-failed", "Create spool failed: {error}", { error: err.message }), 'error');
     } finally {
         if (createSpoolContext === context) setCreateSpoolBusy(false);
     }
@@ -1501,7 +1533,7 @@ function openMismatchModal(channel) {
     const forceGenericApplied = !!ch.force_generic_applied;
 
     document.getElementById('mismatch-modal-title').textContent =
-        `Tag Mismatch — Extruder ${channel + 1}`;
+        t("ui.tag-mismatch-extruder", "Tag Mismatch — Extruder {channel}", { channel: channel + 1 });
     document.getElementById('mismatch-apply').dataset.channel = channel;
 
     const rfid      = ch.rfid_data || {};
@@ -1510,7 +1542,7 @@ function openMismatchModal(channel) {
     const sm        = spoolInfo?.filament || null;
     const smColor   = sm?.color_hex ? sm.color_hex.replace('#', '').toUpperCase() : null;
 
-    const otherLabel   = sm ? 'Spoolman' : 'Printer Config';
+    const otherLabel   = sm ? 'Spoolman' : t("ui.printer-config", "Printer Config");
     const otherType    = sm ? sm.material          : f.type;
     const otherVendor  = sm ? sm.vendor?.name      : f.brand;
     const otherSubtype = sm ? null                 : f.subtype;
@@ -1521,19 +1553,19 @@ function openMismatchModal(channel) {
     const hexVal = h => h ? `#${h}` : '—';
 
     const rows = [];
-    if (rfid.type     || otherType)    rows.push({ label: 'Type',    rfid: rfid.type     || '—', other: otherType    || '—', differs: cmpStr(rfid.type,     otherType) });
-    if (rfid.vendor || otherVendor) rows.push({ label: 'Vendor', rfid: rfid.vendor || '—', other: otherVendor || '—', differs: !forceGenericApplied && cmpStr(rfid.vendor, otherVendor) });
-    if (rfid.sub_type || otherSubtype) rows.push({ label: 'Subtype', rfid: rfid.sub_type || '—', other: otherSubtype || '—', differs: cmpStr(rfid.sub_type, otherSubtype) });
-    if (rfid.color    || otherColor)   rows.push({ label: 'Color',   rfid: hexVal(rfid.color),   other: hexVal(otherColor),  differs: cmpHex(rfid.color, otherColor) });
-    if (rfid.bed_temp != null) rows.push({ label: 'Bed',    rfid: `${rfid.bed_temp} °C`,                          other: '—', differs: false });
-    if (rfid.min_temp != null) rows.push({ label: 'Hotend', rfid: `${rfid.min_temp}–${rfid.max_temp ?? '?'} °C`, other: '—', differs: false });
+    if (rfid.type     || otherType)    rows.push({ label: t("ui.type", "Type"),    rfid: rfid.type     || '—', other: otherType    || '—', differs: cmpStr(rfid.type,     otherType) });
+    if (rfid.vendor || otherVendor) rows.push({ label: t("ui.vendor", "Vendor"), rfid: rfid.vendor || '—', other: otherVendor || '—', differs: !forceGenericApplied && cmpStr(rfid.vendor, otherVendor) });
+    if (rfid.sub_type || otherSubtype) rows.push({ label: t("ui.subtype", "Subtype"), rfid: rfid.sub_type || '—', other: otherSubtype || '—', differs: cmpStr(rfid.sub_type, otherSubtype) });
+    if (rfid.color    || otherColor)   rows.push({ label: t("ui.color", "Color"),   rfid: hexVal(rfid.color),   other: hexVal(otherColor),  differs: cmpHex(rfid.color, otherColor) });
+    if (rfid.bed_temp != null) rows.push({ label: t("ui.bed", "Bed"),    rfid: `${rfid.bed_temp} °C`,                          other: '—', differs: false });
+    if (rfid.min_temp != null) rows.push({ label: t("ui.hotend", "Hotend"), rfid: `${rfid.min_temp}–${rfid.max_temp ?? '?'} °C`, other: '—', differs: false });
 
     const content = document.getElementById('mismatch-content');
     content.innerHTML = '';
 
     const hdr = document.createElement('div');
     hdr.className = 'mismatch-row mismatch-header';
-    hdr.innerHTML = `<span></span><span>RFID Tag</span><span>${escHtml(otherLabel)}</span>`;
+    hdr.innerHTML = `<span></span><span>${message("ui.rfid-tag", "RFID tag")}</span><span>${escHtml(otherLabel)}</span>`;
     content.appendChild(hdr);
 
     rows.forEach(r => {
@@ -1605,7 +1637,7 @@ function initializeModals() {
         const rfid = ch?.rfid_data;
         closeModal('mismatch-modal');
         if (!rfid || !rfid.type) {
-            showStatus('No RFID filament data to apply', 'error');
+            showStatus(t("ui.no-rfid-filament-data-to-apply", "No RFID filament data to apply"), 'error');
             return;
         }
         // Push the tag's data straight into print_task_config rather than
@@ -1625,11 +1657,11 @@ function initializeModals() {
                 'ALPHA=255',
                 'FORCE=1',
             ].join(' ');
-            showStatus('Applying RFID data…', 'info');
+            showStatus(t("ui.applying-rfid-data", "Applying RFID data…"), 'info');
             await sendGcode(gcode);
-            showStatus('RFID data applied', 'success');
+            showStatus(t("ui.rfid-data-applied", "RFID data applied"), 'success');
         } catch (err) {
-            showStatus(`Failed: ${err.message}`, 'error');
+            showStatus(t("ui.failed-detail", "Failed: {error}", { error: err.message }), 'error');
         }
     });
 
@@ -1673,11 +1705,11 @@ function initializeModals() {
 async function resetChannel(channel) {
     if (!wsReady) return;
     try {
-        showStatus(`Resetting extruder ${channel + 1}…`, 'info');
+        showStatus(t("ui.resetting-extruder", "Resetting extruder {channel}…", { channel: channel + 1 }), 'info');
         await sendGcode(`FILAMENT_DT_CLEAR CHANNEL=${channel}`);
-        showStatus(`Extruder ${channel + 1} reset`, 'success');
+        showStatus(t("ui.extruder-reset", "Extruder {channel} reset", { channel: channel + 1 }), 'success');
     } catch (err) {
-        showStatus(`Reset failed: ${err.message}`, 'error');
+        showStatus(t("ui.reset-failed", "Reset failed: {error}", { error: err.message }), 'error');
     }
 }
 
@@ -1696,7 +1728,7 @@ const MATERIALS = [
 ];
 const BRAND_ITEMS = ['Generic', 'Bambu Lab', 'Hatchbox', 'eSun', 'Overture',
                      'SUNLU', 'Polymaker', 'Prusament', 'Snapmaker', 'Jayo'];
-const SUBTYPE_ITEMS = [{ label: 'None', value: '' }, 'Basic', 'Matte', 'SnapSpeed',
+const SUBTYPE_ITEMS = [{ get label() { return t("ui.none", "None"); }, value: '' }, 'Basic', 'Matte', 'SnapSpeed',
                        'Silk', 'Support', 'HF', '95A', '95A HF', '90A', '85A',
                        'Wood', 'Translucent'];
 
@@ -1770,7 +1802,7 @@ function initFilamentPalette(name) {
         palette.appendChild(createPaletteTile(itemLabel(item), value, () => setFilamentPaletteValue(name, value)));
     });
     if (config.customInputId) {
-        palette.appendChild(createPaletteTile('Custom', 'custom', () => setFilamentPaletteValue(name, 'custom')));
+        palette.appendChild(createPaletteTile(t("ui.custom", "Custom"), 'custom', () => setFilamentPaletteValue(name, 'custom')));
     }
 }
 
@@ -2005,9 +2037,9 @@ function renderColorSlotContent(index) {
 
     slot.innerHTML =
         `<div class="color-slot-header">` +
-            `<input type="text" class="color-hex-input" maxlength="6" spellcheck="false">` +
+            `<input type="text" class="color-hex-input" ${messageAttr("ui.hex-color", "Hex color", "aria-label")} maxlength="6" spellcheck="false">` +
             `<div class="color-preview" aria-hidden="true"></div>` +
-            (index === 0 ? '' : `<button type="button" class="color-toggle-btn" aria-label="Remove color">&times;</button>`) +
+            (index === 0 ? '' : `<button type="button" class="color-toggle-btn" ${messageAttr("ui.remove-color", "Remove color", "aria-label")}>&times;</button>`) +
         `</div>` +
         `<canvas class="color-sv"></canvas>` +
         `<canvas class="color-hue"></canvas>`;
@@ -2064,7 +2096,7 @@ function renderColorList() {
         const addBtn = document.createElement('button');
         addBtn.type = 'button';
         addBtn.className = 'color-slot-add-btn';
-        addBtn.textContent = '+ Add color';
+        addBtn.textContent = t("ui.add-color", "+ Add color");
         addBtn.addEventListener('click', () => {
             const next = colorSlotState.findIndex(st => !st.enabled);
             if (next !== -1) enableColorSlot(next);
@@ -2112,7 +2144,7 @@ function resizeVisibleColorCanvases() {
 
 function openOverwriteModal(channel) {
     const form = document.getElementById('overwrite-form');
-    document.getElementById('overwrite-modal-title').textContent = `User Filament — Extruder ${channel + 1}`;
+    document.getElementById('overwrite-modal-title').textContent = t("ui.user-filament-extruder", "User Filament — Extruder {channel}", { channel: channel + 1 });
     form.reset();
     form.elements.channel.value = channel;
     setFilamentValue('material', 'PLA');
@@ -2134,11 +2166,11 @@ function openOverwriteModal(channel) {
     }
 
     const sources = [];
-    if (ch && ch.official) sources.push('an RFID tag');
+    if (ch && ch.official) sources.push(t("ui.an-rfid-tag", "an RFID tag"));
     if (ch && ch.spool_id != null) sources.push('Spoolman');
     const warningEl = document.getElementById('overwrite-warning');
     if (sources.length) {
-        warningEl.textContent = `This extruder's filament is currently set from ${sources.join(' and ')}. Saving here will overwrite it.`;
+        warningEl.textContent = t("ui.overwrite-filament-warning", "This extruder's filament is currently set from {sources}. Saving here will overwrite it.", { sources: new Intl.ListFormat(window.U1I18n.locale).format(sources) });
         warningEl.style.display = '';
     } else {
         warningEl.style.display = 'none';
@@ -2176,12 +2208,12 @@ async function handleOverwriteFilament(e) {
             `ALPHA=${alphaDec}`,
             'FORCE=1',
         ].join(' ');
-        showStatus('Setting filament…', 'info');
+        showStatus(t("ui.setting-filament", "Setting filament…"), 'info');
         await sendGcode(gcode);
         closeModal('overwrite-modal');
-        showStatus(`Extruder ${parseInt(channel) + 1} filament set`, 'success');
+        showStatus(t("ui.extruder-filament-set", "Extruder {channel} filament set", { channel: parseInt(channel) + 1 }), 'success');
     } catch (err) {
-        showStatus(`Failed: ${err.message}`, 'error');
+        showStatus(t("ui.failed-detail", "Failed: {error}", { error: err.message }), 'error');
     }
 }
 

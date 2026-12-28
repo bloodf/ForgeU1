@@ -208,7 +208,7 @@ button, input, select, textarea {
 .skip-link {
   position: fixed;
   top: -100px;
-  left: 12px;
+  inset-inline-start: 12px;
   z-index: 999;
   padding: 10px 16px;
   background: var(--u1-primary);
@@ -432,6 +432,32 @@ button, input, select, textarea {
   gap: 14px;
 }
 
+.locale-select {
+  min-width: 0;
+  max-width: 8.5rem;
+  min-height: 36px;
+  padding-inline: 6px;
+  border: 1px solid var(--u1-border);
+  border-radius: var(--u1-radius-sm);
+  background: var(--u1-surface);
+  color: var(--u1-text);
+  font: inherit;
+}
+
+.command-actions .ask-ai-tb {
+  max-inline-size: 8rem;
+  white-space: normal;
+  line-height: 1.15;
+}
+
+.terminal-log,
+pre,
+code,
+.version-chip {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
 .command-identity {
   display: flex;
   flex-direction: column;
@@ -500,7 +526,7 @@ button, input, select, textarea {
   background: var(--u1-inset);
   color: var(--u1-text-muted);
   cursor: pointer;
-  text-align: left;
+  text-align: start;
   transition: border-color 120ms var(--u1-ease), background-color 120ms var(--u1-ease);
 }
 
@@ -540,7 +566,7 @@ button, input, select, textarea {
 
 .popover-menu {
   position: absolute;
-  right: 0;
+  inset-inline-end: 0;
   top: calc(100% + 6px);
   z-index: var(--u1-z-popover);
   min-width: 185px;
@@ -567,7 +593,7 @@ button, input, select, textarea {
   background: transparent;
   color: var(--u1-text);
   font-size: 13.5px;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   text-decoration: none;
 }
@@ -955,7 +981,8 @@ button, input, select, textarea {
 .machine-card::after {
   content: "";
   position: absolute;
-  inset: 0 20px auto auto;
+  inset-block-start: 0;
+  inset-inline-end: 20px;
   width: 95px;
   height: 5px;
   background: repeating-linear-gradient(to right, var(--u1-control-border) 0 1px, transparent 1px 8px);
@@ -1126,7 +1153,7 @@ button, input, select, textarea {
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   word-break: break-word;
-  text-align: right;
+  text-align: end;
 }
 
 .metric-value.muted {
@@ -1326,7 +1353,7 @@ button, input, select, textarea {
   background: var(--u1-surface);
   border: none;
   color: var(--u1-text);
-  text-align: left;
+  text-align: start;
 }
 
 button.group-header {
@@ -1530,7 +1557,7 @@ button.group-header:hover {
 
 .select-arrow {
   position: absolute;
-  right: 12px;
+  inset-inline-end: 12px;
   top: 50%;
   transform: translateY(-50%);
   width: 16px;
@@ -1578,7 +1605,7 @@ button.group-header:hover {
   border: 1px solid var(--u1-border);
   background: var(--u1-inset);
   color: var(--u1-text);
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   display: flex;
   flex-direction: column;
@@ -2199,7 +2226,8 @@ dialog:not([open]) {
 .execution-drawer {
   width: min(680px, 100vw);
   height: 100dvh;
-  margin: 0 0 0 auto;
+  margin-block: 0;
+  margin-inline: auto 0;
   background: var(--u1-surface);
   border-inline-start: 1px solid var(--u1-border);
   box-shadow: var(--u1-shadow-overlay);
@@ -2380,7 +2408,8 @@ dialog:not([open]) {
 .help-drawer {
   width: min(var(--u1-drawer-width), 100vw);
   height: 100dvh;
-  margin: 0 0 0 auto;
+  margin-block: 0;
+  margin-inline: auto 0;
   background: var(--u1-surface);
   border-inline-start: 1px solid var(--u1-border);
   box-shadow: var(--u1-shadow-overlay);
@@ -2580,6 +2609,11 @@ dialog:not([open]) {
 
   .command-actions {
     gap: 6px;
+  }
+
+  .locale-select,
+  .command-actions .ask-ai-tb {
+    max-inline-size: 5.5rem;
   }
 
   #refresh-btn {

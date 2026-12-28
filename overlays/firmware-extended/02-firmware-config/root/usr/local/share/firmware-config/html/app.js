@@ -10,6 +10,7 @@
 
   const $ = id => document.getElementById(id);
 
+  const { t, message, richMessage, messageAttr } = window.U1I18n;
   const displayText = window.U1Docs?.displayText || (value => String(value ?? ''));
   const VALID_TABS = new Set(['overview', 'settings', 'actions', 'upgrade', 'docs']);
   const DANGER_GROUPS = new Set(['recovery', 'system']);
@@ -18,34 +19,34 @@
   const MAX_RENDERED_LOG_BYTES = 256 * 1024;
   const MAX_RETAINED_LOG_BYTES = 4 * 1024 * 1024;
 
-  const HOLDERS = [
-    { id: 'top_left', label: 'Upper left' },
-    { id: 'bottom_left', label: 'Lower left' },
-    { id: 'top_right', label: 'Upper right' },
-    { id: 'bottom_right', label: 'Lower right' }
+  const holders = () => [
+    { id: 'top_left', label: t("ui.upper-left", "Upper left") },
+    { id: 'bottom_left', label: t("ui.lower-left", "Lower left") },
+    { id: 'top_right', label: t("ui.upper-right", "Upper right") },
+    { id: 'bottom_right', label: t("ui.lower-right", "Lower right") }
   ];
   const DISPLAY_ORDER = [0, 2, 1, 3];
 
-  const ACTION_VERBS = {
-    'show-status': 'Show versions',
-    'collect-logs': 'Collect logs',
-    'export-extended-config': 'Export backup',
-    'restart-klipper': 'Restart Klipper',
-    'restart-moonraker': 'Restart Moonraker',
-    'spoollink-retry-migration': 'Retry migration',
-    'reset-extended-to-defaults': 'Reset settings',
-    'reset-to-backup-firmware': 'Reset and switch',
-    'switch-to-backup-firmware': 'Switch firmware',
-    'reboot-system': 'Reboot printer'
-  };
+  const actionVerbs = () => ({
+    'show-status': t("ui.show-versions", "Show versions"),
+    'collect-logs': t("ui.collect-logs", "Collect logs"),
+    'export-extended-config': t("ui.export-backup", "Export backup"),
+    'restart-klipper': t("ui.restart-klipper", "Restart Klipper"),
+    'restart-moonraker': t("ui.restart-moonraker", "Restart Moonraker"),
+    'spoollink-retry-migration': t("ui.retry-migration", "Retry migration"),
+    'reset-extended-to-defaults': t("ui.reset-settings", "Reset settings"),
+    'reset-to-backup-firmware': t("ui.reset-and-switch", "Reset and switch"),
+    'switch-to-backup-firmware': t("ui.switch-firmware", "Switch firmware"),
+    'reboot-system': t("ui.reboot-printer", "Reboot printer")
+  });
 
-  const SETTING_CONSEQUENCES = {
-    rfid_holder_mapping: 'Restarts Klipper',
-    'firmware-config': 'May disable this page',
-    rfid: 'Restarts RFID & Klipper',
-    rfid_external_channel_mode: 'Restarts Klipper',
-    spoolman: 'Restarts Moonraker'
-  };
+  const settingConsequences = () => ({
+    rfid_holder_mapping: t("ui.restarts-klipper", "Restarts Klipper"),
+    'firmware-config': t("ui.may-disable-this-page", "May disable this page"),
+    rfid: t("ui.restarts-rfid-klipper", "Restarts RFID & Klipper"),
+    rfid_external_channel_mode: t("ui.restarts-klipper", "Restarts Klipper"),
+    spoolman: t("ui.restarts-moonraker", "Restarts Moonraker")
+  });
 
   const LINK_ICONS = {
     '/': 'i-web',
@@ -117,8 +118,12 @@
     }[ch]));
   }
 
-  function formatRichText(value) {
-    return esc(displayText(value)).replace(/`([^`\n]+)`/g, '<code>$1</code>');
+  function slug(value) {
+    return String(value).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  }
+
+  function statusLabel(section, label) {
+    return t(`status.${section}.item.${slug(label)}.name`, label);
   }
 
   function safeUrl(url) {
@@ -185,7 +190,7 @@
 
   function getOptionLabel(setting, key) {
     const opt = setting.options?.[key];
-    return opt ? opt.label : String(key ?? '');
+    return opt ? t(`setting.${setting.id}.opt.${key}`, opt.label) : String(key ?? '');
   }
 
   // ── Theme & Popovers ───────────────────────────────────────────────
@@ -208,14 +213,14 @@
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = effective === 'light' ? '#edf0f5' : '#090b0f';
 
-    const label = state.theme === 'auto' ? `Auto · ${effective === 'light' ? 'Light' : 'Dark'}` : (state.theme === 'light' ? 'U1 Light' : 'U1 Dark');
+    const label = state.theme === 'auto' ? t("ui.theme-auto-current", "Auto · {name}", { name: effective === 'light' ? t("ui.light", "Light") : t("ui.dark", "Dark") }) : (state.theme === 'light' ? t("ui.u1-light", "U1 Light") : t("ui.u1-dark", "U1 Dark"));
     const iconId = state.theme === 'auto' ? 'i-auto' : (state.theme === 'light' ? 'i-sun' : 'i-moon');
     const btn = $('theme-btn');
     if (btn) {
-      btn.setAttribute('aria-label', `Theme: ${label}`);
-      btn.title = `Theme: ${label}`;
+      btn.setAttribute('aria-label', t("ui.theme-current", "Theme: {name}", { name: label }));
+      btn.title = t("ui.theme-current", "Theme: {name}", { name: label });
       const textEl = btn.querySelector('.theme-label');
-      if (textEl) textEl.textContent = state.theme === 'auto' ? 'Auto' : (state.theme === 'light' ? 'Light' : 'Dark');
+      if (textEl) textEl.textContent = state.theme === 'auto' ? t("ui.auto", "Auto") : (state.theme === 'light' ? t("ui.light", "Light") : t("ui.dark", "Dark"));
       const useEl = $('theme-icon')?.querySelector('use');
       if (useEl) useEl.setAttribute('href', `#${iconId}`);
     }
@@ -276,7 +281,7 @@
     $('service-notice').hidden = !has502;
     $('service-error').hidden = !other5xx;
     if (other5xx) {
-      $('service-error-text').textContent = `Service returned HTTP ${other5xx.code}. Use Refresh to retry.`;
+      $('service-error-text').textContent = t("ui.service-http-error", "Service returned HTTP {code}. Use Refresh to retry.", { code: other5xx.code });
     }
     $('hidden-notice').hidden = !showHidden;
     renderHealthSummary();
@@ -294,9 +299,9 @@
     if (errorKey) state.errors.delete(errorKey);
 
     if (resp.status === 401) {
-      if (errorKey) state.errors.set(errorKey, { code: 401, message: 'Authentication required' });
+      if (errorKey) state.errors.set(errorKey, { code: 401, message: t("ui.authentication-required-message", "Authentication required") });
       updateNotices();
-      throw new Error('Authentication required');
+      throw new Error(t("ui.authentication-required-message", "Authentication required"));
     }
     if (!resp.ok && resp.headers.get('content-type')?.startsWith('text/plain')) {
       const msg = (await resp.text()).trim().replace(/^ERROR:\s*/, '');
@@ -309,9 +314,9 @@
       throw new Error(result.error || result.output || 'HTTP ' + resp.status);
     }
     if (resp.status === 502) {
-      if (errorKey) state.errors.set(errorKey, { code: 502, message: 'Service unavailable' });
+      if (errorKey) state.errors.set(errorKey, { code: 502, message: t("ui.service-unavailable", "Service unavailable") });
       updateNotices();
-      throw new Error('Service unavailable');
+      throw new Error(t("ui.service-unavailable", "Service unavailable"));
     }
     if (resp.status >= 500) {
       if (errorKey) state.errors.set(errorKey, { code: resp.status, message: `HTTP ${resp.status}` });
@@ -356,6 +361,17 @@
     }
   }
 
+  function updatePageTitle(tab) {
+    const titles = {
+      overview: t("ui.overview", "Overview"),
+      settings: t("ui.settings", "Settings"),
+      actions: t("ui.actions", "Actions"),
+      upgrade: t("ui.updates-plugins", "Updates & Plugins"),
+      docs: t("ui.help-docs", "Help & Docs")
+    };
+    document.title = t("ui.page-title", "{page} · Firmware Config", { page: titles[tab] });
+  }
+
   function navigate(tab, opts = {}) {
     if (tab === 'help') tab = 'docs';
     if (!VALID_TABS.has(tab)) tab = 'overview';
@@ -383,14 +399,7 @@
       else a.removeAttribute('aria-current');
     });
 
-    const titles = {
-      overview: 'Overview',
-      settings: 'Settings',
-      actions: 'Actions',
-      upgrade: 'Updates & Plugins',
-      docs: 'Help & Docs'
-    };
-    document.title = `${titles[tab]} · Firmware Config`;
+    updatePageTitle(tab);
 
     if (tab === 'docs' && window.U1Docs) {
       window.U1Docs.renderDocsView(state.docSlug, state.docAnchor, opts.missingAnchor || null);
@@ -475,22 +484,22 @@
     if (!host) return;
     const pills = [];
     if (state.errors.size > 0 && !Object.keys(state.status).length) {
-      pills.push('<span class="health-pill err">Unavailable</span>');
+      pills.push(`<span class="health-pill err">${message("ui.unavailable", "Unavailable")}</span>`);
     } else if (state.errors.size > 0) {
-      pills.push('<span class="health-pill warn">Partial data</span>');
+      pills.push(`<span class="health-pill warn">${message("ui.partial-data", "Partial data")}</span>`);
     } else if (state.lastRefreshAt) {
-      const t = state.lastRefreshAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      pills.push(`<span class="health-pill ok">Updated ${esc(t)}</span>`);
+      const time = state.lastRefreshAt.toLocaleTimeString(window.U1I18n.locale, { hour: '2-digit', minute: '2-digit' });
+      pills.push(`<span class="health-pill ok">${message("ui.updated-at", "Updated {time}", { time })}</span>`);
     }
     const protect = findSetting('protect_active_print');
     if (protect) {
       pills.push(protect.current === 'false'
-        ? '<span class="health-pill warn">Print protection off</span>'
-        : '<span class="health-pill">Print protection on</span>');
+        ? `<span class="health-pill warn">${message("ui.print-protection-off", "Print protection off")}</span>`
+        : `<span class="health-pill">${message("ui.print-protection-on", "Print protection on")}</span>`);
     }
     const preEol = findStatusValue('mmc', /pre-eol/i).split('\n')[0].trim();
-    if (/urgent/i.test(preEol)) pills.push('<span class="health-pill err">eMMC urgent</span>');
-    else if (/warning/i.test(preEol)) pills.push('<span class="health-pill warn">eMMC warning</span>');
+    if (/urgent/i.test(preEol)) pills.push(`<span class="health-pill err">${message("ui.emmc-urgent", "eMMC urgent")}</span>`);
+    else if (/warning/i.test(preEol)) pills.push(`<span class="health-pill warn">${message("ui.emmc-warning", "eMMC warning")}</span>`);
     host.innerHTML = pills.join('');
   }
 
@@ -503,11 +512,11 @@
     const hasVal = rawVal !== null && rawVal !== undefined && String(rawVal).trim() !== '';
     const copyKey = hasVal ? storeCopy(`${keyPrefix}:${idx}`, rawVal) : null;
     const copyBtn = copyKey
-      ? `<button type="button" class="copy-btn" data-copy-key="${esc(copyKey)}" aria-label="Copy ${esc(label)}" title="Copy value">${svgIcon('i-copy', 'icon-sm')}</button>`
+      ? `<button type="button" class="copy-btn" data-copy-key="${esc(copyKey)}" ${messageAttr("ui.copy-metric-label", "Copy {label}", "aria-label", { label })} ${messageAttr("ui.copy-value", "Copy value", "title")}>${svgIcon('i-copy', 'icon-sm')}</button>`
       : '<span></span>';
     return `<div class="metric">
       <dt>${esc(label)}</dt>
-      <dd class="metric-value${hasVal ? '' : ' muted'}">${extraHtml || (hasVal ? esc(rawVal) : 'N/A')}</dd>
+      <dd dir="ltr" class="metric-value${hasVal ? '' : ' muted'}">${extraHtml || (hasVal ? esc(rawVal) : 'N/A')}</dd>
       <dd>${copyBtn}</dd>
     </div>`;
   }
@@ -529,7 +538,7 @@
         const used = total - avail;
         const pct = Math.round((used / total) * 100);
         const cls = pct >= 88 ? 'err' : (pct >= 75 ? 'warn' : '');
-        return `<div class="metric-meter-wrap"><span>${used} / ${total} MB used (${avail} MB free)</span><meter class="metric-meter ${cls}" min="0" max="${total}" value="${used}" aria-label="${esc(label)}: ${pct}% used">${pct}%</meter></div>`;
+        return `<div class="metric-meter-wrap"><span>${message("ui.storage-usage", "{used} / {total} MB used ({available} MB free)", { used, total, available: avail })}</span><meter class="metric-meter ${cls}" min="0" max="${total}" value="${used}" ${messageAttr("ui.percent-used", "{label}: {percent}% used", "aria-label", { label, percent: pct })}>${pct}%</meter></div>`;
       }
     }
     const swapM = String(val).match(SWAP_RE);
@@ -538,7 +547,7 @@
       const total = Number(swapM[2]);
       if (total > 0 && used >= 0 && used <= total) {
         const pct = Math.round((used / total) * 100);
-        return `<div class="metric-meter-wrap"><span>${used} / ${total} MB (${pct}%)</span><meter class="metric-meter" min="0" max="${total}" value="${used}" aria-label="${esc(label)}: ${pct}% used">${pct}%</meter></div>`;
+        return `<div class="metric-meter-wrap"><span>${used} / ${total} MB (${pct}%)</span><meter class="metric-meter" min="0" max="${total}" value="${used}" ${messageAttr("ui.percent-used", "{label}: {percent}% used", "aria-label", { label, percent: pct })}>${pct}%</meter></div>`;
       }
     }
     return esc(val);
@@ -546,9 +555,9 @@
 
   function renderOverviewIdentity() {
     const dev = findStatusValue('version', /device name/i) || 'Snapmaker U1';
-    const ver = findStatusValue('version', /^version$/i) || 'Unknown';
+    const ver = findStatusValue('version', /^version$/i) || t("ui.unknown", "Unknown");
     const layer = findStatusValue('version', /active layer/i) || 'base';
-    const base = findStatusValue('version', /^base$/i) || 'Unknown';
+    const base = findStatusValue('version', /^base$/i) || t("ui.unknown", "Unknown");
     const profile = findStatusValue('version', /^profile$/i) || 'extended';
     const slot = findStatusValue('version', /active firmware/i) || '';
 
@@ -560,7 +569,7 @@
     if (slot) badges.push(`<span class="badge badge-count">Slot ${esc(slot)}</span>`);
     $('machine-profile').innerHTML = badges.join('');
 
-    const layerDisplay = layer === 'base' ? 'Base image' : layer;
+    const layerDisplay = layer === 'base' ? t("ui.base-image", "Base image") : layer;
     $('firmware-strip').innerHTML = `
       <div><dt>Firmware</dt><dd>${esc(ver)}</dd></div>
       <div><dt>Extended layer</dt><dd>${esc(layerDisplay)}</dd></div>
@@ -574,7 +583,7 @@
     const container = $('status-container');
     const entries = Object.entries(state.status).filter(([, sec]) => !sec.hidden || showHidden);
     if (!entries.length) {
-      container.innerHTML = '<div class="empty-state span-full"><h3>No status data</h3><p>Status collectors did not return any values.</p></div>';
+      container.innerHTML = `<div class="empty-state span-full"><h3>${message("ui.no-status-data", "No status data")}</h3><p>${message("ui.status-collectors-did-not-return-any-values", "Status collectors did not return any values.")}</p></div>`;
       return;
     }
 
@@ -587,7 +596,7 @@
       handled.add('version');
       for (const item of state.status.version.items || []) {
         if (/^(device name|version|active layer|base|profile|active firmware)$/i.test(item.label)) continue;
-        sysItems.push(item);
+        sysItems.push({ ...item, section: 'version' });
       }
     }
     const mmcStorageItems = [];
@@ -595,13 +604,13 @@
       handled.add('mmc');
       for (const item of state.status.mmc.items || []) {
         if (/pre-eol|life time|emmc|storage|wear/i.test(item.label)) mmcStorageItems.push(item);
-        else sysItems.push(item);
+        else sysItems.push({ ...item, section: 'mmc' });
       }
     }
     if (sysItems.length) {
       cards.push(`<article class="card telemetry-card" data-status-group="system">
-        <header class="card-heading"><div class="card-heading-left">${svgIcon('i-chip', 'icon-sm')}<h2>System</h2></div></header>
-        <dl class="metric-list">${sysItems.map((it, i) => renderMetric(it.label, it.value, 'sys', i)).join('')}</dl>
+        <header class="card-heading"><div class="card-heading-left">${svgIcon('i-chip', 'icon-sm')}<h2>${message("ui.system", "System")}</h2></div></header>
+        <dl class="metric-list">${sysItems.map((it, i) => renderMetric(statusLabel(it.section, it.label), it.value, 'sys', i)).join('')}</dl>
       </article>`);
     }
 
@@ -614,12 +623,12 @@
       if (!items.length) continue;
       const subTitle = state.status[key].title || key;
       const showSub = !(items.length === 1 && subTitle.toLowerCase() === String(items[0].label || '').toLowerCase());
-      netParts.push((showSub ? `<div class="metric-subhead">${esc(subTitle)}</div>` : '') +
-        `<dl class="metric-list">${items.map((it, i) => renderMetric(it.label, it.value, key, i)).join('')}</dl>`);
+      netParts.push((showSub ? `<div class="metric-subhead">${message(`status.${key}.title`, subTitle)}</div>` : '') +
+        `<dl class="metric-list">${items.map((it, i) => renderMetric(statusLabel(key, it.label), it.value, key, i)).join('')}</dl>`);
     }
     if (netParts.length) {
       cards.push(`<article class="card telemetry-card" data-status-group="network">
-        <header class="card-heading"><div class="card-heading-left">${svgIcon('i-network', 'icon-sm')}<h2>Network</h2></div></header>
+        <header class="card-heading"><div class="card-heading-left">${svgIcon('i-network', 'icon-sm')}<h2>${message("ui.network", "Network")}</h2></div></header>
         ${netParts.join('')}
       </article>`);
     }
@@ -627,7 +636,7 @@
     // Storage card (eMMC)
     if (mmcStorageItems.length) {
       cards.push(`<article class="card telemetry-card" data-status-group="storage">
-        <header class="card-heading"><div class="card-heading-left">${svgIcon('i-storage', 'icon-sm')}<h2>Storage</h2></div></header>
+        <header class="card-heading"><div class="card-heading-left">${svgIcon('i-storage', 'icon-sm')}<h2>${message("ui.storage", "Storage")}</h2></div></header>
         <dl class="metric-list">${mmcStorageItems.map((it, i) => {
           const val = String(it.value ?? '');
           let html = '';
@@ -639,7 +648,7 @@
           } else if (/life time/i.test(it.label) && val.includes('%')) {
             html = renderWearMeter(val);
           }
-          return renderMetric(it.label, it.value, 'mmc', i, html);
+          return renderMetric(statusLabel('mmc', it.label), it.value, 'mmc', i, html);
         }).join('')}</dl>
       </article>`);
     }
@@ -654,11 +663,12 @@
         else mainItems.push(it);
       }
       const extHtml = extItems.length
-        ? `<details class="metric-details"><summary>Service memory details (${extItems.length})</summary><dl class="metric-list">${extItems.map((it, i) => renderMetric(it.label, it.value, 'mem-ext', i)).join('')}</dl></details>`
+        ? `<details class="metric-details"><summary>${message("ui.service-memory-details", "Service memory details ({count})", { count: extItems.length })}</summary><dl class="metric-list">${extItems.map((it, i) => renderMetric(statusLabel('memory', it.label), it.value, 'mem-ext', i)).join('')}</dl></details>`
         : '';
       cards.push(`<article class="card telemetry-card" data-status-group="memory">
-        <header class="card-heading"><div class="card-heading-left">${svgIcon('i-memory', 'icon-sm')}<h2>Memory</h2></div></header>
-        <dl class="metric-list">${mainItems.map((it, i) => renderMetric(it.label, it.value, 'mem', i, renderMemoryValue(it.label, it.value || ''))).join('')}</dl>
+        <header class="card-heading"><div class="card-heading-left">${svgIcon('i-memory', 'icon-sm')}<h2>${message("ui.memory", "Memory")}</h2></div></header>
+        <dl class="metric-list">${mainItems.map((it, i) => renderMetric(statusLabel('memory', it.label), it.value, 'mem', i,
+          renderMemoryValue(statusLabel('memory', it.label), it.value || ''))).join('')}</dl>
         ${extHtml}
       </article>`);
     }
@@ -667,8 +677,8 @@
     for (const [key, section] of entries) {
       if (handled.has(key)) continue;
       cards.push(`<article class="card telemetry-card" data-status-group="${esc(key)}">
-        <header class="card-heading"><div class="card-heading-left">${svgIcon('i-info', 'icon-sm')}<h2>${esc(section.title || key)}</h2></div></header>
-        <dl class="metric-list">${(section.items || []).map((it, i) => renderMetric(it.label, it.value, key, i)).join('')}</dl>
+        <header class="card-heading"><div class="card-heading-left">${svgIcon('i-info', 'icon-sm')}<h2>${message(`status.${key}.title`, section.title || key)}</h2></div></header>
+        <dl class="metric-list">${(section.items || []).map((it, i) => renderMetric(statusLabel(key, it.label), it.value, key, i)).join('')}</dl>
       </article>`);
     }
 
@@ -678,7 +688,7 @@
   function renderQuickLinks() {
     const container = $('links-container');
     if (!state.links.length) {
-      container.innerHTML = '<div class="empty-state"><p>No quick links available for the current configuration.</p></div>';
+      container.innerHTML = `<div class="empty-state"><p>${message("ui.no-quick-links-available-for-the-current-configuration", "No quick links available for the current configuration.")}</p></div>`;
       return;
     }
     container.replaceChildren();
@@ -691,8 +701,8 @@
       launcher.rel = 'noopener noreferrer';
       const mark = element('span', 'launcher-icon');
       mark.append(icon(LINK_ICONS[href] || 'i-web'));
-      launcher.append(mark, element('span', 'launcher-label', link.label), icon('i-external', 'launcher-arrow'),
-        element('span', 'sr-only', 'Opens in a new tab'));
+      launcher.append(mark, element('span', 'launcher-label', t(`link.${slug(link.url) || 'home'}.name`, link.label)), icon('i-external', 'launcher-arrow'),
+        element('span', 'sr-only', t("ui.opens-in-a-new-tab", "Opens in a new tab")));
       container.append(launcher);
     }
   }
@@ -700,35 +710,38 @@
   // ── Actions & Quick Actions Rendering ──────────────────────────────
 
   function actionVerb(action) {
-    if (ACTION_VERBS[action.id]) return ACTION_VERBS[action.id];
-    if (/refresh/i.test(action.id)) return 'Refresh';
-    if (/restart/i.test(action.id)) return 'Restart';
-    if (/reboot/i.test(action.id)) return 'Reboot';
-    if (/collect|export/i.test(action.id)) return 'Export';
-    if (/check/i.test(action.id)) return 'Check';
-    if (/install|upgrade/i.test(action.id)) return 'Install';
-    if (/rollback/i.test(action.id)) return 'Rollback';
-    return 'Run';
+    const verb = actionVerbs()[action.id];
+    if (verb) return verb;
+    if (/refresh/i.test(action.id)) return t("ui.refresh", "Refresh");
+    if (/restart/i.test(action.id)) return t("ui.restart", "Restart");
+    if (/reboot/i.test(action.id)) return t("ui.reboot", "Reboot");
+    if (/collect|export/i.test(action.id)) return t("ui.export", "Export");
+    if (/check/i.test(action.id)) return t("ui.check", "Check");
+    if (/install|upgrade/i.test(action.id)) return t("ui.install", "Install");
+    if (/rollback/i.test(action.id)) return t("ui.rollback", "Rollback");
+    return t("ui.run", "Run");
   }
 
   function renderActionRow(action, groupKey) {
+    const prefix = `action.${action.id}`;
+    const label = t(`${prefix}.name`, action.label);
     const isDanger = DANGER_GROUPS.has(groupKey) && action.id !== 'export-extended-config';
     const isExport = action.id === 'export-extended-config';
     const btnClass = isDanger ? 'btn-danger-tonal' : (isExport ? 'btn-secondary' : 'btn-tonal');
     const helpBtn = action.help_url
-      ? `<button type="button" class="help-trigger" data-row-help aria-label="Help for ${esc(action.label)}" aria-haspopup="dialog">?</button>`
+      ? `<button type="button" class="help-trigger" data-row-help ${messageAttr("ui.help-for-item", "Help for {name}", "aria-label", { name: label })} aria-haspopup="dialog">?</button>`
       : '';
     const badges = [];
-    if (action.block_while_printing) badges.push('<span class="badge badge-idle">Idle only</span>');
+    if (action.block_while_printing) badges.push(`<span class="badge badge-idle">${message("ui.idle-only", "Idle only")}</span>`);
     const meta = badges.length ? `<div class="row-meta">${badges.join('')}</div>` : '';
 
     return `<article class="action-row" data-action-row="${esc(action.id)}" tabindex="-1">
       <div class="row-main">
         <div class="row-heading">
-          <h3>${esc(action.label)}</h3>
+          <h3>${message(`${prefix}.name`, action.label)}</h3>
           ${helpBtn}
         </div>
-        ${action.description ? `<p class="row-description">${formatRichText(action.description)}</p>` : ''}
+        ${action.description ? `<p class="row-description">${richMessage(`${prefix}.desc`, displayText(action.description))}</p>` : ''}
         ${meta}
       </div>
       <div class="row-control">
@@ -768,7 +781,7 @@
     const container = $('actions-container');
     const entries = Object.entries(state.actions).filter(([, g]) => visibleActionsOf(g).length > 0);
     if (!entries.length) {
-      container.innerHTML = '<div class="empty-state"><h3>No actions available</h3><p>No actions matched the current configuration.</p></div>';
+      container.innerHTML = `<div class="empty-state"><h3>${message("ui.no-actions-available", "No actions available")}</h3><p>${message("ui.no-actions-matched-the-current-configuration", "No actions matched the current configuration.")}</p></div>`;
       return;
     }
 
@@ -781,7 +794,7 @@
       return `<section class="group-card${cls}" data-action-group="${esc(groupKey)}">
         <div class="group-header-static">
           <div class="group-header-left">
-            <h2 class="group-title">${esc(group.label || groupKey)}</h2>
+            <h2 class="group-title">${message(`category.actions.${groupKey}.name`, group.label || groupKey)}</h2>
             <span class="badge badge-count">${items.length}</span>
           </div>
         </div>
@@ -791,7 +804,7 @@
 
     let html = routine.map(groupHtml).join('');
     if (risky.length) {
-      html += `<div class="actions-region-sep" role="note">${svgIcon('i-warning', 'icon-sm')}<span><strong>Recovery and system actions</strong> can restart the printer, interrupt prints, or reset configuration. Review descriptions before running.</span></div>`;
+      html += `<div class="actions-region-sep" role="note">${svgIcon('i-warning', 'icon-sm')}<span><strong>${message("ui.recovery-and-system-actions", "Recovery and system actions")}</strong> ${message("ui.recovery-actions-warning", "Actions in these groups can restart the printer, interrupt prints, or reset configuration. Review descriptions before running.")}</span></div>`;
       html += risky.map(groupHtml).join('');
     }
     container.innerHTML = html;
@@ -802,32 +815,32 @@
   function renderHolderMap(setting) {
     const current = String(setting.current || '');
     if (!/^[0-3](,[0-3]){3}$/.test(current) || new Set(current.split(',')).size !== 4) {
-      return '<div class="holder-map"><div class="error-state">Could not read the RFID holder mapping. Refresh to try again.</div></div>';
+      return `<div class="holder-map"><div class="error-state">${message("ui.could-not-read-the-rfid-holder-mapping-refresh-to-try-again", "Could not read the RFID holder mapping. Refresh to try again.")}</div></div>`;
     }
     const heads = current.split(',').map(Number);
-    const helpBtn = `<button type="button" class="help-trigger" data-row-help aria-label="Help for RFID holder mapping" aria-haspopup="dialog">?</button>`;
+    const helpBtn = `<button type="button" class="help-trigger" data-row-help ${messageAttr("ui.help-for-rfid-holder-mapping", "Help for RFID holder mapping", "aria-label")} aria-haspopup="dialog">?</button>`;
     return `<section class="holder-map" data-holder-map data-setting-row="rfid_holder_mapping" tabindex="-1" aria-labelledby="holder-map-title">
       <header class="row-heading">
-        <h3 id="holder-map-title">RFID holder mapping</h3>
-        <span class="badge badge-idle">Idle only</span>
-        <span class="badge badge-restart">Restarts Klipper</span>
+        <h3 id="holder-map-title">${message("ui.rfid-holder-mapping", "RFID holder mapping")}</h3>
+        <span class="badge badge-idle">${message("ui.idle-only", "Idle only")}</span>
+        <span class="badge badge-restart">${message("ui.restarts-klipper", "Restarts Klipper")}</span>
         ${helpBtn}
       </header>
-      <p class="holder-map-desc" id="holder-instructions">Front view, facing the touchscreen. Select two spool holders to swap their assigned toolheads.</p>
-      <div class="holder-axes" aria-hidden="true"><span>Left side</span><span>Right side</span></div>
-      <div class="holder-grid" role="group" aria-describedby="holder-instructions">
+      <p class="holder-map-desc" id="holder-instructions">${message("ui.front-view-facing-the-touchscreen-select-two-spool-holders-to-swap-their-assigned-toolheads", "Front view, facing the touchscreen. Select two spool holders to swap their assigned toolheads.")}</p>
+      <div class="holder-axes" dir="ltr" aria-hidden="true"><span>${message("ui.left-side", "Left side")}</span><span>${message("ui.right-side", "Right side")}</span></div>
+      <div class="holder-grid" dir="ltr" role="group" aria-describedby="holder-instructions">
         ${DISPLAY_ORDER.map(idx => `<button class="holder-tile" type="button" data-holder="${idx}" data-toolhead="${heads[idx]}" aria-pressed="false">
-          <span class="holder-position">Holder ${idx + 1} · ${esc(HOLDERS[idx].label)}</span>
+          <span class="holder-position">${message("ui.holder-name", "Holder {number} · {name}", { number: idx + 1, name: holders()[idx].label })}</span>
           <span class="holder-body">
             <span class="holder-channel">T${heads[idx]}</span>
-            <strong class="holder-head">Toolhead ${heads[idx] + 1}</strong>
+            <strong class="holder-head">${message("ui.toolhead-number", "Toolhead {number}", { number: heads[idx] + 1 })}</strong>
           </span>
         </button>`).join('')}
       </div>
       <div class="holder-footer">
         <output class="holder-preview" aria-live="polite"></output>
-        <button type="button" class="btn btn-secondary btn-sm" data-clear-swap disabled>Clear</button>
-        <button type="button" class="btn btn-primary btn-sm" data-apply-swap disabled>Apply swap</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-clear-swap disabled>${message("ui.clear", "Clear")}</button>
+        <button type="button" class="btn btn-primary btn-sm" data-apply-swap disabled>${message("ui.apply-swap", "Apply swap")}</button>
       </div>
     </section>`;
   }
@@ -850,9 +863,12 @@
         apply.disabled = !ready;
         if (ready) {
           const [a, b] = selected;
-          preview.textContent = `Holder ${a + 1} → T${heads[b]} (Toolhead ${heads[b] + 1}) · Holder ${b + 1} → T${heads[a]} (Toolhead ${heads[a] + 1})`;
+          preview.textContent = t("ui.holder-swap-preview", "Holder {first} → T{firstTool} (Toolhead {firstHead}) · Holder {second} → T{secondTool} (Toolhead {secondHead})", {
+            first: a + 1, firstTool: heads[b], firstHead: heads[b] + 1,
+            second: b + 1, secondTool: heads[a], secondHead: heads[a] + 1
+          });
         } else {
-          preview.textContent = selected.length ? 'Select one more holder to preview swap.' : '';
+          preview.textContent = selected.length ? t("ui.select-one-more-holder-to-preview-swap", "Select one more holder to preview swap.") : '';
         }
       }
 
@@ -872,11 +888,11 @@
         const option = [...selected].sort((a, b) => a - b).map(i => HOLDERS[i].id).join('_');
         if (!Object.hasOwn(setting.options || {}, option)) return;
         showConfirmModal({
-          title: 'Apply holder swap',
-          message: `${preview.textContent}\n\nKlipper restarts when you apply this swap. Apply only when the printer is idle.`,
+          title: t("ui.apply-holder-swap", "Apply holder swap"),
+          message: t("ui.confirm-holder-swap", "{preview}\n\nKlipper restarts when you apply this swap. Apply only when the printer is idle.", { preview: preview.textContent }),
           diffFrom: currentMappingLabel(heads),
           diffTo: option.replace(/_/g, ' ↔ '),
-          confirmLabel: 'Apply swap',
+          confirmLabel: t("ui.apply-swap", "Apply swap"),
           helpUrl: setting.help_url || 'https://forgeu1.vercel.app/docs/design/rfid#rfid-holder-mapping',
           onConfirm: () => {
             for (const b of [...tiles, clear, apply]) b.disabled = true;
@@ -892,6 +908,8 @@
   }
 
   function renderSettingRow(setting) {
+    const prefix = `setting.${setting.id}`;
+    const label = t(`${prefix}.name`, setting.label);
     if (setting.id === 'rfid_holder_mapping') return renderHolderMap(setting);
 
     const visibleOpts = Object.entries(setting.options || {})
@@ -900,30 +918,30 @@
     const isMod = isSettingModified(setting);
     const allBlocked = Boolean(setting.block_while_printing);
     const someBlocked = !allBlocked && settingIsBlocked(setting);
-    const consequence = SETTING_CONSEQUENCES[setting.id] || null;
+    const consequence = settingConsequences()[setting.id] || null;
     const hasCurrentInputs = Boolean(setting.options?.[setting.current]?.inputs?.length);
 
     const helpBtn = setting.help_url
-      ? `<button type="button" class="help-trigger" data-row-help aria-label="Help for ${esc(setting.label)}" aria-haspopup="dialog">?</button>`
-      : `<button type="button" class="help-trigger" data-help-doc="firmware_config" data-help-section="settings" aria-label="Help for ${esc(setting.label)}" aria-haspopup="dialog">?</button>`;
+      ? `<button type="button" class="help-trigger" data-row-help ${messageAttr("ui.help-for-item", "Help for {name}", "aria-label", { name: label })} aria-haspopup="dialog">?</button>`
+      : `<button type="button" class="help-trigger" data-help-doc="firmware_config" data-help-section="settings" ${messageAttr("ui.help-for-item", "Help for {name}", "aria-label", { name: label })} aria-haspopup="dialog">?</button>`;
 
     const meta = [];
     if (isMod) {
-      meta.push('<span class="badge badge-modified">Modified</span>');
-      meta.push(`<span class="default-hint">Default: ${esc(getOptionLabel(setting, setting.default))}</span>`);
+      meta.push(`<span class="badge badge-modified">${message("ui.modified", "Modified")}</span>`);
+      meta.push(`<span class="default-hint">${message("ui.default-option", "Default: {value}", { value: getOptionLabel(setting, setting.default) })}</span>`);
     }
-    if (allBlocked) meta.push('<span class="badge badge-idle">Idle only</span>');
-    else if (someBlocked) meta.push('<span class="badge badge-idle">Some changes require idle</span>');
+    if (allBlocked) meta.push(`<span class="badge badge-idle">${message("ui.idle-only", "Idle only")}</span>`);
+    else if (someBlocked) meta.push(`<span class="badge badge-idle">${message("ui.some-changes-require-idle", "Some changes require idle")}</span>`);
     if (consequence) meta.push(`<span class="badge badge-restart">${esc(consequence)}</span>`);
 
     const useSegmented = visibleOpts.length === 2 && visibleOpts.every(([, o]) => String(o.label).length <= 18);
     let controlHtml;
     if (useSegmented) {
       controlHtml = `<fieldset class="seg-control" data-setting-group="${esc(setting.id)}">
-        <legend class="sr-only">${esc(setting.label)}</legend>
+        <legend class="sr-only">${message(`${prefix}.name`, setting.label)}</legend>
         ${visibleOpts.map(([optKey, optVal]) => `<label class="seg-option">
           <input type="radio" name="setting-${esc(setting.id)}" data-setting-id="${esc(setting.id)}" data-prev-value="${esc(setting.current)}" value="${esc(optKey)}"${optKey === setting.current ? ' checked' : ''}>
-          <span>${esc(optVal.label)}</span>
+          ${message(`${prefix}.opt.${optKey}`, optVal.label)}
         </label>`).join('')}
       </fieldset>`;
     } else {
@@ -932,10 +950,10 @@
         ? `<option value="${esc(setting.current)}" selected disabled>${esc(setting.current)} (unknown)</option>`
         : '';
       const optsHtml = unknownOpt + visibleOpts.map(([optKey, optVal]) =>
-        `<option value="${esc(optKey)}"${optKey === setting.current ? ' selected' : ''}>${esc(optVal.label)}</option>`
+        `<option value="${esc(optKey)}" ${messageAttr(`${prefix}.opt.${optKey}`, optVal.label, "label")}${optKey === setting.current ? ' selected' : ''}>${esc(optVal.label)}</option>`
       ).join('');
       controlHtml = `<div class="select-wrap">
-        <select class="select" aria-label="${esc(setting.label)}" data-setting-id="${esc(setting.id)}" data-prev-value="${esc(setting.current)}">${optsHtml}</select>
+        <select class="select" ${messageAttr(`${prefix}.name`, setting.label, "aria-label")} data-setting-id="${esc(setting.id)}" data-prev-value="${esc(setting.current)}">${optsHtml}</select>
         ${svgIcon('i-chevron', 'select-arrow')}
       </div>`;
     }
@@ -947,10 +965,10 @@
     return `<article class="setting-row" id="setting-${esc(setting.id)}" data-setting-row="${esc(setting.id)}" data-modified="${isMod}" tabindex="-1">
       <div class="row-main">
         <div class="row-heading">
-          <h3>${esc(setting.label)}</h3>
+          <h3>${message(`${prefix}.name`, setting.label)}</h3>
           ${helpBtn}
         </div>
-        ${setting.description ? `<p class="row-description">${formatRichText(setting.description)}</p>` : ''}
+        ${setting.description ? `<p class="row-description">${richMessage(`${prefix}.desc`, displayText(setting.description))}</p>` : ''}
         ${meta.length ? `<div class="row-meta">${meta.join('')}</div>` : ''}
       </div>
       <div class="row-control">${controlHtml}</div>
@@ -968,21 +986,23 @@
       totalMod += modCount;
       return `<button type="button" class="pill" data-category="${esc(gk)}" aria-pressed="${state.selectedCategory === gk}">
         ${modCount ? '<span class="pill-dot" aria-hidden="true"></span>' : ''}
-        <span>${esc(g.label || gk)}</span>
+        <span>${message(`category.settings.${gk}.name`, g.label || gk)}</span>
         <span class="pill-count">${items.length}</span>
       </button>`;
     });
 
     $('settings-categories').innerHTML = `<button type="button" class="pill" data-category="all" aria-pressed="${state.selectedCategory === 'all'}">
-      <span>All</span><span class="pill-count">${total}</span>
+      <span>${message("ui.all", "All")}</span><span class="pill-count">${total}</span>
     </button>` + chips.join('');
 
-    $('category-select').innerHTML = `<option value="all">All categories (${total})</option>` +
-      entries.map(([gk, g]) => `<option value="${esc(gk)}"${state.selectedCategory === gk ? ' selected' : ''}>${esc(g.label || gk)} (${visibleSettingsOf(g).length})</option>`).join('');
+    $('category-select').innerHTML = `<option value="all" ${messageAttr("ui.all-categories-count", "All categories ({count})", "label", { count: total })}></option>` +
+      entries.map(([gk, g]) => `<option value="${esc(gk)}"${state.selectedCategory === gk ? ' selected' : ''} ${messageAttr("ui.category-with-count", "{category} ({count})", "label", {
+        category: t(`category.settings.${gk}.name`, g.label || gk), count: visibleSettingsOf(g).length
+      })}></option>`).join('');
 
     $('modified-count').textContent = String(totalMod);
     $('modified-toggle').setAttribute('aria-pressed', String(state.modifiedOnly));
-    $('settings-summary').textContent = total ? `${total} settings · ${totalMod} modified` : '';
+    $('settings-summary').textContent = total ? t("ui.settings-count", "{count} settings · {modified} modified", { count: total, modified: totalMod }) : '';
     $('settings-filter-bar').hidden = entries.length === 0;
   }
 
@@ -996,8 +1016,8 @@
 
     if (!entries.length) {
       container.innerHTML = state.modifiedOnly
-        ? '<div class="empty-state"><h3>No modified settings</h3><p>Every visible setting in this view matches its default value.</p><button type="button" class="btn btn-secondary" data-reset-filters>Clear filters</button></div>'
-        : '<div class="empty-state"><h3>No settings available</h3><p>No settings were returned by the server.</p></div>';
+        ? `<div class="empty-state"><h3>${message("ui.no-modified-settings", "No modified settings")}</h3><p>${message("ui.every-visible-setting-in-this-view-matches-its-default-value", "Every visible setting in this view matches its default value.")}</p><button type="button" class="btn btn-secondary" data-reset-filters>${message("ui.clear-filters", "Clear filters")}</button></div>`
+        : `<div class="empty-state"><h3>${message("ui.no-settings-available", "No settings available")}</h3><p>${message("ui.no-settings-were-returned-by-the-server", "No settings were returned by the server.")}</p></div>`;
       return;
     }
 
@@ -1009,17 +1029,17 @@
       const header = collapsible
         ? `<button type="button" class="group-header" data-toggle-group="${esc(gk)}" aria-expanded="${!isCollapsed}" aria-controls="group-${esc(gk)}">
             <span class="group-header-left">
-              <span class="group-title">${esc(g.label || gk)}</span>
+              <span class="group-title">${message(`category.settings.${gk}.name`, g.label || gk)}</span>
               <span class="badge badge-count">${items.length}</span>
-              ${modCount ? `<span class="badge badge-modified">${modCount} modified</span>` : ''}
+              ${modCount ? `<span class="badge badge-modified">${message("ui.modified-count", "{count} modified", { count: modCount })}</span>` : ''}
             </span>
             ${svgIcon('i-chevron', 'group-chevron')}
           </button>`
         : `<div class="group-header-static">
             <span class="group-header-left">
-              <span class="group-title">${esc(g.label || gk)}</span>
+              <span class="group-title">${message(`category.settings.${gk}.name`, g.label || gk)}</span>
               <span class="badge badge-count">${items.length}</span>
-              ${modCount ? `<span class="badge badge-modified">${modCount} modified</span>` : ''}
+              ${modCount ? `<span class="badge badge-modified">${message("ui.modified-count", "{count} modified", { count: modCount })}</span>` : ''}
             </span>
           </div>`;
       return `<section class="group-card${isCollapsed ? ' collapsed' : ''}" data-group-card="${esc(gk)}">
@@ -1045,14 +1065,14 @@
   // Updates use the same authenticated, printer-relative API as settings.
   const updateTabs = [...document.querySelectorAll('.update-tabs [role="tab"]')];
   const updateGuides = { layer: 'firmware_upgrade', apps: 'firmware_config', b3: 'bespok3d', tools: 'plugins' };
-  const fallbackTools = [
-    ['u1control', 'U1 Control', 'Map toolheads, view cameras and manage ForgeU1 settings.'],
-    ['spooler', 'Spooler', 'Sync filament profiles and printer slots with Spoolman.'],
-    ['orca_print_calculator', 'Orca Print Calculator', 'Estimate filament, energy and labor costs per plate.'],
-    ['embedder', 'Embedder', 'Add magnet and NFC pockets with print pauses.'],
-    ['orca_organizer', 'Orca Organizer', 'Arrange parts on the build plate by shape.'],
-    ['spoolancer', 'Spoolancer', 'Weigh filament and track spools with an ESP32-S3 scale.', 'companion'],
-    ['peekforge', 'PeekForge', 'Preview CAD and 3D printing files in macOS Quick Look.', 'companion']
+  const fallbackTools = () => [
+    ['u1control', 'U1 Control', t("ui.map-toolheads-view-cameras-and-manage-forgeu1-settings", "Map toolheads, view cameras and manage ForgeU1 settings.")],
+    ['spooler', 'Spooler', t("ui.sync-filament-profiles-and-printer-slots-with-spoolman", "Sync filament profiles and printer slots with Spoolman.")],
+    ['orca_print_calculator', 'Orca Print Calculator', t("ui.estimate-filament-energy-and-labor-costs-per-plate", "Estimate filament, energy and labor costs per plate.")],
+    ['embedder', 'Embedder', t("ui.add-magnet-and-nfc-pockets-with-print-pauses", "Add magnet and NFC pockets with print pauses.")],
+    ['orca_organizer', 'Orca Organizer', t("ui.arrange-parts-on-the-build-plate-by-shape", "Arrange parts on the build plate by shape.")],
+    ['spoolancer', 'Spoolancer', t("ui.weigh-filament-and-track-spools-with-an-esp32-s3-scale", "Weigh filament and track spools with an ESP32-S3 scale."), 'companion'],
+    ['peekforge', 'PeekForge', t("ui.preview-cad-and-3d-printing-files-in-macos-quick-look", "Preview CAD and 3D printing files in macOS Quick Look."), 'companion']
   ].map(([id, title, summary, category = 'orcaslicer']) => ({
     title, summary, category, repo: 'https://github.com/bloodf/' + id
   }));
@@ -1100,15 +1120,15 @@
     const fw = state.updates?.firmware || {};
     const strip = element('dl', 'version-strip');
     const fields = [
-      ['Base firmware', fw.base_version || findStatusValue('version', /^base$/i)],
-      ['Build version', fw.build_version || fw.full_version || findStatusValue('version', /^version$/i)],
-      ['Profile', fw.profile || findStatusValue('version', /^profile$/i)],
-      ['Active layer', fw.active_layer || findStatusValue('version', /active layer/i) || 'base'],
-      ['Update channel', fw.upgrade_channel]
+      [t("ui.base-firmware", "Base firmware"), fw.base_version || findStatusValue('version', /^base$/i)],
+      [t("ui.build-version", "Build version"), fw.build_version || fw.full_version || findStatusValue('version', /^version$/i)],
+      [t("ui.profile", "Profile"), fw.profile || findStatusValue('version', /^profile$/i)],
+      [t("ui.active-layer", "Active layer"), fw.active_layer || findStatusValue('version', /active layer/i) || 'base'],
+      [t("ui.update-channel", "Update channel"), fw.upgrade_channel]
     ];
     for (const [label, value] of fields) {
       const field = element('div');
-      field.append(element('dt', null, label), element('dd', null, value || 'Unknown'));
+      field.append(element('dt', null, label), element('dd', null, value || t("ui.unknown", "Unknown")));
       strip.append(field);
     }
     const host = $('installed-versions');
@@ -1136,8 +1156,8 @@
 
   async function runPackage(title, path, body) {
     if (state.operationRunning) return;
-    showActionModal(title, 'Waiting for the printer…');
-    setStages(['Running', 'Complete'], 0);
+    showActionModal(title, t("ui.waiting-for-the-printer", "Waiting for the printer…"));
+    setStages([t("ui.running", "Running"), t("ui.complete", "Complete")], 0);
     const controls = document.querySelectorAll('#updates-apps button:enabled, #updates-b3 button:enabled');
     controls.forEach(button => { button.disabled = true; });
     try {
@@ -1146,12 +1166,12 @@
       });
       const result = await response.json();
       appendLog(result.output || '');
-      if (!result.ok) throw new Error(result.error || 'The operation failed. Check the log.');
-      setStages(['Running', 'Complete'], 2);
-      finishActionModal('Operation complete.', 'success', 'Completed');
+      if (!result.ok) throw new Error(result.error || t("ui.the-operation-failed-check-the-log", "The operation failed. Check the log."));
+      setStages([t("ui.running", "Running"), t("ui.complete", "Complete")], 2);
+      finishActionModal(t("ui.operation-complete", "Operation complete."), 'success', t("ui.completed", "Completed"));
     } catch (e) {
       appendLog('\n' + e.message);
-      finishActionModal(e.message, 'error', 'Failed');
+      finishActionModal(e.message, 'error', t("ui.failed", "Failed"));
     } finally {
       flushLog();
       controls.forEach(button => { button.disabled = false; });
@@ -1168,7 +1188,7 @@
       if (tone === 'danger-tonal') {
         showConfirmModal({
           title, danger: true, confirmLabel: label, onConfirm: run,
-          message: body.purge_data === false ? 'Uninstall this plugin and keep its data?' : 'Remove this app and its downloaded files from the printer?'
+          message: body.purge_data === false ? t("ui.uninstall-this-plugin-and-keep-its-data", "Uninstall this plugin and keep its data?") : t("ui.remove-this-app-and-its-downloaded-files-from-the-printer", "Remove this app and its downloaded files from the printer?")
         });
       } else run();
     });
@@ -1193,16 +1213,16 @@
     for (const app of apps) {
       if (typeof app.id !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(app.id)) continue;
       const name = app.label || app.id;
-      const status = app.needs_upgrade ? 'Update available' : app.installed ? 'Installed' : 'Not installed';
+      const status = app.needs_upgrade ? t("ui.update-available", "Update available") : app.installed ? t("ui.installed", "Installed") : t("ui.not-installed", "Not installed");
       const card = packageCard(name, status, app.needs_upgrade ? 'accent' : app.installed ? 'success' : 'count');
       const versions = element('dl', 'app-versions');
-      versions.append(element('dt', null, 'Installed'), element('dd', null, app.installed_version || (app.installed ? 'Unknown' : '—')),
-        element('dt', null, 'Pinned'), element('dd', null, app.pinned_version || 'Unknown'));
+      versions.append(element('dt', null, t("ui.installed", "Installed")), element('dd', null, app.installed_version || (app.installed ? t("ui.unknown", "Unknown") : '—')),
+        element('dt', null, t("ui.pinned", "Pinned")), element('dd', null, app.pinned_version || t("ui.unknown", "Unknown")));
       const actions = element('div', 'package-actions');
       const path = 'apps/' + app.id + '/';
-      if (!app.installed) actions.append(packageButton('Install', name, path + 'download', {}, 'primary'));
-      if (app.installed && app.needs_upgrade) actions.append(packageButton('Update', name, path + 'upgrade', {}, 'primary'));
-      if (app.can_clean) actions.append(packageButton('Remove', name, path + 'clean', {}, 'danger-tonal'));
+      if (!app.installed) actions.append(packageButton(t("ui.install", "Install"), name, path + 'download', {}, 'primary'));
+      if (app.installed && app.needs_upgrade) actions.append(packageButton(t("ui.update", "Update"), name, path + 'upgrade', {}, 'primary'));
+      if (app.can_clean) actions.append(packageButton(t("ui.remove", "Remove"), name, path + 'clean', {}, 'danger-tonal'));
       card.append(versions, actions);
       host.append(card);
     }
@@ -1213,12 +1233,12 @@
     const title = plugin.title || name;
     const compatible = compatibility === 'compatible';
     const included = compatibility === 'included_in_forgeu1';
-    const status = compatible ? 'Compatible' : included ? 'Included in ForgeU1' : compatibility ? 'Unsupported' : 'Local package';
+    const status = compatible ? t("ui.compatible", "Compatible") : included ? t("ui.included-in-forgeu1", "Included in ForgeU1") : compatibility ? t("ui.unsupported", "Unsupported") : t("ui.local-package", "Local package");
     const card = packageCard(title, plugin.category, 'count');
     const meta = element('div', 'package-actions');
     meta.append(element('span', 'badge badge-' + (compatible ? 'success' : 'count'), status));
-    if (installed) meta.append(element('span', 'badge badge-accent', plugin.update_available ? 'Update available' : 'Installed'));
-    const version = installed?.version || plugin.installed_version || plugin.version || 'Unknown';
+    if (installed) meta.append(element('span', 'badge badge-accent', plugin.update_available ? t("ui.update-available", "Update available") : t("ui.installed", "Installed")));
+    const version = installed?.version || plugin.installed_version || plugin.version || t("ui.unknown", "Unknown");
     const latest = plugin.update_available ? ' → ' + (plugin.latest_version || plugin.version) : '';
     card.append(element('div', 'page-meta', [version + latest, plugin.author].filter(Boolean).join(' · ')),
       meta, element('p', 'compare-desc', plugin.tagline));
@@ -1231,21 +1251,21 @@
           services.append(element('span', 'service-state' + (status === 'running' ? ' running' : ''), service + ' · ' + status));
         }
         const controls = element('div', 'package-actions');
-        for (const label of ['Start', 'Stop', 'Restart']) {
+        for (const label of [t("ui.start", "Start"), t("ui.stop", "Stop"), t("ui.restart", "Restart")]) {
           controls.append(packageButton(label, title, 'bespok3d/service', { name, action: label.toLowerCase() }, 'ghost btn-sm'));
         }
         services.append(controls);
         card.append(services);
       }
-      if (compatible && plugin.update_available) actions.append(packageButton('Update', title, 'bespok3d/update', { name }, 'primary'));
+      if (compatible && plugin.update_available) actions.append(packageButton(t("ui.update", "Update"), title, 'bespok3d/update', { name }, 'primary'));
       const endpoints = installed.endpoints?.length ? installed.endpoints : plugin.endpoints || [];
       for (const endpoint of endpoints) {
         const link = externalLink(endpoint.path || endpoint, endpoints.length > 1 && endpoint.label ? 'Open ' + endpoint.label : 'Open');
         if (link) actions.append(link);
       }
-      actions.append(packageButton('Uninstall', title, 'bespok3d/uninstall', { name, purge_data: false }, 'danger-tonal'));
+      actions.append(packageButton(t("ui.uninstall", "Uninstall"), title, 'bespok3d/uninstall', { name, purge_data: false }, 'danger-tonal'));
     } else {
-      const button = packageButton('Install', title, 'bespok3d/install', { target: name }, 'primary');
+      const button = packageButton(t("ui.install", "Install"), title, 'bespok3d/install', { target: name }, 'primary');
       if (!compatible) {
         button.disabled = true;
         button.title = status;
@@ -1266,16 +1286,18 @@
     notice.hidden = !b3;
     if (!b3) return;
     if (!available) {
-      notice.textContent = b3.available ? 'Bespok3d is disabled. Enable it in Settings to manage plugins.' : 'This firmware does not include bespok3d-pkg.';
+      notice.textContent = b3.available ? t("ui.bespok3d-is-disabled-enable-it-in-settings-to-manage-plugins", "Bespok3d is disabled. Enable it in Settings to manage plugins.") : t("ui.this-firmware-does-not-include-bespok3d-pkg", "This firmware does not include bespok3d-pkg.");
       return;
     }
     const refreshed = Date.parse(b3.last_refreshed);
-    $('catalog-time').textContent = Number.isFinite(refreshed) ? 'Refreshed ' + new Date(refreshed).toLocaleString() : 'Catalog not refreshed';
+    $('catalog-time').textContent = Number.isFinite(refreshed)
+      ? t("ui.catalog-refreshed", "Refreshed {time}", { time: new Date(refreshed).toLocaleString(window.U1I18n.locale) })
+      : t("ui.catalog-not-refreshed", "Catalog not refreshed");
     $('catalog-update').hidden = !(b3.updates_available > 0);
     const catalog = new Map((b3.catalog || []).map(p => [p.name, p]));
     const installed = new Map((b3.installed || []).map(p => [p.name, p]));
     notice.hidden = catalog.size > 0;
-    notice.textContent = 'No cached catalog. Refresh the catalog when the printer has internet access.';
+    notice.textContent = t("ui.no-cached-catalog-refresh-the-catalog-when-the-printer-has-internet-access", "No cached catalog. Refresh the catalog when the printer has internet access.");
     const filter = $('plugin-filters').querySelector('[aria-pressed="true"]').dataset.filter;
     const query = $('plugin-search').value.trim().toLowerCase();
     for (const name of new Set([...catalog.keys(), ...installed.keys()])) {
@@ -1315,7 +1337,7 @@
     renderUpdateCounts();
     renderApps(data?.managed_apps || []);
     renderPlugins();
-    renderTools(data?.companion_plugins?.length ? data.companion_plugins : fallbackTools);
+    renderTools(data?.companion_plugins?.length ? data.companion_plugins : fallbackTools());
   }
 
   function bindUpdates() {
@@ -1337,10 +1359,10 @@
       for (const button of $('plugin-filters').children) button.setAttribute('aria-pressed', String(button === filter));
       renderPlugins();
     });
-    $('catalog-refresh').addEventListener('click', () => runPackage('Refresh catalog', 'bespok3d/refresh', {}));
+    $('catalog-refresh').addEventListener('click', () => runPackage(t("ui.refresh-catalog", "Refresh catalog"), 'bespok3d/refresh', {}));
     $('catalog-update').addEventListener('click', () => showConfirmModal({
-      title: 'Update all plugins', message: 'Install all available Bespok3d updates?', confirmLabel: 'Update all',
-      onConfirm: () => runPackage('Update all plugins', 'bespok3d/update', { all: true })
+      title: t("ui.update-all-plugins", "Update all plugins"), message: t("ui.install-all-available-bespok3d-updates", "Install all available Bespok3d updates?"), confirmLabel: t("ui.update-all", "Update all"),
+      onConfirm: () => runPackage(t("ui.update-all-plugins", "Update all plugins"), 'bespok3d/update', { all: true })
     }));
     const url = $('plugin-url');
     url.addEventListener('input', () => url.setCustomValidity(''));
@@ -1348,14 +1370,14 @@
       event.preventDefault();
       const target = url.value.trim();
       if (!target.startsWith('https://') || !safeUrl(target) || !/\.b3$/i.test(new URL(target).pathname)) {
-        url.setCustomValidity('Enter an HTTPS URL for a .b3 file.');
+        url.setCustomValidity(t("ui.enter-an-https-url-for-a-b3-file", "Enter an HTTPS URL for a .b3 file."));
         url.reportValidity();
         return;
       }
       showConfirmModal({
-        title: 'Install plugin from URL', message: target, literal: true, danger: true, confirmLabel: 'Install',
-        warning: 'This package can run code on your printer. Install only from a source you trust.',
-        onConfirm: () => runPackage('Install plugin', 'bespok3d/install', { target })
+        title: t("ui.install-plugin-from-url", "Install plugin from URL"), message: target, literal: true, danger: true, confirmLabel: t("ui.install", "Install"),
+        warning: t("ui.this-package-can-run-code-on-your-printer-install-only-from-a-source-you-trust", "This package can run code on your printer. Install only from a source you trust."),
+        onConfirm: () => runPackage(t("ui.install-plugin", "Install plugin"), 'bespok3d/install', { target })
       });
     });
   }
@@ -1372,6 +1394,12 @@
       }
     }
     state.allActions = [...map.values()];
+  }
+
+  function renderLastRefresh() {
+    if (!state.lastRefreshAt) return;
+    const time = state.lastRefreshAt.toLocaleTimeString(window.U1I18n.locale, { hour: '2-digit', minute: '2-digit' });
+    $('last-refresh').textContent = t("ui.updated-at", "Updated {time}", { time });
   }
 
   async function refreshAll() {
@@ -1404,6 +1432,7 @@
         const restoreSetting = data.web?.items?.find(s => s.id === 'config_restore');
         $('config-backup-card').hidden = restoreSetting?.current !== 'true';
         renderSettings();
+        window.U1GuiLanguage?.refresh();
         revealPendingItem('settings');
         updateNavCounts();
         renderHealthSummary();
@@ -1412,7 +1441,7 @@
       .catch(e => {
         if (signal === state.activeRefresh?.signal) {
           $('settings-filter-bar').hidden = true;
-          $('settings-container').replaceChildren(element('div', 'error-state', `Failed to load settings: ${e.message}`));
+          $('settings-container').replaceChildren(element('div', 'error-state', t("ui.settings-load-failed", "Failed to load settings: {error}", { error: e.message })));
         }
         return false;
       });
@@ -1423,14 +1452,14 @@
         if (signal !== state.activeRefresh?.signal) return;
         state.status = data;
         state.lastRefreshAt = new Date();
-        $('last-refresh').textContent = `Updated ${state.lastRefreshAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+        renderLastRefresh();
         renderOverviewIdentity();
         renderTelemetry();
         renderHealthSummary();
       })
       .catch(e => {
         if (signal === state.activeRefresh?.signal) {
-          $('status-container').replaceChildren(element('div', 'error-state span-full', `Failed to load status: ${e.message}`));
+          $('status-container').replaceChildren(element('div', 'error-state span-full', t("ui.status-load-failed", "Failed to load status: {error}", { error: e.message })));
         }
       });
 
@@ -1443,7 +1472,7 @@
       })
       .catch(e => {
         if (signal === state.activeRefresh?.signal) {
-          $('links-container').replaceChildren(element('div', 'error-state', `Failed to load quick links: ${e.message}`));
+          $('links-container').replaceChildren(element('div', 'error-state', t("ui.links-load-failed", "Failed to load quick links: {error}", { error: e.message })));
         }
       });
 
@@ -1462,7 +1491,7 @@
           rebuildAllActions();
           for (const prefix of ['', 'upgrade-']) {
             $(prefix + 'quick-actions-card').hidden = false;
-            $(prefix + 'quick-actions-container').replaceChildren(element('div', 'error-state', 'Failed to load quick actions: ' + e.message));
+            $(prefix + 'quick-actions-container').replaceChildren(element('div', 'error-state', t("ui.quick-actions-load-failed", "Failed to load quick actions: {error}", { error: e.message })));
           }
         }
       });
@@ -1479,7 +1508,7 @@
       })
       .catch(e => {
         if (signal === state.activeRefresh?.signal) {
-          $('actions-container').replaceChildren(element('div', 'error-state', `Failed to load actions: ${e.message}`));
+          $('actions-container').replaceChildren(element('div', 'error-state', t("ui.actions-load-failed", "Failed to load actions: {error}", { error: e.message })));
         }
       });
 
@@ -1529,27 +1558,33 @@
 
   async function runSearch() {
     const raw = $('search-input').value;
-    const q = raw.trim().toLowerCase();
+    const locale = window.U1I18n.locale;
+    const q = raw.trim().toLocaleLowerCase(locale);
     $('search-clear').hidden = !raw;
     const scope = state.searchScope;
     const results = [];
 
     if (!q) {
       const views = [
-        ['overview', 'Overview', 'Identity, health, links, and telemetry'],
-        ['settings', 'Settings', 'Firmware options and Klipper tweaks'],
-        ['actions', 'Actions', 'Diagnostics, services, and recovery'],
-        ['upgrade', 'Updates & Plugins', 'Firmware, managed apps, Bespok3d and OrcaSlicer'],
-        ['docs', 'Help & Docs', 'Offline firmware documentation']
+        ['overview', t("ui.overview", "Overview"), t("ui.identity-health-links-and-telemetry", "Identity, health, links, and telemetry")],
+        ['settings', t("ui.settings", "Settings"), t("ui.firmware-options-and-klipper-tweaks", "Firmware options and Klipper tweaks")],
+        ['actions', t("ui.actions", "Actions"), t("ui.diagnostics-services-and-recovery", "Diagnostics, services, and recovery")],
+        ['upgrade', t("ui.updates-plugins", "Updates & Plugins"), t("ui.firmware-managed-apps-bespok3d-and-orcaslicer", "Firmware, managed apps, Bespok3d and OrcaSlicer")],
+        ['docs', t("ui.help-docs", "Help & Docs"), t("ui.offline-firmware-documentation", "Offline firmware documentation")]
       ];
       if (scope === 'all') {
-        views.forEach(([id, title, sub]) => results.push({ kind: 'view', id, title, group: 'Navigate', sub, meta: '' }));
+        views.forEach(([id, title, sub]) => results.push({ kind: 'view', id, title, group: t("ui.navigate", "Navigate"), sub, meta: '' }));
       }
       if (scope === 'all' || scope === 'setting') {
         for (const [gk, g] of Object.entries(state.settings)) {
           for (const s of visibleSettingsOf(g)) {
             if (isSettingModified(s)) {
-              results.push({ kind: 'setting', id: s.id, title: s.label, group: `Modified · ${g.label || gk}`, sub: s.description || '', meta: getOptionLabel(s, s.current) });
+              const category = t(`category.settings.${gk}.name`, g.label || gk);
+              results.push({
+                kind: 'setting', id: s.id, title: t(`setting.${s.id}.name`, s.label),
+                group: t("ui.modified-category", "Modified · {category}", { category }),
+                sub: t(`setting.${s.id}.desc`, s.description), meta: getOptionLabel(s, s.current)
+              });
             }
           }
         }
@@ -1561,11 +1596,19 @@
     if (scope === 'all' || scope === 'setting') {
       for (const [gk, g] of Object.entries(state.settings)) {
         const gLabel = g.label || gk;
+        const category = t(`category.settings.${gk}.name`, gLabel);
         for (const s of visibleSettingsOf(g)) {
-          const hay = `${s.label} ${s.id} ${s.description || ''} ${gLabel} ${Object.values(s.options || {}).map(o => o.label).join(' ')}`.toLowerCase();
+          const title = t(`setting.${s.id}.name`, s.label);
+          const sub = t(`setting.${s.id}.desc`, s.description);
+          const options = Object.entries(s.options || {}).flatMap(([key, option]) => [option.label, getOptionLabel(s, key)]);
+          const hay = [title, sub, category, s.id, s.label, s.description, gLabel, ...options].join(' ').toLocaleLowerCase(locale);
           if (hay.includes(q)) {
-            const score = s.label.toLowerCase() === q ? 100 : (s.label.toLowerCase().startsWith(q) ? 80 : (s.label.toLowerCase().includes(q) ? 60 : 25));
-            results.push({ kind: 'setting', id: s.id, title: s.label, group: `Settings / ${gLabel}`, sub: s.description || '', meta: getOptionLabel(s, s.current), score });
+            const normalizedTitle = title.toLocaleLowerCase(locale);
+            const score = normalizedTitle === q ? 100 : normalizedTitle.startsWith(q) ? 80 : normalizedTitle.includes(q) ? 60 : 25;
+            results.push({
+              kind: 'setting', id: s.id, title, sub, score,
+              group: t("ui.settings-category", "Settings / {category}", { category }), meta: getOptionLabel(s, s.current)
+            });
           }
         }
       }
@@ -1574,15 +1617,23 @@
     if (scope === 'all' || scope === 'action') {
       const seen = new Set();
       for (const src of [state.quickActions, state.actions]) {
+        const isQuick = src === state.quickActions;
+        const section = isQuick ? 'quick_actions' : 'actions';
         for (const [gk, g] of Object.entries(src)) {
           const gLabel = g.label || gk;
+          const category = t(`category.${section}.${gk}.name`, gLabel);
           for (const a of visibleActionsOf(g)) {
             if (seen.has(a.id)) continue;
             seen.add(a.id);
-            const hay = `${a.label} ${a.id} ${a.description || ''} ${gLabel}`.toLowerCase();
+            const title = t(`action.${a.id}.name`, a.label);
+            const sub = t(`action.${a.id}.desc`, a.description);
+            const hay = [title, sub, category, a.label, a.id, a.description, gLabel].join(' ').toLocaleLowerCase(locale);
             if (hay.includes(q)) {
-              const score = a.label.toLowerCase().includes(q) ? 65 : 25;
-              results.push({ kind: 'action', id: a.id, title: a.label, group: `Actions / ${gLabel}`, sub: a.description || '', meta: actionVerb(a), score, isQuick: src === state.quickActions });
+              const score = title.toLocaleLowerCase(locale).includes(q) ? 65 : 25;
+              results.push({
+                kind: 'action', id: a.id, title, sub, score, isQuick, meta: actionVerb(a),
+                group: t("ui.actions-category", "Actions / {category}", { category })
+              });
             }
           }
         }
@@ -1596,15 +1647,15 @@
     if ((scope === 'all' || scope === 'doc') && window.U1Docs) {
       try {
         const docHits = await window.U1Docs.searchDocs(q, scope === 'doc' ? 12 : 5);
-        if (state.searchScope !== scope || $('search-input').value.trim().toLowerCase() !== q) return;
+        if (window.U1I18n.locale !== locale || state.searchScope !== scope || $('search-input').value.trim().toLocaleLowerCase(locale) !== q) return;
         const merged = [...results, ...docHits.map(d => ({
           kind: 'doc',
           id: d.id,
           section: d.section,
           title: d.title,
-          group: `Docs · ${d.group}`,
+          group: t("ui.docs-category", "Docs · {category}", { category: d.group }),
           sub: d.snippet || '',
-          meta: 'Article',
+          meta: t("ui.article", "Article"),
           score: d.score
         }))];
         merged.sort((a, b) => (b.score || 0) - (a.score || 0));
@@ -1623,7 +1674,9 @@
   function renderSearchList(list, query) {
     state.searchResults = list;
     if (state.searchSelected >= list.length) state.searchSelected = 0;
-    $('search-count').textContent = list.length ? `${list.length} result${list.length === 1 ? '' : 's'}` : (query ? `No matches for "${query}"` : '');
+    $('search-count').textContent = list.length === 1 ? t("ui.one-result", "1 result")
+      : list.length ? t("ui.results-count", "{count} results", { count: list.length })
+      : query ? t("ui.no-matches", "No matches for \"{query}\"", { query }) : '';
     const host = $('search-results');
     host.replaceChildren();
     list.forEach((item, idx) => {
@@ -1712,14 +1765,14 @@
           if (!new RegExp(`^(?:${rx})$`).test(val)) {
             valid = false;
             field.setAttribute('aria-invalid', 'true');
-            if (errEl) errEl.textContent = 'Invalid format';
+            if (errEl) errEl.textContent = t("ui.invalid-format", "Invalid format");
           } else {
             field.removeAttribute('aria-invalid');
             if (errEl) errEl.textContent = '';
           }
         } catch {
           valid = false;
-          if (errEl) errEl.textContent = 'Invalid validation pattern';
+          if (errEl) errEl.textContent = t("ui.invalid-validation-pattern", "Invalid validation pattern");
         }
       } else {
         field.removeAttribute('aria-invalid');
@@ -1731,18 +1784,18 @@
   }
 
   function showConfirmModal(opts) {
-    $('confirm-title').textContent = displayText(opts.title || 'Confirm change');
-    const message = $('confirm-message');
-    message.replaceChildren();
+    $('confirm-title').textContent = displayText(opts.title || t("ui.confirm-change", "Confirm change"));
+    const messageNode = $('confirm-message');
+    messageNode.replaceChildren();
     const content = String(opts.message || '');
     const parts = opts.literal ? [content] : displayText(content).split(/`([^`\n]+)`/g);
     parts.forEach((part, i) => {
-      message.append(i % 2 ? element('code', null, part) : part);
+      messageNode.append(i % 2 ? element('code', null, part) : part);
     });
     const diff = $('confirm-diff');
     if (opts.diffFrom !== undefined && opts.diffTo !== undefined) {
       diff.hidden = false;
-      diff.innerHTML = `<div class="diff-side"><span class="diff-label">Current</span><span class="diff-val">${esc(opts.diffFrom)}</span></div><span aria-hidden="true">→</span><div class="diff-side"><span class="diff-label">New</span><span class="diff-val">${esc(opts.diffTo)}</span></div>`;
+      diff.innerHTML = `<div class="diff-side"><span class="diff-label">${message("ui.current", "Current")}</span><span class="diff-val">${esc(opts.diffFrom)}</span></div><span aria-hidden="true">→</span><div class="diff-side"><span class="diff-label">${message("ui.new", "New")}</span><span class="diff-val">${esc(opts.diffTo)}</span></div>`;
     } else {
       diff.hidden = true;
     }
@@ -1761,7 +1814,7 @@
     validateConfirmInputs();
 
     const btn = $('confirm-btn');
-    btn.textContent = opts.confirmLabel || 'Confirm';
+    btn.textContent = opts.confirmLabel || t("ui.confirm", "Confirm");
     btn.className = `btn ${opts.danger ? 'btn-danger' : 'btn-primary'}`;
 
     state.confirmOnCancel = opts.onCancel || null;
@@ -1811,7 +1864,7 @@
     $('action-elapsed').textContent = `${mm}:${ss}`;
   }
 
-  function showActionModal(title, message, badgeText = 'Running', helpUrl = null) {
+  function showActionModal(title, message, badgeText = t("ui.running", "Running"), helpUrl = null) {
     state.operationRunning = true;
     state.operationStartedAt = performance.now();
     state.logChunks = [];
@@ -1835,7 +1888,7 @@
     $('action-download-btn').hidden = true;
     $('action-close-btn').disabled = true;
     $('action-follow-btn').setAttribute('aria-pressed', 'true');
-    $('action-copy-log-btn').textContent = 'Copy log';
+    $('action-copy-log-btn').textContent = t("ui.copy-log", "Copy log");
     $('action-help-btn').hidden = !helpUrl;
     $('action-help-btn').dataset.helpUrl = helpUrl || '';
 
@@ -1883,7 +1936,7 @@
     if (state.logTruncated) {
       const note = $('action-log-truncated');
       note.hidden = false;
-      note.textContent = 'Showing the most recent 4 MB of output. Earlier lines were dropped.';
+      note.textContent = t("ui.showing-the-most-recent-4-mb-of-output-earlier-lines-were-dropped", "Showing the most recent 4 MB of output. Earlier lines were dropped.");
     }
     state.pendingLogText += text;
     if (!state.logRaf) state.logRaf = requestAnimationFrame(flushLog);
@@ -1915,12 +1968,12 @@
     if (isSuccess && onSuccess) {
       await onSuccess();
     } else if (isSuccess) {
-      setStages(['Running', 'Complete'], 2);
-      finishActionModal('Completed successfully.', 'success', 'Completed');
+      setStages([t("ui.running", "Running"), t("ui.complete", "Complete")], 2);
+      finishActionModal('Completed successfully.', 'success', t("ui.completed", "Completed"));
     } else if (isFailed) {
-      finishActionModal(lastLine.replace(/^ERROR:\s*/, '') || 'Operation failed. Review the output log.', 'error', 'Failed');
+      finishActionModal(lastLine.replace(/^ERROR:\s*/, '') || t("ui.operation-failed-review-the-output-log", "Operation failed. Review the output log."), 'error', t("ui.failed", "Failed"));
     } else {
-      finishActionModal('Connection closed before completion could be confirmed. Refresh to check state.', 'warning', 'Unconfirmed');
+      finishActionModal(t("ui.connection-closed-before-completion-could-be-confirmed-refresh-to-check-state", "Connection closed before completion could be confirmed. Refresh to check state."), 'warning', t("ui.unconfirmed", "Unconfirmed"));
     }
 
     if (actionId && isSuccess) {
@@ -1938,20 +1991,29 @@
     const opt = setting.options?.[value];
     if (!opt) return;
     const curLabel = getOptionLabel(setting, setting.current);
-    const propLabel = opt.label;
-    const msg = opt.confirm || `Change ${setting.label} to "${propLabel}"?`;
+    const propLabel = getOptionLabel(setting, value);
+    const label = t(`setting.${settingId}.name`, setting.label);
+    const optPrefix = `setting.${settingId}.opt.${value}`;
+    const consequence = settingConsequences()[settingId];
+    const msg = opt.confirm ? t(`${optPrefix}.confirm`, opt.confirm)
+      : t("ui.change-setting-to", "Change {setting} to \"{option}\"?", { setting: label, option: propLabel });
     const isDanger = settingId === 'firmware-config' && value === 'false';
 
     showConfirmModal({
-      title: forceEdit ? `Edit ${setting.label}` : `Update ${setting.label}`,
+      title: forceEdit ? t("ui.edit-setting", "Edit {name}", { name: label })
+        : t("ui.update-setting", "Update {name}", { name: label }),
       message: msg,
       diffFrom: curLabel,
       diffTo: propLabel,
-      warning: SETTING_CONSEQUENCES[settingId]
-        ? `${SETTING_CONSEQUENCES[settingId]}. Avoid changing settings while a print is running.`
-        : 'Changing settings may restart related services.',
-      inputs: opt.inputs || null,
-      confirmLabel: isDanger ? 'Disable Firmware Config' : 'Apply change',
+      warning: consequence
+        ? t("ui.setting-consequence", "{consequence}. Avoid changing settings while a print is running.", { consequence })
+        : t("ui.changing-settings-may-restart-related-services", "Changing settings may restart related services."),
+      inputs: opt.inputs?.map(input => ({
+        ...input,
+        label: t(`${optPrefix}.input.${input.name}.name`, input.label || input.name),
+        placeholder: t(`${optPrefix}.input.${input.name}.placeholder`, input.placeholder)
+      })) || null,
+      confirmLabel: isDanger ? t("ui.disable-firmware-config", "Disable Firmware Config") : t("ui.apply-change", "Apply change"),
       danger: isDanger,
       helpUrl: setting.help_url || null,
       onConfirm: inputValues => doUpdateSetting(settingId, value, inputValues, setting.help_url),
@@ -1960,8 +2022,8 @@
   }
 
   async function doUpdateSetting(key, value, inputValues, helpUrl = null) {
-    showActionModal('Updating setting', 'Applying changes…', 'Running', helpUrl);
-    setStages(['Apply', 'Reload'], 0);
+    showActionModal('Updating setting', 'Applying changes…', t("ui.running", "Running"), helpUrl);
+    setStages([t("ui.apply", "Apply"), t("ui.reload", "Reload")], 0);
     try {
       const opts = { method: 'POST' };
       if (inputValues && Object.keys(inputValues).length > 0) {
@@ -1970,19 +2032,19 @@
       }
       const resp = await apiFetch(`api/settings/${key}/${value}`, opts);
       const ok = await streamResponse(resp, null, async () => {
-        setStages(['Apply', 'Reload'], 1);
+        setStages([t("ui.apply", "Apply"), t("ui.reload", "Reload")], 1);
         const reloaded = await refreshAll();
         if (reloaded) {
-          setStages(['Apply', 'Reload'], 2);
-          finishActionModal('Setting saved and reloaded.', 'success', 'Completed');
+          setStages([t("ui.apply", "Apply"), t("ui.reload", "Reload")], 2);
+          finishActionModal(t("ui.setting-saved-and-reloaded", "Setting saved and reloaded."), 'success', t("ui.completed", "Completed"));
         } else {
-          finishActionModal('Saved. Refresh to confirm the current value.', 'warning', 'Saved');
+          finishActionModal(t("ui.saved-refresh-to-confirm-the-current-value", "Saved. Refresh to confirm the current value."), 'warning', t("ui.saved", "Saved"));
         }
       });
       if (!ok) refreshAll();
     } catch (e) {
       appendLog(`\nERROR: ${e.message}\n`);
-      finishActionModal(e.message, 'error', 'Failed');
+      finishActionModal(e.message, 'error', t("ui.failed", "Failed"));
       refreshAll();
     }
   }
@@ -1991,12 +2053,13 @@
     const cfg = findAction(id);
     if (!cfg) return;
     state.currentAction = id;
-    const title = cfg.label || id;
+    const title = t(`action.${id}.name`, cfg.label || id);
     const isDanger = /reset|switch|reboot|rollback/i.test(id);
     if (cfg.confirm) {
       showConfirmModal({
         title,
-        message: typeof cfg.confirm === 'string' ? cfg.confirm : `Run "${title}"?`,
+        message: typeof cfg.confirm === 'string' ? t(`action.${id}.confirm`, cfg.confirm)
+          : t("ui.run-action", "Run \"{action}\"?", { action: title }),
         confirmLabel: actionVerb(cfg),
         danger: isDanger,
         helpUrl: cfg.help_url || null,
@@ -2008,15 +2071,15 @@
   }
 
   async function execAction(id, title, helpUrl = null) {
-    showActionModal(title, 'Executing command…', 'Running', helpUrl);
-    setStages(['Running', 'Complete'], 0);
+    showActionModal(title, t("ui.executing-command", "Executing command…"), t("ui.running", "Running"), helpUrl);
+    setStages([t("ui.running", "Running"), t("ui.complete", "Complete")], 0);
     try {
       const resp = await apiFetch(`api/action/${id}`, { method: 'POST' });
       await streamResponse(resp, id);
       refreshAll();
     } catch (e) {
       appendLog(`\nERROR: ${e.message}\n`);
-      finishActionModal(e.message, 'error', 'Failed');
+      finishActionModal(e.message, 'error', t("ui.failed", "Failed"));
     }
   }
 
@@ -2035,7 +2098,7 @@
       a.click();
       URL.revokeObjectURL(a.href);
     } catch (e) {
-      errEl.textContent = `Download failed: ${e.message}`;
+      errEl.textContent = t("ui.download-failed", "Download failed: {error}", { error: e.message });
       errEl.hidden = false;
     }
   }
@@ -2044,8 +2107,8 @@
 
   function setUpgradeFile(file) {
     state.selectedFile = file || null;
-    $('file-display').textContent = state.selectedFile ? state.selectedFile.name : 'Drop a firmware .bin file here or click to browse';
-    $('file-hint').textContent = state.selectedFile ? formatSize(state.selectedFile.size) : 'USB upgrade image (.bin, minimum 50 MB) or release .zip';
+    $('file-display').textContent = state.selectedFile ? state.selectedFile.name : t("ui.drop-a-firmware-bin-file-here-or-click-to-browse", "Drop a firmware .bin file here or click to browse");
+    $('file-hint').textContent = state.selectedFile ? formatSize(state.selectedFile.size) : t("ui.usb-upgrade-image-bin-minimum-50-mb-or-release-zip", "USB upgrade image (.bin, minimum 50 MB) or release .zip");
     $('file-clear').hidden = !state.selectedFile;
     $('upload-btn').disabled = !state.selectedFile;
     if (!state.selectedFile) $('file-input').value = '';
@@ -2053,8 +2116,8 @@
 
   function setRestoreFile(file) {
     state.selectedRestoreFile = file || null;
-    $('restore-display').textContent = state.selectedRestoreFile ? state.selectedRestoreFile.name : 'Drop a backup .tar.gz file here or click to browse';
-    $('restore-hint').textContent = state.selectedRestoreFile ? formatSize(state.selectedRestoreFile.size) : 'Created by Export (up to 10 MB)';
+    $('restore-display').textContent = state.selectedRestoreFile ? state.selectedRestoreFile.name : t("ui.drop-a-backup-tar-gz-file-here-or-click-to-browse", "Drop a backup .tar.gz file here or click to browse");
+    $('restore-hint').textContent = state.selectedRestoreFile ? formatSize(state.selectedRestoreFile.size) : t("ui.created-by-export-up-to-10-mb", "Created by Export (up to 10 MB)");
     $('restore-clear').hidden = !state.selectedRestoreFile;
     $('restore-btn').disabled = !state.selectedRestoreFile;
     if (!state.selectedRestoreFile) $('restore-input').value = '';
@@ -2092,9 +2155,9 @@
     if (!state.selectedFile) return;
     const f = state.selectedFile;
     showConfirmModal({
-      title: 'Upload and install firmware',
-      message: `Install "${f.name}" (${formatSize(f.size)})?\n\nDo not power off the printer while flashing. The printer may reboot when finished.`,
-      confirmLabel: 'Upload & upgrade',
+      title: t("ui.upload-and-install-firmware", "Upload and install firmware"),
+      message: t("ui.confirm-firmware-file", "Install \"{name}\" ({size})?\n\nDo not power off the printer while flashing. The printer may reboot when finished.", { name: f.name, size: formatSize(f.size) }),
+      confirmLabel: t("ui.upload-upgrade", "Upload & upgrade"),
       danger: true,
       helpUrl: 'https://forgeu1.vercel.app/docs/firmware_upgrade',
       onConfirm: doUploadUpgrade
@@ -2106,8 +2169,8 @@
     if (!file) return;
     const btn = $('upload-btn');
     btn.disabled = true;
-    showActionModal('Firmware upgrade', 'Uploading firmware image…', 'Uploading');
-    setStages(['Upload', 'Install', 'Complete'], 0);
+    showActionModal(t("ui.firmware-upgrade", "Firmware upgrade"), t("ui.uploading-firmware-image", "Uploading firmware image…"), t("ui.uploading", "Uploading"));
+    setStages([t("ui.upload", "Upload"), t("ui.install", "Install"), t("ui.complete", "Complete")], 0);
     $('action-progress').hidden = false;
 
     const formData = new FormData();
@@ -2132,9 +2195,9 @@
 
     xhr.upload.onload = () => {
       $('action-progress').hidden = true;
-      $('action-message').textContent = 'Installing firmware…';
-      $('action-status-badge').textContent = 'Installing';
-      setStages(['Upload', 'Install', 'Complete'], 1);
+      $('action-message').textContent = t("ui.installing-firmware", "Installing firmware…");
+      $('action-status-badge').textContent = t("ui.installing", "Installing");
+      setStages([t("ui.upload", "Upload"), t("ui.install", "Install"), t("ui.complete", "Complete")], 1);
     };
 
     xhr.onprogress = () => {
@@ -2151,9 +2214,9 @@
         }
         jwt = null;
         startTime = performance.now();
-        $('action-message').textContent = 'Uploading firmware image…';
-        $('action-status-badge').textContent = 'Uploading';
-        setStages(['Upload', 'Install', 'Complete'], 0);
+        $('action-message').textContent = t("ui.uploading-firmware-image", "Uploading firmware image…");
+        $('action-status-badge').textContent = t("ui.uploading", "Uploading");
+        setStages([t("ui.upload", "Upload"), t("ui.install", "Install"), t("ui.complete", "Complete")], 0);
         $('action-progress').hidden = false;
         xhr.open('POST', 'api/upgrade/upload');
         xhr.send(formData);
@@ -2164,27 +2227,27 @@
       flushLog();
       btn.disabled = !state.selectedFile;
       if (xhr.status === 401 || xhr.status === 403) {
-        finishActionModal('Authentication required', 'error', 'Failed');
+        finishActionModal(t("ui.authentication-required-message", "Authentication required"), 'error', t("ui.failed", "Failed"));
         return;
       }
       if (xhr.status >= 400) {
-        finishActionModal('Upload failed (HTTP ' + xhr.status + ').', 'error', 'Failed');
+        finishActionModal('Upload failed (HTTP ' + xhr.status + ').', 'error', t("ui.failed", "Failed"));
         return;
       }
       const lastLine = xhr.responseText.trim().split('\n').pop() || '';
       if (lastLine.startsWith('SUCCESS:')) {
-        setStages(['Upload', 'Install', 'Complete'], 3);
-        finishActionModal('Upgrade completed. The system will reboot.', 'success', 'Completed');
+        setStages([t("ui.upload", "Upload"), t("ui.install", "Install"), t("ui.complete", "Complete")], 3);
+        finishActionModal(t("ui.upgrade-completed-the-system-will-reboot", "Upgrade completed. The system will reboot."), 'success', t("ui.completed", "Completed"));
       } else if (lastLine.startsWith('ERROR:')) {
-        finishActionModal(lastLine.replace(/^ERROR:\s*/, '') || 'Upgrade failed.', 'error', 'Failed');
+        finishActionModal(lastLine.replace(/^ERROR:\s*/, '') || t("ui.upgrade-failed", "Upgrade failed."), 'error', t("ui.failed", "Failed"));
       } else {
-        finishActionModal('Connection closed before completion could be confirmed.', 'warning', 'Unconfirmed');
+        finishActionModal(t("ui.connection-closed-before-completion-could-be-confirmed", "Connection closed before completion could be confirmed."), 'warning', t("ui.unconfirmed", "Unconfirmed"));
       }
     };
 
     xhr.onerror = () => {
       appendLog('\nERROR: Upload failed\n');
-      finishActionModal('Upload failed.', 'error', 'Failed');
+      finishActionModal(t("ui.upload-failed", "Upload failed."), 'error', t("ui.failed", "Failed"));
       btn.disabled = !state.selectedFile;
     };
     xhr.send(formData);
@@ -2194,10 +2257,10 @@
     const url = $('url-input').value.trim();
     if (!safeUrl(url) || url.startsWith('/')) return;
     showConfirmModal({
-      title: 'Download and install firmware',
+      title: t("ui.download-and-install-firmware", "Download and install firmware"),
       literal: true,
-      message: `Download and install firmware from:\n${url}\n\nKeep power connected during installation.`,
-      confirmLabel: 'Download & upgrade',
+      message: t("ui.confirm-firmware-url", "Download and install firmware from:\n{url}\n\nKeep power connected during installation.", { url }),
+      confirmLabel: t("ui.download-upgrade", "Download & upgrade"),
       danger: true,
       helpUrl: 'https://forgeu1.vercel.app/docs/firmware_upgrade',
       onConfirm: () => doDownloadUpgrade(url)
@@ -2205,8 +2268,8 @@
   }
 
   async function doDownloadUpgrade(url) {
-    showActionModal('Firmware upgrade', 'Downloading and installing firmware…', 'Running');
-    setStages(['Download', 'Install', 'Complete'], 0);
+    showActionModal(t("ui.firmware-upgrade", "Firmware upgrade"), t("ui.downloading-and-installing-firmware", "Downloading and installing firmware…"), t("ui.running", "Running"));
+    setStages([t("ui.download", "Download"), t("ui.install", "Install"), t("ui.complete", "Complete")], 0);
     try {
       const resp = await apiFetch('api/upgrade/url', {
         method: 'POST',
@@ -2216,7 +2279,7 @@
       await streamResponse(resp);
     } catch (e) {
       appendLog(`\nERROR: ${e.message}\n`);
-      finishActionModal(e.message, 'error', 'Failed');
+      finishActionModal(e.message, 'error', t("ui.failed", "Failed"));
     }
   }
 
@@ -2224,9 +2287,9 @@
     if (!state.selectedRestoreFile) return;
     const f = state.selectedRestoreFile;
     showConfirmModal({
-      title: 'Restore extended config',
-      message: `Replace the extended configuration directory with "${f.name}"?\n\nThe current folder is kept as extended.backup.N. Reboot the printer afterwards to apply.`,
-      confirmLabel: 'Restore backup',
+      title: t("ui.restore-extended-config", "Restore extended config"),
+      message: t("ui.confirm-restore-file", "Replace the extended configuration directory with \"{name}\"?\n\nThe current folder is kept as extended.backup.N. Reboot the printer afterwards to apply.", { name: f.name }),
+      confirmLabel: t("ui.restore-backup", "Restore backup"),
       danger: true,
       helpUrl: 'https://forgeu1.vercel.app/docs/firmware_config#backup-and-restore',
       onConfirm: () => doRestoreConfig(f)
@@ -2234,8 +2297,8 @@
   }
 
   async function doRestoreConfig(file) {
-    showActionModal('Restore extended config', 'Uploading and restoring backup…', 'Running');
-    setStages(['Restore', 'Complete'], 0);
+    showActionModal(t("ui.restore-extended-config", "Restore extended config"), t("ui.uploading-and-restoring-backup", "Uploading and restoring backup…"), t("ui.running", "Running"));
+    setStages([t("ui.restore", "Restore"), t("ui.complete", "Complete")], 0);
     const formData = new FormData();
     formData.append('file', file);
     try {
@@ -2244,7 +2307,7 @@
       refreshAll();
     } catch (e) {
       appendLog(`\nERROR: ${e.message}\n`);
-      finishActionModal(e.message, 'error', 'Failed');
+      finishActionModal(e.message, 'error', t("ui.failed", "Failed"));
     }
   }
 
@@ -2269,12 +2332,42 @@
   // ── Init & Event Binding ───────────────────────────────────────────
 
   function init() {
+    window.U1GuiLanguage?.mount({ apiFetch, confirm: showConfirmModal, refreshSettings: refreshAll });
+    document.addEventListener('u1-localechange', () => {
+      applyTheme(state.theme);
+      updateNotices();
+      setUpgradeFile(state.selectedFile);
+      setRestoreFile(state.selectedRestoreFile);
+      if (Object.keys(state.status).length) {
+        renderOverviewIdentity();
+        renderTelemetry();
+        renderLastRefresh();
+      }
+      if (!$('settings-filter-bar').hidden || Object.keys(state.settings).length) renderSettings();
+      if (Object.keys(state.actions).length) renderActions();
+      if (Object.keys(state.quickActions).length) renderQuickActions();
+      if (state.links.length) renderQuickLinks();
+      if (!state.operationRunning) renderUpdates(state.updates);
+      if ($('search-panel').open) runSearch();
+      window.U1GuiLanguage?.render();
+      updatePageTitle(state.view);
+      if (state.view === 'docs') window.U1Docs?.renderDocsView(state.docSlug, state.docAnchor);
+    });
+    apiFetch('api/capabilities', { cache: 'no-store' })
+      .then(response => response.json())
+      .then(capabilities => {
+        if (capabilities.ai_assistant !== true) return;
+        const script = document.createElement('script');
+        script.src = '/ai-assistant/inject.js';
+        document.head.appendChild(script);
+      })
+      .catch(() => {});
     document.querySelectorAll('dialog').forEach(dialog => {
       dialog.addEventListener('close', unlockScroll);
       dialog.addEventListener('cancel', unlockScroll);
     });
     bindUpdates();
-    renderTools(fallbackTools);
+    renderTools(fallbackTools());
     $('quick-actions-more').addEventListener('click', event => {
       event.preventDefault();
       selectUpdates('layer');
@@ -2434,8 +2527,8 @@
     });
     $('action-copy-log-btn').addEventListener('click', async () => {
       const ok = await copyText(state.logChunks.join(''));
-      $('action-copy-log-btn').textContent = ok ? (state.logTruncated ? 'Copied (partial)' : 'Copied') : 'Copy failed';
-      setTimeout(() => { $('action-copy-log-btn').textContent = 'Copy log'; }, 1500);
+      $('action-copy-log-btn').textContent = ok ? (state.logTruncated ? t("ui.copied-partial", "Copied (partial)") : t("ui.copied", "Copied")) : t("ui.copy-failed", "Copy failed");
+      setTimeout(() => { $('action-copy-log-btn').textContent = t("ui.copy-log", "Copy log"); }, 1500);
     });
 
     // Global delegated clicks
@@ -2480,7 +2573,7 @@
         if (val !== undefined && await copyText(val)) {
           copyBtn.classList.add('copied');
           copyBtn.innerHTML = svgIcon('i-check', 'icon-sm');
-          announce('Copied to clipboard');
+          announce(t("ui.copied-to-clipboard", "Copied to clipboard"));
           setTimeout(() => {
             copyBtn.classList.remove('copied');
             copyBtn.innerHTML = svgIcon('i-copy', 'icon-sm');

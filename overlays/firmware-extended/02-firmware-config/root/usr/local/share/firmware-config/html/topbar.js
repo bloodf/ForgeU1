@@ -293,6 +293,39 @@
     });
   }
 
+  const t = window.U1I18n?.t || ((key, fallback) => fallback);
+  function translateLink() {
+    if (!link) return;
+    link.title = t("topbar.firmwareConfigTitle", "Firmware Config: this firmware's settings (opens in a new tab)");
+    link.setAttribute('aria-label', t("topbar.firmwareConfigAria", "Firmware Config (opens in a new tab)"));
+    link.querySelector('.fwcfg-tb-label').textContent = t("topbar.firmwareConfig", "Firmware Config");
+  }
+
+  let assistantToken;
+  let assistantLoading = false;
+  async function checkAssistant() {
+    if (assistantLoading || window.U1Assistant || !isLocalPrinter()) return;
+    const token = getJWT();
+    if (assistantToken === token) return;
+    assistantToken = token;
+    assistantLoading = true;
+    try {
+      const response = await fetch('/firmware-config/api/capabilities', {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: token ? { Authorization: 'Bearer ' + token } : {}
+      });
+      if (!response.ok || (await response.json()).ai_assistant !== true || !isLocalPrinter()) return;
+      const script = document.createElement('script');
+      script.src = '/ai-assistant/inject.js';
+      document.head.appendChild(script);
+    } catch {
+      // Capability checks are optional for the Firmware Config link.
+    } finally {
+      assistantLoading = false;
+    }
+  }
+
   var fluiddStore;
   var fluiddUnwatch = null;
   function mount() {
@@ -326,11 +359,11 @@
       link.href = '/firmware-config/';
       link.target = '_blank';
       link.rel = 'noopener';
-      link.title = 'Firmware Config: this firmware\'s settings (opens in a new tab)';
-      link.setAttribute('aria-label', 'Firmware Config (opens in a new tab)');
       link.innerHTML = (mode ? U1_MARK : '<span aria-hidden="true">⚙</span>') +
-        '<span class="t">Firmware Config <span aria-hidden="true">↗</span></span>';
+        '<span class="t"><span class="fwcfg-tb-label"></span> <span aria-hidden="true">↗</span></span>';
+      translateLink();
     }
+    checkAssistant();
     var before = s.querySelector(':scope > .ask-ai-tb') || s.lastElementChild;
     if (before === link || (link.parentNode === s && link.nextElementSibling === before)) return;
     s.insertBefore(link, before);
@@ -351,7 +384,11 @@
     }).observe(document.body, { childList: true, subtree: true });
     mount();
     syncAuthCookie();
-    window.addEventListener('storage', syncAuthCookie);
+    window.addEventListener('storage', () => {
+      syncAuthCookie();
+      checkAssistant();
+    });
+    document.addEventListener('u1-localechange', translateLink);
     setInterval(syncAuthCookie, 10000);
   }
 

@@ -7,16 +7,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Filament Manager</title>
+<title data-i18n="ui.filament-manager">Filament Manager</title>
 <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <header>
-    <h1>Filament Manager</h1>
+    <h1 data-i18n="ui.filament-manager">Filament Manager</h1>
     <div class="status-bar">
+        <select class="locale-select" data-locale-select aria-label="Language" data-i18n-aria-label="locale.language"></select>
         <span id="connection-status" class="status-dot disconnected"></span>
         <span id="connection-text">Connecting…</span>
-        <button id="refresh-all" class="header-btn" disabled>Read spool tags</button>
+        <button id="refresh-all" class="header-btn" disabled><span class="spinner" hidden></span><span id="refresh-label">Read spool tags</span></button>
     </div>
 </header>
 
@@ -30,7 +31,7 @@
     <div class="tag-edit-dialog">
         <div class="tag-edit-header">
             <h2 class="tag-edit-title" id="overwrite-modal-title">User Filament</h2>
-            <button class="tag-edit-close modal-close-ow" type="button" aria-label="Close">&times;</button>
+            <button class="tag-edit-close modal-close-ow" type="button" aria-label="Close" data-i18n-aria-label="ui.close">&times;</button>
         </div>
         <div class="tag-edit-body">
             <form id="overwrite-form">
@@ -38,34 +39,34 @@
 
                 <div id="overwrite-warning" class="overwrite-warning" style="display:none"></div>
 
-                <label class="form-label field-block">Material *
+                <label class="form-label field-block"><span data-i18n="ui.material-required">Material *</span>
                     <div class="palette" id="ow-material-palette"></div>
                     <input type="hidden" name="type" id="ow-material-value">
                 </label>
 
-                <label class="form-label field-block">Brand *
+                <label class="form-label field-block"><span data-i18n="ui.brand-required">Brand *</span>
                     <div class="palette" id="ow-brand-palette"></div>
-                    <input type="text" id="ow-brand-custom" class="brand-custom-input" placeholder="Enter custom brand" style="display:none">
+                    <input type="text" id="ow-brand-custom" class="brand-custom-input" placeholder="Enter custom brand" style="display:none" data-i18n-placeholder="ui.enter-custom-brand">
                     <input type="hidden" name="brand" id="ow-brand-value" value="Generic">
                 </label>
 
-                <label class="form-label field-block">Subtype
+                <label class="form-label field-block"><span data-i18n="ui.subtype">Subtype</span>
                     <div class="palette" id="ow-subtype-palette"></div>
                     <input type="hidden" name="subtype" id="ow-subtype-value" value="Basic">
                 </label>
 
-                <label class="form-label field-block">Colors
+                <label class="form-label field-block"><span data-i18n="ui.colors">Colors</span>
                     <div class="color-list" id="ow-color-list"></div>
                     <div class="opacity-input-group">
-                        <span class="opacity-label">Opacity</span>
+                        <span class="opacity-label" data-i18n="ui.opacity">Opacity</span>
                         <input type="range" id="ow-color-opacity" min="0" max="100" value="100" step="1">
                         <span class="opacity-value" id="ow-color-opacity-value">100%</span>
                     </div>
                 </label>
                 <input type="hidden" name="alpha" id="ow-color-alpha" value="FF">
                 <div class="modal-actions">
-                    <button type="button" class="modal-btn-cancel modal-close-ow">Cancel</button>
-                    <button type="submit" class="modal-btn-submit">Save Filament</button>
+                    <button type="button" class="modal-btn-cancel modal-close-ow" data-i18n="ui.cancel">Cancel</button>
+                    <button type="submit" class="modal-btn-submit" data-i18n="ui.save-filament">Save Filament</button>
                 </div>
             </form>
         </div>
@@ -79,14 +80,14 @@
     <div class="tag-edit-dialog">
         <div class="tag-edit-header">
             <h2 class="tag-edit-title" id="mismatch-modal-title">Tag Mismatch</h2>
-            <button class="tag-edit-close" id="mismatch-close" type="button" aria-label="Close">&times;</button>
+            <button class="tag-edit-close" id="mismatch-close" type="button" aria-label="Close" data-i18n-aria-label="ui.close">&times;</button>
         </div>
         <div class="tag-edit-body">
-            <p class="mismatch-intro">The RFID tag currently detected differs from the printer's loaded configuration.</p>
+            <p class="mismatch-intro" data-i18n="ui.the-rfid-tag-currently-detected-differs-from-the-printer-s-loaded">The RFID tag currently detected differs from the printer's loaded configuration.</p>
             <div id="mismatch-content" class="mismatch-table"></div>
             <div class="modal-actions">
-                <button type="button" id="mismatch-apply" class="modal-btn-submit">Apply RFID to Printer</button>
-                <button type="button" id="mismatch-cancel" class="modal-btn-cancel">Close</button>
+                <button type="button" id="mismatch-apply" class="modal-btn-submit" data-i18n="ui.apply-rfid-to-printer">Apply RFID to Printer</button>
+                <button type="button" id="mismatch-cancel" class="modal-btn-cancel" data-i18n="ui.close">Close</button>
             </div>
         </div>
     </div>
@@ -97,18 +98,18 @@
     <div class="tag-edit-dialog spoolman-dialog">
         <div class="tag-edit-header">
             <h2 class="tag-edit-title" id="spoolman-modal-title">Spoolman</h2>
-            <button class="tag-edit-close" id="spoolman-close" type="button" aria-label="Close">&times;</button>
+            <button class="tag-edit-close" id="spoolman-close" type="button" aria-label="Close" data-i18n-aria-label="ui.close">&times;</button>
         </div>
         <div class="tag-edit-body spoolman-body">
             <p class="dialog-intro" id="spoolman-intro"></p>
 
             <div class="dialog-tabs">
-                <button type="button" class="dialog-tab active" id="spool-tab-assign">Assign</button>
-                <button type="button" class="dialog-tab" id="spool-tab-create">Create</button>
+                <button type="button" class="dialog-tab active" id="spool-tab-assign" data-i18n="ui.assign">Assign</button>
+                <button type="button" class="dialog-tab" id="spool-tab-create" data-i18n="ui.create">Create</button>
             </div>
 
             <div id="spool-panel-assign" class="spoolman-body">
-                <input type="text" id="spoolman-search" autofocus aria-label="Filter spools" class="spoolman-search" placeholder="Filter by name, brand, or material…" autocomplete="off">
+                <input type="text" id="spoolman-search" autofocus aria-label="Filter spools" class="spoolman-search" placeholder="Filter by name, brand, or material…" autocomplete="off" data-i18n-aria-label="ui.filter-spools" data-i18n-placeholder="ui.filter-by-name-brand-or-material">
                 <div id="spoolman-list" class="spoolman-list"></div>
             </div>
 
@@ -116,63 +117,63 @@
                 <form id="create-spool-form">
                     <div id="create-spool-notice" class="overwrite-warning" style="display:none"></div>
 
-                    <label class="form-label field-block">Material *
+                    <label class="form-label field-block"><span data-i18n="ui.material-required">Material *</span>
                         <div class="palette" id="cs-material-palette"></div>
                         <input type="hidden" name="material" id="cs-material-value">
                     </label>
 
-                    <label class="form-label field-block">Brand *
+                    <label class="form-label field-block"><span data-i18n="ui.brand-required">Brand *</span>
                         <div class="palette" id="cs-brand-palette"></div>
-                        <input type="text" id="cs-brand-custom" class="brand-custom-input" placeholder="Enter custom brand" style="display:none">
+                        <input type="text" id="cs-brand-custom" class="brand-custom-input" placeholder="Enter custom brand" style="display:none" data-i18n-placeholder="ui.enter-custom-brand">
                         <input type="hidden" name="vendor" id="cs-brand-value" value="Generic">
                     </label>
 
-                    <label class="form-label field-block">Subtype
+                    <label class="form-label field-block"><span data-i18n="ui.subtype">Subtype</span>
                         <div class="palette" id="cs-subtype-palette"></div>
                         <input type="hidden" name="variant" id="cs-subtype-value" value="Basic">
                     </label>
 
                     <div class="form-row">
-                        <label class="form-label">Color *
+                        <label class="form-label"><span data-i18n="ui.color-required">Color *</span>
                             <div class="color-input-group">
-                                <input type="color" id="cs-color-picker" aria-label="Pick colour">
+                                <input type="color" id="cs-color-picker" aria-label="Pick colour" data-i18n-aria-label="ui.pick-colour">
                                 <input type="text" name="color" id="cs-color-value" required maxlength="7" spellcheck="false" autocomplete="off">
                             </div>
                         </label>
-                        <label class="form-label">Filament name *
+                        <label class="form-label"><span data-i18n="ui.filament-name-required">Filament name *</span>
                             <input type="text" name="name" required autocomplete="off">
                         </label>
                     </div>
 
                     <div class="form-row">
-                        <label class="form-label">Filament on spool (g) *
+                        <label class="form-label"><span data-i18n="ui.filament-on-spool-g-required">Filament on spool (g) *</span>
                             <input type="number" name="net_weight" required min="1" step="any">
                         </label>
-                        <label class="form-label">Empty spool / tare (g)
-                            <input type="number" name="tare_weight" min="0" step="any" placeholder="Optional">
+                        <label class="form-label"><span data-i18n="ui.empty-spool-tare-g">Empty spool / tare (g)</span>
+                            <input type="number" name="tare_weight" min="0" step="any" placeholder="Optional" data-i18n-placeholder="ui.optional">
                         </label>
                     </div>
 
                     <details class="advanced-section">
-                        <summary>Advanced</summary>
+                        <summary data-i18n="ui.advanced">Advanced</summary>
                         <div class="form-row">
-                            <label class="form-label">Diameter (mm)
+                            <label class="form-label"><span data-i18n="ui.diameter-mm">Diameter (mm)</span>
                                 <input type="number" name="diameter" min="0.1" max="5" step="0.01">
                             </label>
-                            <label class="form-label">Density (g/cm&sup3;)
+                            <label class="form-label"><span data-i18n="ui.density-g-cm">Density (g/cm&sup3;)</span>
                                 <input type="number" name="density" min="0.5" max="3" step="0.01">
                             </label>
-                            <label class="form-label">Nozzle (&deg;C)
+                            <label class="form-label"><span data-i18n="ui.nozzle-c">Nozzle (&deg;C)</span>
                                 <input type="number" name="nozzle_temp" min="1" max="500" step="1">
                             </label>
-                            <label class="form-label">Bed (&deg;C)
+                            <label class="form-label"><span data-i18n="ui.bed-c">Bed (&deg;C)</span>
                                 <input type="number" name="bed_temp" min="1" max="200" step="1">
                             </label>
                         </div>
                     </details>
 
                     <div class="create-spool-source">
-                        <div><span>Card UID</span><strong id="create-spool-uid">-</strong></div>
+                        <div><span data-i18n="ui.card-uid">Card UID</span><strong id="create-spool-uid">-</strong></div>
                     </div>
 
                 </form>
@@ -181,12 +182,12 @@
 
         <div class="tag-edit-footer">
             <div class="modal-actions" id="spool-actions-assign">
-                <button type="button" id="spoolman-cancel" class="modal-btn-cancel">Cancel</button>
-                <button type="button" id="spoolman-clear" class="modal-btn-danger">Clear</button>
+                <button type="button" id="spoolman-cancel" class="modal-btn-cancel" data-i18n="ui.cancel">Cancel</button>
+                <button type="button" id="spoolman-clear" class="modal-btn-danger" data-i18n="ui.clear">Clear</button>
             </div>
             <div class="modal-actions" id="spool-actions-create" style="display:none">
-                <button type="button" id="create-spool-cancel" class="modal-btn-cancel">Cancel</button>
-                <button type="submit" form="create-spool-form" id="create-spool-submit" class="modal-btn-submit">Create and Assign</button>
+                <button type="button" id="create-spool-cancel" class="modal-btn-cancel" data-i18n="ui.cancel">Cancel</button>
+                <button type="submit" form="create-spool-form" id="create-spool-submit" class="modal-btn-submit" data-i18n="ui.create-and-assign">Create and Assign</button>
             </div>
         </div>
     </div>
@@ -196,19 +197,20 @@
 <dialog id="confirm-modal" class="tag-edit-overlay" aria-labelledby="confirm-title">
     <div class="tag-edit-dialog confirm-dialog">
         <div class="tag-edit-header">
-            <h2 class="tag-edit-title" id="confirm-title">Confirm</h2>
-            <button class="tag-edit-close" id="confirm-close" type="button" aria-label="Close">&times;</button>
+            <h2 class="tag-edit-title" id="confirm-title" data-i18n="ui.confirm">Confirm</h2>
+            <button class="tag-edit-close" id="confirm-close" type="button" aria-label="Close" data-i18n-aria-label="ui.close">&times;</button>
         </div>
         <div class="tag-edit-body">
             <div id="confirm-content" class="confirm-content"></div>
             <div class="modal-actions">
-                <button type="button" id="confirm-cancel" autofocus class="modal-btn-cancel">Cancel</button>
-                <button type="button" id="confirm-accept" class="modal-btn-submit">Confirm</button>
+                <button type="button" id="confirm-cancel" autofocus class="modal-btn-cancel" data-i18n="ui.cancel">Cancel</button>
+                <button type="button" id="confirm-accept" class="modal-btn-submit" data-i18n="ui.confirm">Confirm</button>
             </div>
         </div>
     </div>
 </dialog>
 
-<script src="script.js?v=4"></script>
+<script src="/firmware-config/i18n.js" data-catalog="filament"></script>
+<script src="script.js?v=5"></script>
 </body>
 </html>

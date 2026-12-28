@@ -4,6 +4,7 @@
 
 /* The Firmware Config link in the Fluidd and Mainsail top bar (topbar.js).
    `all: unset` drops the app's own link styles; the colour follows the bar. */
+button.ask-ai-tb,
 a.fwcfg-tb,
 a.fwcfg-tb:visited {
   all: unset;
@@ -25,10 +26,12 @@ a.fwcfg-tb:visited {
   cursor: pointer;
 }
 
+button.ask-ai-tb:hover,
 a.fwcfg-tb:hover {
   background: rgba(127, 127, 127, 0.16);
 }
 
+button.ask-ai-tb:focus-visible,
 a.fwcfg-tb:focus-visible {
   outline: 2px solid #f97316;
   outline-offset: 1px;
@@ -44,7 +47,7 @@ a.fwcfg-tb:focus-visible {
   box-shadow: inset 0 1px var(--u1-shine);
   font-weight: 600;
   letter-spacing: 0.1px;
-  padding: 0 12px 0 9px;
+  padding-inline: 9px 12px;
 }
 
 :where(html.u1-theme-dark, html.u1-theme-light) a.fwcfg-tb:hover {
@@ -92,3 +95,5 @@ a.fwcfg-tb:focus-visible {
     display: none;
   }
 }
+
+button.ask-ai-tb:disabled { opacity: .5; cursor: wait; }

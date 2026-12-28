@@ -9,6 +9,8 @@
 (function () {
   'use strict';
 
+  const t = window.U1I18n?.t || ((key, fallback) => fallback);
+
   const GITHUB_DOCS_BASE = 'https://github.com/bloodf/ForgeU1/blob/develop/docs/';
   const GITHUB_REPO_BASE = 'https://github.com/bloodf/ForgeU1/blob/develop/';
   const PAGES_HOSTS = new Set([
@@ -38,45 +40,45 @@
     'nfc_spoolman_setup#1-extended-firmware': ['nfc_spoolman_setup', '1-forgeu1']
   });
 
-  const QUICK_HELP_CARDS = [
+  const quickHelpCards = () => [
     {
-      title: 'First-time setup',
-      desc: 'Flash ForgeU1, enable Advanced Mode, and confirm your initial configuration.',
+      title: t("docs.first-time-setup", "First-time setup"),
+      desc: t("docs.flash-forgeu1-enable-advanced-mode-and-confirm-your-initial-configuration", "Flash ForgeU1, enable Advanced Mode, and confirm your initial configuration."),
       primary: ['install', 'installation-steps'],
       secondary: [
-        ['Post-installation', 'install', 'post-installation'],
-        ['Firmware Config guide', 'firmware_config', null]
+        [t("docs.post-installation", "Post-installation"), 'install', 'post-installation'],
+        [t("docs.firmware-config-guide", "Firmware Config guide"), 'firmware_config', null]
       ]
     },
     {
-      title: 'Safe upgrades and modular layers',
-      desc: 'Compare ~8–15 MB modular layer updates against full firmware images and rollback rules.',
+      title: t("docs.safe-upgrades-and-modular-layers", "Safe upgrades and modular layers"),
+      desc: t("docs.compare-8-15-mb-modular-layer-updates-against-full-firmware-images-and-rollback-rules", "Compare ~8–15 MB modular layer updates against full firmware images and rollback rules."),
       primary: ['firmware_upgrade', null],
       secondary: [
-        ['Modular safety and rollback', 'modular_updates', 'safety-and-recovery']
+        [t("docs.modular-safety-and-rollback", "Modular safety and rollback"), 'modular_updates', 'safety-and-recovery']
       ]
     },
     {
-      title: 'USB recovery and SSH',
-      desc: 'Recover a broken config with extended-recover.txt or re-enable SSH from a FAT32 USB drive.',
+      title: t("docs.usb-recovery-and-ssh", "USB recovery and SSH"),
+      desc: t("docs.recover-a-broken-config-with-extended-recover-txt-or-re-enable-ssh-from-a-fat32-usb-drive", "Recover a broken config with extended-recover.txt or re-enable SSH from a FAT32 USB drive."),
       primary: ['firmware_config', 're-enabling-ssh-via-usb'],
       secondary: [
-        ['SSH access guide', 'ssh_access', 'enabling-ssh-via-usb'],
-        ['Flash recovery', 'install', 'flash-recovery']
+        [t("docs.ssh-access-guide", "SSH access guide"), 'ssh_access', 'enabling-ssh-via-usb'],
+        [t("docs.flash-recovery", "Flash recovery"), 'install', 'flash-recovery']
       ]
     },
     {
-      title: 'Spoolman and RFID setup',
-      desc: 'Tag spools, configure OpenRFID or SpoolLink, and troubleshoot tag detection.',
+      title: t("docs.spoolman-and-rfid-setup", "Spoolman and RFID setup"),
+      desc: t("docs.tag-spools-configure-openrfid-or-spoollink-and-troubleshoot-tag-detection", "Tag spools, configure OpenRFID or SpoolLink, and troubleshoot tag detection."),
       primary: ['nfc_spoolman_setup', null],
       secondary: [
-        ['Enabling OpenRFID', 'design/rfid', 'enabling-openrfid'],
-        ['Spoolman troubleshooting', 'spoolman', 'troubleshooting']
+        [t("docs.enabling-openrfid", "Enabling OpenRFID"), 'design/rfid', 'enabling-openrfid'],
+        [t("docs.spoolman-troubleshooting", "Spoolman troubleshooting"), 'spoolman', 'troubleshooting']
       ]
     },
     {
-      title: 'Keyboard shortcuts',
-      desc: 'Navigate settings, actions, and docs quickly using keyboard shortcuts.',
+      title: t("docs.keyboard-shortcuts", "Keyboard shortcuts"),
+      desc: t("docs.navigate-settings-actions-and-docs-quickly-using-keyboard-shortcuts", "Navigate settings, actions, and docs quickly using keyboard shortcuts."),
       primary: ['firmware_config', 'keyboard-shortcuts'],
       secondary: []
     }
@@ -273,10 +275,10 @@
 
   function validateBundle(data) {
     if (!data || data.version !== 1 || !Array.isArray(data.categories) || !Array.isArray(data.docs)) {
-      throw new Error('Unrecognized documentation bundle format.');
+      throw new Error(t("docs.unrecognized-bundle", "Unrecognized documentation bundle format."));
     }
     if (!data.generated || typeof data.generated.source_sha256 !== 'string') {
-      throw new Error('Documentation bundle missing source digest.');
+      throw new Error(t("docs.bundle-missing-digest", "Documentation bundle missing source digest."));
     }
   }
 
@@ -287,7 +289,7 @@
       cache: forceReload ? 'reload' : 'no-cache',
       redirect: 'error'
     });
-    if (!resp.ok) throw new Error(`Failed to load ${file} (HTTP ${resp.status})`);
+    if (!resp.ok) throw new Error(t("docs.bundle-http-error", "Failed to load {file} (HTTP {code})", { file, code: resp.status }));
     return resp.json();
   }
 
@@ -322,7 +324,7 @@
     referencePromise = fetchJson('docs-reference.json', forceReload)
       .then(async ref => {
         if (!ref || ref.version !== 1 || !ref.markdown || typeof ref.markdown !== 'object') {
-          throw new Error('Invalid reference documentation bundle.');
+          throw new Error(t("docs.invalid-reference-bundle", "Invalid reference documentation bundle."));
         }
         if (ref.source_sha256 !== primaryData.generated.source_sha256) {
           if (!forceReload) {
@@ -331,7 +333,7 @@
             await loadPrimary(true);
             return loadReference(true);
           }
-          throw new Error('Documentation bundle versions do not match.');
+          throw new Error(t("docs.bundle-version-mismatch", "Documentation bundle versions do not match."));
         }
         referenceData = ref;
         for (const [slug, md] of Object.entries(ref.markdown)) {
@@ -351,7 +353,7 @@
     if (typeof doc.markdown === 'string') return doc.markdown;
     await loadReference();
     if (typeof doc.markdown === 'string') return doc.markdown;
-    throw new Error('Article content is unavailable.');
+    throw new Error(t("docs.article-content-missing", "Article content is unavailable."));
   }
 
   function docGithubUrl(slug) {
@@ -672,14 +674,14 @@
     const wrap = el('div', 'doc-code-wrap');
     const bar = el('div', 'doc-code-bar');
     const cleanLang = /^[a-z0-9_+-]+$/i.test(lang || '') ? lang.toLowerCase() : 'text';
-    const caption = displayText(codeText) === codeText ? cleanLang : cleanLang + ' · Copy restores original identifiers';
+    const caption = displayText(codeText) === codeText ? cleanLang : cleanLang + t("docs.copy-restores-original-identifiers", " · Copy restores original identifiers");
     bar.appendChild(el('span', null, caption));
-    const copyBtn = el('button', 'btn btn-ghost btn-sm', 'Copy');
+    const copyBtn = el('button', 'btn btn-ghost btn-sm', t("docs.copy", "Copy"));
     copyBtn.type = 'button';
     copyBtn.addEventListener('click', async () => {
       const ok = await copyWithFallback(codeText);
-      copyBtn.textContent = ok ? 'Copied' : 'Copy failed';
-      setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1400);
+      copyBtn.textContent = ok ? t("docs.copied", "Copied") : t("docs.copy-failed", "Copy failed");
+      setTimeout(() => { copyBtn.textContent = t("docs.copy", "Copy"); }, 1400);
     });
     bar.appendChild(copyBtn);
     const pre = document.createElement('pre');
@@ -897,7 +899,7 @@
   function renderMarkdownInto(target, markdown, doc, idPrefix, onDocLink) {
     target.replaceChildren();
     if (!markdown || !markdown.trim()) {
-      target.appendChild(el('p', 'field-hint', 'No documentation is available for this article.'));
+      target.appendChild(el('p', 'field-hint', t("docs.no-documentation-is-available-for-this-article", "No documentation is available for this article.")));
       return new Map();
     }
     const ctx = {
@@ -922,12 +924,12 @@
 
   function renderLandingCards(parent, openFn) {
     const grid = el('div', 'docs-landing-grid');
-    for (const card of QUICK_HELP_CARDS) {
+    for (const card of quickHelpCards()) {
       const box = el('article', 'docs-landing-card');
       box.appendChild(el('h3', null, card.title));
       box.appendChild(el('p', null, card.desc));
       const links = el('div', 'docs-landing-links');
-      const primaryBtn = el('button', 'docs-link-btn', 'Open guide');
+      const primaryBtn = el('button', 'docs-link-btn', t("docs.open-guide", "Open guide"));
       primaryBtn.type = 'button';
       primaryBtn.addEventListener('click', () => openFn(card.primary[0], card.primary[1]));
       links.appendChild(primaryBtn);
@@ -948,9 +950,9 @@
     const wrap = el('div', 'docs-filter-wrap');
     const input = el('input', 'docs-filter-input');
     input.type = 'search';
-    input.placeholder = 'Filter articles…';
+    input.placeholder = t("docs.filter-articles", "Filter articles…");
     input.value = filterText;
-    input.setAttribute('aria-label', 'Filter documentation articles');
+    input.setAttribute('aria-label', t("docs.filter-documentation-articles", "Filter documentation articles"));
     wrap.appendChild(input);
     navContainer.appendChild(wrap);
 
@@ -968,7 +970,7 @@
           return (d.headings || []).some(h => h.text.toLowerCase().includes(q));
         });
         if (!items.length) continue;
-        listHost.appendChild(el('div', 'docs-cat-title', cat.title));
+        listHost.appendChild(el('div', 'docs-cat-title', t(`docs.category.${cat.id}`, cat.title)));
         const ul = el('ul', 'docs-nav-list');
         for (const d of items) {
           const li = document.createElement('li');
@@ -982,7 +984,7 @@
         listHost.appendChild(ul);
       }
       if (!listHost.childNodes.length) {
-        const empty = el('p', 'field-hint', 'No matching articles.');
+        const empty = el('p', 'field-hint', t("docs.no-matching-articles", "No matching articles."));
         listHost.appendChild(empty);
       }
     }
@@ -1004,8 +1006,8 @@
     } catch (err) {
       root.replaceChildren();
       const box = el('div', 'error-state');
-      box.appendChild(el('p', null, `Could not load offline documentation: ${err.message}`));
-      const retry = el('button', 'btn btn-secondary btn-sm', 'Retry');
+      box.appendChild(el('p', null, t("docs.offline-docs-error", "Could not load offline documentation: {error}", { error: err.message })));
+      const retry = el('button', 'btn btn-secondary btn-sm', t("docs.retry", "Retry"));
       retry.type = 'button';
       retry.addEventListener('click', () => renderDocsView(slug, anchor));
       box.appendChild(retry);
@@ -1027,7 +1029,7 @@
 
     // Left sidebar
     const sidebar = el('nav', 'docs-sidebar');
-    sidebar.setAttribute('aria-label', 'Documentation articles');
+    sidebar.setAttribute('aria-label', t("docs.documentation-articles", "Documentation articles"));
     renderSidebarIndex(sidebar, (s, a) => {
       if (onNavigateToFullDocs) onNavigateToFullDocs(s, a, true);
       else renderDocsView(s, a);
@@ -1040,7 +1042,7 @@
     // Mobile/tablet collapsible controls
     const mobileCtrls = el('div', 'docs-mobile-controls');
     const browseDetails = el('details', 'docs-collapse docs-mobile-browse');
-    browseDetails.appendChild(el('summary', null, 'Browse articles'));
+    browseDetails.appendChild(el('summary', null, t("docs.browse-articles", "Browse articles")));
     const mobileNav = el('div');
     renderSidebarIndex(mobileNav, (s, a) => {
       browseDetails.open = false;
@@ -1052,9 +1054,9 @@
     article.appendChild(mobileCtrls);
 
     if (!currentViewDoc) {
-      const h = el('h2', null, 'Quick help');
+      const h = el('h2', null, t("docs.quick-help", "Quick help"));
       article.appendChild(h);
-      article.appendChild(el('p', 'page-subtitle', 'Choose a topic or browse the article list.'));
+      article.appendChild(el('p', 'page-subtitle', t("docs.choose-a-topic-or-browse-the-article-list", "Choose a topic or browse the article list.")));
       renderLandingCards(article, (s, a) => {
         if (onNavigateToFullDocs) onNavigateToFullDocs(s, a, true);
         else renderDocsView(s, a);
@@ -1071,15 +1073,16 @@
     metaBar.appendChild(el('span', null, `${catObj ? catObj.title : doc.category} · ${doc.source_path}`));
     const ghUrl = docGithubUrl(doc.slug);
     if (ghUrl) {
-      metaBar.appendChild(makeSafeExternalLink(ghUrl, 'Open on GitHub ↗'));
+      metaBar.appendChild(makeSafeExternalLink(ghUrl, t("docs.open-on-github", "Open on GitHub ↗")));
     }
     article.appendChild(metaBar);
 
     if (missingAnchor) {
-      article.appendChild(el('div', 'doc-section-warn', 'This section is unavailable in this firmware. Showing the start of the article.'));
+      article.appendChild(el('div', 'doc-section-warn', t("docs.this-section-is-unavailable-in-this-firmware-showing-the-start-of-the-article", "This section is unavailable in this firmware. Showing the start of the article.")));
     }
 
     const prose = el('div', 'prose');
+    prose.dir = 'ltr';
     article.appendChild(prose);
 
     let md;
@@ -1087,7 +1090,7 @@
       md = await ensureDocBody(doc);
     } catch (err) {
       if (myGen !== navGeneration) return;
-      prose.appendChild(el('div', 'error-state', `Article content unavailable: ${err.message}`));
+      prose.appendChild(el('div', 'error-state', t("docs.article-content-error", "Article content unavailable: {error}", { error: err.message })));
       layout.appendChild(article);
       root.appendChild(layout);
       return;
@@ -1130,10 +1133,10 @@
 
     // Right TOC
     const toc = el('nav', 'docs-toc');
-    toc.setAttribute('aria-label', 'On this page');
+    toc.setAttribute('aria-label', t("docs.on-this-page", "On this page"));
     const tocItems = (doc.headings || []).filter(h => h.level >= 2 && h.level <= 4);
     if (tocItems.length) {
-      toc.appendChild(el('div', 'docs-toc-title', 'On this page'));
+      toc.appendChild(el('div', 'docs-toc-title', t("docs.on-this-page", "On this page")));
       const ul = el('ul', 'docs-toc-list');
       const tocBtns = new Map();
       for (const h of tocItems) {
@@ -1227,7 +1230,7 @@
     const head = el('header', 'help-drawer-head');
     const left = el('div', 'help-drawer-head-left');
     if (drawerHistory.length > 1) {
-      const back = el('button', 'btn btn-ghost btn-sm', '‹ Back');
+      const back = el('button', 'btn btn-ghost btn-sm', t("docs.back", "‹ Back"));
       back.type = 'button';
       back.addEventListener('click', () => {
         drawerHistory.pop();
@@ -1236,14 +1239,14 @@
       });
       left.appendChild(back);
     }
-    const titleEl = el('h2', null, 'Help & Docs');
+    const titleEl = el('h2', null, t("ui.help-docs", "Help & Docs"));
     titleEl.id = 'help-drawer-title';
     left.appendChild(titleEl);
     head.appendChild(left);
 
     const closeBtn = el('button', 'btn btn-ghost btn-square btn-sm', '×');
     closeBtn.type = 'button';
-    closeBtn.setAttribute('aria-label', 'Close help drawer');
+    closeBtn.setAttribute('aria-label', t("docs.close-help-drawer", "Close help drawer"));
     closeBtn.addEventListener('click', closeDrawer);
     head.appendChild(closeBtn);
     root.appendChild(head);
@@ -1257,14 +1260,14 @@
     try {
       await loadPrimary();
     } catch (err) {
-      body.appendChild(el('div', 'error-state', `Could not load offline docs: ${err.message}`));
+      body.appendChild(el('div', 'error-state', t("docs.offline-docs-error", "Could not load offline documentation: {error}", { error: err.message })));
       return;
     }
 
     if (!slug) {
-      titleEl.textContent = 'Quick help';
+      titleEl.textContent = t("docs.quick-help", "Quick help");
       renderLandingCards(body, (s, a) => renderDrawerContent(s, a, null, true));
-      const fullBtn = el('button', 'btn btn-secondary btn-sm', 'Open full Docs view');
+      const fullBtn = el('button', 'btn btn-secondary btn-sm', t("docs.open-full-docs-view", "Open full Docs view"));
       fullBtn.type = 'button';
       fullBtn.addEventListener('click', () => {
         if (isUnderlyingModalOpen()) {
@@ -1279,7 +1282,7 @@
     }
 
     if (!docMap.has(slug)) {
-      body.appendChild(el('div', 'error-state', `Document "${slug}" is not bundled in this firmware.`));
+      body.appendChild(el('div', 'error-state', t("docs.document-not-bundled", "Document \"{slug}\" is not bundled in this firmware.", { slug })));
       return;
     }
 
@@ -1287,10 +1290,11 @@
     titleEl.textContent = displayText(doc.title);
 
     if (missingAnchor) {
-      body.appendChild(el('div', 'doc-section-warn', 'This section is unavailable in this firmware. Showing the start of the article.'));
+      body.appendChild(el('div', 'doc-section-warn', t("docs.this-section-is-unavailable-in-this-firmware-showing-the-start-of-the-article", "This section is unavailable in this firmware. Showing the start of the article.")));
     }
 
     const prose = el('div', 'prose');
+    prose.dir = 'ltr';
     body.appendChild(prose);
 
     let md;
@@ -1305,7 +1309,7 @@
       renderDrawerContent(s, a, missing, true);
     });
 
-    const fullBtn = el('button', 'btn btn-secondary btn-sm', 'Open full Docs view');
+    const fullBtn = el('button', 'btn btn-secondary btn-sm', t("docs.open-full-docs-view", "Open full Docs view"));
     fullBtn.type = 'button';
     fullBtn.addEventListener('click', () => {
       const hash = `#tab=docs&doc=${encodeURIComponent(slug)}${anchor ? `&section=${encodeURIComponent(anchor)}` : ''}`;
@@ -1320,7 +1324,7 @@
 
     const ghUrl = docGithubUrl(slug);
     if (ghUrl) {
-      foot.appendChild(makeSafeExternalLink(ghUrl, 'GitHub ↗'));
+      foot.appendChild(makeSafeExternalLink(ghUrl, t("docs.github", "GitHub ↗")));
     }
 
     if (anchor && headingNodes.has(anchor)) {
@@ -1419,6 +1423,13 @@
     scored.sort((a, b) => b.score - a.score);
     return scored.slice(0, limit);
   }
+
+  document.addEventListener('u1-localechange', () => {
+    const active = drawerHistory.at(-1);
+    if (active && document.getElementById('help-drawer')?.open) {
+      renderDrawerContent(active.slug, active.anchor, active.missingAnchor, false);
+    }
+  });
 
   function initDrawerListeners() {
     const dialog = document.getElementById('help-drawer');
