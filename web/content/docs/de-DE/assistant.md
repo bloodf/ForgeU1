@@ -20,6 +20,8 @@ Stelle eine Frage zu einem pausierten Druck, einem Druckkopffehler, dem Kamerast
 
 Die Momentaufnahme enthält den Druckstatus, den aktiven Druckkopf sowie die Ist- und Solltemperaturen der Heizungen. Ein Istwert unter dem Sollwert kann beim Aufheizen normal sein. Vergleiche ihn mit dem laufenden Temperaturverlauf in der Übersicht. Notiere bei Fehlern den vollständigen Code auf dem Druckerbildschirm.
 
+Die Hilfe erkennt Stichwörter in der Sprache des Bedienfelds und auf Englisch. Im Zustand `standby` meldet Klipper keinen aktiven Druck. Eine Kalibrierung kann noch laufen.
+
 Wenn die Web-Authentifizierung aktiv ist, melde dich vor der Nutzung an. Können Moonraker oder Klipper keinen Status melden, bleiben die lokalen Anleitungen verfügbar, sobald der Bereich geladen ist.
 
 ## Browsermodell fragen {#ask-the-browser-model}

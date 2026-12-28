@@ -8,7 +8,13 @@
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'fwcfg-tb ask-ai-tb';
-  button.textContent = t("assistant.launcher", "Ask AI");
+  function updateLabel() {
+    button.lang = window.U1I18n?.locale || 'en-GB';
+    button.dir = 'auto';
+    button.textContent = t("assistant.launcher", "Ask AI");
+  }
+  updateLabel();
+  document.addEventListener('u1-localechange', updateLabel);
   button.setAttribute('aria-haspopup', 'dialog');
 
   async function open() {
@@ -16,8 +22,12 @@
     button.disabled = true;
     try {
       const assistant = await import('/ai-assistant/assistant.js');
+      if (window.__u1IsLocalPrinter?.() === false) return;
+      button.disabled = false;
+      updateLabel();
+      // A disabled opener cannot receive focus when the dialog closes.
+      button.focus({ preventScroll: true });
       assistant.open();
-      button.textContent = t("assistant.launcher", "Ask AI");
     } catch {
       button.textContent = t("assistant.loadFailed", "Ask AI unavailable. Retry");
     } finally {

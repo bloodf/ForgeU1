@@ -9,15 +9,15 @@
   padding: 1.25rem;
   overflow: auto;
   color-scheme: light dark;
-  color: CanvasText;
-  background: Canvas;
-  border: 1px solid GrayText;
+  color: var(--u1-text, CanvasText);
+  background: var(--u1-surface-raised, Canvas);
+  border: 1px solid var(--u1-border, GrayText);
   border-radius: 0.75rem;
   font: 1rem/1.5 system-ui, sans-serif;
 }
 
-html.theme--dark #forgeu1-assistant { color-scheme: dark; }
-html.theme--light #forgeu1-assistant { color-scheme: light; }
+html:is(.theme--dark, [data-theme="dark"]) #forgeu1-assistant { color-scheme: dark; }
+html:is(.theme--light, [data-theme="light"]) #forgeu1-assistant { color-scheme: light; }
 
 #forgeu1-assistant::backdrop { background: rgb(0 0 0 / 55%); }
 
@@ -32,7 +32,9 @@ html.theme--light #forgeu1-assistant { color-scheme: light; }
 #forgeu1-assistant header button { margin-inline-start: auto; }
 
 #forgeu1-assistant header span {
-  border: 1px solid GrayText;
+  color: var(--u1-warning, CanvasText);
+  background: var(--u1-warning-soft, Canvas);
+  border: 1px solid var(--u1-warning-border, GrayText);
   padding: 0 0.4rem;
   border-radius: 0.25rem;
   font-size: 0.8rem;
@@ -48,24 +50,30 @@ html.theme--light #forgeu1-assistant { color-scheme: light; }
   margin: 0.25rem 0 0.75rem;
   padding: 0.5rem;
   resize: vertical;
-  color: FieldText;
-  background: Field;
-  border: 1px solid GrayText;
+  color: var(--u1-text, FieldText);
+  background: var(--u1-inset, Field);
+  border: 1px solid var(--u1-control-border, GrayText);
   border-radius: 0.25rem;
   font: inherit;
 }
 
 #forgeu1-assistant button {
   padding: 0.35rem 0.65rem;
-  color: ButtonText;
-  background: ButtonFace;
-  border: 1px solid GrayText;
+  color: var(--u1-text, ButtonText);
+  background: var(--u1-surface, ButtonFace);
+  border: 1px solid var(--u1-control-border, GrayText);
   border-radius: 0.25rem;
   font: inherit;
 }
 
-#forgeu1-assistant button:disabled { color: GrayText; }
-#forgeu1-assistant :focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+#forgeu1-assistant button:enabled { cursor: pointer; }
+#forgeu1-assistant .assistant-actions button:first-child:enabled {
+  background: var(--u1-primary, Highlight);
+  color: var(--u1-on-primary, HighlightText);
+  border-color: transparent;
+}
+#forgeu1-assistant button:disabled { color: var(--u1-text-disabled, GrayText); }
+#forgeu1-assistant :focus-visible { outline: 2px solid var(--u1-focus, Highlight); outline-offset: 2px; }
 
 #forgeu1-assistant p {
   margin: 0.5rem 0;

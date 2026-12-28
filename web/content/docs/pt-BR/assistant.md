@@ -20,6 +20,8 @@ Pergunte sobre uma impressão pausada, erro de ferramenta, transmissão de câme
 
 O resumo inclui o estado da impressão, a ferramenta ativa e as temperaturas medidas e alvo dos aquecedores. Uma leitura abaixo da temperatura alvo pode refletir aquecimento normal. Compare-a com a tendência ao vivo no painel. Em caso de erros, registre o código completo exibido na tela da impressora.
 
+Os guias reconhecem palavras-chave no idioma do painel e em inglês. No estado `standby`, o Klipper não indica uma impressão ativa. A calibração ainda pode estar em andamento.
+
 Quando a autenticação web estiver ativada, entre antes de usar o painel. Se o Moonraker ou Klipper não puder informar o estado, os guias locais continuam disponíveis após o carregamento do painel.
 
 ## Perguntar ao modelo do navegador {#ask-the-browser-model}

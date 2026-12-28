@@ -20,6 +20,8 @@ Ask about a paused print, toolhead error, camera stream, first layer, or RFID ta
 
 The snapshot includes the print state, active toolhead, and measured and target heater temperatures. A reading below target can reflect normal warm-up. Compare it with the live trend in the dashboard. For errors, record the full code shown on the printer screen.
 
+The guides match keywords in the panel language and in English. Klipper’s `standby` state means it reports no active print. Calibration can still be running.
+
 When Web Authentication is enabled, sign in before using the panel. If Moonraker or Klipper cannot report status, the local guides remain available once the panel is loaded.
 
 ## Ask the browser model

@@ -20,6 +20,8 @@ Posez une question sur une impression en pause, une erreur de tête, un flux de 
 
 L’instantané comprend l’état d’impression, la tête active et les températures mesurées et cibles des chauffages. Une mesure inférieure à la consigne peut correspondre à une montée en température normale. Comparez-la à la tendance en direct sur le tableau de bord. En cas d’erreur, notez le code complet affiché sur l’écran de l’imprimante.
 
+Les guides reconnaissent les mots-clés dans la langue du panneau et en anglais. À l’état `standby`, Klipper ne signale aucune impression en cours. Un étalonnage peut encore être en cours.
+
 Lorsque Web Authentication est activé, connectez-vous avant d’utiliser le panneau. Si Moonraker ou Klipper ne peut pas fournir l’état, les guides locaux restent disponibles une fois le panneau chargé.
 
 ## Interroger le modèle du navigateur {#ask-the-browser-model}

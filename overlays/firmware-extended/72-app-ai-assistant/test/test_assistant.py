@@ -17,6 +17,7 @@ OVERLAY = Path(__file__).resolve().parents[1]
 ASSETS = OVERLAY / "root/usr/local/share/forgeu1-assistant"
 CONF = OVERLAY / "root/etc/nginx/fluidd.d/ai-assistant.conf"
 AUTH = OVERLAY.parent / "02-firmware-config/root/etc/nginx/fluidd.d/firmware-config.conf"
+CATALOGS = OVERLAY.parent / "02-firmware-config/root/usr/local/share/firmware-config/html/i18n"
 STATUS = (
     "/printer/objects/query?print_stats=state&toolhead=extruder&heater_bed=temperature,target"
     "&extruder=temperature,target&extruder1=temperature,target&extruder2=temperature,target"
@@ -44,7 +45,8 @@ class AssistantTest(unittest.TestCase):
     def test_local_guidance_and_browser_model_contract(self):
         subprocess.run(
             ["node", "--input-type=module", "-"],
-            input="import { readFileSync } from 'node:fs';\n"
+            input="import { readFileSync, readdirSync } from 'node:fs';\n"
+            + f'const catalogs = {json.dumps(str(CATALOGS))};\n'
             + f'const source = readFileSync({json.dumps(str(ASSETS / "assistant.js"))});\n'
             + "const assistant = await import('data:text/javascript;base64,' + source.toString('base64'));\n"
             + r'''
@@ -120,6 +122,28 @@ model.availability = async () => 'available';
 const answer = await askModel('x'.repeat(800), snapshot, findGuide('', snapshot), signal, model);
 assert.equal(answer.length, 1400);
 assert.equal(creates, 0);
+
+for (const name of readdirSync(catalogs).filter(n => n.endsWith('.json'))) {
+  const locale = name.slice(0, -5);
+  const words = JSON.parse(readFileSync(catalogs + '/' + name));
+  globalThis.U1I18n = { locale, t: (key, fallback) => words[key] ?? fallback };
+  assert.equal(findGuide(words['assistant.questionExample'])?.id, 'pause', locale);
+  for (const id of ['pause', 'thermistor', 'camera', 'mesh', 'rfid', 'fault']) {
+    const title = words['assistant.guide.' + id + '.title'];
+    assert.equal(findGuide(title)?.id, id, locale + ': ' + title);
+  }
+  assert.equal(findGuide('', { print: 'standby' }), null);
+  assert.equal(findGuide('0003-0523-0000-0002')?.id, 'thermistor');
+  model.availability = async ({ expectedInputs, expectedOutputs }) => {
+    const language = locale.split('-')[0];
+    assert.ok(expectedInputs[0].languages.includes(language));
+    assert.deepEqual(expectedOutputs[0].languages, [language]);
+    return 'unavailable';
+  };
+  assert.equal(await askModel('pause', snapshot, null, signal, model), null);
+}
+delete globalThis.U1I18n;
+assert.match(describeStatus({ snapshot: { print: 'standby', heaters: {} } })[0], /calibration/i);
 ''',
             text=True,
             timeout=10,

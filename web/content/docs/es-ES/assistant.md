@@ -20,6 +20,8 @@ Pregunta por una impresión en pausa, un error de cabezal, una transmisión de c
 
 La instantánea incluye el estado de impresión, el cabezal activo y las temperaturas medidas y objetivo de los calentadores. Una lectura inferior al objetivo puede indicar un calentamiento normal. Compárala con la tendencia en directo del panel. En caso de error, anota el código completo mostrado en la pantalla de la impresora.
 
+Las guías reconocen palabras clave en el idioma del panel y en inglés. En el estado `standby`, Klipper no indica una impresión activa. Puede haber una calibración en marcha.
+
 Si Web Authentication está activado, inicia sesión antes de usar el panel. Si Moonraker o Klipper no pueden informar del estado, las guías locales siguen disponibles una vez cargado el panel.
 
 ## Preguntar al modelo del navegador {#ask-the-browser-model}

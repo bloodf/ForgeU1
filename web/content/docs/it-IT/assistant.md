@@ -20,6 +20,8 @@ Fai una domanda su una stampa in pausa, un errore della testina, uno stream dell
 
 L'istantanea comprende lo stato della stampa, la testina attiva e le temperature misurate e target dei riscaldatori. Una lettura inferiore al target può indicare un normale riscaldamento. Confrontala con l'andamento in tempo reale nella dashboard. In caso di errori, annota il codice completo mostrato sullo schermo della stampante.
 
+Le guide riconoscono parole chiave nella lingua del pannello e in inglese. Nello stato `standby` Klipper non segnala stampe attive. Potrebbe essere ancora in corso una calibrazione.
+
 Quando Autenticazione web è abilitata, accedi prima di usare il pannello. Se Moonraker o Klipper non possono comunicare lo stato, le guide locali restano disponibili dopo il caricamento del pannello.
 
 ## Interrogare il modello del browser {#ask-the-browser-model}

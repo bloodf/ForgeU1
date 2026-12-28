@@ -20,6 +20,8 @@ Pergunte sobre uma impressão em pausa, erro da cabeça de ferramenta, transmiss
 
 O estado inclui o estado da impressão, a cabeça de ferramenta ativa e as temperaturas medidas e pretendidas dos aquecedores. Uma leitura abaixo do valor pretendido pode refletir o aquecimento normal. Compare-a com a evolução em tempo real no painel. Para erros, registe o código completo apresentado no ecrã da impressora.
 
+Os guias reconhecem palavras-chave no idioma do painel e em inglês. No estado `standby`, o Klipper não indica nenhuma impressão ativa. A calibração pode ainda estar a decorrer.
+
 Quando a autenticação web estiver ativa, inicie sessão antes de usar o painel. Se o Moonraker ou o Klipper não conseguirem comunicar o estado, os guias locais continuam disponíveis depois de carregar o painel.
 
 ## Perguntar ao modelo do navegador {#ask-the-browser-model}

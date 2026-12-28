@@ -20,6 +20,8 @@ Zapytaj o wstrzymany wydruk, błąd głowicy, obraz z kamery, pierwszą warstwę
 
 Panel pokazuje stan druku, aktywną głowicę oraz zmierzone i zadane temperatury grzałek. Odczyt poniżej temperatury zadanej może wynikać z normalnego nagrzewania. Porównaj go z bieżącym wykresem na pulpicie. W przypadku błędu zapisz pełny kod widoczny na ekranie drukarki.
 
+Poradniki rozpoznają słowa kluczowe w języku panelu i po angielsku. W stanie `standby` Klipper nie zgłasza aktywnego wydruku. Kalibracja może nadal trwać.
+
 Przy włączonym uwierzytelnianiu WWW zaloguj się przed użyciem panelu. Jeśli Moonraker lub Klipper nie może zgłosić stanu, lokalne instrukcje pozostają dostępne po wczytaniu panelu.
 
 ## Pytanie do modelu przeglądarki {#ask-the-browser-model}

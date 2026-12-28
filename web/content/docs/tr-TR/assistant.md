@@ -20,6 +20,8 @@ Duraklatılmış baskı, baskı kafası hatası, kamera yayını, ilk katman vey
 
 Anlık durum, baskı durumunu, etkin baskı kafasını ve ısıtıcıların ölçülen ve hedef sıcaklıklarını içerir. Hedefin altında bir değer normal ısınmadan kaynaklanabilir. Gösterge panelindeki canlı sıcaklık eğrisiyle karşılaştırın. Hata oluşursa yazıcının ekranındaki kodu eksiksiz kaydedin.
 
+Kılavuzlar panel dilindeki ve İngilizce anahtar sözcükleri tanır. `standby` durumunda Klipper etkin bir baskı bildirmez. Kalibrasyon hâlâ devam ediyor olabilir.
+
 Web Kimlik Doğrulaması etkinken paneli kullanmadan önce oturum açın. Moonraker veya Klipper durum bildiremese bile panel yüklendikten sonra yerel kılavuzlar kullanılabilir.
 
 ## Tarayıcı Modeline Sorma {#ask-the-browser-model}
