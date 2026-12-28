@@ -3,7 +3,7 @@
 # SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
 # SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
 
-"""Check that Bambu Lab "Support" tags decode to a base material (#762).
+"""Check Bambu Lab support material and block 16 colour decoding.
 
     bambu_support_test.py <openrfid-tree-root>
 
@@ -65,6 +65,18 @@ def main():
         ok = got == (want_type, want_modifiers)
         failures += not ok
         print(f"{'PASS' if ok else 'FAIL'} {filament_type!r}, {detailed_type!r}: {got!r}")
+    # PLA Silk Blue Hawaii. Block 5 is RGBA, block 16 is ABGR.
+    data = bytearray(C.TAG_TOTAL_SIZE)
+    data[C.FILAMENT_TYPE_POS:C.FILAMENT_TYPE_POS + 3] = b"PLA"
+    struct.pack_into("<f", data, C.FILAMENT_DIAMETER_POS, 1.75)
+    struct.pack_into("4s", data, C.COLOR_RGBA_POS, bytes.fromhex("418fdeff"))
+    struct.pack_into("4s", data, C.SECOND_COLOR_POS, bytes.fromhex("ff84c870"))
+    struct.pack_into("<H", data, C.FORMAT_IDENTIFIER_POS, C.FORMAT_COLOR_INFO)
+    for count, expected in ((1, [0xFF418FDE]), (2, [0xFF418FDE, 0xFF70C884])):
+        struct.pack_into("<H", data, C.COLOR_COUNT_POS, count)
+        got = processor.process_tag(scan, bytes(data)).colors
+        failures += got != expected
+        print(f"{'PASS' if got == expected else 'FAIL'} {count} colour(s): {list(map(hex, got))}")
     print("FAILED" if failures else "OK")
     return 1 if failures else 0
 
