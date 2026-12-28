@@ -176,8 +176,8 @@ kbd,
 }
 #main-nav {
   white-space: nowrap;
-  gap: clamp(18px, 2.2vw, 34px);
-  margin-inline-start: clamp(30px, 4vw, 68px);
+  gap: clamp(18px, 2.2vw, 26px);
+  margin-inline: clamp(30px, 4vw, 44px) 16px;
   font-size: 14px;
   color: var(--muted);
   font-weight: 550;
@@ -217,6 +217,15 @@ footer a:hover,
 .icon-btn {
   width: 37px;
   padding: 0;
+}
+.language-picker {
+  position: relative;
+  flex: none;
+  width: auto;
+  padding-inline: 10px;
+}
+.language-picker select {
+  cursor: pointer;
 }
 .search-btn {
   background: var(--well);
@@ -898,6 +907,23 @@ footer {
 .closing h3 {
   font-size: 30px;
 }
+@media (max-width: 1350px) {
+  .language-picker {
+    width: 37px;
+    padding: 0;
+  }
+  .language-picker:focus-within {
+    outline: 2px solid var(--link);
+    outline-offset: 3px;
+  }
+  .language-picker select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+  }
+}
 @media (max-width: 1150px) {
   .hero {
     grid-template-columns: 1fr 1.12fr;
@@ -913,8 +939,6 @@ footer {
   .profiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-@media (max-width: 1010px) {
   .search-btn span,
   .search-btn kbd {
     display: none;
@@ -923,6 +947,8 @@ footer {
     width: 37px;
     padding: 0;
   }
+}
+@media (max-width: 1010px) {
   .hero {
     grid-template-columns: 1fr;
     gap: 36px;
@@ -956,17 +982,6 @@ footer {
   .footer-links {
     grid-template-columns: 1.4fr repeat(3, 1fr);
   }
-}
-@media (max-width: 840px) {
-  :root {
-    --header: 70px;
-  }
-  .site-header {
-    height: 58px;
-    top: 8px;
-    margin-top: 8px;
-    width: 94%;
-  }
   .menu-btn,
   #main-nav .mobile-only {
     display: flex;
@@ -997,6 +1012,17 @@ footer {
   #main-nav a {
     justify-content: space-between;
     padding: 10px 14px;
+  }
+}
+@media (max-width: 840px) {
+  :root {
+    --header: 70px;
+  }
+  .site-header {
+    height: 58px;
+    top: 8px;
+    margin-top: 8px;
+    width: 94%;
   }
   .specs {
     grid-template-columns: 1fr 1fr;
@@ -1165,6 +1191,9 @@ footer {
 }
 
 @media (max-width: 400px) {
+  .header-inner {
+    padding-inline: 8px;
+  }
   .legend {
     display: none;
   }

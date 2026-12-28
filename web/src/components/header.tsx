@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, FileText, Hash, Menu, Moon, Search, Sun, X } from "lucide-react";
+import { ArrowUpRight, FileText, Hash, Languages, Menu, Moon, Search, Sun, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { SearchItem } from "@/lib/docs";
 import { useMessages } from "@/components/messages";
@@ -130,8 +130,8 @@ export function Header({ index, locale }: { index: SearchItem[]; locale: Locale 
           </a>
         </nav>
         <div className="ms-auto flex items-center gap-2">
-          <label>
-            <span className="sr-only">{m.language}</span>
+          <label className="icon-btn language-picker" title={localeNames[locale]}>
+            <Languages size={19} aria-hidden="true" />
             <select aria-label={m.language} value={locale} onChange={(event) => {
               const selected = event.target.value;
               if (!isLocale(selected)) return;
