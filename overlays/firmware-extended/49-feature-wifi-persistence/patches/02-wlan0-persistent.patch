@@ -1,0 +1,8 @@
+--- a/etc/network/interfaces.d/wlan0
++++ b/etc/network/interfaces.d/wlan0
+@@ -1,4 +1,4 @@
+ iface wlan0 inet manual
+ 	dhcp-up /sbin/dhcpcd
+ 	dhcp-down /sbin/dhcpcd -k
+-	wpa-conf /var/run/wpa_supplicant/wpa_supplicant.conf
++	wpa-conf /oem/printer_data/gui/wpa_supplicant.conf

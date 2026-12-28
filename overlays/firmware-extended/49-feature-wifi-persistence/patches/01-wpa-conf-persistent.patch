@@ -1,0 +1,24 @@
+--- a/etc/network/if-pre-up.d/wpa-conf.sh
++++ b/etc/network/if-pre-up.d/wpa-conf.sh
+@@ -5,6 +5,21 @@
+ 
+ # run this script only for interfaces which have wpa-conf option
+ [ -z "$IF_WPA_CONF" ] && exit 0
++
++# The GUI stores networks on /oem. Do not replace existing files or symlinks.
++if [ "$IF_WPA_CONF" = /oem/printer_data/gui/wpa_supplicant.conf ]; then
++	if [ -r /etc/wpa_supplicant.conf ] && [ ! -L /oem ] && [ ! -L /oem/printer_data ] &&
++	   [ ! -L /oem/printer_data/gui ] && [ ! -L "$IF_WPA_CONF" ] && [ ! -e "$IF_WPA_CONF" ]; then
++		mkdir -p /oem/printer_data/gui || exit 0
++		tmp=$(umask 077; mktemp /oem/printer_data/gui/.wpa-seed.XXXXXX) || exit 0
++		if cat /etc/wpa_supplicant.conf > "$tmp"; then
++			chown lava:lava "$tmp" 2>/dev/null || true
++			ln "$tmp" "$IF_WPA_CONF" 2>/dev/null || true
++		fi
++		rm -f "$tmp"
++	fi
++	exit 0
++fi
+ 
+ # Check for original conf
+ WPA_CONF="${WPA_CONF:-/etc/wpa_supplicant.conf}"

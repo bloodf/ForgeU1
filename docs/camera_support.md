@@ -170,6 +170,12 @@ USB camera options: `1080p30`, `1080p25` (default), `1080p5`, `720p30`, `720p25`
 
 **Step 2:** Restart the relevant camera service (`S99v4l2-mpp-mipi` or `S99v4l2-mpp-usb`) or reboot the printer for changes to take effect.
 
+### Internal camera exposure
+
+The `paxx12` internal camera uses automatic exposure by default. Select **Internal Camera Exposure** in firmware-config to keep `exposure` and `analogue_gain` from the camera controls, or set `internal_exposure: manual` under `[camera]` in `extended2.cfg`. Reboot to apply the setting. Manual exposure also affects the image used for AI detection and timelapse. Set exposure for the lighting conditions.
+
+The setting does not apply to `snapmaker` or `paxx12-ai`. When `manual` is selected, changing the internal camera mode in firmware-config reboots the printer to apply the correct tuning. If changing the mode by editing the configuration file, reboot afterwards.
+
 ### RTSP Streaming
 
 RTSP streaming is disabled by default (`v4l2-mpp` service only).
