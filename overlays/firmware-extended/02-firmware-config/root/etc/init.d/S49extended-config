@@ -40,6 +40,15 @@ unlink_bespok3d() {
     rm -f "$NGINX_DIR"/bespok3d-*
 }
 
+reset_optional_services() {
+    rm -f /oem/.persist_udev /oem/.debug
+    # S49zzhttps runs after this script, before nginx starts.
+    touch /run/forgeu1-https-recover
+    if [ -x /etc/init.d/S99syncthing ]; then
+        /etc/init.d/S99syncthing stop || echo "Could not stop Syncthing." >&2
+    fi
+}
+
 start() {
     # `.txt.txt` covers Windows users with "Hide extensions for known file types" enabled,
     # who type `extended-recover.txt`, `full-recover.txt` or `enable-ssh.txt` but get a
@@ -51,7 +60,8 @@ start() {
     # both of which run before this script, so the reset only applies on next boot.
     if take_usb_trigger full-recover.txt || [ -f /oem/.full-recover ]; then
         echo "Performing full recovery: removing extended config, printer data and debug flag, then rebooting..."
-        rm -f /oem/.full-recover /oem/.printer_data /oem/.debug
+        reset_optional_services
+        rm -f /oem/.full-recover /oem/.printer_data
         unlink_bespok3d
         # Includes the layers, `.last-rollback` and the app overrides.
         rm -rf /oem/modules /oem/bespok3d
@@ -62,6 +72,7 @@ start() {
     fi
 
     if take_usb_trigger extended-recover.txt || [ -f /oem/.extended-recover ]; then
+        reset_optional_services
         # Move existing extended config to a backup location
         # find the next available backup number
         if [ -d "$EXTENDED_DIR" ]; then

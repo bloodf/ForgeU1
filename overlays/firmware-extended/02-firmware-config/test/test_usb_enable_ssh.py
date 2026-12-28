@@ -63,6 +63,8 @@ class UsbEnableSshTests(unittest.TestCase):
             ("/home/lava/printer_data/config/extended", self.extended),
             ("/usr/local/bin/extended-config.py", config_cmd or self.config_wrapper),
             ("/mnt/udisk", self.udisk),
+            ("/run/forgeu1-https-recover", os.path.join(self.tmpdir, "https-recover")),
+            ("/etc/init.d/S99syncthing", os.path.join(self.tmpdir, "syncthing")),
             ("/oem", self.oem),
             ("/sbin/reboot", self.reboot_cmd),
             ('chown -R lava:lava "$EXTENDED_DIR"', "true"),
@@ -198,6 +200,31 @@ class UsbEnableSshTests(unittest.TestCase):
         os.chmod(self.udisk, 0o555)
         self.addCleanup(shutil.rmtree, self.tmpdir, ignore_errors=True)
         self.addCleanup(os.chmod, self.udisk, 0o755)
+
+    def test_recovery_disables_optional_services_and_preserves_syncthing_files(self):
+        service = os.path.join(self.tmpdir, "syncthing")
+        calls = os.path.join(self.tmpdir, "calls")
+        with open(service, "w") as f:
+            f.write(f'#!/bin/sh\necho "$1" >> {shlex.quote(calls)}\n')
+        os.chmod(service, 0o755)
+        data = os.path.join(self.oem, "printer_data", "syncthing")
+        os.makedirs(data)
+        self._touch(os.path.join(data, "keep"))
+        recovery = os.path.join(self.tmpdir, "https-recover")
+        for trigger in ("extended-recover.txt", "full-recover.txt"):
+            with self.subTest(trigger=trigger):
+                for flag in (".persist_udev", ".debug"):
+                    self._touch(os.path.join(self.oem, flag))
+                self._touch(os.path.join(self.udisk, trigger))
+                self._run_init_script()
+                self.assertTrue(os.path.isfile(recovery))
+                self.assertTrue(os.path.isfile(os.path.join(data, "keep")))
+                with open(calls) as f:
+                    self.assertEqual(f.read(), "stop\n")
+                for flag in (".persist_udev", ".debug"):
+                    self.assertFalse(os.path.exists(os.path.join(self.oem, flag)))
+                os.unlink(calls)
+                os.unlink(recovery)
 
     def test_full_recover_reboots_once(self):
         trigger = os.path.join(self.udisk, "full-recover.txt")

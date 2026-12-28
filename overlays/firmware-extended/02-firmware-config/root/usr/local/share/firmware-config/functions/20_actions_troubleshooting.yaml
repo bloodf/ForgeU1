@@ -57,7 +57,7 @@ actions:
           - /bin/bash
           - -xc
           - |
-            rm -f /oem/.printer_data /oem/.debug &&
+            rm -f /oem/.printer_data /oem/.debug /oem/.persist_udev &&
             touch /oem/.extended-recover &&
             /sbin/reboot
         message: "Resetting extended to defaults..."
@@ -72,7 +72,7 @@ actions:
           - /bin/bash
           - -xc
           - |
-            rm -f /oem/.printer_data /oem/.debug &&
+            rm -f /oem/.printer_data /oem/.debug /oem/.persist_udev &&
             touch /oem/.extended-recover &&
             updateEngine --misc=other --reboot
         message: "Resetting to backup firmware..."
@@ -87,6 +87,6 @@ actions:
           - /bin/bash
           - -xc
           - |
-            rm -f /oem/.printer_data /oem/.debug &&
+            rm -f /oem/.printer_data /oem/.debug /oem/.persist_udev &&
             updateEngine --misc=other --reboot
         message: "Switching to backup firmware..."

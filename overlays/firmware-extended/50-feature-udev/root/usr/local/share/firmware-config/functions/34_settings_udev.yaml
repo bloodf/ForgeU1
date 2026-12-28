@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+settings:
+  tweaks:
+    items:
+      usb-device-rules:
+        label: USB device rules
+        description: Load approved USB hub and serial device rules from extended/udev.d at boot. Reboot after changes.
+        help_url: https://forgeu1.vercel.app/docs/data_persistence#usb-device-rules
+        block_while_printing: true
+        get_cmd: 'if test -f /oem/.persist_udev; then echo enabled; else echo disabled; fi'
+        default: disabled
+        options:
+          disabled:
+            label: Disabled
+            cmd: [rm, -f, /oem/.persist_udev]
+          enabled:
+            label: Enabled
+            confirm: "Validate and enable USB rules for the next boot?"
+            cmd: [/usr/bin/python3, -B, /usr/local/share/firmware-config/udev-rules.py, enable]

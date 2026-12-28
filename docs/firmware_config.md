@@ -5,7 +5,7 @@ title: Firmware Configuration
 # Firmware Configuration
 
 
-> **Note for users upgrading to v1.1.0:** The configuration file has been renamed from `extended.cfg` to `extended2.cfg`. During the first boot after upgrading a new `extended2.cfg` will be created with default settings. You will need to migrate your custom settings from `extended.cfg` to `extended2.cfg` manually or use `http://IP/firmware-config`
+> If you still use `extended.cfg`, migrate your settings to `extended2.cfg` or use Firmware Config. Upgrades from ForgeU1 1.0.5 keep the existing `extended2.cfg`.
 
 You can configure ForgeU1 in two ways.
 
@@ -30,6 +30,12 @@ rows, dialogs, and the header), and an `Auto` / `Dark` / `Light` theme
 selector. Two-option settings use segmented radio toggles; settings with three
 or more options use dropdowns. All assets and documentation load locally with
 no external fonts, CDNs, or scripts.
+
+Firmware Config and Filament Manager follow your browser language by default.
+Use the language selector to override it. Both pages share the preference
+(`u1-locale`) in this browser on the same origin. Hebrew uses right-to-left
+layout. Missing translations and offline guides use English. Read translated
+guides on the [ForgeU1 website](https://forgeu1.vercel.app).
 
 | Fluidd | Mainsail |
 | --- | --- |
@@ -70,6 +76,11 @@ Toggle settings directly from the web interface:
 | Frontend | Fluidd, Mainsail | Switch between web interfaces |
 | Web theme | Snapmaker U1 Dark, Snapmaker U1 Light, Stock | Choose the Snapmaker U1 Studio theme for Fluidd and Mainsail (`[web] theme`, default `u1-dark`). Reload Fluidd or Mainsail after switching; **Stock** restores native app preferences |
 | Require Login (Fluidd only) | Enabled, Disabled | Require login for Moonraker API access |
+| USB device rules | Disabled, Enabled | Apply [USB serial permissions or hub power settings](data_persistence.md#usb-device-rules) at boot without enabling touchscreen debug mode |
+| HTTPS certificate | Disabled, Self-signed, Manual, ACME | Set up [HTTPS and optional client certificates](https.md) |
+| Syncthing | Disabled, Enabled | [Synchronize selected folders](syncthing.md) with paired devices |
+| Ask AI | Disabled, Enabled | Show the [read-only browser assistant](assistant.md) |
+| Internal camera exposure | Auto, Manual | Select exposure control for the internal hardware-accelerated camera |
 | Internal Camera | Hardware Accelerated (v4l2-mpp), Snapmaker, Disabled | Select camera service (`paxx12` INI value kept for compatibility) |
 | Internal Camera Resolution | 1080p30, 1080p25, 1080p15, 1080p5 | Framerate for the internal camera (`v4l2-mpp` service only; resolution is fixed at 1080p for AI detection) |
 | Camera RTSP Stream | Enabled, Disabled | Enable RTSP streaming |
@@ -318,6 +329,8 @@ See [Alternative Filament Detection](design/rfid.md#enabling-openrfid) for setup
 **gui_language** - Language of the stock touchscreen UI
 - `stock` (default) - Languages of the stock firmware
 - `pl-PL`, `it-IT`, `pt-PT` - Bundled translation shown in place of English, see [Touchscreen Translations](touchscreen_translations.md)
+
+You can also [upload a custom touchscreen language](touchscreen_translations.md#uploading-a-language). The touchscreen language is independent of the browser preference.
 
 #### [rfid_power]
 
