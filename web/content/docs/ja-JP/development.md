@@ -114,6 +114,7 @@ ForgeU1 の `extended` プロファイルをビルドします。
 - `extended-qemu`：`overlays/mods/qemu/` にある `qemu` の Mod オーバーレイを追加します。QEMU 開発環境向けに eth0 のホットプラグと virtio-touch の hwdb マッピングを設定します。
   - 例：`./dev.sh make build PROFILE=extended-qemu`
   - QEMU プロファイルでは、固定したエミュレーターカーネルが Zstandard のイメージをマウントできないため、SquashFS に gzip を使います。プリンター向けのプロファイルでは引き続き Zstandard を使います。
+  - ブラウザーが新しいログインセッションを受け入れられるように、QEMU は仮想時計から取得したホストの時刻を維持します。
 - `extended-afc`：**試験的機能。ForgeU1 のリリースに同梱。** `overlays/mods/afc/` にある `afc` の Mod オーバーレイを追加します。CAN バスでつないだ AFC ハードウェア（ハブ、バッファー、レーン制御）向けに、完全版の [AFC-Klipper-Add-On](https://github.com/AFCProject/AFC-Klipper-Add-On) を組み込みます。下記の[試験的な AFC Mod](#experimental-afc-mod)を参照してください。
   - 例：`./dev.sh make build PROFILE=extended-afc`
 - `extended-multiace`：**試験的機能。ForgeU1 のリリースに同梱。** Anycubic ACE 対応のため、`overlays/mods/multiace/` にあるメンテナンス中の `multiace` Mod を追加します。`extended-afc` とは別のプロファイルです。

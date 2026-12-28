@@ -114,6 +114,7 @@ Nakładki są podzielone na kategorie według zakresu i modów używanych w komp
 - `extended-qemu` – dodaje nakładki moda `qemu` z `overlays/mods/qemu/` (obsługa podłączania eth0 w trakcie pracy oraz mapowanie hwdb dla virtio-touch w środowisku programistycznym QEMU)
   - np. `./dev.sh make build PROFILE=extended-qemu`
   - Profile QEMU używają gzip dla SquashFS, ponieważ przypięta wersja jądra emulatora nie obsługuje montowania obrazów Zstandard. Profile drukarki nadal używają Zstandard.
+  - QEMU zachowuje czas komputera hosta dzięki wirtualnemu zegarowi, aby przeglądarka akceptowała nowe sesje logowania.
 - `extended-afc` – **Eksperymentalny, dostępny w wydaniach ForgeU1.** Dodaje nakładki moda `afc` z `overlays/mods/afc/` i integruje pełny [AFC-Klipper-Add-On](https://github.com/AFCProject/AFC-Klipper-Add-On) do obsługi sprzętu AFC (koncentratorów, buforów i sterowania torami) przez magistralę CAN. Zobacz [Eksperymentalny mod AFC](#experimental-afc-mod) poniżej.
   - np. `./dev.sh make build PROFILE=extended-afc`
 - `extended-multiace` – **Eksperymentalny, dostępny w wydaniach ForgeU1.** Dodaje utrzymywany mod `multiace` z `overlays/mods/multiace/`, który obsługuje Anycubic ACE. To profil odrębny od `extended-afc`.

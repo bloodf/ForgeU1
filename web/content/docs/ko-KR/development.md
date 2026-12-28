@@ -114,6 +114,7 @@ ForgeU1 `extended` 프로필을 빌드하세요.
 - `extended-qemu` — `overlays/mods/qemu/`의 `qemu` 모드 오버레이 추가(QEMU 개발 환경의 eth0 핫플러그 및 virtio-touch hwdb 매핑)
   - 예: `./dev.sh make build PROFILE=extended-qemu`
   - 고정된 버전의 에뮬레이터 커널은 Zstandard 이미지를 마운트할 수 없으므로 QEMU 프로필은 SquashFS에 gzip을 사용합니다. 프린터 프로필은 계속 Zstandard를 사용합니다.
+  - 브라우저가 새 로그인 세션을 허용하도록 QEMU는 가상 시계에서 받은 호스트의 시간을 유지합니다.
 - `extended-afc` — **실험 기능이며 ForgeU1 릴리스에 포함됩니다.** `overlays/mods/afc/`의 `afc` 모드 오버레이를 추가합니다. CAN 버스로 연결된 실제 AFC 하드웨어(허브, 버퍼, 채널 제어)를 위한 전체 [AFC-Klipper-Add-On](https://github.com/AFCProject/AFC-Klipper-Add-On)을 통합합니다. 아래의 [실험적 AFC 모드](#experimental-afc-mod)를 참고하세요.
   - 예: `./dev.sh make build PROFILE=extended-afc`
 - `extended-multiace` — **실험 기능이며 ForgeU1 릴리스에 포함됩니다.** Anycubic ACE를 지원하도록 `overlays/mods/multiace/`의 유지보수 중인 `multiace` 모드를 추가합니다. `extended-afc`와는 별도의 프로필입니다.

@@ -114,6 +114,7 @@ Overlay 依照範圍與建置模組分為不同類別。每個 overlay 都有編
 - `extended-qemu` - 從 `overlays/mods/qemu/` 新增 `qemu` 模組 overlay（QEMU 開發環境的 eth0 熱插拔及 virtio-touch hwdb 對應）
   - 例如 `./dev.sh make build PROFILE=extended-qemu`
   - QEMU 設定檔的 SquashFS 使用 gzip，因為固定版本的模擬器核心無法掛載 Zstandard 映像。印表機設定檔仍使用 Zstandard。
+  - QEMU 保留虛擬時鐘提供的主機時間，讓瀏覽器接受新的登入工作階段。
 - `extended-afc` - **實驗性功能；包含在 ForgeU1 發行版中。** 從 `overlays/mods/afc/` 新增 `afc` 模組 overlay，透過 CAN 匯流排整合完整的 [AFC-Klipper-Add-On](https://github.com/AFCProject/AFC-Klipper-Add-On)，供實體 AFC 硬體（集線器、緩衝器、線道控制）使用。請參閱下方的[實驗性 AFC 模組](#experimental-afc-mod)。
   - 例如 `./dev.sh make build PROFILE=extended-afc`
 - `extended-multiace` - **實驗性功能；包含在 ForgeU1 發行版中。** 從 `overlays/mods/multiace/` 新增受維護的 `multiace` 模組，以支援 Anycubic ACE。這是獨立於 `extended-afc` 的設定檔。

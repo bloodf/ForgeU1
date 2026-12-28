@@ -114,6 +114,7 @@ git config --global url."https://codeberg.org/paxx12-snapmaker-u1/".insteadOf "h
 - `extended-qemu` - 从 `overlays/mods/qemu/` 添加 `qemu` 模组叠加层（用于 QEMU 开发环境的 eth0 热插拔和 virtio-touch hwdb 映射）
   - 例如 `./dev.sh make build PROFILE=extended-qemu`
   - QEMU 配置的 SquashFS 使用 gzip，因为固定版本的模拟器内核无法挂载 Zstandard 镜像。打印机配置仍使用 Zstandard。
+  - QEMU 保留虚拟时钟提供的主机时间，以便浏览器接受新的登录会话。
 - `extended-afc` - **实验性；包含在 ForgeU1 发布版本中。** 从 `overlays/mods/afc/` 添加 `afc` 模组叠加层，通过 CAN 总线集成适用于实体 AFC 硬件（集线器、缓冲器、料道控制）的完整 [AFC-Klipper-Add-On](https://github.com/AFCProject/AFC-Klipper-Add-On)。请参阅下方的[实验性 AFC 模组](#experimental-afc-mod)。
   - 例如 `./dev.sh make build PROFILE=extended-afc`
 - `extended-multiace` - **实验性；包含在 ForgeU1 发布版本中。** 从 `overlays/mods/multiace/` 添加维护中的 `multiace` 模组，以支持 Anycubic ACE。这是与 `extended-afc` 不同的配置。

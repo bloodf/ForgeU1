@@ -114,6 +114,7 @@ Gli overlay sono organizzati in categorie in base al loro ambito e alle mod di c
 - `extended-qemu` - aggiunge gli overlay della mod `qemu` da `overlays/mods/qemu/` (hotplug eth0 e associazione hwdb virtio-touch per l'ambiente di sviluppo QEMU)
   - per esempio `./dev.sh make build PROFILE=extended-qemu`
   - I profili QEMU usano gzip per SquashFS perché il kernel dell'emulatore fissato non può montare immagini Zstandard. I profili della stampante continuano a usare Zstandard.
+  - QEMU mantiene l’ora del computer host tramite l’orologio virtuale affinché il browser accetti le nuove sessioni di accesso.
 - `extended-afc` - **Sperimentale; incluso nei rilasci ForgeU1.** Aggiunge gli overlay della mod `afc` da `overlays/mods/afc/`, integrando l'intero [AFC-Klipper-Add-On](https://github.com/AFCProject/AFC-Klipper-Add-On) per hardware AFC fisico (hub, buffer, controllo delle corsie) su bus CAN. Vedi [Mod AFC sperimentale](#experimental-afc-mod) sotto.
   - per esempio `./dev.sh make build PROFILE=extended-afc`
 - `extended-multiace` - **Sperimentale; incluso nei rilasci ForgeU1.** Aggiunge la mod mantenuta `multiace` da `overlays/mods/multiace/` per il supporto Anycubic ACE. È un profilo separato da `extended-afc`.

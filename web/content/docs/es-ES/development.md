@@ -114,6 +114,7 @@ Las capas se organizan en categorías según su alcance y los mods de compilaci�
 - `extended-qemu` - Añade las capas del mod `qemu` desde `overlays/mods/qemu/` (conexión en caliente de eth0 y asignación hwdb de virtio-touch para el entorno de desarrollo QEMU)
   - por ejemplo `./dev.sh make build PROFILE=extended-qemu`
   - Los perfiles QEMU usan gzip para SquashFS porque el kernel fijado del emulador no puede montar imágenes Zstandard. Los perfiles de impresora siguen usando Zstandard.
+  - QEMU conserva la hora del equipo anfitrión mediante el reloj virtual para que el navegador acepte los nuevos inicios de sesión.
 - `extended-afc` - **Experimental; incluido en las versiones de ForgeU1.** Añade las capas del mod `afc` desde `overlays/mods/afc/` e integra el [AFC-Klipper-Add-On](https://github.com/AFCProject/AFC-Klipper-Add-On) completo para hardware AFC físico (concentradores, búferes, control de canales) mediante bus CAN. Consulte [Mod AFC experimental](#experimental-afc-mod) más abajo.
   - por ejemplo `./dev.sh make build PROFILE=extended-afc`
 - `extended-multiace` - **Experimental; incluido en las versiones de ForgeU1.** Añade el mod `multiace` mantenido desde `overlays/mods/multiace/` para compatibilidad con Anycubic ACE. Es un perfil distinto de `extended-afc`.

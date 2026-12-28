@@ -114,6 +114,7 @@ git config --global url."https://codeberg.org/paxx12-snapmaker-u1/".insteadOf "h
 - `extended-qemu` – הוספת שכבות התוסף `qemu` מתוך `overlays/mods/qemu/` (תמיכה בחיבור eth0 בזמן פעולה ומיפוי virtio-touch ב־hwdb לסביבת הפיתוח ב־QEMU)
   - לדוגמה `./dev.sh make build PROFILE=extended-qemu`
   - פרופילי QEMU משתמשים ב־gzip עבור SquashFS כי ליבת האמולטור שנקבעה אינה יכולה לעגן תמונות Zstandard. פרופילי המדפסת ממשיכים להשתמש ב־Zstandard.
+  - כדי שהדפדפן יקבל הפעלות חדשות לאחר הכניסה, QEMU שומר על שעת המחשב המארח שמתקבלת מהשעון הווירטואלי.
 - `extended-afc` – **ניסיוני. כלול בהפצות ForgeU1.** הוספת שכבות התוסף `afc` מתוך `overlays/mods/afc/`. התוסף משלב את [AFC-Klipper-Add-On](https://github.com/AFCProject/AFC-Klipper-Add-On) המלא עבור חומרת AFC פיזית, כולל רכזות, מאגרים ובקרת נתיבים דרך אפיק CAN. ראו [תוסף AFC ניסיוני](#experimental-afc-mod) בהמשך.
   - לדוגמה `./dev.sh make build PROFILE=extended-afc`
 - `extended-multiace` – **ניסיוני. כלול בהפצות ForgeU1.** הוספת התוסף המתוחזק `multiace` מתוך `overlays/mods/multiace/` לתמיכה ב־Anycubic ACE. זהו פרופיל נפרד מ־`extended-afc`.

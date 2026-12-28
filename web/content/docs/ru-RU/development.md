@@ -114,6 +114,7 @@ CI для запроса на слияние запускает этот наб�
 - `extended-qemu` — добавляет оверлеи мода `qemu` из `overlays/mods/qemu/` (горячее подключение eth0 и сопоставление virtio-touch через hwdb для среды разработки QEMU)
   - Например, `./dev.sh make build PROFILE=extended-qemu`
   - В профилях QEMU для SquashFS используется gzip, поскольку заданная версия ядра эмулятора не может монтировать образы Zstandard. В профилях для принтера по-прежнему используется Zstandard.
+  - QEMU сохраняет время хоста, полученное от виртуальных часов, чтобы браузер принимал новые сеансы входа.
 - `extended-afc` — **экспериментальный мод, входит в выпуски ForgeU1.** Добавляет оверлеи мода `afc` из `overlays/mods/afc/` с полноценным [AFC-Klipper-Add-On](https://github.com/AFCProject/AFC-Klipper-Add-On) для физических устройств AFC (хабов, буферов и управления каналами) по шине CAN. См. [Экспериментальный мод AFC](#experimental-afc-mod) ниже.
   - Например, `./dev.sh make build PROFILE=extended-afc`
 - `extended-multiace` — **экспериментальный мод, входит в выпуски ForgeU1.** Добавляет сопровождаемый мод `multiace` из `overlays/mods/multiace/` для поддержки Anycubic ACE. Это отдельный профиль, независимый от `extended-afc`.

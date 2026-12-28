@@ -1,0 +1,7 @@
+--- a/S01set-initial-date
++++ b/S01set-initial-date
+@@ -3 +3,4 @@
++# QEMU already set the time from its RTC. Backdating it expires new browser sessions.
++[ -d /sys/class/rtc/rtc0 ] && exit 0
++
+ new_time="20251104000000"

@@ -114,6 +114,7 @@ Genişletme katmanları, kapsamlarına ve derleme modlarına göre gruplandırı
 - `extended-qemu` - `overlays/mods/qemu/` içindeki `qemu` mod katmanlarını ekler (QEMU geliştirme ortamı için eth0 çalışırken takma desteği ve virtio-touch hwdb eşlemesi)
   - Örneğin `./dev.sh make build PROFILE=extended-qemu`
   - Sabitlenmiş emülatör çekirdeği Zstandard kalıplarını bağlayamadığı için QEMU profillerinde SquashFS için gzip kullanılır. Yazıcı profilleri Zstandard kullanmaya devam eder.
+  - QEMU, tarayıcının yeni oturumları kabul etmesi için sanal saatten aldığı ana bilgisayar saatini korur.
 - `extended-afc` - **Deneysel. ForgeU1 sürümlerine dahildir.** `overlays/mods/afc/` içindeki `afc` mod katmanlarını ekler. CAN veri yolu üzerinden fiziksel AFC donanımı (dağıtıcı, tampon ve kanal denetimi) için tam [AFC-Klipper-Add-On](https://github.com/AFCProject/AFC-Klipper-Add-On) eklentisini kurar. Aşağıdaki [Deneysel AFC Modu](#experimental-afc-mod) bölümüne bakın.
   - Örneğin `./dev.sh make build PROFILE=extended-afc`
 - `extended-multiace` - **Deneysel. ForgeU1 sürümlerine dahildir.** Anycubic ACE desteği için `overlays/mods/multiace/` içindeki, bakımı sürdürülen `multiace` modunu ekler. Bu profil `extended-afc` profilinden ayrıdır.
