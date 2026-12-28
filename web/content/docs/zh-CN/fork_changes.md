@@ -19,6 +19,7 @@ title: "分支更改"
 
 ## ForgeU1 1.1.0 {#forgeu1-110}
 
+- ForgeU1 已同步 `upstream/develop` 至 `cf0fc0d8`。保留 HelixScreen `1.1.6`，并使用自有助手代替 `#1026`。
 - 固件配置和耗材管理器共享浏览器语言设置。网页面板和网站支持 15 种语言，包括希伯来语。[离线指南](firmware_config.md)仍为英文。[自定义触摸屏翻译](touchscreen_translations.md)遵循上游 `#1032`。
 - SpoolLink 和耗材管理器可分页读取超过 1,000 个线轴的 Spoolman 结果。OpenRFID 以正确的字节序读取双色 Bambu 标签的第二种颜色（`OpenRFID#50`）。
 - 换工具失败会清除计时器。[智能换工具预挤出](u1_apis.md#smart-toolchange-prime)（`u1-klipper#21`）、驱动风扇增强（`#932`）和喷嘴快速冷却（`#903`）均需主动启用。使用前请检查主板支持情况和打印行为。

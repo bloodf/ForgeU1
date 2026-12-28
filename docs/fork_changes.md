@@ -19,6 +19,7 @@ title: Fork Changes
 
 ## ForgeU1 1.1.0
 
+- ForgeU1 includes changes through `upstream/develop` at `cf0fc0d8`. It keeps HelixScreen `1.1.6` and its own assistant in place of `#1026`.
 - Firmware Config and Filament Manager share a browser language setting. The web panels and website support 15 languages, including Hebrew. The [offline guides](firmware_config.md) stay in English. [Custom touchscreen translations](touchscreen_translations.md) follow upstream `#1032`.
 - SpoolLink and Filament Manager page through Spoolman results beyond 1,000 spools. OpenRFID reads the second color of two-color Bambu tags in the correct byte order (`OpenRFID#50`).
 - A failed tool change clears the timer. [Smart tool change priming](u1_apis.md#smart-toolchange-prime) (`u1-klipper#21`), driver fan boost (`#932`) and fast nozzle cooldown (`#903`) are opt-in. Check board support and print behavior before use.

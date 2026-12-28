@@ -19,6 +19,7 @@ title: "Cambios de la bifurcación"
 
 ## ForgeU1 1.1.0 {#forgeu1-110}
 
+- ForgeU1 incorpora los cambios de `upstream/develop` hasta `cf0fc0d8`. Conserva HelixScreen `1.1.6` y su propio asistente en lugar de `#1026`.
 - Firmware Config y Filament Manager comparten un ajuste de idioma del navegador. Los paneles web y el sitio web admiten 15 idiomas, incluido el hebreo. Las [guías sin conexión](firmware_config.md) permanecen en inglés. Las [traducciones personalizadas de pantalla táctil](touchscreen_translations.md) siguen `#1032` del proyecto original.
 - SpoolLink y Filament Manager paginan los resultados de Spoolman más allá de 1000 bobinas. OpenRFID lee el segundo color de las etiquetas Bambu de dos colores en el orden correcto de bytes (`OpenRFID#50`).
 - Un cambio de herramienta fallido borra el temporizador. La [purga inteligente en el cambio de herramienta](u1_apis.md#smart-toolchange-prime) (`u1-klipper#21`), el aumento del ventilador del controlador (`#932`) y el enfriamiento rápido de la boquilla (`#903`) son opcionales. Compruebe la compatibilidad de la placa y el comportamiento de impresión antes de usarlos.

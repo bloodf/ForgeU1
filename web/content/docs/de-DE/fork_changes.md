@@ -19,6 +19,7 @@ title: "Änderungen im Fork"
 
 ## ForgeU1 1.1.0 {#forgeu1-110}
 
+- ForgeU1 enthält die Änderungen aus `upstream/develop` bis `cf0fc0d8`. HelixScreen `1.1.6` und der eigene Assistent anstelle von `#1026` bleiben erhalten.
 - Firmware Config und Filament Manager verwenden eine gemeinsame Spracheinstellung im Browser. Die Weboberflächen und die Website unterstützen 15 Sprachen, darunter Hebräisch. Die [Offline-Anleitungen](firmware_config.md) bleiben auf Englisch. [Eigene Touchscreen-Übersetzungen](touchscreen_translations.md) folgen der Upstream-Implementierung `#1032`.
 - SpoolLink und Filament Manager rufen Spoolman-Ergebnisse seitenweise ab und erfassen damit auch mehr als 1.000 Spulen. OpenRFID liest die zweite Farbe zweifarbiger Bambu-Tags in der richtigen Byte-Reihenfolge (`OpenRFID#50`).
 - Ein fehlgeschlagener Werkzeugwechsel setzt den Zeitmesser zurück. [Intelligentes Priming beim Werkzeugwechsel](u1_apis.md#smart-toolchange-prime) (`u1-klipper#21`), die höhere Drehzahl des Treiberlüfters (`#932`) und die schnelle Düsenabkühlung (`#903`) sind standardmäßig deaktiviert. Prüfe vor der Nutzung, ob die Platine die Funktion unterstützt und der Druck wie erwartet läuft.
