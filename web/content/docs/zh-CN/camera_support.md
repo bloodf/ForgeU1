@@ -73,7 +73,7 @@ USB 摄像头必须先启用。设置说明参见下方的 [USB 摄像头配置]
 
 #### 手动设置（高级） {#manual-setup-advanced}
 
-**步骤 1：**编辑 `/home/lava/printer_data/config/extended/extended2.cfg`。
+**步骤 1**：编辑 `/home/lava/printer_data/config/extended/extended2.cfg`。
 
 切换到 Snapmaker 原厂摄像头服务：
 ```ini
@@ -100,7 +100,7 @@ Moonraker 钩子 `/etc/hooks/moonraker.d/14-internal-camera.sh` 在 Moonraker �
 - `h264` - H264/MJPEG iframe 流传输（`iframe`，`/webcam/player`）
 - `mjpeg` - MJPEG 流传输（`mjpegstreamer-adaptive`，`/webcam/stream.mjpg`）
 
-**步骤 3：**重启打印机以使更改生效。
+**步骤 3**：重启打印机以使更改生效。
 
 注意：内置摄像头同一时间只能运行一个摄像头服务和一种流模式。
 
@@ -114,7 +114,7 @@ USB 摄像头支持默认禁用（仅 `v4l2-mpp` 服务）。
 
 #### 手动设置（高级） {#manual-setup-advanced-1}
 
-**步骤 1：**编辑 `/home/lava/printer_data/config/extended/extended2.cfg` 以启用 USB 摄像头：
+**步骤 1**：编辑 `/home/lava/printer_data/config/extended/extended2.cfg` 以启用 USB 摄像头：
 ```ini
 [camera]
 usb: paxx12
@@ -135,7 +135,7 @@ Moonraker 钩子 `/etc/hooks/moonraker.d/15-usb-camera.sh` 在 Moonraker 启动�
 
 <img src="images/usb_cam.png" alt="Fluidd USB camera settings" width="300"/>
 
-**步骤 3：**重启打印机以使更改生效。
+**步骤 3**：重启打印机以使更改生效。
 
 如需禁用 USB 摄像头，在 extended2.cfg 中设置 `usb: none`。
 
@@ -157,7 +157,7 @@ JSON 摄像头控制 API 位于 `/webcam/api/controls`（内置）和 `/webcam2/
 
 #### 手动设置（高级） {#manual-setup-advanced-2}
 
-**步骤 1：**编辑 `/home/lava/printer_data/config/extended/extended2.cfg`：
+**步骤 1**：编辑 `/home/lava/printer_data/config/extended/extended2.cfg`：
 ```ini
 [camera]
 internal_resolution: 1080p25
@@ -168,7 +168,7 @@ usb_resolution: 720p25
 
 USB 摄像头选项：`1080p30`、`1080p25`（默认）、`1080p5`、`720p30`、`720p25`、`720p5`、`360p30`、`360p25`、`360p5`。
 
-**步骤 2：**重启相应摄像头服务（`S99v4l2-mpp-mipi` 或 `S99v4l2-mpp-usb`）或重启打印机，以使更改生效。
+**步骤 2**：重启相应摄像头服务（`S99v4l2-mpp-mipi` 或 `S99v4l2-mpp-usb`）或重启打印机，以使更改生效。
 
 ### 内置摄像头曝光 {#internal-camera-exposure}
 
@@ -186,13 +186,13 @@ RTSP 流传输默认禁用（仅 `v4l2-mpp` 服务）。
 
 #### 手动设置（高级） {#manual-setup-advanced-3}
 
-**步骤 1：**编辑 `/home/lava/printer_data/config/extended/extended2.cfg` 以启用 RTSP：
+**步骤 1**：编辑 `/home/lava/printer_data/config/extended/extended2.cfg` 以启用 RTSP：
 ```ini
 [camera]
 rtsp: true
 ```
 
-**步骤 2：**重启打印机以使更改生效。
+**步骤 2**：重启打印机以使更改生效。
 
 RTSP 流将在以下地址可用：
 - 内置摄像头：`rtsp://<printer-ip>:8554/stream`
@@ -222,13 +222,13 @@ camera_mods: overlay
 
 ### 摄像头日志 {#camera-logging}
 
-**步骤 1：**编辑 `/home/lava/printer_data/config/extended/extended2.cfg` 以启用日志：
+**步骤 1**：编辑 `/home/lava/printer_data/config/extended/extended2.cfg` 以启用日志：
 ```ini
 [camera]
 logs: syslog
 ```
 
-**步骤 2：**重启打印机以使更改生效。
+**步骤 2**：重启打印机以使更改生效。
 
 日志位于 `/var/log/messages`。
 

@@ -63,7 +63,7 @@ SpoolLink 将每张扫描卡片上次查找到的料盘保存在 `/oem/printer_d
 
 条目会过期，避免不再使用的卡片永久保留。条目连续 14 天未写入时会被删除。
 
-**时间以 Spoolman 的时钟计算，而非打印机时钟。**打印机时钟可能不正确或未同步（NTP 无法访问、没有电池供电的时钟），这可能导致条目过早删除或永久保留。每个 Spoolman 响应都在 `Date` 标头中包含其时间，SpoolLink 使用该时间：
+**时间以 Spoolman 的时钟计算，而非打印机时钟**。打印机时钟可能不正确或未同步（NTP 无法访问、没有电池供电的时钟），这可能导致条目过早删除或永久保留。每个 Spoolman 响应都在 `Date` 标头中包含其时间，SpoolLink 使用该时间：
 
 - 每次成功扫描都会覆盖该卡片的条目，并将其文件
   修改时间（`mtime`）设为该响应中的 Spoolman 时间。写入条目不依赖于此；如果设置时间失败，条目仍会写入
@@ -96,9 +96,9 @@ SpoolLink 将 Spoolman 耗材的厂商、材料、变体和颜色应用于挤出
 
 启用 **Spoolman 透明度和渐变**（默认启用）时，还会应用另外两个值：
 
-- **透明度。**Spoolman 将颜色存储为 `RRGGBB` 或 `RRGGBBAA`，其中
+- **透明度**。Spoolman 将颜色存储为 `RRGGBB` 或 `RRGGBBAA`，其中
   最后两位是 alpha。它以 `ALPHA` 的形式应用。6 位颜色不透明（`0xFF`）。打印机每种耗材只有一个 alpha 值，因此多色耗材使用第一种颜色的 alpha。
-- **多色方向。**Spoolman 的 `multi_color_direction` 设置
+- **多色方向**。Spoolman 的 `multi_color_direction` 设置
   `MULTI_MODE`：`coaxial` 使用 `1`（渐变），`longitudinal` 或未设置时使用 `0`（分段）。
 
 禁用时，`ALPHA` 为 `0xFF`，`MULTI_MODE` 为 `0`。该设置为 `extended2.cfg` 的 `[spoolman]` 部分中的 `extended_colors`。
@@ -291,7 +291,7 @@ environment:
 
 ## 已知冲突 {#known-conflicts}
 
-- **SpoolLink 之前残留的 Spoolman 宏。**如果在切换到 SpoolLink 之前
+- **SpoolLink 之前残留的 Spoolman 宏**。如果在切换到 SpoolLink 之前
   曾手动配置 Spoolman（例如使用包含 `CHANGE_SPOOL` 和相关宏的社区 `spoolman_multi_tool` 风格 Klipper 包含文件），该文件会与集成冲突，可能导致 Klipper 无法启动，并出现如下错误：
 
   ```

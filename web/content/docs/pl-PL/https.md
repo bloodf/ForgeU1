@@ -2,7 +2,7 @@
 
 # HTTPS {#https}
 
-HTTPS jest domyślnie wyłączony. Włącz go w **Konfiguracja oprogramowania układowego → Ustawienia → Zdalny dostęp → Certyfikat HTTPS**. HTTPS obsługuje Fluidd, Mainsail, panel konfiguracji i usługi przekazywane przez nginx, w tym kamery, Syncthing i asystenta AI. Obowiązują dotychczasowe ustawienia uwierzytelniania WWW.
+HTTPS jest domyślnie wyłączony. Włącz go w **Konfiguracja oprogramowania układowego → Ustawienia → Zdalny dostęp → Certyfikat HTTPS**. HTTPS obsługuje Fluidd, Mainsail, panel konfiguracji i usługi przekazywane przez nginx, w tym kamery, Syncthing i asystenta AI. Obowiązują dotychczasowe ustawienia uwierzytelniania w interfejsie internetowym.
 
 Po włączeniu HTTPS otwórz drukarkę na porcie 443, używając `https://` i nazwy objętej certyfikatem serwera. Żądania zewnętrzne na porcie 80 są przekierowywane do HTTPS, z wyjątkiem żądań weryfikacji ACME. Lokalne usługi drukarki mogą nadal używać HTTP przez interfejs pętli zwrotnej.
 
@@ -85,7 +85,7 @@ mTLS dodaje weryfikację certyfikatów klientów do HTTPS w nginx. Uzyskaj certy
 1. Włącz HTTPS i sprawdź, czy przeglądarka ufa certyfikatowi serwera.
 2. Wybierz **Certyfikaty klientów → Kontrola wstępna**. Otwórz `https://<printer-name>/https-check` w przeglądarce używanej do zarządzania drukarką. Nastąpi przekierowanie na port 4443, który obsługuje tylko kontrolę certyfikatów.
 3. Po wyświetleniu monitu wybierz certyfikat klienta. Kontynuuj tylko wtedy, gdy kontrola zwróci `Client certificate verification: SUCCESS`. Przed włączeniem wymogu mTLS sprawdź każdą przeglądarkę i każdego klienta, którzy potrzebują dostępu.
-4. Wybierz **Wymagane** i otwórz zwykły adres HTTPS. Port 4443 zostanie zamknięty. Klienci HTTPS potrzebują certyfikatu zaufanego przez zestaw CA zweryfikowany podczas kontroli wstępnej oraz danych dostępowych wymaganych przez dotychczasowe reguły uwierzytelniania WWW.
+4. Wybierz **Wymagane** i otwórz zwykły adres HTTPS. Port 4443 zostanie zamknięty. Klienci HTTPS potrzebują certyfikatu zaufanego przez zestaw CA zweryfikowany podczas kontroli wstępnej oraz danych dostępowych wymaganych przez dotychczasowe reguły uwierzytelniania w interfejsie internetowym.
 
 Aby zastąpić urząd certyfikacji klientów, upewnij się, że masz działającą sesję administracyjną. Wybierz **Wyłączone**, zainstaluj nowy zestaw certyfikatów i ponów kontrolę wstępną przed wybraniem **Wymagane**.
 

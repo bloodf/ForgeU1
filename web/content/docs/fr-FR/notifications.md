@@ -22,7 +22,7 @@ Notifications d’impression, de progression, d’erreur et de filament avec cap
 
 ## Problèmes connus {#known-issues}
 
-1. Bogue (jusqu’à `pushraker` 0.4.7) : si le courriel est la seule destination de notification activée, l’interface de paramètres refuse l’enregistrement.  
+1. Bogue (jusqu’à `pushraker` 0.4.7) : si le courriel est la seule destination de notification activée, l’interface de paramètres refuse l’enregistrement.\
    Contournement : activez les notifications push sous `Push`, ajoutez un serveur `ntfy` fictif, par exemple `https://example.invalid`, ou cliquez simplement sur `Use public server`, puis désactivez les notifications push et enregistrez. Aucune notification ne sera envoyée via ntfy (confirmé par les journaux).
 
 ## Documentation pushraker {#pushraker-documentation}

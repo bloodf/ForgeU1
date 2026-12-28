@@ -29,23 +29,23 @@ title: "云端远程访问（实验性）"
 
 ### 手动设置（高级） {#manual-setup-advanced}
 
-**步骤 1：**下载 OctoEverywhere（需要互联网连接）：
+**步骤 1**：下载 OctoEverywhere（需要互联网连接）：
 ```bash
 ssh root@<printer-ip>
 extended-pkg octoeverywhere download
 ```
 
-**步骤 2：**编辑 `extended/extended2.cfg`，设置 `cloud`：
+**步骤 2**：编辑 `extended/extended2.cfg`，设置 `cloud`：
 ```ini
 [remote_access]
 cloud: octoeverywhere
 ```
 
-**步骤 3：**启动云服务：
+**步骤 3**：启动云服务：
 ```bash
 /etc/init.d/S99cloud restart
 ```
 
-**步骤 4：**从 Mainsail 或 Fluidd 下载 `octoeverywhere.log`，找到账户关联 URL。将 URL 在浏览器中打开，以将打印机关联到 OctoEverywhere.com 账户。
+**步骤 4**：从 Mainsail 或 Fluidd 下载 `octoeverywhere.log`，找到账户关联 URL。将 URL 在浏览器中打开，以将打印机关联到 OctoEverywhere.com 账户。
 
-**需要帮助？**请访问 [OctoEverywhere Snapmaker U1 支持](https://octoeverywhere.com/s/snapmaker-u1)。
+**需要帮助**？请访问 [OctoEverywhere Snapmaker U1 支持](https://octoeverywhere.com/s/snapmaker-u1)。

@@ -22,7 +22,7 @@ Notificaciones de impresión, progreso, errores y filamento con capturas de cám
 
 ## Problemas conocidos {#known-issues}
 
-1. Error (hasta `pushraker` 0.4.7): Si el correo electrónico está activado como único destino de notificaciones, la interfaz de configuración no permite guardar.  
+1. Error (hasta `pushraker` 0.4.7): Si el correo electrónico está activado como único destino de notificaciones, la interfaz de configuración no permite guardar.\
    Solución alternativa: Active las notificaciones push en `Push`, añada un servidor `ntfy` ficticio, como `https://example.invalid`, o haga clic en `Use public server`; después desactive las notificaciones push y haga clic en guardar. No se enviará ninguna notificación mediante ntfy (confirmado en los registros).
 
 ## Documentación de pushraker {#pushraker-documentation}

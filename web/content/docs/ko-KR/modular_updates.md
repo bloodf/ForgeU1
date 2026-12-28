@@ -49,4 +49,4 @@ PYTHONDONTWRITEBYTECODE=1 python3 -B scripts/build_apps_manifest.py \
 
 ## 모듈 업데이트 비활성화 {#disabling-modular-updates}
 
-**연동 → 모듈 업데이트(레이어 및 앱)**를 **비활성화됨**으로 설정하세요(`extended2.cfg`의 `[components] modular_updates: false`).
+<strong>연동 → 모듈 업데이트(레이어 및 앱)</strong>를 **비활성화됨**으로 설정하세요(`extended2.cfg`의 `[components] modular_updates: false`).

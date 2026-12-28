@@ -45,6 +45,6 @@ preload_length: 2000
 
 ## 故障排查 {#troubleshooting}
 
-**耗材在到达工具头前停止：**检查**耗材进料器**是否与硬件匹配。如果使用自定义文件，请检查它是否位于 `extended/klipper/` 且扩展名为 `.cfg`。
+**耗材在到达工具头前停止**：检查**耗材进料器**是否与硬件匹配。如果使用自定义文件，请检查它是否位于 `extended/klipper/` 且扩展名为 `.cfg`。
 
-**Klipper 启动失败并显示 `preload_length` 错误：**该值超出 600–2500 mm 范围。
+**Klipper 启动失败并显示 `preload_length` 错误**：该值超出 600–2500 mm 范围。

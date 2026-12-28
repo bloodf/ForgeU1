@@ -64,7 +64,7 @@ ForgeU1에서는 다음 기능도 사용합니다.
 
 ### Prometheus 및 Grafana {#prometheus-and-grafana}
 
-prometheus-klipper-exporter를 켜면 프린터에서 실행됩니다. 설정 방법은 https://github.com/scross01/prometheus-klipper-exporter/tree/main/example을 참고하세요.
+prometheus-klipper-exporter를 켜면 프린터에서 실행됩니다. 설정 방법은 <https://github.com/scross01/prometheus-klipper-exporter/tree/main/example>을 참고하세요.
 
 Prometheus에 프린터의 IP 주소와 포트를 지정하세요. 프린터에 Docker를 설정할 필요는 없습니다.
 

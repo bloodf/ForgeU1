@@ -7,7 +7,7 @@ title: "고장 난 툴헤드 우회"
 이 펌웨어는 툴헤드가 고장 난 Snapmaker U1 프린터에 두 가지 펌웨어 설정 복구 옵션을 추가합니다.
 
 - **서미스터 우회**: 툴헤드에서 오류 `0003-0523-0000-0002`이 발생했을 때 사용합니다.
-  MCU는 살아 있어 USB로 통신하지만 서미스터가 고장 난 경우입니다. Snapmaker 공식 안내서 https://wiki.snapmaker.com/en/snapmaker_u1/troubleshooting/bypass_a_faulty_toolhead을 바탕으로 합니다.
+  MCU는 살아 있어 USB로 통신하지만 서미스터가 고장 난 경우입니다. Snapmaker 공식 안내서 <https://wiki.snapmaker.com/en/snapmaker_u1/troubleshooting/bypass_a_faulty_toolhead>을 바탕으로 합니다.
 - **MCU 우회(연결 끊김)**: 툴헤드의 MCU 자체가 고장 났거나
   USB 케이블이 완전히 분리되어 Klipper가 MCU와 전혀 통신할 수 없을 때 사용합니다. 순정 Klipper는 이를 프린터 전체의 치명적 오류로 처리하므로 이 우회가 없으면 툴헤드 보드 하나의 고장으로 4개 모두를 사용할 수 없습니다. 해당 툴헤드의 `[mcu]`이 실제 보드 대신 소프트웨어 시뮬레이터를 가리키게 하여 Klipper가 부팅되도록 합니다([툴헤드 MCU 시뮬레이터](../overlays/firmware-extended/41-feature-toolhead-mcu-simulator/README.md) 참조).
 

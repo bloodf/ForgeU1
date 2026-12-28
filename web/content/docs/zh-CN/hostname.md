@@ -24,7 +24,7 @@ hostname_mode: stock   # stock (default), auto, or custom
 
 ## 重命名打印机 {#renaming-the-printer}
 
-选择**自动（打印机名称）**时，打印机名称会转换为 RFC 1123 主机名标签：
+选择<strong>自动（打印机名称）</strong>时，打印机名称会转换为 RFC 1123 主机名标签：
 
 - 字母转换为小写
 - 删除撇号
@@ -42,14 +42,14 @@ hostname_mode: stock   # stock (default), auto, or custom
 ## 在 Firmware Config 中配置 {#configuring-in-firmware-config}
 
 1. 打开 [Firmware Config](firmware_config.md)。
-2. 转到 **设置 > 网络 > 主机名**，选择**原厂（U1）**、**自动（打印机名称）**或**自定义…**。
+2. 转到 **设置 > 网络 > 主机名**，选择**原厂（U1）**、<strong>自动（打印机名称）</strong>或**自定义…**。
 3. 对于**自定义…**，输入由 1–63 个字母、数字或连字符组成的主机名。
 
 ![Firmware Config 中的主机名设置](screenshots/hostname-setting.png)
 
 ![输入自定义主机名](screenshots/hostname-custom.png)
 
-如需更改现有自定义主机名，请先选择**原厂（U1）**或**自动（打印机名称）**，然后再次选择**自定义…**。
+如需更改现有自定义主机名，请先选择<strong>原厂（U1）</strong>或**自动（打印机名称）**，然后再次选择**自定义…**。
 
 Firmware Config 顶部的**网络**部分显示当前主机名；如果路由器提供 DNS 域名，也会附加该域名。例如：`workshop-u1.home.lan`。
 

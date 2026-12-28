@@ -21,7 +21,7 @@ multiACE działa podobnie do innych opcjonalnych aplikacji zewnętrznych w Forge
 
 Kanały ForgeU1 `stable` i `rolling` udostępniają odpowiedni obraz `extended-multiace`.
 
-Przed włączeniem opcji usuń osobno zainstalowaną lub ręcznie uruchomioną kopię multiACE. Dwie kopie nie mogą być aktywne jednocześnie, ponieważ mogą próbować udostępniać te same moduły Klippera lub port WWW.
+Przed włączeniem opcji usuń osobno zainstalowaną lub ręcznie uruchomioną kopię multiACE. Dwie kopie nie mogą być aktywne jednocześnie, ponieważ mogą próbować udostępniać te same moduły Klippera lub port interfejsu internetowego.
 
 Dla adaptera przetestowanego z ACE 2 Pro (ID USB `1a86:7523`) dodaj `v2_extra_usb_ids: 1a86:7523` do istniejącej sekcji `[ace]` w `/home/lava/printer_data/config/extended/ace.cfg`. Domyślna konfiguracja celowo nie uznaje każdego ogólnego adaptera szeregowego za ACE. ForgeU1 instaluje trwałą regułę udev dla tego konkretnego ID USB, aby konto `lava` mogło otworzyć urządzenie szeregowe po uruchomieniu i ponownym podłączeniu USB. Ta reguła obejmuje również czteroportowy adapter CH9104 (ID USB `1a86:55d5`) używany do połączeń łańcuchowych. Po wgraniu zmiany sprawdź to działanie. Testowa drukarka wymagała wcześniej jednorazowej ręcznej korekty uprawnień, zanim ACE osiągnął gotowość.
 

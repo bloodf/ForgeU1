@@ -22,7 +22,7 @@ Notifiche di stampa, avanzamento, errori e filamento con immagini della fotocame
 
 ## Problemi noti {#known-issues}
 
-1. Bug (fino a `pushraker` 0.4.7): se l'email è abilitata come unica destinazione delle notifiche, l'interfaccia delle impostazioni rifiuta il salvataggio.  
+1. Bug (fino a `pushraker` 0.4.7): se l'email è abilitata come unica destinazione delle notifiche, l'interfaccia delle impostazioni rifiuta il salvataggio.\
    Soluzione temporanea: abilita le notifiche push sotto `Push`, aggiungi un server `ntfy` fittizio, come `https://example.invalid`, oppure fai clic su `Use public server`, quindi disabilita le notifiche push e salva. Nessuna notifica verrà inviata tramite ntfy (confermato dai log).
 
 ## Documentazione pushraker {#pushraker-documentation}

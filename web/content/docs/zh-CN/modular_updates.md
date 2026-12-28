@@ -31,9 +31,9 @@ ForgeU1 将更新拆分为三层。刷入基础 `.bin` 后，可以从 [ForgeU1 
 
 ## 安全与恢复 {#safety-and-recovery}
 
-- **基础版本锁定：**层要求 `/etc/BASE_VERSION` 完全匹配。如果刷入基础版本不同的较新完整 `.bin`，`boot-activate` 将禁用过期层并从基础镜像正常启动。
-- **启动循环保护：**如果连续两次启动未达到 `confirm-boot`，`S49modular-layer` 会自动将 `active` 回滚到 `previous`（如果不存在 `previous`，则禁用该层并从基础镜像启动）。
-- **手动回滚：**在 Firmware Config 中点击**回滚模块化层**，或通过 SSH 运行 `extended-module rollback`。
+- **基础版本锁定**：层要求 `/etc/BASE_VERSION` 完全匹配。如果刷入基础版本不同的较新完整 `.bin`，`boot-activate` 将禁用过期层并从基础镜像正常启动。
+- **启动循环保护**：如果连续两次启动未达到 `confirm-boot`，`S49modular-layer` 会自动将 `active` 回滚到 `previous`（如果不存在 `previous`，则禁用该层并从基础镜像启动）。
+- **手动回滚**：在 Firmware Config 中点击**回滚模块化层**，或通过 SSH 运行 `extended-module rollback`。
 - **USB 恢复：**`extended-recover.txt` 清除 `active`、`.boot-pending` 和 `/oem/modules/extended-pkg/*.override`。`full-recover.txt` 完全移除 `/oem/modules`。
 - **覆盖项安全性：**`extended-pkg` 从不对 `.override` 文件执行 `source`；它仅解析 `PKG_VERSION`、`PKG_URL`（`https://`）、`PKG_SHA256`（64 位十六进制）和 `PKG_STRIP_COMPONENTS`（`0` 或 `1`）。
 
@@ -49,4 +49,4 @@ PYTHONDONTWRITEBYTECODE=1 python3 -B scripts/build_apps_manifest.py \
 
 ## 禁用模块化更新 {#disabling-modular-updates}
 
-将**集成 → 模块化更新（层和应用）**设为**已禁用**（`extended2.cfg` 中的 `[components] modular_updates: false`）。
+将<strong>集成 → 模块化更新（层和应用）</strong>设为**已禁用**（`extended2.cfg` 中的 `[components] modular_updates: false`）。

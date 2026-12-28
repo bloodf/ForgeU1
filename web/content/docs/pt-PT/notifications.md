@@ -22,7 +22,7 @@ O [pushraker](https://github.com/noon92/pushraker) está integrado no firmware, 
 
 ## Problemas conhecidos {#known-issues}
 
-1. Erro (até `pushraker` 0.4.7): Se o correio eletrónico for o único destino de notificações ativado, a interface de definições recusa guardar.  
+1. Erro (até `pushraker` 0.4.7): Se o correio eletrónico for o único destino de notificações ativado, a interface de definições recusa guardar.\
    Solução alternativa: Ative as notificações push em `Push`, adicione um servidor `ntfy` fictício, como `https://example.invalid`, ou clique simplesmente em `Use public server`. Depois, desative as notificações push e clique em guardar. Não será enviada qualquer notificação por ntfy (confirmado nos registos).
 
 ## Documentação do pushraker {#pushraker-documentation}

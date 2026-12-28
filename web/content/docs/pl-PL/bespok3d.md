@@ -16,7 +16,7 @@ Otwórz **Aktualizacje i wtyczki** w [konfiguracji oprogramowania układowego](f
 
 1. Kliknij **Odśwież katalog**, aby pobrać `index.json` z `Bespok3d/main-index`.
 2. Przejrzyj wpisy oznaczone jako **Zgodne**, np. `panda-pwr`, `u1-audio` lub `layer-intervalometer`.
-3. Instaluj i aktualizuj wtyczki, steruj usługami (`start`, `stop`, `restart`) lub odinstalowuj wtyczki bezpośrednio z interfejsu WWW.
+3. Instaluj i aktualizuj wtyczki, steruj usługami (`start`, `stop`, `restart`) lub odinstalowuj wtyczki bezpośrednio z interfejsu internetowego.
 
 ForgeU1 pozostawia fabryczne `S90lmd` bez zmian i uruchamia usługi wtyczek w tle pod `S99bespok3d-plugins`, z limitem pamięci cgroup `96M` i opcjonalnym nadzorem `fake-service`.
 

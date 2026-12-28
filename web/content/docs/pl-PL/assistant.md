@@ -32,6 +32,6 @@ Asystent nie pobiera modelu. Jeśli przeglądarka nie ma zainstalowanego modelu,
 
 Pytania mają limit 480 znaków. Asystent wykonuje jedno stałe zapytanie o stan Moonrakera na żądanie. Odrzuca nierozpoznane pola, w tym nazwy plików, dzienniki i dowolne tekstowe komunikaty o stanie. Nie wpisuj w pytaniach haseł ani innych poufnych danych.
 
-Drukarka udostępnia zasoby statyczne i przekazuje zapytanie o stan przez istniejący serwer WWW. Wyszukiwanie wskazówek i odpowiedzi modelu odbywają się w przeglądarce. Asystent nie ma konta u dostawcy, klucza API ani połączenia z chmurą. Nie zapisuje historii rozmów i czyści panel przy zamknięciu. Nie może wysyłać poleceń do drukarki ani zmieniać ustawień.
+Drukarka udostępnia zasoby statyczne i przekazuje zapytanie o stan przez istniejący serwer internetowy. Wyszukiwanie wskazówek i odpowiedzi modelu odbywają się w przeglądarce. Asystent nie ma konta u dostawcy, klucza API ani połączenia z chmurą. Nie zapisuje historii rozmów i czyści panel przy zamknięciu. Nie może wysyłać poleceń do drukarki ani zmieniać ustawień.
 
 Zużycie pamięci przez model zależy od urządzenia i przeglądarki. Zużycie pamięci drukarki z innymi opcjonalnymi komponentami nie zostało zmierzone.

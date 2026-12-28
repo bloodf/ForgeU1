@@ -38,7 +38,7 @@ ForgeU1 保持原廠 `S90lmd` 不變，並在 `S99bespok3d-plugins` 下執行外
 
 ## 設定 {#configuration}
 
-在**設定 → 整合 → Bespok3d 外掛（.b3）**下或在 `extended2.cfg` 中切換 Bespok3d 外掛支援：
+在<strong>設定 → 整合 → Bespok3d 外掛（.b3）</strong>下或在 `extended2.cfg` 中切換 Bespok3d 外掛支援：
 
 ```ini
 [components]

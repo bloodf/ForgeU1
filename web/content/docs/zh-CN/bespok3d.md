@@ -33,12 +33,12 @@ ForgeU1 保持原厂 `S90lmd` 不变，并在 `S99bespok3d-plugins` 下运行插
 
 ## 活动模块化层要求和 nginx 检查 {#active-modular-layer-requirement-and-nginx-checks}
 
-- **可写 rootfs 覆盖层：**目标为 `/etc/nginx/fluidd.d`（`web-location`）、`/home/lava/klipper/klippy/extras`（`klipper-extra`）或 `/home/lava/moonraker/moonraker/components`（`moonraker-component`）的放置操作需要活动的[模块化扩展层](modular_updates.md)，以便 `extended-module boot-activate` 使用可写的 tmpfs 支持的 `overlayfs` 挂载这些目录。从基础 SquashFS 启动且没有活动模块化层时，这些目录保持只读，`bespok3d-pkg` 在可写性预检时拒绝安装。
+- **可写 rootfs 覆盖层**：目标为 `/etc/nginx/fluidd.d`（`web-location`）、`/home/lava/klipper/klippy/extras`（`klipper-extra`）或 `/home/lava/moonraker/moonraker/components`（`moonraker-component`）的放置操作需要活动的[模块化扩展层](modular_updates.md)，以便 `extended-module boot-activate` 使用可写的 tmpfs 支持的 `overlayfs` 挂载这些目录。从基础 SquashFS 启动且没有活动模块化层时，这些目录保持只读，`bespok3d-pkg` 在可写性预检时拒绝安装。
 - **Nginx 验证：**`bespok3d-pkg` 在安装和更新时使用 `nginx -t` 验证 nginx 配置（出错时回滚），并在启动时的 `S49zbespok3d-relink` 期间验证（缺少 `/var/log/nginx` 和 `/var/cache/nginx` 时创建它们，验证失败时取消链接 `bespok3d-*` 片段，以便 `S50nginx` 启动）。安装或卸载后不会自动重新加载正在运行的 `nginx`；请重新加载 `S50nginx` 或重启，以启用新增或移除的路由。
 
 ## 配置 {#configuration}
 
-在**设置 → 集成 → Bespok3d 插件（.b3）**或 `extended2.cfg` 中切换 Bespok3d 插件支持：
+在<strong>设置 → 集成 → Bespok3d 插件（.b3）</strong>或 `extended2.cfg` 中切换 Bespok3d 插件支持：
 
 ```ini
 [components]

@@ -28,24 +28,24 @@ title: "VPN 远程访问（实验性）"
 
 Tailscale 设置需要通过 [SSH 访问](ssh_access.md)打印机。
 
-**步骤 1：**下载 Tailscale（需要互联网连接）：
+**步骤 1**：下载 Tailscale（需要互联网连接）：
 ```bash
 ssh root@<printer-ip>
 extended-pkg tailscale download
 ```
 
-**步骤 2：**编辑 `extended/extended2.cfg`，设置 `vpn`：
+**步骤 2**：编辑 `extended/extended2.cfg`，设置 `vpn`：
 ```ini
 [remote_access]
 vpn: tailscale
 ```
 
-**步骤 3：**启动 VPN 服务：
+**步骤 3**：启动 VPN 服务：
 ```bash
 /etc/init.d/S99vpn restart
 ```
 
-**步骤 4：**使用 [tailscale up 命令](https://tailscale.com/kb/1241/tailscale-up)登录 tailnet：
+**步骤 4**：使用 [tailscale up 命令](https://tailscale.com/kb/1241/tailscale-up)登录 tailnet：
 ```bash
 tailscale up
 

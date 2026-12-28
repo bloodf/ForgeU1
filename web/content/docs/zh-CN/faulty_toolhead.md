@@ -99,4 +99,4 @@ title: "故障工具头旁路"
 - `faulty_toolhead3.cfg` / `faulty_toolhead3_mcu.cfg`
 - `faulty_toolhead4.cfg` / `faulty_toolhead4_mcu.cfg`
 
-每个工具头一次只能有一个活动覆盖项；在**旁路热敏电阻**和**旁路 MCU（已断开）**之间切换会移除另一个覆盖项的标记文件。不同工具头可以同时启用不同的旁路。
+每个工具头一次只能有一个活动覆盖项；在**旁路热敏电阻**和<strong>旁路 MCU（已断开）</strong>之间切换会移除另一个覆盖项的标记文件。不同工具头可以同时启用不同的旁路。

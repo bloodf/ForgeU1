@@ -84,6 +84,6 @@ multiACE를 켜면 `filament_feed_ace.py`과 `extruder_ace.py`가 `filament_feed
 
 하드웨어 테스트용 초안 통합입니다. 패키지 구조, 체크섬 검증, 셸 구문, 제공 패키지의 관리 경계 테스트를 확인했습니다. ACE 장착, 빼기, 툴 교체, 복구, 장시간 출력 동작은 연결된 프린터에서 추가로 테스트해야 합니다.
 
-ACE 프로토콜, 장치 감지, multiACE 화면 동작은 multiACE 이슈 트래커 https://github.com/decay71/multiACE/issues.에 보고하세요. 펌웨어 패키징, 구성 요소 선택, 장치 권한, 활성화 문제는 ForgeU1 이슈 트래커 https://github.com/bloodf/ForgeU1/issues.에 보고하세요.
+ACE 프로토콜, 장치 감지, multiACE 화면 동작은 multiACE 이슈 트래커 <https://github.com/decay71/multiACE/issues>에 보고하세요. 펌웨어 패키징, 구성 요소 선택, 장치 권한, 활성화 문제는 ForgeU1 이슈 트래커 <https://github.com/bloodf/ForgeU1/issues>에 보고하세요.
 
 `extended-multiace` 이미지는 AFC 프로필과 별개입니다. 두 기능을 함께 포함한 이미지는 없습니다.

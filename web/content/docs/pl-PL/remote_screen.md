@@ -5,7 +5,7 @@ title: "Zdalny dostęp do ekranu"
 # Zdalny dostęp do ekranu {#remote-screen-access}
 
 
-Wyświetlaj ekran dotykowy drukarki i steruj nim zdalnie z dowolnej przeglądarki WWW.
+Wyświetlaj ekran dotykowy drukarki i steruj nim zdalnie z dowolnej przeglądarki internetowej.
 
 ## Funkcje {#features}
 

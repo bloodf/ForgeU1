@@ -31,13 +31,13 @@ title: "监控"
 
 #### 手动设置（高级） {#manual-setup-advanced}
 
-**步骤 1：**编辑 `/home/lava/printer_data/config/extended/extended2.cfg` 以启用导出器：
+**步骤 1**：编辑 `/home/lava/printer_data/config/extended/extended2.cfg` 以启用导出器：
 ```ini
 [monitoring]
 klipper_exporter: :9101
 ```
 
-**步骤 2：**重启打印机以使更改生效。
+**步骤 2**：重启打印机以使更改生效。
 
 ## 使用 Home Assistant 采集指标 {#collecting-metrics-with-home-assistant}
 
@@ -78,4 +78,4 @@ klipper_exporter: :9101
 2. 编辑配置以设置打印机 IP 地址
 3. 重启 DataDog Agent
 
-**仪表盘示例：**https://p.datadoghq.com/sb/750c84c6f-0e38a89ca620e6047171edbfb15b756e
+**仪表盘示例**：https://p.datadoghq.com/sb/750c84c6f-0e38a89ca620e6047171edbfb15b756e

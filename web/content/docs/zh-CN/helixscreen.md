@@ -29,21 +29,21 @@ title: "HelixScreen 触摸屏界面（实验性）"
 
 需要通过 [SSH 访问](ssh_access.md)打印机。
 
-**步骤 1：**下载 HelixScreen（需要互联网连接）：
+**步骤 1**：下载 HelixScreen（需要互联网连接）：
 
 ```bash
 ssh root@<printer-ip>
 extended-pkg helixscreen download
 ```
 
-**步骤 2：**编辑 `extended/extended2.cfg`，设置 `gui`：
+**步骤 2**：编辑 `extended/extended2.cfg`，设置 `gui`：
 
 ```ini
 [components]
 gui: helixscreen
 ```
 
-**步骤 3：**重启。
+**步骤 3**：重启。
 
 ## 工作方式 {#how-it-works}
 
@@ -65,5 +65,5 @@ HelixScreen 将设置、主题和料盘分配写入 `printer_data/config/extende
 
 ## 已知限制 {#known-limitations}
 
-- **摄像头不能设为禁用。**在该情况下 `lmd` 完全不会启动，
+- **摄像头不能设为禁用**。在该情况下 `lmd` 完全不会启动，
   它负责启动界面 — 这也适用于原厂界面。

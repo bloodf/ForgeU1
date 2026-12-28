@@ -6,9 +6,9 @@ title: "DragonBreath 和 Panda Breath 腔体加热器"
 
 Snapmaker U1 可通过 Klipper 驱动外部腔体加热器，使用刷入以下两种固件之一的 [BIQU Panda Breath](https://biqu.equipment/products/biqu-panda-breath-smart-air-filtration-and-heating-system-with-precise-temperature-regulation) 板：
 
-- **[DragonBreath](#dragonbreath) — 推荐。**刷入
+- **[DragonBreath](#dragonbreath) — 推荐**。刷入
   Panda Breath 板的社区开源固件。该固件持续维护，具有设备端安全机制，也是本固件标准支持的方案。
-- **[Panda Breath](#panda-breath)。**BIQU 的原厂固件，通过其
+- **[Panda Breath](#panda-breath)**。BIQU 的原厂固件，通过其
   WebSocket API 控制。
 
 两者均为带 HEPA/活性炭空气过滤的 300 W PTC 腔体加热器，并且都作为标准 `heater_generic` 提供给 Klipper，因此切片软件的腔体温度命令（`M141`/`M191`）可直接使用。**同一时间只能启用一个。**
@@ -43,9 +43,9 @@ MakerWorld 上提供的可打印散热方案：
 
 [DragonBreath](https://github.com/plastikman/DragonBreath) 是 Panda Breath 板的社区开源固件。它驱动相同的 PTC 加热器和过滤风机，增加设备端安全机制（传感器检查、目标值限制、加热元件功率回退、超温关闭、冷却气流和通信看门狗），并作为 `heater_generic` 与 Klipper 集成。
 
-> ⚠️ **安全。**DragonBreath 驱动**市电供电**的加热器，且**不提供
+> ⚠️ **安全**。DragonBreath 驱动**市电供电**的加热器，且**不提供
 > 保修**。故障可能导致过热、火灾或损坏。使用风险自负，
-> **切勿在无人看管时运行。**必须增加主板散热，参见
+> **切勿在无人看管时运行**。必须增加主板散热，参见
 > [风险和保修](#risks-and-warranty)。
 
 ## 前提条件 {#prerequisites}
@@ -92,13 +92,13 @@ MakerWorld 上提供的可打印散热方案：
 
 如果不进行迁移，请直接设置设备：
 
-1. **刷入 DragonBreath。**在**原厂** Panda Breath 网页界面中，打开 **Firmware
+1. **刷入 DragonBreath**。在**原厂** Panda Breath 网页界面中，打开 **Firmware
    Update** 并上传 [DragonBreath releases](https://github.com/plastikman/DragonBreath/releases) 中的 `dragonbreath-<version>.bin`。原厂固件会将其写入非活动槽位并重启进入该槽位。
-2. **Wi-Fi。**首次启动时，DragonBreath 会从原厂
+2. **Wi-Fi**。首次启动时，DragonBreath 会从原厂
    配置继承 Wi-Fi 凭据。如果无法连接（例如网络已更改），它会启动接入点 **`DragonBreath_XXXX`**（密码 **`987654321`**）；连接后设置页面会自动打开，也可访问 `http://192.168.4.1`。
-3. **控制源。**在设备的 **`/setup`** 页面（接入点门户中也有）将
+3. **控制源**。在设备的 **`/setup`** 页面（接入点门户中也有）将
    **Control source** 设置为 **Klipper / Moonraker**（默认值），并输入打印机的 Moonraker 主机地址。这是单选项，其他控制源（Bambu、Home Assistant、Klipper-MQTT）互斥。
-4. **静态 DHCP。**为设备保留 IP；Klipper 每次
+4. **静态 DHCP**。为设备保留 IP；Klipper 每次
    打印都通过 IP 连接设备。
 
 完整设备文档参见 [DragonBreath 仓库](https://github.com/plastikman/DragonBreath)。
@@ -137,9 +137,9 @@ DragonBreath 在 Fluidd/Mainsail 中显示为腔体加热器（`heater_generic d
 
 在切片软件中照常设置耗材配置的腔体温度 — 起始 G-code 中的 `M141`/`M191` 命令会自动处理。起始宏示例、热床与腔体加热顺序以及 OrcaSlicer 命令顺序陷阱参见[使用腔体加热器](https://github.com/plastikman/DragonBreath/blob/main/docs/USING_THE_HEATER.md)。
 
-**过滤风机。**风机是简单的开关输出（`output_pin dragonbreath_filter`）— 使用 `SET_PIN PIN=dragonbreath_filter VALUE=1`（开）/ `VALUE=0`（关）控制。为确保安全，设备在加热或冷却期间拒绝**开启**它；始终允许**关闭**。
+**过滤风机**。风机是简单的开关输出（`output_pin dragonbreath_filter`）— 使用 `SET_PIN PIN=dragonbreath_filter VALUE=1`（开）/ `VALUE=0`（关）控制。为确保安全，设备在加热或冷却期间拒绝**开启**它；始终允许**关闭**。
 
-**控制原理。**没有独立的自动/手动模式。Klipper 向设备发送目标温度并保持心跳“租约”；DragonBreath 在自身控制器上自主维持该目标，且**如果 Klipper 停止或崩溃，会锁定关闭加热器**（通过通信看门狗）。腔体遵循切片软件或宏的命令，设备提供后备安全保护。
+**控制原理**。没有独立的自动/手动模式。Klipper 向设备发送目标温度并保持心跳“租约”；DragonBreath 在自身控制器上自主维持该目标，且**如果 Klipper 停止或崩溃，会锁定关闭加热器**（通过通信看门狗）。腔体遵循切片软件或宏的命令，设备提供后备安全保护。
 
 ### 原生命令 {#native-command}
 
@@ -153,15 +153,15 @@ DragonBreath 在 Fluidd/Mainsail 中显示为腔体加热器（`heater_generic d
 
 ## 故障排查 {#troubleshooting}
 
-**Klipper 显示加热器错误 / `verify_heater` 失败。**DragonBreath 加热较慢，报告温度的精度为 1 °C；受管理的配置已采用较宽松的 `verify_heater` 时间窗口。如果仍然触发，请检查打印机与设备之间的 Wi-Fi。
+**Klipper 显示加热器错误 / `verify_heater` 失败**。DragonBreath 加热较慢，报告温度的精度为 1 °C；受管理的配置已采用较宽松的 `verify_heater` 时间窗口。如果仍然触发，请检查打印机与设备之间的 Wi-Fi。
 
-**无法连接设备。**设置静态 DHCP 租约并在 `dragonbreath.cfg` 中使用 IP 地址；mDNS 可能不可靠。
+**无法连接设备**。设置静态 DHCP 租约并在 `dragonbreath.cfg` 中使用 IP 地址；mDNS 可能不可靠。
 
-**打印中途加热器被锁定关闭。**如果 Klipper 连接中断，设备会关闭加热器（通信看门狗）。检查 Wi-Fi 稳定性，然后使用 `DRAGONBREATH_RESET` 清除锁定故障。
+**打印中途加热器被锁定关闭**。如果 Klipper 连接中断，设备会关闭加热器（通信看门狗）。检查 Wi-Fi 稳定性，然后使用 `DRAGONBREATH_RESET` 清除锁定故障。
 
-**无法访问 / 网络丢失。**在设备上按住 **Power + Auto 5 秒**，清除网络和配置并返回设置接入点。固件不受影响，加热器会关闭。
+**无法访问 / 网络丢失**。在设备上按住 **Power + Auto 5 秒**，清除网络和配置并返回设置接入点。固件不受影响，加热器会关闭。
 
-**长时间高温打印时打印失败或打印机重启。**这是主板过热的症状。参见[主板过热](#motherboard-overheating)。
+**长时间高温打印时打印失败或打印机重启**。这是主板过热的症状。参见[主板过热](#motherboard-overheating)。
 
 ---
 

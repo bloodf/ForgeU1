@@ -58,11 +58,11 @@ MakerWorld에서 출력용 냉각 장치 모델을 받을 수 있습니다.
 
 ## 활성화 {#enabling}
 
-`http://<printer-ip>/firmware-config/`의 펌웨어 설정 웹 화면에서 **통합 → PandaBreath / DragonBreath 챔버 히터**를 열고 **DragonBreath (권장)**을 선택하세요.
+`http://<printer-ip>/firmware-config/`의 펌웨어 설정 웹 화면에서 **통합 → PandaBreath / DragonBreath 챔버 히터**를 열고 <strong>DragonBreath (권장)</strong>을 선택하세요.
 
 다음 두 단계를 완료하세요.
 
-- 경고를 읽고 **`I UNDERSTAND`**을 입력해 동의하세요.
+- 경고를 읽고 <strong>`I UNDERSTAND`</strong>을 입력해 동의하세요.
 - DragonBreath 장치의 **IP 주소**를 입력하세요.
 
 활성화하면 Klipper 설정을 기록하고 Klipper를 다시 시작합니다. 장치 자체의 설정은 변경하지 **않습니다**. DragonBreath는 장치에서 프린터에 직접 연결하므로([사용법](#usage) 참고) 펌웨어 설치와 네트워크 설정을 미리 완료해야 합니다.

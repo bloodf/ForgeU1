@@ -24,7 +24,7 @@ Firmware Config 和耗材管理器默认跟随浏览器语言。使用语言选�
 | --- | --- |
 | ![Fluidd 顶栏中的 Firmware Config](screenshots/firmware-config-topbar.png) | ![Mainsail 顶栏中的 Firmware Config](screenshots/firmware-config-topbar-mainsail.png) |
 
-**注意：**仅启用高级模式时才能使用 Firmware Config 界面。在打印机触摸屏上进入**设置 > 维护 > 高级模式**并启用，然后重启打印机。
+**注意**：仅启用高级模式时才能使用 Firmware Config 界面。在打印机触摸屏上进入**设置 > 维护 > 高级模式**并启用，然后重启打印机。
 
 ![Firmware Config 概览](screenshots/firmware-config.png)
 
@@ -475,7 +475,7 @@ cloud: none
    标记扩展配置以便重置，然后重启
 5. 移除 USB 驱动器
 
-**重要：**完全恢复会重置所有扩展配置（包括将 `[remote_access]` `ssh` 恢复为 `false`），并清除持久化更改和打印机数据。仅在普通 `extended-recover.txt` 重置无法解决问题时使用。
+**重要**：完全恢复会重置所有扩展配置（包括将 `[remote_access]` `ssh` 恢复为 `false`），并清除持久化更改和打印机数据。仅在普通 `extended-recover.txt` 重置无法解决问题时使用。
 
 ### 通过 USB 重新启用 SSH {#re-enabling-ssh-via-usb}
 

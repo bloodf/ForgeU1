@@ -28,19 +28,19 @@ title: "远程屏幕访问"
 
 ### 手动设置（高级） {#manual-setup-advanced}
 
-**步骤 1：**编辑 `/home/lava/printer_data/config/extended/extended2.cfg`，将 remote_screen 设为 true：
+**步骤 1**：编辑 `/home/lava/printer_data/config/extended/extended2.cfg`，将 remote_screen 设为 true：
 ```ini
 [web]
 remote_screen: true
 ```
 
-**步骤 2：**编辑 `/home/lava/printer_data/config/extended/moonraker/04_remote_screen.cfg`，将 enabled 设为 true：
+**步骤 2**：编辑 `/home/lava/printer_data/config/extended/moonraker/04_remote_screen.cfg`，将 enabled 设为 true：
 ```ini
 [webcam gui]
 enabled: true
 ```
 
-**步骤 3：**重启打印机以使更改生效。
+**步骤 3**：重启打印机以使更改生效。
 
 **通过 Fluidd/Mainsail 编辑：**
 1. 在打印机设置中启用**高级模式**

@@ -24,7 +24,7 @@ hostname_mode: stock   # stock (default), auto, or custom
 
 ## 重新命名印表機 {#renaming-the-printer}
 
-選擇**自動（印表機名稱）**時，印表機名稱會轉換為 RFC 1123 主機名稱標籤：
+選擇<strong>自動（印表機名稱）</strong>時，印表機名稱會轉換為 RFC 1123 主機名稱標籤：
 
 - 英文字母轉為小寫
 - 移除撇號
@@ -42,14 +42,14 @@ hostname_mode: stock   # stock (default), auto, or custom
 ## 在韌體設定中設定 {#configuring-in-firmware-config}
 
 1. 開啟[韌體設定](firmware_config.md)。
-2. 前往**設定 > 網路 > 主機名稱**，並選擇**原廠（U1）**、**自動（印表機名稱）**或**自訂…**。
-3. 選擇**自訂…**時，請輸入由 1–63 個英文字母、數字或連字號組成的主機名稱。
+2. 前往**設定 > 網路 > 主機名稱**，並選擇**原廠（U1）**、<strong>自動（印表機名稱）</strong>或**自訂…**。
+3. 選擇<strong>自訂…</strong>時，請輸入由 1–63 個英文字母、數字或連字號組成的主機名稱。
 
 ![韌體設定中的主機名稱設定](screenshots/hostname-setting.png)
 
 ![輸入自訂主機名稱](screenshots/hostname-custom.png)
 
-若要變更現有自訂主機名稱，請先選擇**原廠（U1）**或**自動（印表機名稱）**，再重新選擇**自訂…**。
+若要變更現有自訂主機名稱，請先選擇<strong>原廠（U1）</strong>或**自動（印表機名稱）**，再重新選擇**自訂…**。
 
 韌體設定頂端的**網路**區段會顯示目前主機名稱；若路由器提供 DNS 網域，也會附加顯示。例如：`workshop-u1.home.lan`。
 

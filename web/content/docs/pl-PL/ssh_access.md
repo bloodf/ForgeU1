@@ -28,7 +28,7 @@ Jeśli nie da się ukończyć wstępnej konfiguracji lub nie masz dostępu do ek
 4. Odłącz nośnik USB i sprawdź `enable-ssh-log.txt`, jeśli potrzebujesz potwierdzić
    wynik lub odczytać adres IP drukarki.
 
-`enable-ssh.txt` zawsze ustawia `ssh` na `true`. Jeśli `ssh` miało wartość `pubkey_only`, plik wyzwalający zmienia to ustawienie. Logowanie hasłem działa ponownie do czasu ponownego ustawienia `Enabled (Public key only)` w interfejsie WWW.
+`enable-ssh.txt` zawsze ustawia `ssh` na `true`. Jeśli `ssh` miało wartość `pubkey_only`, plik wyzwalający zmienia to ustawienie. Logowanie hasłem działa ponownie do czasu ponownego ustawienia `Enabled (Public key only)` w interfejsie internetowym.
 
 Możesz umieścić `enable-ssh.txt` obok `extended-recover.txt` na tym samym nośniku USB, aby zresetować konfigurację bez utraty dostępu przez SSH. Szczegóły znajdziesz w sekcji [Ponowne włączanie SSH przez USB](firmware_config.md#re-enabling-ssh-via-usb).
 
@@ -43,7 +43,7 @@ Przy ustawieniu `Enabled (Public key only)` te hasła nie są akceptowane. Zalog
 
 Przesłanie klucza publicznego wymaga logowania hasłem, więc zrób to przed przełączeniem na `Enabled (Public key only)`:
 
-1. Ustaw SSH na `Enabled` w interfejsie WWW.
+1. Ustaw SSH na `Enabled` w interfejsie internetowym.
 2. Skopiuj klucz publiczny do drukarki dla każdego potrzebnego użytkownika, używając powyższego hasła:
 
    ```bash
@@ -58,7 +58,7 @@ Przesłanie klucza publicznego wymaga logowania hasłem, więc zrób to przed pr
    ssh root@<printer-ip>
    ```
 
-4. Ustaw SSH na `Enabled (Public key only)` w interfejsie WWW.
+4. Ustaw SSH na `Enabled (Public key only)` w interfejsie internetowym.
 
 Jeśli przełączysz na `Enabled (Public key only)` przed przesłaniem klucza, utracisz możliwość logowania przez SSH. W interfejsie WWW ustaw SSH z powrotem na `Enabled` i prześlij klucz.
 

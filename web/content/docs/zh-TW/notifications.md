@@ -22,7 +22,7 @@ title: "推播通知"
 
 ## 已知問題 {#known-issues}
 
-1. 錯誤（截至 `pushraker` 0.4.7）：如果電子郵件是唯一啟用的通知目的地，設定介面會拒絕儲存。  
+1. 錯誤（截至 `pushraker` 0.4.7）：如果電子郵件是唯一啟用的通知目的地，設定介面會拒絕儲存。\
    因應方式：在 `Push` 啟用推播通知，新增虛構的 `ntfy` 伺服器，例如 `https://example.invalid`，或直接點選 `Use public server`，然後停用推播通知並點選儲存。系統不會透過 ntfy 傳送通知（已透過日誌確認）。
 
 ## pushraker 文件 {#pushraker-documentation}

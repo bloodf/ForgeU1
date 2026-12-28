@@ -4,6 +4,7 @@ import argparse
 import json
 import re
 import sys
+from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -22,6 +23,9 @@ class Page(HTMLParser):
         self.headings = []
         self.ids = set()
         self.links = set()
+        self.external_links = Counter()
+        self.in_code = False
+        self.raw_emphasis = False
         self.html = {}
         self.feed(path.read_text(encoding="utf-8"))
         self.close()
@@ -32,16 +36,28 @@ class Page(HTMLParser):
             self.html = attrs
         if tag == "article":
             self.article = True
+        if tag == "code":
+            self.in_code = True
         if self.article and tag in ("h1", "h2", "h3", "h4"):
             self.headings.append(attrs.get("id"))
         if "id" in attrs:
             self.ids.add(attrs["id"])
         if tag in ("a", "img"):
-            self.links.add(attrs.get("href") or attrs.get("src") or "")
+            link = attrs.get("href") or attrs.get("src") or ""
+            self.links.add(link)
+            url = urlsplit(link)
+            if self.article and (url.scheme or url.netloc):
+                self.external_links[link] += 1
+
+    def handle_data(self, data):
+        if self.article and not self.in_code and "**" in data:
+            self.raw_emphasis = True
 
     def handle_endtag(self, tag):
         if tag == "article":
             self.article = False
+        if tag == "code":
+            self.in_code = False
 
 
 def explicit_ids(body):
@@ -79,9 +95,6 @@ def main():
                 errors.append(f"Message placeholders differ for {locale}: {key}")
 
     slugs = [slug for category, _ in bundle.CATEGORIES for slug in bundle.TAXONOMY[category]]
-    for slug in ("assistant", "https", "syncthing"):
-        if slug not in slugs and (WEB.parent / "docs" / f"{slug}.md").is_file():
-            slugs.append(slug)
     expected = {}
     for slug in slugs:
         source = WEB.parent / "docs" / f"{slug}.md"
@@ -107,7 +120,12 @@ def main():
                 continue
             if page.headings != [heading_id for _, heading_id in expected[slug]]:
                 errors.append(f"Heading IDs differ from the offline bundle on {route}")
+            if page.raw_emphasis:
+                errors.append(f"Unrendered bold Markdown on {route}")
             if locale != "en-GB":
+                english = pages.get(route.removeprefix(prefix))
+                if english and page.external_links != english.external_links:
+                    errors.append(f"External article links differ from English on {route}")
                 translated = WEB / "content/docs" / locale / f"{slug}.md"
                 if translated.is_file():
                     _, body = bundle.parse_frontmatter(translated.read_text(encoding="utf-8-sig"), slug)

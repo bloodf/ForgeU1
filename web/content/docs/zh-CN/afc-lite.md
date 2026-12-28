@@ -54,7 +54,7 @@ title: "AFC-Lite 存根实现"
 ## 启用/禁用 {#enablingdisabling}
 
 > **AFC Lite 和完整 AFC-Klipper-Add-On 不能同时
-> 启用。**启用完整插件会先关闭 AFC Lite；
+> 启用**。启用完整插件会先关闭 AFC Lite；
 > 完整插件处于活动状态时启用 AFC Lite 会被拒绝 —
 > 请先禁用完整插件。
 

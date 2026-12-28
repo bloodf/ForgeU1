@@ -22,7 +22,7 @@ title: "推送通知"
 
 ## 已知问题 {#known-issues}
 
-1. 错误（截至 `pushraker` 0.4.7）：如果只启用电子邮件作为通知目标，设置界面将拒绝保存。  
+1. 错误（截至 `pushraker` 0.4.7）：如果只启用电子邮件作为通知目标，设置界面将拒绝保存。\
    解决方法：在 `Push` 下启用推送通知，添加虚构的 `ntfy` 服务器，例如 `https://example.invalid`，或直接点击 `Use public server`，然后关闭推送通知并点击保存。不会通过 ntfy 发送通知（已通过日志确认）。
 
 ## pushraker 文档 {#pushraker-documentation}

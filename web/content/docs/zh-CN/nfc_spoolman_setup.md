@@ -8,7 +8,7 @@ title: "NFC 标签和 Spoolman 设置指南"
 
 在料盘上贴上 NFC 标签，打印机在装载时即可识别并填入品牌、材料和颜色，[Spoolman](https://github.com/Donkie/Spoolman) 则跟踪剩余耗材量。
 
-**只想让打印机识别料盘？**无需 Spoolman。完成第 1 节，然后在第 3 节将耗材检测设为 OpenRFID，保持 Spoolman 集成关闭。接着直接转到[第 5 节](#5-writing-tags-without-spoolman)。
+**只想让打印机识别料盘**？无需 Spoolman。完成第 1 节，然后在第 3 节将耗材检测设为 OpenRFID，保持 Spoolman 集成关闭。接着直接转到[第 5 节](#5-writing-tags-without-spoolman)。
 
 ## 目录 {#contents}
 
@@ -61,11 +61,11 @@ Spoolman 是耗材数据库。它不属于固件，需要自行运行。作者�
 
 ![Firmware Config 设置](screenshots/snapmaker-components.png)
 
-**耗材检测。**设为 **OpenRFID**。它能读取比原厂读取器多得多的标签格式，包括 Bambu、Elegoo、Creality 等厂商的原厂标签。详见 [RFID 格式与读取器设计](design/rfid.md)。
+**耗材检测**。设为 **OpenRFID**。它能读取比原厂读取器多得多的标签格式，包括 Bambu、Elegoo、Creality 等厂商的原厂标签。详见 [RFID 格式与读取器设计](design/rfid.md)。
 
-**通过 Fluidd/Mainsail 使用 AFC Lite。**设为**启用**。这会在 Fluidd 或 Mainsail 中显示四个通道，显示每个通道装载的料盘。参见 [AFC-Lite](afc-lite.md)。
+**通过 Fluidd/Mainsail 使用 AFC Lite**。设为**启用**。这会在 Fluidd 或 Mainsail 中显示四个通道，显示每个通道装载的料盘。参见 [AFC-Lite](afc-lite.md)。
 
-**Spoolman 集成。**设为**启用**，并输入第 2 节中的 Spoolman 地址，包含 `http://` 和端口：
+**Spoolman 集成**。设为**启用**，并输入第 2 节中的 Spoolman 地址，包含 `http://` 和端口：
 
 ```
 http://192.168.1.100:7912

@@ -7,8 +7,8 @@ title: "RFID 格式与读取器设计"
 Snapmaker U1 通过读取料盘上的 RFID 标签自动检测耗材属性。耗材装入进料器时读取标签，卸载耗材时清除数据。
 
 **固件支持：**
-- **原厂：**采用 Snapmaker 专有格式的 Mifare Classic 1K
-- **扩展：**通过 OpenSpool、OpenRFID 或外部读取器支持自定义标签
+- **原厂**：采用 Snapmaker 专有格式的 Mifare Classic 1K
+- **扩展**：通过 OpenSpool、OpenRFID 或外部读取器支持自定义标签
 
 OpenSpool 载荷格式和字段参考参见 [OpenSpool 格式设计](openspool.md)。
 
@@ -127,11 +127,11 @@ encryption_key = <your 32 hex character key>
 
 映射存储在 `extended2.cfg` 中，与所选检测提供程序和 multiACE 模式无关。
 
-- **Snapmaker：**对工具头的请求会读取其映射的实体料盘架，
+- **Snapmaker**：对工具头的请求会读取其映射的实体料盘架，
   结果存储在该工具头名下。
-- **OpenRFID：**生成的读取器槽位设置将选定的实体
+- **OpenRFID**：生成的读取器槽位设置将选定的实体
   天线连接到映射的工具头。这些设置在 `openrfid_user.cfg` 之后加载，因此 Firmware Config 映射优先于其中自定义的 `slot_0_reader` 至 `slot_3_reader` 部分。OpenRFID 的其他选项（例如标签处理器密钥）不受影响。
-- **外部：**仅选择外部检测时显示**外部读取器通道**
+- **外部**：仅选择外部检测时显示**外部读取器通道**
   选项。外部读取器通常在 API 的 `channel` 字段中发送目标工具头，因此默认设置保留该行为。只有当外部读取器发送料盘架索引时才选择**实体料盘架（应用映射）**。
 
 更改映射会保存设置并重启 Klipper；OpenRFID 处于活动状态时也会重启。仅在没有打印任务运行时应用更改。

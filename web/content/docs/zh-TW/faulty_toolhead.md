@@ -99,4 +99,4 @@ title: "故障工具頭略過"
 - `faulty_toolhead3.cfg` / `faulty_toolhead3_mcu.cfg`
 - `faulty_toolhead4.cfg` / `faulty_toolhead4_mcu.cfg`
 
-每個工具頭一次只能有一個使用中的覆寫設定；在**旁路熱敏電阻**和**旁路 MCU（已斷線）**之間切換時，會移除另一個覆寫設定的標記檔。不同工具頭可同時啟用不同的旁路。
+每個工具頭一次只能有一個使用中的覆寫設定；在**旁路熱敏電阻**和<strong>旁路 MCU（已斷線）</strong>之間切換時，會移除另一個覆寫設定的標記檔。不同工具頭可同時啟用不同的旁路。

@@ -19,7 +19,7 @@ Dla pozostałych modeli system nie tworzy znacznika i zapisuje ostrzeżenie z na
 
 ## Kiedy powstają znaczniki {#when-the-flags-exist}
 
-- `S99firmware-config` tworzy jeden z nich przy każdym uruchomieniu, zanim wystartuje interfejs WWW. Znaczniki znikają po ponownym uruchomieniu urządzenia.
+- `S99firmware-config` tworzy jeden z nich przy każdym uruchomieniu, zanim wystartuje interfejs internetowy. Znaczniki znikają po ponownym uruchomieniu urządzenia.
 - Jeśli modelu nie da się odczytać, np. dlatego, że Klipper jest zatrzymany, a mikrokontroler wyłączony, skrypt ponawia próbę przez około 5 sekund.
   Skrypt nie ponawia próby dla nierozpoznanego modelu.
 - Jeśli skrypt nie potrafi rozpoznać płyty głównej, zapisuje ostrzeżenie i zachowuje znacznik z wcześniejszego uruchomienia, o ile istnieje.
