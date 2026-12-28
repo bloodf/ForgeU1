@@ -1,0 +1,95 @@
+---
+title: "Acceso SSH"
+---
+
+# Acceso SSH {#ssh-access}
+
+A partir de v1.2.0, el acceso SSH es compatible de forma nativa mediante la interfaz de la impresora.
+
+Navega a `Settings` > `Maintenance` > `Root Access` > Agree (desplázate hacia abajo para aceptar) > `Open`.
+
+Activa o desactiva SSH desde la interfaz web de la impresora:
+
+1. Abre `http://<printer-ip>/firmware-config/` en un navegador.
+2. Desplázate hasta la sección de acceso SSH y elige una de estas opciones:
+   - `Enabled` - inicio de sesión con contraseña y clave pública
+   - `Enabled (Public key only)` - solo inicio de sesión con clave pública, contraseña desactivada
+   - `Disabled`
+
+## Activar SSH mediante USB {#enabling-ssh-via-usb}
+
+Si no puedes completar la configuración inicial o acceder a la pantalla táctil o la interfaz web —por ejemplo después de usar `extended-recover.txt` o `full-recover.txt`, que restablecen `[remote_access]` `ssh` a `false`— puedes activar SSH al arrancar con una unidad USB FAT32:
+
+1. Crea un archivo vacío llamado `enable-ssh.txt` en una unidad USB FAT32
+   (también se reconoce `enable-ssh.txt.txt` en Windows con extensiones de archivo ocultas).
+2. Inserta la unidad USB en la impresora y reiníciala.
+3. Durante el arranque, `S49extended-config` establece `[remote_access]` `ssh` en `true` en
+   `extended2.cfg`, elimina el archivo de activación solo si `[remote_access]` `ssh` se vuelve a leer como `true`, escribe un registro de diagnóstico en `enable-ssh-log.txt` en la unidad USB (marca de tiempo UTC, resultado de activación de SSH y direcciones IPv4 en `eth0` y `wlan0`) y sincroniza la unidad. Si `extended2.cfg` no se puede analizar o `ssh` no se vuelve a leer como `true`, `enable-ssh.txt` permanece en la unidad USB y `enable-ssh-log.txt` registra el error y sugiere `extended-recover.txt`. Después `S50dropbear` inicia SSH.
+4. Retira la unidad USB y comprueba `enable-ssh-log.txt` si necesitas confirmar
+   el resultado o buscar la dirección IP de la impresora.
+
+`enable-ssh.txt` siempre establece `ssh` en `true`. Si `ssh` era `pubkey_only`, el activador lo sustituye y el inicio de sesión con contraseña vuelve a funcionar hasta que establezcas `Enabled (Public key only)` de nuevo en la interfaz web.
+
+Puedes colocar `enable-ssh.txt` junto a `extended-recover.txt` en la misma unidad USB para restablecer la configuración sin perder el acceso SSH. Consulta [Reactivar SSH mediante USB](firmware_config.md#re-enabling-ssh-via-usb) para más detalles.
+
+## Credenciales {#credentials}
+
+- Usuario: `root` / Contraseña: `snapmaker`
+- Usuario: `lava` / Contraseña: `snapmaker`
+
+Con `Enabled (Public key only)`, estas contraseñas no se aceptan; inicia sesión con una clave.
+
+## Configurar inicio de sesión con clave pública {#setting-up-public-key-login}
+
+Se requiere inicio de sesión con contraseña para subir tu clave pública, así que hazlo antes de cambiar a `Enabled (Public key only)`:
+
+1. Establece SSH en `Enabled` en la interfaz web.
+2. Copia tu clave pública a la impresora para cada usuario que necesites usando la contraseña anterior:
+
+   ```bash
+   ssh-copy-id -i ~/.ssh/id_ed25519.pub root@<printer-ip>
+   ssh-copy-id -i ~/.ssh/id_ed25519.pub lava@<printer-ip>
+   ```
+
+   `ssh-copy-id` añade la clave a `~/.ssh/authorized_keys` en la impresora, que es el archivo guardado en `/oem/printer_data/dropbear/` (consulta [Claves autorizadas](#authorized-keys)).
+3. Inicia sesión con la clave para confirmar que funciona:
+
+   ```bash
+   ssh root@<printer-ip>
+   ```
+
+4. Establece SSH en `Enabled (Public key only)` en la interfaz web.
+
+Si cambias a `Enabled (Public key only)` antes de subir una clave, ya no podrás iniciar sesión por SSH. Usa la interfaz web para volver a establecer SSH en `Enabled` y sube una clave.
+
+## Conexión {#connecting}
+
+```bash
+ssh root@<printer-ip>
+```
+
+Sustituye `<printer-ip>` por la dirección IP de tu impresora.
+
+## Claves autorizadas {#authorized-keys}
+
+Las claves públicas de `root` y `lava` se guardan en `/oem/printer_data/dropbear/`:
+
+- `/oem/printer_data/dropbear/authorized_keys_root`
+- `/oem/printer_data/dropbear/authorized_keys_lava`
+
+La primera vez que se inicia SSH, se crea el `~/.ssh/authorized_keys` de cada usuario como enlace simbólico a su archivo anterior, para que las claves añadidas allí persistan entre reinicios. Si `~/.ssh/authorized_keys` ya existe como archivo normal, se deja sin cambios y no se mueve a `/oem`.
+
+## Clave de host {#host-key}
+
+La clave de host ed25519 se guarda en `/oem/printer_data/dropbear/dropbear_ed25519_host_key`. Si no existe, se genera con `dropbearkey`. Una clave que estuviera antes en `/etc/dropbear/dropbear_ed25519_host_key` se mueve allí al iniciar, para que la impresora conserve la misma clave de host y los clientes SSH no muestren una advertencia de clave cambiada.
+
+## Cambiar contraseñas {#changing-passwords}
+
+Para conservar los cambios de contraseña entre reinicios, activa la persistencia de datos. Consulta [Persistencia de datos](data_persistence.md).
+
+## Consideraciones de seguridad {#security-considerations}
+
+- SSH proporciona acceso completo al sistema de la impresora
+- Activa SSH solo en redes de confianza
+- Considera desactivar SSH cuando no lo necesites
+- Cambia las credenciales predeterminadas después del primer inicio de sesión o usa autenticación con clave pública
