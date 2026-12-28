@@ -707,6 +707,13 @@ int pack_update(const char* srcdir, const char* dstfile) {
 			printf("Added: name=%s path=%s nand_addr=%u/%u pos=%u/%u/%u\n", pack->name, buf,
 				pack->nand_addr, pack->nand_size, pack->pos, pack->size, pack->padded_size);
 		}
+
+		/* Partition sizes in parameter.txt count 512-byte sectors, including for reused images. */
+		if (pack->nand_size && pack->size > (uint64_t)pack->nand_size * 512) {
+			fprintf(stderr, "%s (%u bytes) exceeds partition %s (%u sectors)\n",
+				pack->filename, pack->size, pack->name, pack->nand_size);
+			goto pack_failed;
+		}
 	}
 
 	memcpy(header.magic, "RKAF", sizeof(header.magic));

@@ -69,6 +69,33 @@ class ShebangGuardTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
+class PartitionSizeTests(unittest.TestCase):
+    def test_image_must_fit_each_slot_even_when_reused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            src = Path(directory)
+            tool = src / "afptool"
+            subprocess.run(
+                ["cc", ROOT / "tools/rk2918_tools/afptool.c", "-o", tool], check=True,
+            )
+            (src / "package-file").write_text("system_a rootfs.img\nsystem_b rootfs.img\n")
+            for size, sectors_b, oversized in (
+                (4096, 8, None), (4097, 8, "system_a"), (4096, 4, "system_b"),
+            ):
+                with self.subTest(size=size, sectors_b=sectors_b):
+                    (src / "rootfs.img").write_bytes(bytes(size))
+                    (src / "parameter.txt").write_text(
+                        f"CMDLINE: mtdparts=:8@1000(system_a),{sectors_b}@2000(system_b)\n"
+                    )
+                    result = subprocess.run(
+                        [tool, "-pack", src, src / "out.img"], capture_output=True, text=True,
+                    )
+                    if oversized:
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn(oversized, result.stderr)
+                    else:
+                        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
 class BuildEnvironmentTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="u1-build-env-test-")

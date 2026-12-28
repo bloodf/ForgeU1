@@ -34,4 +34,5 @@ fi
 trap 'cleanup' EXIT
 
 echo "nameserver 1.1.1.1" > ./etc/resolv.conf
-chroot "$ROOTFS" "$@"
+# Keep pip's HTTP and wheel caches in the build-only tree, even on a cold CI run.
+PIP_CACHE_DIR=/cache/pip-cache chroot "$ROOTFS" "$@"
