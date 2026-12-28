@@ -116,3 +116,28 @@ Closed-source firmware binaries such as `fluid-u1` are not bundled because they 
 - `GET /server/night_mode/status`, `POST /server/night_mode/config`, and `POST /server/night_mode/toggle`: persistent scheduled quiet/night mode (`HH:MM` overnight or same-day window) stored at `/oem/printer_data/config/extended/night_mode.json` with optional touchscreen backlight dimming (`/sys/class/backlight/backlight/brightness`, `bl_power=1` when `backlight_pct=0`), `manual_override` that auto-clears at the next schedule boundary, and `notify_night_mode_changed` (`night_mode:changed`) WebSocket event. `toggle` takes two optional booleans: `enable` turns night mode on or off as a manual override (without it, the current state flips), and `clear_override: true` drops the override, returns to the schedule, and ignores `enable`. Motion limits reject non-finite or out-of-range values (`velocity <= 500`, `accel <= 20000`, `z_accel <= 500`).
 - `GET /screen/mode`: returns `{"view_only":true|false}` backed by `/run/remote-screen-view-only` and `[web] remote_screen_view_only`. When `true`, `POST /screen/touch` returns `403` while `/screen/snapshot` and `/screen/stream` stay active.
 - `u1_toolchange_stats` Klipper status object combining per-tool switch timings (`last_duration_s`, `avg_duration_s`, `max_duration_s`) and park exceptions with `extruder_switch_recorder`. Durations time each successful switch from `toolhead.set_grab_complete(False)` (after queued moves and any switch homing finish, while `activating_move` is set) until `extruder:activate_extruder` confirms the pick, attributing the sample to the picked tool. Park, pick, sensor checks, and fan wait are included; printing, heating, post-switch purge/wipe, failed attempts, and `ACTIVATE_EXTRUDER` are excluded; samples reset on Klipper restart.
+
+## Smart toolchange prime
+
+`SMART_TOOLCHANGE_PRIME TOOL=<index> [PREV=-1] [FIRST=0] [RESTORE=0] [MIN=10] [MAX=20] [IDLE=30] [SKIP=0] [SPEED=360] [TEMP=0]` primes the mounted tool in the purge chute. Call it after the tool change during a print. Prints that omit the command use their existing toolchange sequence.
+
+| Parameter | Meaning |
+| --- | --- |
+| `TOOL` | Required logical tool index. The print's extruder map must resolve it to the mounted tool. |
+| `PREV` | Previous logical tool index. Use `-1` if unknown. Park times are tracked per mapped physical tool. |
+| `FIRST` | Set to `1` to skip the extra prime when the tool was already primed for its first use. |
+| `RESTORE` | Millimeters of toolchange retraction to restore in the chute. Set this only for retraction the slicer will omit from its next unretract. |
+| `MIN`, `MAX` | Extrusion lengths in millimeters. The prime increases linearly from `MIN` at `SKIP` to `MAX` at `IDLE`. |
+| `IDLE`, `SKIP` | Park time thresholds in seconds. A known park shorter than `SKIP` skips the extra prime. Require `0 <= SKIP < IDLE` and `0 <= MIN <= MAX`. |
+| `SPEED` | Extrusion feed rate in mm/min, subject to the stock extrusion limits and active feed override. |
+| `TEMP` | Active nozzle temperature in °C. Set to `0` to use the current temperature without waiting. The nozzle must be hot enough to extrude. |
+
+An unknown park time or a pause since the tool parked uses `MAX`. When both indices map to the same physical tool, only `RESTORE` applies. The command uses the stock cutoff, wipe and chute exit path.
+
+For an OrcaSlicer U1 preset with a temperature wait before picking the new tool, add the command after its tool selection and existing first-use `SM_PRINT_PREEXTRUDE_FILAMENT` call. Keep the preset's head clearance moves and heater commands. Use a profile configured to purge in the chute and set `RESTORE` to match its retraction behavior. This example leaves unretraction with the slicer.
+
+```gcode
+{if previous_extruder >= 0 and previous_extruder != next_extruder}
+SMART_TOOLCHANGE_PRIME TOOL=[next_extruder] PREV=[previous_extruder] RESTORE=0 MIN=10 MAX=20 SKIP=5 IDLE=30
+{endif}
+```

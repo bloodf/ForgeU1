@@ -1,0 +1,11 @@
+--- a/fluidd.cfg
++++ b/fluidd.cfg
+@@ -57,6 +57,8 @@
+ 
+ [respond]
+ 
++[smart_toolchange_prime]
++
+ [gcode_macro M600]
+ gcode:
+     PAUSE
