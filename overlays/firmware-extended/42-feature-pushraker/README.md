@@ -14,7 +14,8 @@ User documentation: the [Push Notifications guide](https://github.com/noon92/pus
 
 | Path | What |
 | --- | --- |
-| `scripts/01-install-pushraker.sh` | `pip install pushraker==<pinned> --hash=sha256:<pinned>` into the image (pip adds Apprise, requests and Pillow where missing); links the package's settings page and Klipper macros under `/usr/local/share/pushraker/`, and the default includes into the extended config |
+| `scripts/01-install-pushraker.sh` | Installs the pinned wheel and links the settings page and Klipper macros under `/usr/local/share/pushraker/` |
+| `root/usr/local/share/firmware-config/extended/{klipper,moonraker}/05_pushraker.cfg` | Include the Base configuration without absolute symlinks in the modular layer |
 | `root/home/lava/moonraker/moonraker/components/pushraker.py` | One-line shim: `[pushraker]` loads the package's component |
 | `root/usr/local/share/pushraker/moonraker.cfg` | `[pushraker]` with the U1 specifics (`name: U1`, the Snapmaker error-code index URL) |
 | `root/etc/nginx/fluidd.d/pushraker.conf` | `/notifications/` serves the package's settings page |
@@ -23,7 +24,7 @@ User documentation: the [Push Notifications guide](https://github.com/noon92/pus
 ## On the printer
 
 - `extended/moonraker/05_pushraker.cfg` and `extended/klipper/05_pushraker.cfg`:
-  links to `/usr/local/share/pushraker/`, so they follow the firmware. The
+  include the files in `/usr/local/share/pushraker/`, so they follow the Base image. The
   Klipper file holds the [print hooks](../../../docs/klipper_hooks.md)
   (`_PRINT_END_NTFY`, `_CANCEL_PRINT_NTFY`), driven by `SET_GCODE_VARIABLE`
   from the component.

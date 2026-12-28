@@ -15,8 +15,8 @@ set -eo pipefail
 # pip pulls in its dependencies (Apprise, requests, Pillow) that the image
 # doesn't have yet at this step.
 # The sha256 is PyPI's for the wheel: pip refuses any other file.
-PUSHRAKER_VERSION=0.4.8
-PUSHRAKER_SHA256=58cfe8d60f1590e3c0081173453e2b00fd54ebcf8d363688a1f3ee4e67bd3372
+PUSHRAKER_VERSION=0.4.9
+PUSHRAKER_SHA256=6de9ac3194470be55b87fc915c3d9f8e0c2fe387eb28159350e2bbc7f5af8d8e
 
 echo ">> Installing pushraker $PUSHRAKER_VERSION via pip3"
 cache_pip.sh "$ROOTFS_DIR" "pushraker==$PUSHRAKER_VERSION" --hash=sha256:$PUSHRAKER_SHA256
@@ -29,12 +29,6 @@ PKG_DIR=$(chroot_firmware.sh "$ROOTFS_DIR" python3 -c \
 test -n "$PKG_DIR"
 test -e "$ROOTFS_DIR$PKG_DIR/klipper/pushraker.cfg"
 test -e "$ROOTFS_DIR$PKG_DIR/web/index.html"
+test -f "$ROOTFS_DIR/usr/local/share/pushraker/moonraker.cfg"
 ln -sfn "$PKG_DIR/klipper/pushraker.cfg" "$ROOTFS_DIR/usr/local/share/pushraker/klipper.cfg"
 ln -sfn "$PKG_DIR/web" "$ROOTFS_DIR/usr/local/share/pushraker/web"
-
-# Into the extended config (copied there at boot, see S49extended-config)
-# as links, so they follow the firmware's pushraker
-ln -sfn /usr/local/share/pushraker/klipper.cfg \
-  "$ROOTFS_DIR/usr/local/share/firmware-config/extended/klipper/05_pushraker.cfg"
-ln -sfn /usr/local/share/pushraker/moonraker.cfg \
-  "$ROOTFS_DIR/usr/local/share/firmware-config/extended/moonraker/05_pushraker.cfg"
