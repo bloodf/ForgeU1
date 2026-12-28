@@ -13,7 +13,7 @@ Advanced experimental tweaks for Klipper configuration and printer features. The
 Some printers have a mainboard with the `gd32h757` chip. They load `printer_v2.cfg` instead of `printer.cfg` and drive the
 X, Y and Z motors without TMC drivers. To check, look for `Main MCU model:` in the system log.
 
-On these mainboards **TMC AutoTune**, **TMC Reduced Current** and **Max Speed** are hidden, because they are made for the
+On these mainboards **TMC AutoTune**, **TMC Reduced Current**, **Driver Fan Boost** and **Max Speed** are hidden, because they are made for the
 TMC mainboard. The full AFC-Klipper-Add-On is hidden too. Other settings and your own files in `extended/klipper/` work
 as usual.
 
@@ -46,6 +46,12 @@ Stock `2.2.0` firmware runs the X and Y TMC2240 drivers in SpreadCycle mode (Ste
 
 **Configuration:**
 Configure under **Settings → Tweaks → TMC AutoTune** in the Firmware Configuration web interface. Blocked while a print is active.
+
+## Driver Fan Boost
+
+**Settings → Tweaks → Driver Fan Boost** is off by default. On TMC2240 mainboards, it lets the X and Y driver temperatures raise the power fan speed. The hotter driver sets a 40% floor at 55 °C that rises to 100% at 75 °C. The floor drops away below 52 °C or when both driver temperatures are unavailable. The stock nozzle rules can still request a higher speed.
+
+Run `DRIVER_FAN_STATUS` in the Klipper console to see both temperatures, the boost, and the power fan speed. The fan can run louder while the drivers are hot.
 
 ## TMC Reduced Current
 

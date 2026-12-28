@@ -1,0 +1,19 @@
+--- a/heater_fan.py
++++ b/heater_fan.py
+@@ -24,6 +24,7 @@
+         self.original_fan_speed = None
+         self.last_speed = 0.
+         self.fan_timer = None
++        self.driver_speed_floor = None
+         # Stepped fan table
+         self.stepped_temp_table = config.getlists('stepped_temp_table', None, seps=(',', '\n'), count=2, parser=float)
+         if self.stepped_temp_table is not None and self.temp_speed_table is not None:
+@@ -174,6 +175,8 @@
+                 else:
+                     speed = self.external_temp_guard_fan_speed
+ 
++        if self.driver_speed_floor is not None:
++            speed = max(speed, self.driver_speed_floor(eventtime))
+         if speed != self.last_speed:
+             self.last_speed = speed
+             curtime = self.printer.get_reactor().monotonic()

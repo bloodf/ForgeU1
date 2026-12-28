@@ -1,0 +1,10 @@
+--- a/printer.cfg
++++ b/printer.cfg
+@@ -1329,6 +1329,7 @@
+ ###    extended custom includes
+ #################################################################
+ [include extended/klipper/*.cfg]
++[include extended/klipper/printer-v1/*.cfg]
+ 
+ #*# <---------------------- SAVE_CONFIG ---------------------->
+ #*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.
