@@ -1,0 +1,57 @@
+#!/usr/bin/python3 -B
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+# Based on the RFC 2136 update helper from upstream PR #848.
+
+"""Publish and remove one ACME DNS-01 record using a TSIG key."""
+
+import json
+import os
+import re
+import socket
+import stat
+import sys
+
+import dns.name
+import dns.query
+import dns.rcode
+import dns.tsigkeyring
+import dns.update
+
+
+def main():
+    action, fqdn, value = sys.argv[1:]
+    if action not in ("add", "remove") or not re.fullmatch(r"[A-Za-z0-9_-]{43}", value):
+        return 1
+    path = "/oem/forgeu1-https/acme-secrets.json"
+    with open(path, opener=lambda name, flags: os.open(
+            name, flags | os.O_NOFOLLOW | os.O_NONBLOCK)) as file:
+        info = os.fstat(file.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o777 != 0o600:
+            return 1
+        config = json.load(file)["rfc2136"]
+    zone = dns.name.from_text(config["zone"])
+    name = dns.name.from_text(fqdn)
+    if not name.is_subdomain(zone) or name.labels[0] != b"_acme-challenge":
+        return 1
+    port = int(config.get("port", 53))
+    address = socket.getaddrinfo(config["server"], port, proto=socket.IPPROTO_TCP)[0][4][0]
+    keyname = config["key_name"]
+    keyring = dns.tsigkeyring.from_text({keyname: config["key_secret"]})
+    update = dns.update.Update(zone, keyring=keyring, keyname=keyname,
+                               keyalgorithm=config.get("key_algorithm", "hmac-sha256"))
+    name = name.relativize(zone)
+    if action == "add":
+        update.add(name, 60, "TXT", value)
+    else:
+        update.delete(name, "TXT", value)
+    result = dns.query.tcp(update, address, port=port, timeout=15)
+    return int(result.rcode() != dns.rcode.NOERROR)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception:
+        # Provider exceptions can include input values. Avoid dumping credentials.
+        sys.exit("ACME RFC 2136 update failed.")

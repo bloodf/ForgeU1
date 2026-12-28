@@ -1,0 +1,14 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+case "$1" in
+    start|reload|restart)
+        if [ -f /mnt/udisk/https-recover.txt ] || [ -f /mnt/udisk/https-recover.txt.txt ]; then
+            touch /run/forgeu1-https-recover || exit 1
+        fi
+        /usr/local/sbin/forgeu1-https boot || exit 1
+        rm -f /mnt/udisk/https-recover.txt /mnt/udisk/https-recover.txt.txt
+        ;;
+    stop) ;;
+    *) exit 1 ;;
+esac

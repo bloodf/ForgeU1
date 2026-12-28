@@ -1,0 +1,14 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Based on the USB trigger from upstream PR #848 (GPL-3.0-or-later).
+
+[ -n "$UM_MOUNTPOINT" ] || exit 0
+for file in "$UM_MOUNTPOINT/https-recover.txt" "$UM_MOUNTPOINT/https-recover.txt.txt"; do
+    [ -f "$file" ] || continue
+    touch /run/forgeu1-https-recover || exit 1
+    if [ -s /run/nginx.pid ]; then
+        setsid sh -c '/usr/local/sbin/forgeu1-https recover && rm -f "$1"' sh "$file" \
+            </dev/null >/dev/null 2>&1 &
+    fi
+    break
+done

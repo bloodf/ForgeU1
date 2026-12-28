@@ -1,0 +1,477 @@
+#!/usr/bin/python3 -B
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Manage nginx TLS configuration and certificates outside printer_data."""
+
+import fcntl
+import ipaddress
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import socket
+import ssl
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.parse import urlsplit
+
+ROOT = Path("/oem/forgeu1-https")
+WEBROOT = Path("/run/forgeu1-acme-webroot")
+RECOVERY = Path("/run/forgeu1-https-recover")
+CHALLENGE = Path("/etc/nginx/fluidd.d/acme-http.conf")
+NGINX = ["/usr/sbin/nginx", "-p", "/home/lava"]
+INIT = "/etc/init.d/S50nginx"
+TLS_LOCAL = ("127.0.0.1", 443)
+ACME = Path("/usr/local/share/forgeu1-acme/acme.sh")
+CA_DIRECTORY = "https://acme-v02.api.letsencrypt.org/directory"
+PATH = "/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin"
+DISABLED = {"mode": "disabled", "mtls": "off", "names": []}
+DNS_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+
+
+class SetupError(Exception):
+    pass
+
+
+def private_file(path):
+    with open(path, "rb", opener=lambda name, flags: os.open(
+            name, flags | os.O_NOFOLLOW | os.O_NONBLOCK)) as file:
+        info = os.fstat(file.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o777 != 0o600:
+            raise SetupError(f"{path.name} must be a root-owned regular file with mode 0600.")
+        data = file.read(1024 * 1024 + 1)
+        if len(data) > 1024 * 1024:
+            raise SetupError(f"{path.name} exceeds 1 MiB.")
+        return data
+
+
+def read_json(path):
+    try:
+        value = json.loads(private_file(path))
+    except (ValueError, UnicodeError):
+        raise SetupError(f"{path.name} must contain a JSON object.") from None
+    if not isinstance(value, dict):
+        raise SetupError(f"{path.name} must contain a JSON object.")
+    return value
+
+
+def settings():
+    try:
+        return read_json(ROOT / "settings.json")
+    except FileNotFoundError:
+        return {}
+
+
+def is_dns(name):
+    return len(name) <= 253 and all(DNS_LABEL.fullmatch(label) for label in name.split("."))
+
+
+def name_list(value, *, acme=False):
+    if not isinstance(value, list) or len(value) > 20:
+        raise SetupError("Use a JSON list of up to 20 certificate names.")
+    names = []
+    for name in value:
+        if not isinstance(name, str):
+            raise SetupError("Use DNS names or IP addresses for certificate names.")
+        name = name.lower().rstrip(".")
+        if not acme:
+            try:
+                address = ipaddress.ip_address(name)
+                if "%" in name:
+                    raise SetupError("Use IP addresses without an interface scope.")
+                names.append(str(address))
+                continue
+            except ValueError:
+                pass
+        if not is_dns(name.removeprefix("*.") if acme else name):
+            raise SetupError("Use DNS names or IP addresses for certificate names.")
+        names.append(name)
+    return list(dict.fromkeys(names))
+
+
+def command(args, message, *, allow=(0,), timeout=25, env=None):
+    with subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL, env=env or {"PATH": PATH},
+                          start_new_session=True) as process:
+        try:
+            result = process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+            raise SetupError(message) from None
+    if result not in allow:
+        raise SetupError(message)
+
+
+def write(path, data):
+    with path.open("xb") as file:
+        file.write(data if isinstance(data, bytes) else data.encode())
+        file.flush()
+        os.fsync(file.fileno())
+
+
+def sync_dir(path):
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def self_signed(generation, names):
+    hostname = socket.gethostname().lower().rstrip(".")
+    if is_dns(hostname):
+        names = [*names, hostname, f"{hostname}.local"]
+    names = list(dict.fromkeys([*names, "localhost", "127.0.0.1", "::1"]))
+    alternatives = []
+    for name in names:
+        try:
+            alternatives.append(f"IP:{ipaddress.ip_address(name)}")
+        except ValueError:
+            alternatives.append(f"DNS:{name}")
+    command([
+        "openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
+        "-nodes", "-days", "365", "-subj", "/CN=ForgeU1 HTTPS",
+        "-addext", "subjectAltName=" + ",".join(alternatives),
+        "-addext", "basicConstraints=critical,CA:FALSE",
+        "-addext", "keyUsage=critical,digitalSignature",
+        "-addext", "extendedKeyUsage=serverAuth",
+        "-out", str(generation / "fullchain.pem"), "-keyout", str(generation / "key.pem"),
+    ], "Could not generate the self-signed certificate.")
+    for filename in ("fullchain.pem", "key.pem"):
+        with (generation / filename).open("rb") as file:
+            os.fsync(file.fileno())
+
+
+def certificate(generation, source):
+    for filename in ("fullchain.pem", "key.pem"):
+        write(generation / filename, private_file(source / filename))
+    command(["openssl", "x509", "-in", str(generation / "fullchain.pem"), "-noout", "-checkend", "0"],
+            "The server certificate is invalid or expired.")
+
+
+def state():
+    active = ROOT / "active"
+    if not active.is_symlink():
+        if active.exists():
+            raise SetupError("Invalid active HTTPS state.")
+        return DISABLED
+    return read_json(active / "state.json")
+
+
+def render(generation, policy):
+    mode, mtls = policy["mode"], policy["mtls"]
+    fluidd = "listen 80;\nlisten [::]:80;\n"
+    mainsail = "listen 80 default_server;\n"
+    servers = ""
+    if mode != "disabled":
+        tls = (
+            f"ssl_certificate {generation}/fullchain.pem;\n"
+            f"ssl_certificate_key {generation}/key.pem;\n"
+            "ssl_protocols TLSv1.2 TLSv1.3;\n"
+            "ssl_session_tickets off;\n"
+        )
+        ca = (
+            f"ssl_client_certificate {generation}/client-ca.pem;\n"
+            "ssl_verify_depth 3;\n"
+        )
+        # Local services such as OpenRFID still use the loopback HTTP API.
+        fluidd = mainsail = (
+            "listen 443 ssl default_server;\nlisten [::]:443 ssl default_server;\n"
+            "listen 127.0.0.1:80;\nlisten [::1]:80;\n"
+            + tls
+        )
+        if mtls == "required":
+            fluidd += ca + "ssl_verify_client on;\n"
+            mainsail = fluidd
+        if mtls == "preflight":
+            check = '''location = /https-check {
+    add_header Cache-Control "no-store" always;
+    return 302 https://$host:4443/https-check;
+}
+'''
+            fluidd += check
+            mainsail += check
+        servers = f"""
+server {{
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    access_log off;
+    include {CHALLENGE};
+    location / {{
+        add_header Cache-Control "no-store" always;
+        return 302 https://$host$request_uri;
+    }}
+}}
+"""
+        if mtls == "preflight":
+            servers += f"""
+server {{
+    listen 4443 ssl;
+    listen [::]:4443 ssl;
+    access_log off;
+    {tls}
+    {ca}
+    ssl_verify_client optional_no_ca;
+    location = /https-check {{
+        default_type text/plain;
+        add_header Cache-Control "no-store" always;
+        return 200 "Client certificate verification: $ssl_client_verify\\n";
+    }}
+    location / {{ return 404; }}
+}}
+"""
+    write(generation / "fluidd.conf", fluidd)
+    write(generation / "mainsail.conf", mainsail)
+    write(generation / "servers.conf", servers)
+    write(generation / "hostnames", "".join(f"{name}\n" for name in policy["names"] if is_dns(name)))
+
+
+def point_active(target):
+    link = ROOT / "active"
+    if target is None:
+        link.unlink(missing_ok=True)
+    else:
+        candidate = ROOT / ".active-next"
+        candidate.unlink(missing_ok=True)
+        candidate.symlink_to(target)
+        candidate.replace(link)
+    sync_dir(ROOT)
+
+
+def confirm_certificate(path):
+    pem = re.search(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----",
+                    path.read_text(encoding="ascii"), re.DOTALL)
+    if pem is None:
+        raise SetupError("The server certificate is not PEM.")
+    expected = ssl.PEM_cert_to_DER_cert(pem[0])
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    deadline = time.monotonic() + 6
+    while time.monotonic() < deadline:
+        try:
+            with socket.create_connection(TLS_LOCAL, timeout=1) as sock:
+                with context.wrap_socket(sock) as tls:
+                    if tls.getpeercert(binary_form=True) == expected:
+                        return
+        except OSError:
+            pass
+        time.sleep(0.15)
+    raise SetupError("nginx did not serve the new certificate after reload.")
+
+
+def apply(policy, *, source=None, ca_source=None, boot=False, renewal=False):
+    link = ROOT / "active"
+    previous = os.readlink(link) if link.is_symlink() else None
+    committed = False
+    generation = Path(tempfile.mkdtemp(prefix="generation-", dir=ROOT))
+    try:
+        if policy["mode"] != "disabled":
+            if source is None:
+                self_signed(generation, policy["names"])
+            else:
+                certificate(generation, source)
+            if policy["mtls"] != "off":
+                write(generation / "client-ca.pem", private_file(ca_source))
+                try:
+                    ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER).load_verify_locations(
+                        cafile=str(generation / "client-ca.pem"))
+                except ssl.SSLError:
+                    raise SetupError("client-ca.pem must contain a PEM CA bundle.") from None
+        render(generation, policy)
+        write(generation / "state.json", json.dumps(policy))
+        sync_dir(generation)
+        point_active(generation.name)
+        try:
+            if not boot:
+                command([*NGINX, "-t"], "nginx rejected the candidate configuration.")
+                try:
+                    if renewal:
+                        command([*NGINX, "-s", "reload"], "nginx could not reload the certificate.")
+                        confirm_certificate(generation / "fullchain.pem")
+                    else:
+                        command([INIT, "restart"], "nginx could not start with the candidate configuration.")
+                except (SetupError, OSError):
+                    point_active(previous)
+                    if renewal:
+                        command([*NGINX, "-s", "reload"], "nginx could not restore the previous certificate.")
+                    else:
+                        command([INIT, "restart"], "nginx could not restore the previous configuration.")
+                    raise
+            committed = True
+        finally:
+            if not committed:
+                point_active(previous)
+    finally:
+        if not committed:
+            shutil.rmtree(generation)
+    # Old nginx workers have already loaded their TLS material. The new master
+    # reads only the new snapshots. Delete retired private keys after the switch.
+    for old in ROOT.glob("generation-*"):
+        if old != generation and old.is_dir() and not old.is_symlink():
+            shutil.rmtree(old)
+
+
+def issue(acme, *, force):
+    if not isinstance(acme, dict):
+        raise SetupError("Configure the ACME settings in settings.json first.")
+    names = name_list(acme.get("domains"), acme=True)
+    challenge = acme.get("challenge", "http-01")
+    if not names or (challenge == "http-01" and any(name.startswith("*.") for name in names)):
+        raise SetupError("ACME requires DNS names. Wildcards require DNS-01.")
+    server = acme.get("server", CA_DIRECTORY)
+    if not isinstance(server, str):
+        raise SetupError("Use an HTTPS ACME directory URL.")
+    try:
+        url = urlsplit(server)
+        valid = (url.scheme == "https" and url.hostname and url.username is None
+                 and url.path and not url.query and not url.fragment)
+    except ValueError:
+        valid = False
+    if not valid or not re.fullmatch(r"https://[a-zA-Z0-9.\-:\[\]/_~%]+", server):
+        raise SetupError("Use an HTTPS ACME directory URL without credentials, query or fragment.")
+    env = {"PATH": PATH, "HOME": str(ROOT), "LC_ALL": "C"}
+    try:
+        secrets = read_json(ROOT / "acme-secrets.json")
+    except FileNotFoundError:
+        secrets = {}
+    eab_kid = secrets.get("eab_kid", "")
+    eab_hmac = secrets.get("eab_hmac", "")
+    if (bool(eab_kid) != bool(eab_hmac) or not all(
+            isinstance(value, str) and re.fullmatch(r"[-_a-zA-Z0-9]*={0,2}", value)
+            for value in (eab_kid, eab_hmac))):
+        raise SetupError("Provide both EAB fields as strings in acme-secrets.json.")
+    env.update(FORGEU1_EAB_KID=eab_kid, FORGEU1_EAB_HMAC=eab_hmac)
+    home = ROOT / "acme"
+    home.mkdir(mode=0o700, exist_ok=True)
+    args = [
+        str(ACME), "--issue", "--home", str(home), "--config-home", str(home),
+        "--cert-home", str(home), "--server", server, "--keylength", "ec-256",
+    ]
+    email = acme.get("email", "")
+    if email:
+        if not isinstance(email, str) or not re.fullmatch(r"[-+_.a-zA-Z0-9]+@[-.a-zA-Z0-9]+", email):
+            raise SetupError("Use a valid ACME contact email address.")
+        args += ["--accountemail", email]
+    ca_bundle = ROOT / "acme-ca.pem"
+    if ca_bundle.exists() or ca_bundle.is_symlink():
+        private_file(ca_bundle)
+        args += ["--ca-bundle", str(ca_bundle)]
+    elif (home / "account.conf").exists():
+        args += ["--ca-bundle", "/etc/ssl/certs/ca-certificates.crt"]
+    if challenge == "http-01":
+        args += ["--webroot", str(WEBROOT)]
+    elif challenge == "dns-01":
+        args += ["--dns", "dns_forgeu1_rfc2136", "--dnssleep", "30"]
+        if not isinstance(secrets.get("rfc2136"), dict):
+            raise SetupError("Configure RFC 2136 in acme-secrets.json for DNS-01.")
+    else:
+        raise SetupError("Select http-01 or dns-01 for ACME.")
+    for name in names:
+        args += ["-d", name]
+    if force:
+        args += ["--force"]
+    command(args, "ACME failed. Check the directory, system clock, credentials and challenge reachability.",
+            allow=(0, 2), timeout=270, env=env)
+    source = home / f"{names[0]}_ecc"
+    key = source / f"{names[0]}.key"
+    options = {"domains": names, "challenge": challenge, "server": server, "email": email}
+    return options, source / "fullchain.cer", key
+
+
+def use_acme(policy, options, *, names=None, force=False):
+    options, cert, key = issue(options, force=force)
+    active = ROOT / "active"
+    if not force and private_file(cert) == private_file(active / "fullchain.pem"):
+        return
+    names = policy["names"] if names is None else names
+    names = list(dict.fromkeys([*names, *options["domains"]]))
+    # acme.sh names issued files after the domain. Adapt those names privately.
+    with tempfile.TemporaryDirectory(prefix="acme-install-", dir=ROOT) as directory:
+        source = Path(directory)
+        write(source / "fullchain.pem", private_file(cert))
+        write(source / "key.pem", private_file(key))
+        apply({**policy, "mode": "acme", "names": names, "acme": options}, source=source,
+              ca_source=active / "client-ca.pem", renewal=policy["mode"] == "acme")
+
+
+def run(action):
+    active = ROOT / "active"
+    if action in ("recover", "boot") and RECOVERY.exists():
+        apply(DISABLED, boot=action == "boot")
+        RECOVERY.unlink(missing_ok=True)
+        return
+    policy = state() if action != "recover" else DISABLED
+    if action == "boot":
+        if not active.is_symlink():
+            apply(DISABLED, boot=True)
+        return
+    if action == "mode" or action == "mtls":
+        print(policy[action])
+        return
+    if action in ("disabled", "recover"):
+        apply(DISABLED)
+        return
+    if action == "update":
+        action = policy["mode"]
+        if action == "disabled":
+            raise SetupError("Enable HTTPS before updating the certificate.")
+    if action == "acme":
+        config = settings()
+        use_acme(policy, config.get("acme"), names=name_list(config.get("names", [])), force=True)
+        return
+    if action == "cron":
+        if policy["mode"] == "acme":
+            use_acme(policy, policy["acme"])
+        return
+    if action in ("self-signed", "manual"):
+        names = name_list(settings().get("names", []))
+        apply({"mode": action, "mtls": policy["mtls"], "names": names},
+              source=ROOT if action == "manual" else None, ca_source=active / "client-ca.pem")
+        return
+    if action in ("off", "preflight", "required"):
+        if policy["mode"] == "disabled":
+            raise SetupError("Enable HTTPS before configuring client certificates.")
+        if action == "required" and policy["mtls"] != "preflight":
+            raise SetupError("Start preflight and verify your browser certificate before requiring mTLS.")
+        if action == "preflight" and policy["mtls"] == "required":
+            raise SetupError("Turn off mTLS before replacing the client CA.")
+        ca_source = ROOT if action == "preflight" else active
+        apply({**policy, "mtls": action}, source=active, ca_source=ca_source / "client-ca.pem")
+        return
+    raise SetupError("Unknown HTTPS action.")
+
+
+def main():
+    if len(sys.argv) != 2 or os.geteuid() != 0:
+        raise SetupError("Run forgeu1-https with one action as root.")
+    os.umask(0o077)
+    os.environ["PATH"] = PATH
+    ROOT.mkdir(mode=0o700, exist_ok=True)
+    info = ROOT.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o777 != 0o700:
+        raise SetupError("The HTTPS state directory must be root-owned and mode 0700.")
+    WEBROOT.mkdir(mode=0o755, exist_ok=True)
+    WEBROOT.chmod(0o755)
+    with (ROOT / ".lock").open("a", encoding="utf-8") as lock:
+        if sys.argv[1] in ("mode", "mtls"):
+            # The active symlink is replaced atomically; status must not wait
+            # for a certificate authority or contend with the settings page.
+            run(sys.argv[1])
+        else:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            run(sys.argv[1])
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (SetupError, OSError) as error:
+        # Token values and ACME subprocess output never reach Firmware Config.
+        print(f"HTTPS: {error}", file=sys.stderr)
+        sys.exit(1)

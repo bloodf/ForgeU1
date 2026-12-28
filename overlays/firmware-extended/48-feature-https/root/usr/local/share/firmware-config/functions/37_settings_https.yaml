@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+settings:
+  remote_access:
+    items:
+      https-mode:
+        label: HTTPS certificate
+        description: Encrypt the printer web interface and its proxies. Reopen the printer using HTTPS after enabling it. Manual and ACME settings use root-only files.
+        help_url: https://github.com/bloodf/ForgeU1/blob/develop/docs/https.md
+        block_while_printing: true
+        get_cmd: [/usr/local/sbin/forgeu1-https, mode]
+        default: disabled
+        options:
+          disabled:
+            label: Disabled
+            confirm: "Restore HTTP and turn off client certificate enforcement?"
+            cmd: [/usr/local/sbin/forgeu1-https, disabled]
+          self-signed:
+            label: Self-signed
+            confirm: "Enable HTTPS with a self-signed certificate? Verify and trust it before using the new URL."
+            cmd: [/usr/local/sbin/forgeu1-https, self-signed]
+          manual:
+            label: Manual certificate
+            confirm: "Enable HTTPS using the installed certificate and key?"
+            cmd: [/usr/local/sbin/forgeu1-https, manual]
+          acme:
+            label: ACME
+            confirm: "Ask the configured certificate authority for a certificate and enable HTTPS?"
+            cmd: [/usr/local/sbin/forgeu1-https, acme]
+      https-mtls:
+        label: Client certificates
+        description: Enable preflight and visit `/https-check` using HTTPS. Require client certificates only after the test reports SUCCESS.
+        help_url: https://github.com/bloodf/ForgeU1/blob/develop/docs/https.md
+        block_while_printing: true
+        get_cmd: [/usr/local/sbin/forgeu1-https, mtls]
+        default: "off"
+        options:
+          "off":
+            label: Off
+            confirm: "Stop checking client certificates?"
+            cmd: [/usr/local/sbin/forgeu1-https, "off"]
+          preflight:
+            label: Preflight
+            confirm: "Open port 4443 for client certificate preflight? Existing HTTPS access will continue."
+            cmd: [/usr/local/sbin/forgeu1-https, preflight]
+          required:
+            label: Required
+            confirm: "Did /https-check report SUCCESS? HTTPS clients will need a trusted client certificate after this change."
+            cmd: [/usr/local/sbin/forgeu1-https, required]
+actions:
+  services:
+    items:
+      https-reload:
+        label: Update the HTTPS certificate
+        description: Apply updated manual files, regenerate the self-signed certificate, or request a new ACME certificate.
+        help_url: https://github.com/bloodf/ForgeU1/blob/develop/docs/https.md
+        if_cmd: 'mode="$(/usr/local/sbin/forgeu1-https mode)" && test "$mode" != disabled'
+        block_while_printing: true
+        confirm: true
+        cmd: [/usr/local/sbin/forgeu1-https, update]
+        message: Applying the HTTPS certificate. Reopen the printer page if the connection closes.
