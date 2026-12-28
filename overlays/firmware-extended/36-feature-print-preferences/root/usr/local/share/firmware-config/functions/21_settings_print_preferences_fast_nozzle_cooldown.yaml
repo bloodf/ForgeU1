@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+
+settings:
+  print_preferences:
+    items:
+      fast_nozzle_cooldown:
+        label: Fast Nozzle Cooldown (Experimental)
+        description: Runs the part-cooling fan during a pre-print FAST_NOZZLE_COOLDOWN wait added by your slicer profile.
+        help_url: https://forgeu1.vercel.app/docs/tweaks#fast-nozzle-cooldown
+        block_while_printing: true
+        get_cmd:
+          - bash
+          - -c
+          - test -f /oem/printer_data/config/extended/klipper/fast_nozzle_cooldown.cfg && echo "enabled" || echo "disabled"
+        options:
+          enabled:
+            label: Enabled
+            confirm: "Enable experimental Fast Nozzle Cooldown? This adds part-cooling fan assist to the FAST_NOZZLE_COOLDOWN wait in your slicer profile."
+            cmd:
+              - bash
+              - -xc
+              - |
+                mkdir -p /oem/printer_data/config/extended/klipper &&
+                ln -sf /usr/local/share/firmware-config/tweaks/klipper/fast_nozzle_cooldown.cfg /oem/printer_data/config/extended/klipper/fast_nozzle_cooldown.cfg &&
+                echo "Fast Nozzle Cooldown enabled. Restarting Klipper..." &&
+                /etc/init.d/S60klipper restart
+          disabled:
+            label: Disabled
+            cmd:
+              - bash
+              - -xc
+              - |
+                rm -f /oem/printer_data/config/extended/klipper/fast_nozzle_cooldown.cfg &&
+                echo "Fast Nozzle Cooldown disabled. Restarting Klipper..." &&
+                /etc/init.d/S60klipper restart
+        default: disabled

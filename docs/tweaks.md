@@ -285,6 +285,14 @@ Skips pre-print flow calibration for toolheads whose loaded filament has not bee
 **Configuration:**
 Configure under **Settings → Print Preferences → Smart Flow Calibration** (`disabled` by default). Blocked while a print is active.
 
+## Fast Nozzle Cooldown
+
+Experimental part-cooling fan assist for the final nozzle cooldown before precise Z-homing. Enable it under **Settings → Print Preferences → Fast Nozzle Cooldown**. It is disabled by default, and the setting is blocked during a print.
+
+In your slicer's start G-code, find the final active-nozzle `M109` after `FINELY_CLEAN_NOZZLE_STAGE_2` and before precise `G28 Z`. Replace only that wait with `FAST_NOZZLE_COOLDOWN S=<temperature>`, keeping the slicer's target. For example, replace `M109 S130` with `FAST_NOZZLE_COOLDOWN S=130`. Keep both nozzle-cleaning stages, the auxiliary fan commands, and all homing and probing steps.
+
+The command runs the stock `M109` wait at the same temperature. With the setting enabled, it also runs the part-cooling fan during a cooldown and restores its prior speed about 5 °C above the target. The `[fast_nozzle_cooldown]` config option `settle_margin` sets that margin in °C. Leave other `M109` commands in place, including toolchange and flow calibration waits.
+
 ## Exhaust Fan Controls
 
 Adds optional manual-override locking and minimum airflow floor controls for the purifier exhaust fan during heat-retention chamber modes.
@@ -346,6 +354,7 @@ These tweaks work by adding, updating, or removing configuration files in `/oem/
 - `klipper/01_print_hooks.cfg` - Klipper lifecycle hooks enable/disable setting (`[print_hooks]`)
 - `klipper/pbo_safe_pause.cfg` - Print-by-Object Safe Pause override symlink (`[gcode_macro _PBO_SAFE_PAUSE_CONFIG]`, absent for the 2 mm default)
 - `klipper/smart_flow_calibration.cfg` and `klipper/smart_flow_save_variables.cfg` - Smart Flow Calibration macros and guarded `[save_variables]` symlink
+- `klipper/fast_nozzle_cooldown.cfg` - enables fan assist for `FAST_NOZZLE_COOLDOWN`
 - `klipper/purifier_exhaust_manual_lock.cfg` and `klipper/purifier_exhaust_min_*.cfg` - Exhaust fan lock and minimum speed overrides
 - `klipper/host_temperature_sensor.cfg`, `klipper/z_accel_*.cfg`, `klipper/idle_timeout_*.cfg`, `klipper/gcode_arcs_fine.cfg`, `klipper/shaper_graphs.cfg` - Optional Klipper tweaks
 - `klipper/tmc_autotune.cfg` - TMC AutoTune SpreadCycle parameters
