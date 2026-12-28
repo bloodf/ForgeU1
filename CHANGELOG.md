@@ -3,7 +3,7 @@
 All notable changes to ForgeU1 are documented in this file.
 
 Releases follow [Semantic Versioning](https://semver.org/): `vMAJOR.MINOR.PATCH` (`v1.0.0`, `v1.0.1`, `v1.1.0`, `v2.0.0`).
-Upstream Snapmaker U1 base firmware version (`2.2.0.262`) is tracked in `vars.mk` as `FIRMWARE_VERSION`.
+In `vars.mk`, `FIRMWARE_VERSION` identifies the Snapmaker U1 series (`2.2.0`) and `FIRMWARE_FILE` selects the exact build (`2.2.0.262`).
 
 ## [1.1.0] - Unreleased
 
@@ -17,6 +17,7 @@ Upstream Snapmaker U1 base firmware version (`2.2.0.262`) is tracked in `vars.mk
 
 ### Fixed
 
+- Release the Firmware Config lock before sending app, plugin and touchscreen language results so the next request can start immediately.
 - Fetch all Spoolman pages in SpoolLink and Filament Manager. Clear tool change timing after a failed switch and read the second color of Bambu tags correctly.
 - Save Wi-Fi networks across reboots and redact pre-shared keys in diagnostics.
 - Update Pushraker to `0.4.9` for large G-code files and security fixes.

@@ -409,7 +409,7 @@ class RequestGuardTest(ServerTestCase):
             running = client.submit(self.post, "/api/action/run")
             self.wait_for(started)
             for path in ("/api/action/run", "/api/settings/k/on", "/api/upgrade/url", "/api/upgrade/upload",
-                         "/api/config/restore"):
+                         "/api/config/restore", "/api/apps/helixscreen/upgrade", "/api/bespok3d/refresh"):
                 with self.subTest(path):
                     self.assert_refused(409, "Another operation is already in progress", path, b"x" * 300000)
             with open(go, "w"):
@@ -1022,6 +1022,20 @@ class UpdatesAndBespok3dApiTest(ServerTestCase):
         with open(self.path("FULLVERSION"), "w", encoding="utf-8") as f:
             f.write("2.2.0-forgeu1-1\n")
         self.serve()
+
+    def test_package_replies_release_the_lock_before_the_next_request(self):
+        replies = []
+        send = self.handler._send_json_status
+
+        def record(handler, code, payload):
+            replies.append((code, handler.operation_lock.locked()))
+            send(handler, code, payload)
+
+        self.handler._send_json_status = record
+        self.post("/api/apps/helixscreen/upgrade")
+        self.post("/api/bespok3d/refresh")
+        self.assert_refused(400, "Invalid plugin name", "/api/bespok3d/uninstall", b"{}")
+        self.assertEqual(replies, [(200, False), (200, False), (400, False)])
 
     def test_overview_managed_apps_and_bespok3d_routes(self):
         ov = self.get("/api/updates/overview")

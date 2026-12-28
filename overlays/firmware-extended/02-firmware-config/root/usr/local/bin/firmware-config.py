@@ -939,9 +939,12 @@ def exclusive(handler):
             self._reject(409, "Another operation is already in progress")
             return
         try:
-            handler(self, *args)
+            response = handler(self, *args)
         finally:
             self.operation_lock.release()
+        # A client may start its next change as soon as it receives the JSON reply.
+        if response is not None:
+            self._send_json_status(*response)
     return wrapper
 
 class DevDocsCache:
@@ -1610,12 +1613,10 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             if action not in ("upload", "select", "delete"):
                 raise ValueError("Unknown action")
         except (ValueError, RecursionError):
-            self._send_json_status(400, {"error": "invalidJson"})
-            return
+            return 400, {"error": "invalidJson"}
 
         if action != "upload" and config.get(action, {}).get("block_while_printing") is not True:
-            self._send_json_status(500, {"error": "backendError"})
-            return
+            return 500, {"error": "backendError"}
         if action != "upload" and self._refuse_while_printing(body_read=True):
             return
 
@@ -1631,14 +1632,14 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             else:
                 languages.delete(data.get("code"), restart)
             self.read_pool.invalidate()
-            self.send_json({"available": True, **languages.status()})
+            return 200, {"available": True, **languages.status()}
         except helper.LanguageError as exc:
             code = {"notFound": 404, "activeUpload": 409, "restartFailed": 500}.get(exc.key, 400)
             log(f"Touchscreen language {action} rejected: {exc.key}")
-            self._send_json_status(code, {"error": exc.key, "detail": exc.detail[:200]})
+            return code, {"error": exc.key, "detail": exc.detail[:200]}
         except (OSError, subprocess.SubprocessError) as exc:
             log(f"Touchscreen language {action} failed: {exc}")
-            self._send_json_status(500, {"error": "backendError"})
+            return 500, {"error": "backendError"}
 
     def handle_updates_overview(self):
         active_status = _read_json_file(ACTIVE_LAYER_STATUS_PATH)
@@ -1666,28 +1667,23 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
     @exclusive
     def handle_managed_app(self, pkg_name, action):
         if action not in ("download", "upgrade", "clean"):
-            self._send_json_status(400, {"ok": False, "error": f"Unsupported action: {action}"})
-            return
+            return 400, {"ok": False, "error": f"Unsupported action: {action}"}
         if not PKG_NAME_RE.match(pkg_name) or not os.path.isfile(os.path.join(EXTENDED_PKG_DIR, pkg_name)):
-            self._send_json_status(404, {"ok": False, "error": f"Unknown package: {pkg_name}"})
-            return
+            return 404, {"ok": False, "error": f"Unknown package: {pkg_name}"}
         cmd = [EXTENDED_PKG_BIN, pkg_name, action]
         if pkg_name == "syncthing":
             # Serialize package changes with start/stop under the service lock.
             cmd = [SYNCTHING_INIT, {"download": "install", "upgrade": "upgrade", "clean": "remove"}[action]]
             if not os.path.isfile(SYNCTHING_INIT) or not os.access(SYNCTHING_INIT, os.X_OK):
-                self._send_json_status(503, {"ok": False, "error": "Syncthing service is not available"})
-                return
+                return 503, {"ok": False, "error": "Syncthing service is not available"}
         if not os.path.isfile(EXTENDED_PKG_BIN) or not os.access(EXTENDED_PKG_BIN, os.X_OK):
-            self._send_json_status(503, {"ok": False, "error": "extended-pkg is not available"})
-            return
+            return 503, {"ok": False, "error": "extended-pkg is not available"}
         state = self._is_print_protected()
         if state:
-            self._send_json_status(409, {
+            return 409, {
                 "ok": False,
                 "error": f"Refused while a print is active ({state}).",
-            })
-            return
+            }
         self.read_pool.invalidate()
         try:
             res = subprocess.run(
@@ -1698,64 +1694,56 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                 timeout=600,
             )
             output = ((res.stdout or "") + (res.stderr or "")).strip()
-            self._send_json_status(200 if res.returncode == 0 else 500, {
+            return 200 if res.returncode == 0 else 500, {
                 "ok": res.returncode == 0,
                 "package": pkg_name,
                 "action": action,
                 "returncode": res.returncode,
                 "output": output,
-            })
+            }
         except subprocess.SubprocessError as e:
-            self._send_json_status(500, {"ok": False, "error": str(e)})
+            return 500, {"ok": False, "error": str(e)}
         finally:
             self.read_pool.invalidate()
 
     @exclusive
     def handle_bespok3d(self, action):
         if action not in ("refresh", "install", "uninstall", "update", "service"):
-            self._send_json_status(404, {"ok": False, "error": f"Unknown bespok3d action: {action}"})
-            return
+            return 404, {"ok": False, "error": f"Unknown bespok3d action: {action}"}
         if not os.path.isfile(BESPOK3D_PKG_BIN) or not os.access(BESPOK3D_PKG_BIN, os.X_OK):
-            self._send_json_status(503, {"ok": False, "error": "bespok3d-pkg is not available"})
-            return
+            return 503, {"ok": False, "error": "bespok3d-pkg is not available"}
         try:
             body = self._read_json_body()
         except (ValueError, json.JSONDecodeError) as e:
-            self._send_json_status(400, {"ok": False, "error": str(e)})
-            return
+            return 400, {"ok": False, "error": str(e)}
 
         if action in ("install", "uninstall", "update"):
             state = self._is_print_protected()
             if state:
-                self._send_json_status(409, {
+                return 409, {
                     "ok": False,
                     "error": f"Refused while a print is active ({state}).",
-                })
-                return
+                }
 
         if action == "refresh":
             cmd = [BESPOK3D_PKG_BIN, "refresh"]
         elif action == "install":
             target = str(body.get("target") or body.get("name") or "").strip()
             if not target:
-                self._send_json_status(400, {"ok": False, "error": "Missing plugin name or URL"})
-                return
+                return 400, {"ok": False, "error": "Missing plugin name or URL"}
             if target.startswith("https://"):
                 parsed = urlparse(target)
                 if parsed.scheme != "https" or not parsed.netloc or any(c.isspace() for c in target):
-                    self._send_json_status(400, {"ok": False, "error": "Invalid HTTPS URL"})
-                    return
+                    return 400, {"ok": False, "error": "Invalid HTTPS URL"}
                 cmd = [BESPOK3D_PKG_BIN, "install", target, "--force-url"]
             elif PKG_NAME_RE.match(target):
                 cmd = [BESPOK3D_PKG_BIN, "install", target]
             else:
-                self._send_json_status(400, {"ok": False, "error": "Invalid plugin name"})
-                return
+                return 400, {"ok": False, "error": "Invalid plugin name"}
         elif action == "uninstall":
             name = str(body.get("name") or "").strip()
             if not PKG_NAME_RE.match(name):
-                self._send_json_status(400, {"ok": False, "error": "Invalid plugin name"})
-                return
+                return 400, {"ok": False, "error": "Invalid plugin name"}
             cmd = [BESPOK3D_PKG_BIN, "uninstall", name]
             if body.get("purge_data"):
                 cmd.append("--purge-data")
@@ -1765,15 +1753,13 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             else:
                 name = str(body.get("name") or "").strip()
                 if not PKG_NAME_RE.match(name):
-                    self._send_json_status(400, {"ok": False, "error": "Invalid plugin name"})
-                    return
+                    return 400, {"ok": False, "error": "Invalid plugin name"}
                 cmd = [BESPOK3D_PKG_BIN, "update", name]
         else:
             svc_action = str(body.get("action") or "").strip()
             name = str(body.get("name") or "").strip()
             if svc_action not in ("start", "stop", "restart", "status") or not PKG_NAME_RE.match(name):
-                self._send_json_status(400, {"ok": False, "error": "Invalid service action or name"})
-                return
+                return 400, {"ok": False, "error": "Invalid service action or name"}
             cmd = [BESPOK3D_PKG_BIN, "service", svc_action, name]
 
         self.read_pool.invalidate()
@@ -1786,14 +1772,14 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                 timeout=360,
             )
             output = ((res.stdout or "") + (res.stderr or "")).strip()
-            self._send_json_status(200 if res.returncode == 0 else 500, {
+            return 200 if res.returncode == 0 else 500, {
                 "ok": res.returncode == 0,
                 "action": action,
                 "returncode": res.returncode,
                 "output": output,
-            })
+            }
         except subprocess.SubprocessError as e:
-            self._send_json_status(500, {"ok": False, "error": str(e)})
+            return 500, {"ok": False, "error": str(e)}
         finally:
             self.read_pool.invalidate()
 
