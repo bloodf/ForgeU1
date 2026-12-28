@@ -20,10 +20,10 @@ jobs:
       job_start: ${{ steps.profiles.outputs.job_start }}
     steps:
     - name: Record start time
-      run: echo "JOB_START=$(date +%s)" >> $GITHUB_ENV
+      run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
 
     - name: Checkout
-      uses: actions/checkout@v3
+      uses: actions/checkout@v6
       with:
         fetch-depth: 0
         submodules: recursive
@@ -31,24 +31,36 @@ jobs:
     - name: Run isolated unit tests
       run: |
         set -e
-        if ! python3 -c "import yaml" 2>/dev/null; then
-          sudo apt-get update && sudo apt-get install -y python3-yaml
-        fi
+        sudo apt-get update
+        sudo apt-get install -y python3-yaml python3-jinja2 nginx-light openssl
         PYTHONDONTWRITEBYTECODE=1 python3 -B scripts/helpers/check_shebangs.py overlays/
+        PYTHONDONTWRITEBYTECODE=1 python3 -B scripts/check_web_i18n.py
         for t in \
           scripts/tests/build_guard_test.py \
           scripts/tests/cache_file_test.py \
           scripts/tests/generate_changelog_test.py \
+          scripts/tests/next_version_test.py \
+          scripts/tests/resource_tool_test.py \
           overlays/firmware-extended/13-patch-rfid/test/test_rfid_reader_mapping.py \
           overlays/firmware-extended/02-firmware-config/test/test_usb_enable_ssh.py \
           overlays/firmware-extended/02-firmware-config/test/test_extended_config.py \
           overlays/firmware-extended/02-firmware-config/test/test_firmware_config.py \
+          overlays/firmware-extended/02-firmware-config/test/test_gui_i18n_upload.py \
+          overlays/firmware-extended/02-firmware-config/test/test_web_i18n.py \
+          overlays/firmware-extended/03-extended-runtime/test/test_diag.py \
           overlays/firmware-extended/02-firmware-config/test/test_docs_bundle.py \
           overlays/firmware-extended/02-firmware-config/test/test_web_theme.py \
           overlays/firmware-extended/02-firmware-config/test/test_nginx_auth_contracts.py \
           overlays/firmware-extended/13-patch-rfid/test/test_rfid_api.py \
           overlays/firmware-extended/13-patch-rfid/test/test_openspool_sku.py \
           overlays/firmware-extended/60-app-camera/test/test_camera_controls.py \
+          overlays/firmware-extended/60-app-camera/test/test_manual_exposure.py \
+          overlays/firmware-extended/32-feature-klipper-tweaks/test/test_driver_fan.py \
+          overlays/firmware-extended/35-feature-klipper-hooks/test/test_smart_toolchange_prime.py \
+          overlays/firmware-extended/36-feature-print-preferences/test/test_fast_nozzle_cooldown.py \
+          overlays/firmware-extended/48-feature-https/test/test_nginx_https.py \
+          overlays/firmware-extended/49-feature-wifi-persistence/test/test_wifi_persistence.py \
+          overlays/firmware-extended/50-feature-udev/test/test_udev.py \
           overlays/firmware-extended/46-feature-u1-apis/test/test_print_schedule.py \
           overlays/firmware-extended/46-feature-u1-apis/test/test_calibration_api.py \
           overlays/firmware-extended/46-feature-u1-apis/test/test_u1_health.py \
@@ -90,6 +102,11 @@ jobs:
           echo "=== Running overlays/firmware-extended/13-patch-rfid/test/tag_writer_test.py ==="
           (cd overlays/firmware-extended/13-patch-rfid/test && PYTHONDONTWRITEBYTECODE=1 python3 -B tag_writer_test.py --full)
         fi
+
+    - name: Check the browser assistant and its nginx routes
+      run: |
+        docker pull nginx:alpine
+        FORGEU1_ASSISTANT_TEST_NGINX=1 PYTHONDONTWRITEBYTECODE=1 python3 -B overlays/firmware-extended/72-app-ai-assistant/test/test_assistant.py
 
     - name: Check extended-paxx12 patches
       run: |
@@ -171,16 +188,18 @@ jobs:
         else
           nextVer="$(./scripts/next_version.sh)-dispatch"
         fi
-        echo "GIT_VERSION=${nextVer#v}" | tee -a $GITHUB_ENV
-        echo "SHA_VERSION=$(git describe --abbrev --always)" | tee -a $GITHUB_ENV
+        echo "GIT_VERSION=${nextVer#v}" | tee -a "$GITHUB_ENV"
+        echo "SHA_VERSION=$(git describe --abbrev --always)" | tee -a "$GITHUB_ENV"
 
     - name: Download firmware
       run: ./dev.sh make firmware
 
-    # These tests patch the stock Klipper files, so they need the extracted rootfs.
-    - name: Run purifier tests
+    - name: Check Syncthing and purifier patches against stock files
       run: |
         ./dev.sh make extract
+        export FLUIDD_STOCK_SITE="$PWD/tmp/extracted-$FIRMWARE_VERSION/rootfs/etc/nginx/sites-available/fluidd"
+        test -f "$FLUIDD_STOCK_SITE"
+        PYTHONDONTWRITEBYTECODE=1 python3 -B overlays/firmware-extended/71-app-syncthing/test/test_nginx_syncthing.py
         for t in \
           overlays/firmware-extended/41-feature-generic-purifier/test/test_exhaust_controls.py \
           overlays/firmware-extended/41-feature-generic-purifier/test/test_exhaust_fan_706.py; do
@@ -192,25 +211,37 @@ jobs:
     - name: Read rolling profiles
       id: profiles
       run: |
-        echo "list=$(sed -e 's/#.*//' -e '/^\s*$/d' .github/rolling-profiles.txt | jq -Rnc '[inputs]')" | tee -a $GITHUB_OUTPUT
-        echo "version=$GIT_VERSION" | tee -a $GITHUB_OUTPUT
-        echo "sha_version=$SHA_VERSION" | tee -a $GITHUB_OUTPUT
-        echo "job_start=$JOB_START" | tee -a $GITHUB_OUTPUT
+        echo "list=$(sed -e 's/#.*//' -e '/^\s*$/d' .github/rolling-profiles.txt | jq -Rnc '[inputs]')" | tee -a "$GITHUB_OUTPUT"
+        echo "version=$GIT_VERSION" | tee -a "$GITHUB_OUTPUT"
+        echo "sha_version=$SHA_VERSION" | tee -a "$GITHUB_OUTPUT"
+        echo "job_start=$JOB_START" | tee -a "$GITHUB_OUTPUT"
 
     - name: Build rolling profiles
       env:
         BUILD_MODULAR_LAYER: "1"
         FIRMWARE_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
       run: |
-        for profile in $(sed -e 's/#.*//' -e '/^\s*$/d' .github/rolling-profiles.txt); do
-          ./dev.sh make build PROFILE=$profile OUTPUT_FILE=U1_${profile}_${{ env.GIT_VERSION }}-${{ env.SHA_VERSION }}_upgrade.bin
-        done
+        while read -r profile; do
+          ./dev.sh make build PROFILE="$profile" OUTPUT_FILE="U1_${profile}_${GIT_VERSION}-${SHA_VERSION}_upgrade.bin" </dev/null
+        done < <(sed -e 's/#.*//' -e '/^\s*$/d' .github/rolling-profiles.txt)
         MANIFEST_VER="${{ env.GIT_VERSION || 'develop' }}"
         PYTHONDONTWRITEBYTECODE=1 python3 -B scripts/build_apps_manifest.py \
           --version "$MANIFEST_VER" \
           --source-url "${{ github.server_url }}/${{ github.repository }}" \
           --output "U1_apps_manifest_${MANIFEST_VER}.json"
         ls -lh U1_layer_*.tar.gz "U1_apps_manifest_${MANIFEST_VER}.json"
+
+    - name: Build extended-paxx12 without publishing it
+      env:
+        BUILD_MODULAR_LAYER: "1"
+        FIRMWARE_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+      run: ./dev.sh make build PROFILE=extended-paxx12 OUTPUT_FILE=tmp/U1_extended-paxx12_${{ env.GIT_VERSION }}-${{ env.SHA_VERSION }}_upgrade.bin
+
+    - name: Test the installed OpenRFID package
+      run: |
+        for t in overlays/firmware-extended/64-app-openrfid/test/*.py; do
+          PYTHONDONTWRITEBYTECODE=1 python3 -B "$t" tmp/firmware/rootfs/usr/local/share/openrfid
+        done
 
     - name: Upload builds for per-profile artifacts
       uses: actions/upload-artifact@v4
@@ -277,7 +308,7 @@ jobs:
       contents: read
     steps:
     - name: Checkout
-      uses: actions/checkout@v3
+      uses: actions/checkout@v6
       with:
         sparse-checkout: .github/rolling-profiles.txt
         sparse-checkout-cone-mode: false
@@ -294,10 +325,10 @@ jobs:
         echo "${{ github.base_ref }}" > pr-info/base_ref
         echo "$GIT_VERSION" > pr-info/version
         echo "${{ needs.custom-firmware-build.outputs.job_start }}" > pr-info/job_start
-        echo "$(date +%s)" > pr-info/job_end
-        for profile in $(sed -e 's/#.*//' -e '/^\s*$/d' .github/rolling-profiles.txt); do
+        date +%s > pr-info/job_end
+        while read -r profile; do
           echo "U1_${profile}_${GIT_VERSION}-${SHA_VERSION}_upgrade.bin" >> pr-info/artifacts
-        done
+        done < <(sed -e 's/#.*//' -e '/^\s*$/d' .github/rolling-profiles.txt)
 
     - name: Upload PR info
       uses: actions/upload-artifact@v4

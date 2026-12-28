@@ -684,7 +684,7 @@ static uint32_t switch_int(uint32_t x)
 	val = (*p++ & 0xff) << 0;
 	val |= (*p++ & 0xff) << 8;
 	val |= (*p++ & 0xff) << 16;
-	val |= (*p & 0xff) << 24;
+	val |= (uint32_t)*p << 24;
 
 	return val;
 }
@@ -1428,7 +1428,7 @@ static inline size_t get_file_size(const char *path)
 		LOGE("Failed to get size:%s", path);
 		return -1;
 	}
-	LOGD("path:%s, size:%ld", path, st.st_size);
+	LOGD("path:%s, size:%lld", path, (long long)st.st_size);
 	return st.st_size;
 }
 
@@ -1496,6 +1496,12 @@ static bool write_header(const int file_num)
 	return write_data(0, &hdr, sizeof(hdr));
 }
 
+static bool has_dtb_suffix(const char *path)
+{
+	const char *extension = strrchr(path, '.');
+	return extension && !strcmp(extension, DTD_SUBFIX);
+}
+
 static bool write_index_tbl(const int file_num, const char **files)
 {
 	LOGD("try to write index table...");
@@ -1535,7 +1541,7 @@ static bool write_index_tbl(const int file_num, const char **files)
 			}
 		}
 		path = fix_path(path);
-		if (!strcmp(files[i] + strlen(files[i]) - strlen(DTD_SUBFIX), DTD_SUBFIX)) {
+		if (has_dtb_suffix(files[i])) {
 			if (!foundFdt) {
 				/* use default path. */
 				LOGD("mod fdt path:%s -> %s...", files[i], FDT_PATH);
@@ -1569,7 +1575,7 @@ static int pack_image(int file_num, const char **files)
 	int pos = 0;
 	const char *tmp;
 	for (i = 0; i < file_num; i++) {
-		if (!strcmp(files[i] + strlen(files[i]) - strlen(DTD_SUBFIX), DTD_SUBFIX)) {
+		if (has_dtb_suffix(files[i])) {
 			/* dtb files for kernel. */
 			tmp = files[pos];
 			files[pos] = files[i];
