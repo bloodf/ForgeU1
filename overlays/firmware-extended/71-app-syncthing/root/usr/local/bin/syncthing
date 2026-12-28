@@ -1,0 +1,13 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @links2004
+
+export STHOMEDIR=/oem/printer_data/syncthing
+export HOME="$STHOMEDIR"
+umask 077
+
+if [ "$1" = serve ]; then
+    mkdir -p "$STHOMEDIR" || exit 1
+fi
+exec /usr/local/bin/extended-pkg syncthing exec syncthing "$@"

@@ -12,11 +12,11 @@ set -eo pipefail
 
 SW="$ROOTFS_DIR/home/lava/mainsail/sw.js"
 
-# Keep the service worker away from /firmware-config/, or it answers the page with
-# the app shell (HTTPS only). The denylist must be there once, so an update that
+# Keep standalone pages and camera routes outside the app shell (HTTPS only).
+# The denylist must be there once, so an update that
 # moves it stops the build.
 [[ "$(grep -o -F 'denylist:[' "$SW" | wc -l)" -eq 1 ]] || { echo "ERROR: service worker denylist not found once in $SW"; exit 1; }
-sed -i 's#denylist:\[#&/^\\/firmware-config(\\/|$)/,#' "$SW"
+sed -i 's#denylist:\[#&/^\\/(firmware-config|https-check|screen|syncthing|ai-assistant|webcam[234]?)(\\/|\\?|$)/,#' "$SW"
 
 # Verify the exact Mainsail manifest suffix used by nginx sub_filter occurs once.
 [[ "$(grep -o -F '<link rel="manifest" href="/manifest.webmanifest"></head>' "$ROOTFS_DIR/home/lava/mainsail/index.html" | wc -l)" -eq 1 ]] || { echo "ERROR: Mainsail manifest suffix not found once in index.html"; exit 1; }

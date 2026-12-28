@@ -12,12 +12,12 @@ set -eo pipefail
 
 SW="$ROOTFS_DIR/home/lava/fluidd/sw.js"
 
-# Keep the service worker away from /firmware-config/, or it answers the page with
-# the app shell (HTTPS only). Older Fluidd used a catch-all route with `denylist:[`;
-# v1.39.0+ restricts navigation to a root-only allowlist that excludes subpaths.
+# Keep standalone pages and camera routes outside the app shell (HTTPS only).
+# Older Fluidd used a catch-all route with `denylist:[`. Fluidd v1.39.0+
+# restricts navigation to a root-only allowlist that excludes subpaths.
 # Fail the build if neither pattern appears once.
 if [[ "$(grep -o -F 'denylist:[' "$SW" | wc -l)" -eq 1 ]]; then
-  sed -i 's#denylist:\[#&/^\\/firmware-config(\\/|$)/,#' "$SW"
+  sed -i 's#denylist:\[#&/^\\/(firmware-config|https-check|screen|syncthing|ai-assistant|webcam[234]?)(\\/|\\?|$)/,#' "$SW"
 elif [[ "$(grep -o -E 'allowlist:\[RegExp\(`\^\$\{[A-Za-z0-9_$]+\}\(index\\\\\.html\)\?\(\\\\\?\|\$\)`\)\]' "$SW" | wc -l)" -eq 1 ]]; then
   echo ">> Service worker already limits navigation to root index.html"
 else

@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @links2004
+
+links:
+  syncthing:
+    url: /syncthing/
+    icon: "↻"
+    label: Syncthing
+    condition:
+      setting: syncthing
+      value: "true"
+
+status:
+  syncthing:
+    title: Syncthing
+    if_cmd: test "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg components syncthing false)" = "true"
+    items:
+      - label: Status
+        cmd: /etc/init.d/S99syncthing status
+
+settings:
+  integrations:
+    items:
+      syncthing:
+        label: Syncthing (experimental)
+        description: Sync files with other devices. Set a GUI username and password as soon as you enable it.
+        help_url: https://forgeu1.vercel.app/docs/syncthing
+        block_while_printing: true
+        get_cmd:
+          - /usr/local/bin/extended-config.py
+          - get
+          - /home/lava/printer_data/config/extended/extended2.cfg
+          - components
+          - syncthing
+          - "false"
+        options:
+          "false":
+            label: Disabled
+            cmd: [/etc/init.d/S99syncthing, disable]
+          "true":
+            label: Enabled
+            cmd: [/etc/init.d/S99syncthing, enable]
+        default: "false"

@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @links2004
+
+actions:
+  services:
+    items:
+      restart-syncthing:
+        label: Restart Syncthing
+        description: Restart Syncthing if it is enabled.
+        if_cmd: test "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg components syncthing false)" = "true"
+        block_while_printing: true
+        confirm: true
+        cmd: [/etc/init.d/S99syncthing, restart]
+        message: "Restarting Syncthing..."
+
+quick_actions:
+  upgrades:
+    items:
+      syncthing-upgrade:
+        label: Upgrade Syncthing
+        description: Install the pinned Syncthing version and restart it if it is enabled.
+        if_cmd: /usr/local/bin/extended-pkg syncthing needs_upgrade
+        block_while_printing: true
+        confirm: true
+        cmd: [/etc/init.d/S99syncthing, upgrade]
+        message: "Upgrading Syncthing..."

@@ -1,0 +1,158 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @links2004
+
+SELF=/etc/init.d/S99syncthing
+DAEMON=/usr/local/bin/syncthing
+PACKAGE=/usr/local/bin/extended-pkg
+CONFIG=/usr/local/bin/extended-config.py
+EXTENDED_CFG=/home/lava/printer_data/config/extended/extended2.cfg
+PIDFILE=/run/syncthing.pid
+DOWNLOAD_LOG=/run/syncthing-download.log
+
+. /usr/local/sbin/limits-helper.sh
+CGROUP="$EXT_CGROUP/syncthing"
+
+setting() {
+    "$CONFIG" get "$EXTENDED_CFG" components syncthing false
+}
+
+enabled() {
+    [ "$(setting)" = true ]
+}
+
+set_enabled() {
+    "$CONFIG" add "$EXTENDED_CFG" components syncthing "$1" && [ "$(setting)" = "$1" ]
+}
+
+service_pid() {
+    pid=$(cat "$PIDFILE" 2>/dev/null) || return 1
+    case "$pid" in ''|*[!0-9]*|0|1) return 1 ;; esac
+    # A stale pidfile can point at a process unrelated to Syncthing.
+    tr '\000' '\n' < "/proc/$pid/cmdline" 2>/dev/null |
+        grep -Fxq -e "$SELF" -e "$DAEMON" -e /oem/apps/syncthing/latest/syncthing || return 1
+    printf '%s\n' "$pid"
+}
+
+restore_package() {
+    attempt=0
+    while [ "$attempt" -lt 20 ] && enabled; do
+        "$PACKAGE" syncthing download && return 0
+        attempt=$((attempt + 1))
+        sleep 30
+    done
+    return 1
+}
+
+run() {
+    if ! "$PACKAGE" syncthing check >/dev/null; then
+        restore_package > "$DOWNLOAD_LOG" 2>&1 || return 1
+    fi
+    enabled || return 0
+
+    limits_enter syncthing 192M
+    # Respect the inherited CPU mask and dedicate only one of its allowed CPUs.
+    cpu=$(awk '/^Cpus_allowed_list:/ { split($2, cpus, /[-,]/); print cpus[1] }' /proc/self/status)
+    [ -n "$cpu" ] && taskset -pc "$cpu" "$$" >/dev/null || return 1
+
+    export GOMEMLIMIT=128MiB GOGC=50 GOMAXPROCS=1
+    set -- "$DAEMON" serve --no-browser --no-upgrade --no-port-probing \
+        --gui-address=http://127.0.0.1:8384 --log-file=default \
+        --log-max-size=1048576 --log-max-old-files=1
+    # Keep Syncthing's own monitor for GUI-triggered restarts. fake-service
+    # restarts the whole command after a crash and applies the retry backoff.
+    if service_supervisor_enabled; then
+        set -- /usr/local/bin/fake-service --retry 5 --max-retry 300 --syslog "$@"
+    fi
+    executable=$1
+    shift
+    exec start-stop-daemon -S -N 10 -c lava:lava -p "$PIDFILE" -x "$executable" -- "$@"
+}
+
+start() {
+    enabled || return 0
+    service_pid >/dev/null && return 0
+    # Refuse a second instance if a former supervisor left processes behind.
+    remove_cgroup || return 1
+    rm -f "$PIDFILE"
+    if ! "$PACKAGE" syncthing check >/dev/null; then
+        echo "Restoring Syncthing in the background. See $DOWNLOAD_LOG."
+    fi
+    # BusyBox's background launch detaches from the caller. Start a new
+    # process group so stop can also cancel curl, tar and the retry sleep.
+    start-stop-daemon -S -b -m -p "$PIDFILE" -x /usr/bin/setsid -- /bin/sh "$SELF" run 9>&-
+}
+
+remove_cgroup() {
+    [ ! -d "$CGROUP" ] && return 0
+    rmdir "$CGROUP"
+}
+
+stop() {
+    if pid=$(service_pid); then
+        # Signal the launcher as well, in case setsid has yet to run.
+        kill -TERM "$pid" 2>/dev/null || true
+        kill -TERM -- "-$pid" 2>/dev/null || true
+        attempts=30
+        while kill -0 "$pid" 2>/dev/null || kill -0 -- "-$pid" 2>/dev/null; do
+            if [ "$attempts" -eq 0 ]; then
+                echo "Syncthing did not stop within 30 seconds." >&2
+                return 1
+            fi
+            sleep 1
+            attempts=$((attempts - 1))
+        done
+    fi
+    remove_cgroup && rm -f "$PIDFILE"
+}
+
+case "$1" in
+    run)
+        run
+        exit $?
+        ;;
+    status)
+        if service_pid >/dev/null; then
+            echo "Active"
+        else
+            echo "Stopped"
+        fi
+        exit 0
+        ;;
+    start|stop|restart|reload|enable|disable|install|upgrade|remove) ;;
+    *)
+        echo "Usage: $0 {start|stop|restart|status|enable|disable|install|upgrade|remove}" >&2
+        exit 1
+        ;;
+esac
+
+# Serialize changes from init and Firmware Config. The detached child closes
+# this lock, and stop waits for it before the next package action.
+exec 9> /run/syncthing.lock
+flock -x 9 || exit 1
+
+case "$1" in
+    start) start ;;
+    stop) stop ;;
+    restart|reload) stop && start ;;
+    enable)
+        stop && "$PACKAGE" syncthing download && set_enabled true && start
+        ;;
+    disable|remove)
+        stop && set_enabled false && "$PACKAGE" syncthing clean
+        ;;
+    install)
+        if ! "$PACKAGE" syncthing check; then
+            stop && "$PACKAGE" syncthing download && start
+        fi
+        ;;
+    upgrade)
+        stop || exit 1
+        if ! "$PACKAGE" syncthing upgrade; then
+            start
+            exit 1
+        fi
+        start
+        ;;
+esac
