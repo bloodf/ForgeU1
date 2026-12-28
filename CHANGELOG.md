@@ -7,15 +7,16 @@ In `vars.mk`, `FIRMWARE_VERSION` identifies the Snapmaker U1 series (`2.2.0`) an
 
 ## [1.1.0] - Unreleased
 
-### Added
+### Features
 
+- Install a matching Base image for the new system services and bundled applications. Physical verification is pending.
 - Firmware Config, Filament Manager and the website support 15 languages. Hebrew uses a right-to-left layout. The printer keeps English offline guides.
 - Upload, enable and remove custom touchscreen translations in Firmware Config.
 - Enable HTTPS with self-signed, manual or ACME certificates and optional client authentication. Pair trusted devices with optional Syncthing.
 - Ask AI shows a read-only printer snapshot and local guidance. An optional model runs in the browser.
 - Opt into smart tool change priming, fast nozzle cooldown, driver fan boost on supported boards, manual camera exposure and persistent USB device rules.
 
-### Fixed
+### Bug Fixes
 
 - Check that nginx serves the renewed certificate on consecutive connections before reporting success.
 - Release the Firmware Config lock before sending app, plugin and touchscreen language results so the next request can start immediately.
@@ -23,8 +24,6 @@ In `vars.mk`, `FIRMWARE_VERSION` identifies the Snapmaker U1 series (`2.2.0`) an
 - Save Wi-Fi networks across reboots and redact pre-shared keys in diagnostics.
 - Update Pushraker to `0.4.9` for large G-code files and security fixes.
 - Fix integer conversion and filename handling in the host resource tool. Build `extended-paxx12` in pull request checks. Use gzip for the QEMU kernel.
-
-Install a matching Base image for the new system services and bundled applications. Physical verification is pending.
 
 ## [1.0.5] - 2026-12-24
 
