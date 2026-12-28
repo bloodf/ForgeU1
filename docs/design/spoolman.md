@@ -96,9 +96,14 @@ When an NFC tag is scanned or assigned to a spool:
 1. **Fetch** the target spool via `GET api/v1/spool/{id}`.
 2. **Append** the tag UID to `extra.card_uids` if not already present.
 3. **Write** the updated UID list via `PATCH api/v1/spool/{id}`.
-4. **Search** for other spools that contain the same UID by fetching all spools
-   (`limit=1000&allow_archived=true`) and filtering client-side on `card_uids`.
+4. **Search** for other active spools that contain the same UID. Fetch spools in
+   pages of 1,000 using `limit` and `offset`, then filter on `card_uids`. A short
+   page ends the search. A repeated spool ID invalidates the result.
 5. **Remove** the UID from each other spool's `card_uids` and write back via `PATCH`.
+
+Cache reconciliation uses the same paginated snapshot and leaves the cache
+intact if a page fails. Filament Manager also pages through active spools and
+shows each spool ID once. The migration tool includes archived spools.
 
 ---
 

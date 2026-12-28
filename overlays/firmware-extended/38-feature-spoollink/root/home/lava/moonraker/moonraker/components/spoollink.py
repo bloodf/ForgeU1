@@ -857,15 +857,6 @@ class SpoolLink:
         if not self._cache_dir or not os.path.isdir(self._cache_dir):
             return
 
-        async def _fetch_spools() -> list:
-            resp = await self.http_client.get(
-                f"{self._spoolman_url}/api/v1/spool?limit=1000",
-                enable_cache=False)
-            if resp.status_code != 200:
-                raise RuntimeError(f"HTTP {resp.status_code}: {resp.text}")
-            self._note_spoolman_time(resp)
-            return resp.json()
-
         def _entries() -> Dict[str, int]:
             return {e.name: e.stat().st_ctime_ns
                     for e in os.scandir(self._cache_dir)
@@ -877,14 +868,10 @@ class SpoolLink:
                 if not self._tag_api_supported:
                     return
             before = _entries()
-            spools = await self._retry(_fetch_spools)
+            spools = await self._retry(self._spoolman_list_spools)
             after = _entries()
         except Exception as e:
             logging.error("[spoollink] cache refresh skipped: %s", e)
-            return
-        if len(spools) >= 1000:
-            logging.warning("[spoollink] cache refresh skipped: spool list may be "
-                            "truncated")
             return
         holders: Dict[str, List[dict]] = {}
         for spool in spools:
@@ -997,6 +984,32 @@ class SpoolLink:
             return _parse_tag_uids(spool)
         return _parse_card_uids(spool)
 
+    async def _spoolman_list_spools(self) -> List[dict]:
+        limit = 1000
+        offset = 0
+        spools: Dict[int, dict] = {}
+        while True:
+            resp = await self.http_client.get(
+                f"{self._spoolman_url}/api/v1/spool?limit={limit}&offset={offset}",
+                enable_cache=False)
+            if resp.status_code != 200:
+                raise RuntimeError(f"HTTP {resp.status_code}: {resp.text}")
+            self._note_spoolman_time(resp)
+            page = resp.json()
+            if not isinstance(page, list):
+                raise RuntimeError("Spoolman returned an invalid spool list")
+            for spool in page:
+                if not isinstance(spool, dict) or type(spool.get("id")) is not int:
+                    raise RuntimeError("Spoolman returned an invalid spool ID")
+                spool_id = spool["id"]
+                if spool_id in spools:
+                    # An incomplete snapshot cannot safely reconcile the cache.
+                    raise RuntimeError(f"Spoolman repeated spool #{spool_id} at offset {offset}")
+                spools[spool_id] = spool
+            if len(page) < limit:
+                return list(spools.values())
+            offset += len(page)
+
     async def _spoolman_find_by_card(self, card_uid: str) -> List[dict]:
         uid_upper = card_uid.upper()
         if self._tag_api:
@@ -1007,12 +1020,7 @@ class SpoolLink:
                 raise RuntimeError(f"HTTP {resp.status_code}: {resp.text}")
             self._note_spoolman_time(resp)
             return resp.json()
-        resp = await self.http_client.get(
-            f"{self._spoolman_url}/api/v1/spool?limit=1000", enable_cache=False)
-        if resp.status_code != 200:
-            raise RuntimeError(f"HTTP {resp.status_code}: {resp.text}")
-        self._note_spoolman_time(resp)
-        spools = resp.json()
+        spools = await self._spoolman_list_spools()
         return [s for s in spools if uid_upper in _parse_card_uids(s)]
 
     # Links a native tag to the spool, taking it from another spool holding it.

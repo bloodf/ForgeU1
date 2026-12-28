@@ -19,6 +19,7 @@ import os
 import sys
 import tempfile
 import types
+from urllib.parse import parse_qs, urlsplit
 
 import spoolman_test
 from spoolman_test import FEATURE_DIR, Response, check
@@ -49,7 +50,11 @@ class Spoolman:
     async def get(self, url, enable_cache=True):
         tail = url.rsplit("/", 1)[-1]
         if tail.startswith("spool?"):
-            return Response(200, json.dumps(list(self.spools.values())).encode())
+            query = parse_qs(urlsplit(url).query)
+            limit = int(query["limit"][0])
+            offset = int(query["offset"][0])
+            page = list(self.spools.values())[offset:offset + limit]
+            return Response(200, json.dumps(page).encode())
         spool = self.spools.get(int(tail))
         return Response(200 if spool else 404, json.dumps(spool).encode())
 
@@ -452,6 +457,39 @@ async def test_refresh_cache():
         link.http_client.get = no_version
         await link._refresh_cache()
         check("native tags not confirmed: nothing touched", entries(), want)
+
+    with tempfile.TemporaryDirectory() as cache:
+        spools = {i: "BB02" if i == 2201 else "" for i in range(1, 2501)}
+        link = load(spools, cache_dir=cache)
+        put("BB02.json", {"id": 10})
+        put("BB03.json", {"id": 3})
+        await link._refresh_cache()
+        check("cache reconciles across 2500 spools", entries(), {"BB02": 2201})
+        matches = await link._spoolman_find_by_card("bb02")
+        check("card lookup reaches the third page", [spool["id"] for spool in matches], [2201])
+
+        get = link.http_client.get
+        offsets = []
+
+        async def repeats_page(url, enable_cache=True):
+            offsets.append(int(parse_qs(urlsplit(url).query)["offset"][0]))
+            return await get(url.replace(f"offset={offsets[-1]}", "offset=0"), enable_cache)
+
+        link.http_client.get = repeats_page
+        try:
+            await asyncio.wait_for(link._spoolman_find_by_card("BB02"), timeout=1)
+        except RuntimeError as exc:
+            check("repeated page error", str(exc), "Spoolman repeated spool #1 at offset 1000")
+        else:
+            check("repeated page error", None, RuntimeError)
+        check("lookup stopped at the first repeated page", offsets, [0, 1000])
+
+        async def no_retry(fn):
+            return await fn()
+
+        link._retry = no_retry
+        await link._refresh_cache()
+        check("repeated page leaves cache intact", entries(), {"BB02": 2201})
 
     async def started(**config):
         link = load({}, **config)
