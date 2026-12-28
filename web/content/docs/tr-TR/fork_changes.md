@@ -24,6 +24,7 @@ title: "Çatallamadaki değişiklikler"
 - Başarısız takım değişimi zamanlayıcıyı temizler. [Akıllı takım değiştirme ön beslemesi](u1_apis.md#smart-toolchange-prime) (`u1-klipper#21`), sürücü fanı hız artırımı (`#932`) ve hızlı nozül soğutma (`#903`) elle etkinleştirilir. Kullanımdan önce kart desteğini ve baskı davranışını kontrol edin.
 - [USB aygıt kuralları](data_persistence.md#usb-device-rules) ayrı bir etkinleştirme ayarı ve kısıtlı kural biçimi kullanır (`#1046`, `#1047`). Kayıtlı Wi-Fi ağları yeniden başlatmalarda korunur (`#592`). Tanılama verilerinde `psk` değerleri gizlenir. Dahili kameranın pozlama ayarı varsayılan olarak otomatiktir (`#862`).
 - [HTTPS](https.md) (`#848`), [Syncthing](syncthing.md) (`#1042`) ve Pushraker `0.4.9` (`#1048`) için yeni Base kalıbını yükleyin. HTTPS ve Syncthing varsayılan olarak kapalıdır. Pushraker büyük baskı dosyalarını okurken bellek kullanımını sınırlar.
+- Kameranın manuel pozlaması, Wi-Fi ağlarının kalıcı olarak kaydedilmesi ve Ask AI için de `1.1.0` temel imajı gerekir. Eski temel imajlarda tanılama verilerini Firmware Config üzerinden toplayın. Komut satırı hâlâ eski filtreyi kullanır.
 - [Yapay zekâya sor](assistant.md) ayrı, salt okunur bir uygulamadır. Yerel kılavuzları ve isteğe bağlı bir tarayıcı modelini kullanır. Yazıcıda model çalıştırmaz ve `paxx12/ai-assistant` kodunu içermez.
 - Ana bilgisayardaki kaynak paketleyici, üst biti ayarlı tamsayıları ve kısa dosya adlarını işler. Çekme isteği kontrollerinde `extended-paxx12` da derlenir.
 

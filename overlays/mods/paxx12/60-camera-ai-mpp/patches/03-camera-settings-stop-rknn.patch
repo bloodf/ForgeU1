@@ -1,6 +1,6 @@
 --- a/usr/local/share/firmware-config/functions/15_settings_camera.yaml
 +++ b/usr/local/share/firmware-config/functions/15_settings_camera.yaml
-@@ -95,6 +95,7 @@
+@@ -96,6 +96,7 @@
                  fi
                  /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg camera internal paxx12 &&
                  /etc/init.d/S90lmd stop &&
@@ -8,7 +8,7 @@
                  /etc/init.d/S99v4l2-mpp-mipi restart &&
                  /etc/init.d/S90lmd start &&
                  /etc/init.d/S61moonraker restart
-@@ -110,6 +111,7 @@
+@@ -112,6 +113,7 @@
                  fi
                  /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg camera internal snapmaker &&
                  /etc/init.d/S99v4l2-mpp-mipi stop &&
@@ -16,7 +16,7 @@
                  /etc/init.d/S90lmd restart &&
                  /etc/init.d/S61moonraker restart
            none:
-@@ -125,6 +127,7 @@
+@@ -128,6 +130,7 @@
                  fi
                  /usr/local/bin/extended-config.py add /home/lava/printer_data/config/extended/extended2.cfg camera internal none &&
                  /etc/init.d/S99v4l2-mpp-mipi stop &&

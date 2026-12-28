@@ -172,7 +172,7 @@ USB kamera seçenekleri: `1080p30`, `1080p25` (varsayılan), `1080p5`, `720p30`,
 
 ### Dahili Kamera Pozlaması {#internal-camera-exposure}
 
-`paxx12` dahili kamerası varsayılan olarak otomatik pozlama kullanır. Kamera denetimlerindeki `exposure` ve `analogue_gain` değerlerini korumak için Aygıt Yazılımı Yapılandırması'nda **Dahili Kamera Pozlaması** seçeneğini seçin veya `extended2.cfg` dosyasının `[camera]` bölümünde `internal_exposure: manual` değerini ayarlayın. Ayarı uygulamak için yeniden başlatın. Elle pozlama, yapay zekâ ile algılama ve hızlandırılmış çekim için kullanılan görüntüyü de etkiler. Pozlamayı ortam ışığına göre ayarlayın.
+Manuel pozlama için ForgeU1 `1.1.0` temel imajı gerekir. `paxx12` dahili kamerası varsayılan olarak otomatik pozlama kullanır. Kamera denetimlerindeki `exposure` ve `analogue_gain` değerlerini korumak için Aygıt Yazılımı Yapılandırması'nda **Dahili Kamera Pozlaması** seçeneğini seçin veya `extended2.cfg` dosyasının `[camera]` bölümünde `internal_exposure: manual` değerini ayarlayın. Ayarı uygulamak için yeniden başlatın. Elle pozlama, yapay zekâ ile algılama ve hızlandırılmış çekim için kullanılan görüntüyü de etkiler. Pozlamayı ortam ışığına göre ayarlayın.
 
 Ayar `snapmaker` veya `paxx12-ai` için geçerli değildir. `manual` seçiliyken Aygıt Yazılımı Yapılandırması'ndan dahili kamera modu değiştirilirse doğru ayarı uygulamak için yazıcı yeniden başlar. Modu yapılandırma dosyasını düzenleyerek değiştirirseniz ardından yazıcıyı yeniden başlatın.
 

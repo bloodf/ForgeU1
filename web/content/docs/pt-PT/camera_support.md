@@ -172,7 +172,7 @@ Opções da câmara USB: `1080p30`, `1080p25` (predefinição), `1080p5`, `720p3
 
 ### Exposição da câmara interna {#internal-camera-exposure}
 
-A câmara interna `paxx12` usa exposição automática por predefinição. Selecione **Internal Camera Exposure** no firmware-config para manter `exposure` e `analogue_gain` dos controlos da câmara, ou defina `internal_exposure: manual` em `[camera]` de `extended2.cfg`. Reinicie para aplicar a definição. A exposição manual também afeta a imagem usada para deteção por IA e timelapse. Ajuste a exposição às condições de iluminação.
+A exposição manual requer a imagem Base do ForgeU1 `1.1.0`. A câmara interna `paxx12` usa exposição automática por predefinição. Selecione **Internal Camera Exposure** no firmware-config para manter `exposure` e `analogue_gain` dos controlos da câmara, ou defina `internal_exposure: manual` em `[camera]` de `extended2.cfg`. Reinicie para aplicar a definição. A exposição manual também afeta a imagem usada para deteção por IA e timelapse. Ajuste a exposição às condições de iluminação.
 
 A definição não se aplica a `snapmaker` nem `paxx12-ai`. Quando `manual` está selecionado, alterar o modo da câmara interna no firmware-config reinicia a impressora para aplicar o ajuste correto. Se alterar o modo editando o ficheiro de configuração, reinicie depois.
 

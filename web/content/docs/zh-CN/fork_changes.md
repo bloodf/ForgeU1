@@ -24,6 +24,7 @@ title: "分支更改"
 - 换工具失败会清除计时器。[智能换工具预挤出](u1_apis.md#smart-toolchange-prime)（`u1-klipper#21`）、驱动风扇增强（`#932`）和喷嘴快速冷却（`#903`）均需主动启用。使用前请检查主板支持情况和打印行为。
 - [USB 设备规则](data_persistence.md#usb-device-rules)需要单独启用，并使用受限的规则格式（`#1046`、`#1047`）。保存的 Wi-Fi 网络在重启后保留（`#592`）。诊断信息会遮盖 `psk` 值。内置摄像头曝光默认为自动（`#862`）。
 - 为 [HTTPS](https.md)（`#848`）、[Syncthing](syncthing.md)（`#1042`）和 Pushraker `0.4.9`（`#1048`）安装新的 Base 镜像。HTTPS 和 Syncthing 默认关闭。Pushraker 在读取大型打印文件时限制内存使用。
+- 相机手动曝光、重启后保留 Wi-Fi 网络以及 Ask AI 也需要 `1.1.0` 基础镜像。使用旧版基础镜像时，请在 Firmware Config 中收集诊断信息。命令行仍使用旧版过滤器。
 - [Ask AI](assistant.md) 是独立的只读实现。它使用本地指南和可选的浏览器模型。它不在打印机上运行模型，也不包含来自 `paxx12/ai-assistant` 的代码。
 - 主机资源打包工具可处理高位整数和短文件名。拉取请求检查还会构建 `extended-paxx12`。
 

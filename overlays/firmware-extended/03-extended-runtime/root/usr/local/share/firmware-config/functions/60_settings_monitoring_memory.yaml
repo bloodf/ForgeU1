@@ -40,6 +40,7 @@ actions:
         label: Collect Extended Diagnostics
         description: Bundle versions, memory and cgroup state, Wi-Fi and network state, service status and a redacted copy of extended2.cfg for troubleshooting.
         cmd:
-          - /usr/local/bin/extended-diag
+          - /usr/local/share/firmware-config/extended-diag
+          - /userdata/extended-diag-redacted.tar.gz
         message: "Collecting extended diagnostics..."
-        download_file: /userdata/extended-diag.tar.gz
+        download_file: /userdata/extended-diag-redacted.tar.gz

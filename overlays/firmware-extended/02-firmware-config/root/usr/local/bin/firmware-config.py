@@ -1179,6 +1179,17 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                           'Disable "Protect Active Prints" in Web settings to override.', body_read)
         return True
 
+    def _refuse_unavailable(self, config, body_read=False):
+        # A mounted layer or a driver change can invalidate an open panel.
+        condition = config.get("if_cmd")
+        if not condition:
+            return False
+        result = run_read_cmd(condition)
+        if result and result[0] == 0:
+            return False
+        self._reject(409, "This option is unavailable in the current configuration.", body_read)
+        return True
+
     def do_POST(self):
         parsed = urlparse(self.path)
         if parsed.path == "/api/gui-language":
@@ -1294,6 +1305,8 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                 self.send_error(400, f"Unknown action: {action}")
                 return
 
+            if self._refuse_unavailable(cfg):
+                return
             if cfg.get("block_while_printing") and self._refuse_while_printing():
                 return
 
@@ -1329,6 +1342,8 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                 self.send_error(400, f"Unknown action: {action}")
                 return
 
+            if self._refuse_unavailable(cfg):
+                return
             download_file = cfg.get("download_file")
 
             if not download_file:
@@ -1982,6 +1997,8 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                 self.send_error(400, f"Unknown inputs: {', '.join(input_values)}")
                 return
 
+            if self._refuse_unavailable(config, body_read=True):
+                return
             blocked = config.get("block_while_printing") or option_config.get("block_while_printing")
             if blocked and self._refuse_while_printing(body_read=True):
                 return

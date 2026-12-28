@@ -24,6 +24,7 @@ title: "分支變更"
 - 工具切換失敗時會清除計時器。[智慧工具切換預擠料](u1_apis.md#smart-toolchange-prime)（`u1-klipper#21`）、驅動器風扇增強（`#932`）及噴嘴快速冷卻（`#903`）均須選擇啟用。使用前請確認主機板支援情況及列印行為。
 - [USB 裝置規則](data_persistence.md#usb-device-rules)使用獨立的選擇啟用設定及受限制的規則格式（`#1046`、`#1047`）。已儲存的 Wi-Fi 網路會在重新啟動後保留（`#592`）。診斷資料會遮蓋 `psk` 值。內建相機預設自動曝光（`#862`）。
 - 安裝新的 Base 映像以使用 [HTTPS](https.md)（`#848`）、[Syncthing](syncthing.md)（`#1042`）及 Pushraker `0.4.9`（`#1048`）。HTTPS 和 Syncthing 預設關閉。Pushraker 讀取大型列印檔案時會限制記憶體使用量。
+- 相機手動曝光、重新啟動後保留 Wi-Fi 網路和 Ask AI 也需要 `1.1.0` 基礎映像檔。使用舊版基礎映像檔時，請透過 Firmware Config 收集診斷資訊。命令列仍使用舊版篩選器。
 - [Ask AI](assistant.md) 是獨立的唯讀實作，使用本機指南及選用的瀏覽器模型。它不會在印表機上執行模型，也不包含 `paxx12/ai-assistant` 的程式碼。
 - 主機資源封裝工具可處理高位元整數和短檔名。拉取請求檢查也會建置 `extended-paxx12`。
 

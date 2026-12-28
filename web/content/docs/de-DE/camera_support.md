@@ -172,7 +172,7 @@ Optionen der USB-Kamera: `1080p30`, `1080p25` (Standard), `1080p5`, `720p30`, `7
 
 ### Belichtung der internen Kamera {#internal-camera-exposure}
 
-Die interne Kamera `paxx12` verwendet standardmäßig die Belichtungsautomatik. Wähle **Belichtung der internen Kamera** in Firmware Config, damit `exposure` und `analogue_gain` aus der Kamerasteuerung erhalten bleiben. Alternativ setze `internal_exposure: manual` unter `[camera]` in `extended2.cfg`. Starte den Drucker neu, um die Einstellung anzuwenden. Die manuelle Belichtung wirkt sich auch auf das Bild für die KI-Erkennung und den Zeitraffer aus. Passe die Belichtung an die Lichtverhältnisse an.
+Für die manuelle Belichtung ist das Basisimage von ForgeU1 `1.1.0` erforderlich. Die interne Kamera `paxx12` verwendet standardmäßig die Belichtungsautomatik. Wähle **Belichtung der internen Kamera** in Firmware Config, damit `exposure` und `analogue_gain` aus der Kamerasteuerung erhalten bleiben. Alternativ setze `internal_exposure: manual` unter `[camera]` in `extended2.cfg`. Starte den Drucker neu, um die Einstellung anzuwenden. Die manuelle Belichtung wirkt sich auch auf das Bild für die KI-Erkennung und den Zeitraffer aus. Passe die Belichtung an die Lichtverhältnisse an.
 
 Die Einstellung gilt nicht für `snapmaker` oder `paxx12-ai`. Ist `manual` ausgewählt, startet Firmware Config den Drucker neu, wenn du den Modus der internen Kamera änderst. Dadurch wird die passende Abstimmung angewendet. Wenn du den Modus in der Konfigurationsdatei änderst, starte den Drucker danach neu.
 

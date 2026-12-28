@@ -234,6 +234,26 @@ def action(cmd, **extra):
 
 
 class RequestGuardTest(ServerTestCase):
+    def test_posts_recheck_availability_after_the_panel_loads(self):
+        available = self.path("available")
+        ran = self.path("ran")
+        condition = ["test", "-f", available]
+        cmd = ["touch", ran]
+        option = setting(["echo", "on"], if_cmd=condition, options={"on": {"label": "On", "cmd": cmd}})
+        self.serve(settings={"g": {"items": {"k": option}}},
+                   actions=action(cmd, if_cmd=condition, download_file=ran))
+        open(available, "w").close()
+        self.assertTrue(self.get("/api/settings")["g"]["items"])
+        self.assertTrue(self.get("/api/actions")["g"]["items"])
+        os.remove(available)
+        for path in ("/api/settings/k/on", "/api/action/run", "/api/action/run/download"):
+            self.assert_refused(409, "unavailable", path, b"{}")
+        self.assertFalse(os.path.exists(ran))
+        open(available, "w").close()
+        for path in ("/api/settings/k/on", "/api/action/run"):
+            self.assertIn("SUCCESS", self.post(path))
+            os.remove(ran)
+
     def fake_moonraker(self, state, auth=None):
         class Moonraker(BaseHTTPRequestHandler):
             def do_GET(self):
@@ -786,6 +806,24 @@ def missing_print_blocks(functions, helper_roots=()):
 
 
 class CapabilitiesAndBlockTest(ServerTestCase):
+    def test_manual_exposure_requires_base_helpers_and_paxx12(self):
+        camera = load_repo_functions()["settings"]["camera"]["items"]
+        condition = camera["camera-internal-exposure"]["if_cmd"]
+        for path, name in (("/etc/init.d/S50camera-exposure", "init"),
+                           ("/usr/local/sbin/camera-exposure-manual.sh", "helper"),
+                           ("/usr/local/bin/extended-config.py", "config")):
+            condition = condition.replace(path, self.path(name))
+        for driver in ("paxx12", "paxx12-ai", "snapmaker"):
+            with open(self.path("config"), "w") as f:
+                f.write(f"#!/bin/sh\necho {driver}\n")
+            os.chmod(self.path("config"), 0o755)
+            for name in ("init", "helper"):
+                open(self.path(name), "w").close()
+            for init, helper in ((False, True), (True, False), (True, True)):
+                os.chmod(self.path("init"), 0o755 if init else 0o644)
+                os.chmod(self.path("helper"), 0o755 if helper else 0o644)
+                self.assertEqual(fc.run_read_cmd(condition)[0] == 0, init and helper and driver == "paxx12")
+
     def test_assistant_requires_opt_in_and_installed_script(self):
         self.serve()
         with open(fc.ASSISTANT_SCRIPT, "w"):

@@ -24,6 +24,7 @@ title: "Alterações do fork"
 - Uma troca de ferramenta malsucedida limpa o temporizador. [Purga inteligente na troca de ferramenta](u1_apis.md#smart-toolchange-prime) (`u1-klipper#21`), aumento da ventoinha do driver (`#932`) e resfriamento rápido do bico (`#903`) exigem ativação. Verifique o suporte da placa e o comportamento da impressão antes de usar.
 - [Regras de dispositivos USB](data_persistence.md#usb-device-rules) exigem ativação separada e usam um formato restrito de regras (`#1046`, `#1047`). Redes Wi-Fi salvas persistem após reinicializações (`#592`). Diagnósticos ocultam valores de `psk`. A exposição da câmera interna é automática por padrão (`#862`).
 - Instale a nova imagem Base para [HTTPS](https.md) (`#848`), [Syncthing](syncthing.md) (`#1042`) e Pushraker `0.4.9` (`#1048`). HTTPS e Syncthing vêm desativados. O Pushraker limita o uso de memória ao ler arquivos de impressão grandes.
+- A exposição manual da câmera, a persistência das redes Wi-Fi e o Ask AI também exigem a imagem Base `1.1.0`. Em versões anteriores da Base, colete o diagnóstico pelo Firmware Config. A linha de comando ainda usa o filtro antigo.
 - [Ask AI](assistant.md) é uma implementação separada e somente de leitura. Ela usa guias locais e um modelo opcional no navegador. Não executa modelos na impressora e não inclui código de `paxx12/ai-assistant`.
 - O empacotador de recursos do host processa inteiros com bit alto e nomes de arquivos curtos. As verificações de pull request também compilam `extended-paxx12`.
 

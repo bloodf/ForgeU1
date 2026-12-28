@@ -172,7 +172,7 @@ Opcje kamery USB: `1080p30`, `1080p25` (domyślna), `1080p5`, `720p30`, `720p25`
 
 ### Ekspozycja kamery wewnętrznej {#internal-camera-exposure}
 
-Kamera wewnętrzna `paxx12` domyślnie używa automatycznej ekspozycji. Wybierz **Ekspozycja kamery wewnętrznej** w panelu Konfiguracja oprogramowania układowego, aby zachować `exposure` i `analogue_gain` z ustawień kamery, lub ustaw `internal_exposure: manual` w sekcji `[camera]` pliku `extended2.cfg`. Uruchom drukarkę ponownie, aby zastosować ustawienie. Ręczna ekspozycja wpływa także na obraz używany przez wykrywanie AI i filmy poklatkowe. Dostosuj ją do oświetlenia.
+Ręczna ekspozycja wymaga obrazu bazowego ForgeU1 `1.1.0`. Kamera wewnętrzna `paxx12` domyślnie używa automatycznej ekspozycji. Wybierz **Ekspozycja kamery wewnętrznej** w panelu Konfiguracja oprogramowania układowego, aby zachować `exposure` i `analogue_gain` z ustawień kamery, lub ustaw `internal_exposure: manual` w sekcji `[camera]` pliku `extended2.cfg`. Uruchom drukarkę ponownie, aby zastosować ustawienie. Ręczna ekspozycja wpływa także na obraz używany przez wykrywanie AI i filmy poklatkowe. Dostosuj ją do oświetlenia.
 
 Ustawienie nie dotyczy `snapmaker` ani `paxx12-ai`. Gdy wybrano `manual`, zmiana trybu kamery wewnętrznej w panelu uruchamia ponownie drukarkę, aby zastosować właściwe ustawienia. Po zmianie trybu przez edycję pliku konfiguracji uruchom drukarkę ponownie.
 

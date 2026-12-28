@@ -19,6 +19,7 @@ PID_DIRS=${PID_DIRS:-"/var/run /run"}
 PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
 export PATH
 
+umask 077
 WORK=$(mktemp -d /tmp/extended-diag.XXXXXX) || exit 1
 trap 'rm -rf "$WORK"' EXIT INT TERM
 BUNDLE="$WORK/extended-diag"
@@ -142,12 +143,10 @@ redact_cfg() {
 redact_cfg > "$BUNDLE/extended2.cfg" 2>&1
 
 mkdir -p "$(dirname "$OUT")" || exit 1
-TMP_OUT="$OUT.tmp.$$"
-if ! tar -czf "$TMP_OUT" -C "$WORK" extended-diag; then
+TMP_OUT=$(mktemp "$OUT.tmp.XXXXXX") || exit 1
+if ! tar -czf "$TMP_OUT" -C "$WORK" extended-diag || ! mv -f "$TMP_OUT" "$OUT"; then
     rm -f "$TMP_OUT"
     echo "Failed to create $OUT" >&2
     exit 1
 fi
-chmod 644 "$TMP_OUT"
-mv -f "$TMP_OUT" "$OUT"
 echo "Diagnostics written to $OUT"

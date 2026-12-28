@@ -172,7 +172,7 @@ USB 摄像头选项：`1080p30`、`1080p25`（默认）、`1080p5`、`720p30`、
 
 ### 内置摄像头曝光 {#internal-camera-exposure}
 
-`paxx12` 内置摄像头默认使用自动曝光。在 firmware-config 中选择**内置摄像头曝光**以保留摄像头控制中的 `exposure` 和 `analogue_gain`，或在 `extended2.cfg` 的 `[camera]` 下设置 `internal_exposure: manual`。重启以应用设置。手动曝光也影响 AI 检测和延时摄影使用的图像。请根据光照条件设置曝光。
+手动曝光需要 ForgeU1 `1.1.0` 基础镜像。 `paxx12` 内置摄像头默认使用自动曝光。在 firmware-config 中选择**内置摄像头曝光**以保留摄像头控制中的 `exposure` 和 `analogue_gain`，或在 `extended2.cfg` 的 `[camera]` 下设置 `internal_exposure: manual`。重启以应用设置。手动曝光也影响 AI 检测和延时摄影使用的图像。请根据光照条件设置曝光。
 
 该设置不适用于 `snapmaker` 或 `paxx12-ai`。选择 `manual` 时，在 firmware-config 中更改内置摄像头模式会重启打印机以应用正确的调校。如果通过编辑配置文件更改模式，请在之后重启。
 

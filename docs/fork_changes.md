@@ -24,6 +24,7 @@ title: Fork Changes
 - A failed tool change clears the timer. [Smart tool change priming](u1_apis.md#smart-toolchange-prime) (`u1-klipper#21`), driver fan boost (`#932`) and fast nozzle cooldown (`#903`) are opt-in. Check board support and print behavior before use.
 - [USB device rules](data_persistence.md#usb-device-rules) use a separate opt-in and a restricted rule format (`#1046`, `#1047`). Saved Wi-Fi networks persist across reboots (`#592`). Diagnostics redact `psk` values. Internal camera exposure defaults to automatic (`#862`).
 - Install the new Base image for [HTTPS](https.md) (`#848`), [Syncthing](syncthing.md) (`#1042`) and Pushraker `0.4.9` (`#1048`). HTTPS and Syncthing default to off. Pushraker limits memory use when reading large print files.
+- Manual camera exposure, Wi-Fi persistence and Ask AI also require the `1.1.0` Base image. On older Bases, collect diagnostics in Firmware Config. The command line still uses the older filter.
 - [Ask AI](assistant.md) is a separate read-only implementation. It uses local guides and an optional browser model. It runs no model on the printer and includes no code from `paxx12/ai-assistant`.
 - The host resource packer handles high-bit integers and short filenames. Pull request checks also build `extended-paxx12`.
 
