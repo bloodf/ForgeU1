@@ -59,7 +59,6 @@ jobs:
           overlays/firmware-extended/35-feature-klipper-hooks/test/test_smart_toolchange_prime.py \
           overlays/firmware-extended/36-feature-print-preferences/test/test_fast_nozzle_cooldown.py \
           overlays/firmware-extended/48-feature-https/test/test_nginx_https.py \
-          overlays/firmware-extended/49-feature-wifi-persistence/test/test_wifi_persistence.py \
           overlays/firmware-extended/50-feature-udev/test/test_udev.py \
           overlays/firmware-extended/46-feature-u1-apis/test/test_print_schedule.py \
           overlays/firmware-extended/46-feature-u1-apis/test/test_calibration_api.py \
@@ -194,9 +193,10 @@ jobs:
     - name: Download firmware
       run: ./dev.sh make firmware
 
-    - name: Check Syncthing and purifier patches against stock files
+    - name: Check Wi-Fi, Syncthing and purifier patches against stock files
       run: |
         ./dev.sh make extract
+        PYTHONDONTWRITEBYTECODE=1 python3 -B overlays/firmware-extended/49-feature-wifi-persistence/test/test_wifi_persistence.py
         export FLUIDD_STOCK_SITE="$PWD/tmp/extracted-$FIRMWARE_VERSION/rootfs/etc/nginx/sites-available/fluidd"
         test -f "$FLUIDD_STOCK_SITE"
         PYTHONDONTWRITEBYTECODE=1 python3 -B overlays/firmware-extended/71-app-syncthing/test/test_nginx_syncthing.py
