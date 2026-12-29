@@ -25,6 +25,11 @@ def exporters():
 
 class TigerTagColorsTest(unittest.TestCase):
     def test_colors(self):
+        for minimum, maximum, expected in ((60, 70, 60), (0, 65, 65), (0, 0, 0)):
+            with self.subTest(minimum=minimum, maximum=maximum):
+                self.check_tag(minimum, maximum, expected)
+
+    def check_tag(self, minimum, maximum, bed_temp):
         from filament import GenericFilament
         from reader.scan_result import ScanResult
         from tag.tag_types import TagType
@@ -54,8 +59,9 @@ class TigerTagColorsTest(unittest.TestCase):
                 tag = bytearray(16 + 36)
                 struct.pack_into(">IIHBB", tag, 16, 0xBC0FCB97, 12345, 0x954B, *aspects)
                 struct.pack_into(">HBBBB", tag, 30, 0xBB3A, 0x11, 0x22, 0x33, alpha)
-                struct.pack_into(">I", tag, 48, 67890)
+                struct.pack_into(">BBI", tag, 46, minimum, maximum, 67890)
                 filament = processor.process_tag(scan, bytes(tag) + tail).to_dict()
+                self.assertEqual(filament["bed_temp_c"], bed_temp)
                 self.assertEqual(filament["modifiers"], [labels[i] for i in aspects if i])
                 self.assertEqual(filament["colors_rgba"], [(rgb << 8) | alpha for rgb in expected])
                 self.assertEqual(filament["unique_id"], GenericFilament.generate_unique_id(
@@ -66,6 +72,7 @@ class TigerTagColorsTest(unittest.TestCase):
                         info = json.loads(body)["info"]
                         self.assertEqual({k: v for k, v in info.items() if k.startswith("RGB_")},
                                          {f"RGB_{i}": rgb for i, rgb in enumerate(expected, 1)})
+                        self.assertEqual(info["BED_TEMP"], bed_temp)
                         self.assertEqual(info["ALPHA"], alpha)
                         self.assertEqual(info["MULTI_MODE"], 0)
                         self.assertEqual(info["CARD_UID"], list(uid))

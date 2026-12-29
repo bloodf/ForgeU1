@@ -1,0 +1,12 @@
+Use the TigerTag minimum bed temperature, falling back to the maximum.
+Ported from https://github.com/suchmememanyskill/OpenRFID/pull/32
+
+--- rootfs.original/usr/local/share/openrfid/tag/tigertag/processor.py
++++ rootfs/usr/local/share/openrfid/tag/tigertag/processor.py
+@@ -124,5 +124,5 @@
+                 hotend_min_temp_c=float(temp_min),
+                 hotend_max_temp_c=float(temp_max),
+-                bed_temp_c=0.0,
++                bed_temp_c=float(bed_temp_min or bed_temp_max),
+                 drying_temp_c=float(dry_temp),
+                 drying_time_hours=float(dry_time),

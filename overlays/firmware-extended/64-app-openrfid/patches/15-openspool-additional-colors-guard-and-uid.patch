@@ -1,0 +1,23 @@
+Ignore non-list OpenSpool colors and include all decoded colors in the spool ID.
+Ported from https://github.com/suchmememanyskill/OpenRFID/pull/37
+
+--- rootfs.original/usr/local/share/openrfid/tag/openspool/processor.py
++++ rootfs/usr/local/share/openrfid/tag/openspool/processor.py
+@@ -47,6 +47,8 @@
+             alpha = self.__parse_alpha(data.get('alpha', 'FF'))
+             color_argb = (alpha << 24) | color_hex
+-            colors = [color_argb] + [(alpha << 24) | self.__parse_color_hex(c)
+-                                     for c in (data.get('additional_color_hexes') or [])[:4]]
++            colors = [color_argb]
++            additional = data.get('additional_color_hexes')
++            if isinstance(additional, list):
++                colors.extend((alpha << 24) | self.__parse_color_hex(c) for c in additional[:4])
+             # OrcaSlicer's filament_colour_type: 0 = gradient, 1 = default
+             color_mode = "gradient" if str(data.get('color_type', '')).strip() == '0' else "segment"
+@@ -81,5 +83,5 @@
+             return GenericFilament(
+                 source_processor=self.name,
+-                unique_id=GenericFilament.generate_unique_id("OpenSpool", brand, main_type, subtype, color_argb),
++                unique_id=GenericFilament.generate_unique_id("OpenSpool", brand, main_type, subtype, *colors),
+                 manufacturer=brand,
+                 type=main_type,
