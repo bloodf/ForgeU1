@@ -1,0 +1,46 @@
+Port TigerTag color decoding from https://github.com/suchmememanyskill/OpenRFID/pull/36
+at 27e4cd930630d752e62bbcaff2131e22d0129d16. Keep the primary color as the
+only color in the filament ID so existing spools retain their IDs.
+
+--- rootfs.original/usr/local/share/openrfid/tag/tigertag/constants.py
++++ rootfs/usr/local/share/openrfid/tag/tigertag/constants.py
+@@ -21,7 +21,16 @@
+ OFF_BED_TEMP_MAX = 31
+ OFF_TIMESTAMP = 32
++OFF_COLOR2_RGB = 36
++OFF_COLOR3_RGB = 40
+ OFF_TD = 44
+ OFF_METADATA = 48
+ OFF_SIGNATURE = 80
++
++# Match aspect IDs because registry labels can change.
++MULTICOLOR_ASPECT_COLOR_COUNT = {
++    252: 2,  # Bicolor
++    24: 3,   # Tricolor
++    145: 3,  # Rainbow
++}
+
+ MIN_DATA_LENGTH = 96
+--- rootfs.original/usr/local/share/openrfid/tag/tigertag/processor.py
++++ rootfs/usr/local/share/openrfid/tag/tigertag/processor.py
+@@ -47,5 +47,13 @@
+             a = user_data[Constants.OFF_COLOR_RGBA + 3]
+             argb_color = (a << 24) | (r << 16) | (g << 8) | b
++
++            # Either aspect can request more colors. All share the primary alpha.
++            counts = Constants.MULTICOLOR_ASPECT_COLOR_COUNT
++            color_count = max(counts.get(aspect1_id, 1), counts.get(aspect2_id, 1))
++            colors = [argb_color]
++            for offset in (Constants.OFF_COLOR2_RGB, Constants.OFF_COLOR3_RGB)[:color_count - 1]:
++                if len(user_data) >= offset + 3:
++                    colors.append((a << 24) | int.from_bytes(user_data[offset:offset + 3], "big"))
+
+             weight_bytes = user_data[Constants.OFF_WEIGHT:Constants.OFF_WEIGHT + 3]
+             measure_value = (weight_bytes[0] << 16) | (weight_bytes[1] << 8) | weight_bytes[2]
+@@ -111,5 +119,5 @@
+                 type=resolved_material_type,
+                 modifiers=modifiers,
+-                colors=[argb_color],
++                colors=colors,
+                 diameter_mm=diameter_mm,
+                 weight_grams=weight_grams,
