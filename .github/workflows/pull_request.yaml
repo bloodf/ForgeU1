@@ -249,9 +249,10 @@ jobs:
         FIRMWARE_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
       run: ./dev.sh make build PROFILE=extended-paxx12 OUTPUT_FILE=tmp/U1_extended-paxx12_${{ env.GIT_VERSION }}-${{ env.SHA_VERSION }}_upgrade.bin
 
-    - name: Test the patched RTSP source and installed Prometheus exporter
+    - name: Test RTSP, WebRTC and the installed Prometheus exporter
       run: |
         python3 -B overlays/firmware-extended/60-app-camera/test/test_rtsp.py tmp/firmware/v4l2-mpp
+        ./dev.sh python3 -B overlays/firmware-extended/60-app-camera/test/test_webrtc.py --require-cache
         python3 -B overlays/firmware-extended/67-app-monitoring/test/test_exporter.py tmp/firmware/rootfs/usr/local/bin/prometheus-klipper-exporter
 
     - name: Test the installed OpenRFID package

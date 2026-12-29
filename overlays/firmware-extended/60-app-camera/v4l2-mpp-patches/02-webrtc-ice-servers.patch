@@ -1,0 +1,11 @@
+--- a/apps/stream-webrtc/main.cpp
++++ b/apps/stream-webrtc/main.cpp
+@@ -269,7 +269,7 @@
+             return {{"error", "failed to create offer"}};
+         }
+
+-        return {{"type", "offer"}, {"id", client->id}, {"sdp", std::string(*desc)}};
++        return {{"type", "offer"}, {"id", client->id}, {"sdp", std::string(*desc)}, {"iceServers", json::array()}};
+     }
+
+     if (type == "answer") {
