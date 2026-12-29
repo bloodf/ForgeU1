@@ -68,7 +68,7 @@ start() {
     limits_enter openrfid 48M
 
     set -- /usr/bin/python3 /usr/local/bin/openrfid.py \
-        /tmp/openrfid.cfg \
+        /var/run/openrfid.cfg \
         "$CONFIG_DIR/openrfid_u1_base.cfg" \
         "$CONFIG_DIR/openrfid_u1_$TRANSPORT.cfg" \
         "$CONFIG_DIR/openrfid_u1_${DETECT}_$TRANSPORT.cfg" \
