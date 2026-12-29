@@ -17,8 +17,10 @@ title: Fork Changes
 - **Cloudflare Pages guard**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) is restricted to `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` so fork pushes do not run upstream docs deployments.
 - **Upstream sync model**: Upstream changes are integrated via `git merge upstream/develop`, keeping fork identity files and carried PR branches layered on top of upstream commits.
 
-**Changes on `develop` after `v1.1.0`** (`5f0b8790..d5e5ae29`)
+**Changes on `develop` after `v1.1.0`** (`5f0b8790..7827850d`)
 
+- `64-app-openrfid` carries `OpenRFID#28`, the bed temperature fix from `OpenRFID#32` and the multicolor hardening from `OpenRFID#37`: OpenTag3D falls back to `min_bed_temp` or `max_bed_temp` when `bed_temp` is unset, TigerTag reports its tag bed temperature instead of `0`, and OpenSpool ignores non-list `additional_color_hexes` values while hashing all decoded colors into `unique_id`.
+- Pull request CI runs `spool_history_test.py`, `test_openrfid_wrapper.py`, `test_helixscreen_wifi_hook.py` and `test_multiace_config_sanitizer.sh`, and skips the standalone wrapper test in the installed OpenRFID package loop.
 - `48-feature-https` updates `acme.sh` to `3.1.8` and `dnspython` to `2.9.2`. `forgeu1-https` requests `ec-384` keys and uses `acme.sh`’s staged key rotation during `--issue` so scheduled renewals migrate existing `ec-256` certificates without `--force`.
 - `01-system-utils` builds `rsync` `3.2.9` (3.2 LTS) from source against OpenSSL 3, picking up the `3.2.8` and `3.2.9` security and data-safety fixes while keeping protocol 31.
 

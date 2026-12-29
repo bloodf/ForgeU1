@@ -17,8 +17,10 @@ title: "Çatallamadaki değişiklikler"
 - **Cloudflare Pages koruması**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) yalnızca `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` için çalışır. Böylece çatallamaya yapılan gönderimler kaynak projenin belge dağıtımını tetiklemez.
 - **Kaynak projeyle eşitleme modeli**: Kaynaktaki değişiklikler `git merge upstream/develop` aracılığıyla alınır. Çatallamanın kimlik dosyaları ve taşınan PR dalları kaynak commit'lerin üzerinde kalır.
 
-**`v1.1.0` sonrasında `develop` dalındaki değişiklikler** (`5f0b8790..d5e5ae29`)
+**`v1.1.0` sonrasında `develop` dalındaki değişiklikler** (`5f0b8790..7827850d`)
 
+- `64-app-openrfid`, `OpenRFID#28` ile birlikte `OpenRFID#32` içindeki tabla sıcaklığı düzeltmesini ve `OpenRFID#37` içindeki çok renkli makara işleme iyileştirmelerini içerir. `bed_temp` ayarlanmamışsa OpenTag3D, `min_bed_temp` veya `max_bed_temp` değerini kullanır. TigerTag, `0` yerine etiketteki tabla sıcaklığını bildirir. OpenSpool, liste olmayan `additional_color_hexes` değerlerini yok sayar ve `unique_id` için özet hesaplarken kodu çözülen tüm renkleri kullanır.
+- PR için CI, `spool_history_test.py`, `test_openrfid_wrapper.py`, `test_helixscreen_wifi_hook.py` ve `test_multiace_config_sanitizer.sh` testlerini çalıştırır. Kurulu OpenRFID paketini sınayan döngü, bağımsız sarmalayıcı testini atlar.
 - `48-feature-https`, `acme.sh` sürümünü `3.1.8`'e ve `dnspython` sürümünü `2.9.2`'ye günceller. `forgeu1-https`, `ec-384` anahtarları ister ve `--issue` sırasında `acme.sh`'nin aşamalı anahtar değişimini kullanarak zamanlanmış yenilemelerin mevcut `ec-256` sertifikalarını `--force` olmadan geçirmesini sağlar.
 - `01-system-utils`, `rsync` `3.2.9`'u (3.2 LTS) OpenSSL 3'e karşı kaynaktan derler; protokol 31'i koruyarak `3.2.8` ve `3.2.9` güvenlik ve veri güvenliği düzeltmelerini içerir.
 

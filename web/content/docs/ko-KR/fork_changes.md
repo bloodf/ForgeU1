@@ -17,8 +17,10 @@ title: "포크의 변경 사항"
 - **Cloudflare Pages 배포 제한**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml)은 `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`에서만 실행되므로 포크에 푸시해도 업스트림 문서 배포가 실행되지 않습니다.
 - **업스트림 동기화 방식**: `git merge upstream/develop`을 통해 업스트림 변경을 통합하고 포크 전용 파일과 가져온 PR 브랜치를 업스트림 커밋 위에 유지합니다.
 
-**`v1.1.0` 이후 `develop` 브랜치의 변경 사항** (`5f0b8790..d5e5ae29`)
+**`v1.1.0` 이후 `develop` 브랜치의 변경 사항** (`5f0b8790..7827850d`)
 
+- `64-app-openrfid`에 `OpenRFID#28`, `OpenRFID#32`의 베드 온도 수정, `OpenRFID#37`의 다중 색상 처리 개선을 반영했습니다. OpenTag3D는 `bed_temp`가 설정되지 않으면 `min_bed_temp` 또는 `max_bed_temp`를 사용합니다. TigerTag는 `0` 대신 태그에 기록된 베드 온도를 반환합니다. OpenSpool은 목록이 아닌 `additional_color_hexes` 값을 무시하고 디코딩된 모든 색상을 `unique_id`의 해시 계산에 포함합니다.
+- PR CI는 `spool_history_test.py`, `test_openrfid_wrapper.py`, `test_helixscreen_wifi_hook.py`, `test_multiace_config_sanitizer.sh`를 실행합니다. 설치된 OpenRFID 패키지를 검사하는 루프에서는 독립 실행형 래퍼 테스트를 건너뜁니다.
 - `48-feature-https`에서 `acme.sh`를 `3.1.8`로, `dnspython`을 `2.9.2`로 업데이트했습니다. `forgeu1-https`는 `ec-384` 키를 요청하고 `--issue` 시 `acme.sh`의 단계적 키 교체를 사용해, 예약 갱신이 `--force` 없이 기존 `ec-256` 인증서를 전환하도록 합니다.
 - `01-system-utils`에서 OpenSSL 3에 맞춰 `rsync` `3.2.9`(3.2 LTS)를 소스에서 빌드하며, 프로토콜 31을 유지한 채 `3.2.8`과 `3.2.9`의 보안 및 데이터 보호 수정을 포함합니다.
 

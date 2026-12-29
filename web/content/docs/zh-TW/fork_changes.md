@@ -17,8 +17,10 @@ title: "分支變更"
 - **Cloudflare Pages 防護**：[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) 限制為 `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`，因此分支推送不會執行上游文件部署。
 - **上游同步模式**：上游變更透過 `git merge upstream/develop` 整合，分支識別檔及移植的 PR 分支保留在上游提交之上。
 
-**`v1.1.0` 之後 `develop` 分支的變更** (`5f0b8790..d5e5ae29`)
+**`v1.1.0` 之後 `develop` 分支的變更** (`5f0b8790..7827850d`)
 
+- `64-app-openrfid` 納入 `OpenRFID#28`、`OpenRFID#32` 的熱床溫度修正，以及 `OpenRFID#37` 的多色處理改進。未設定 `bed_temp` 時，OpenTag3D 使用 `min_bed_temp` 或 `max_bed_temp`。TigerTag 回報標籤上記錄的熱床溫度，而非 `0`。OpenSpool 忽略非清單類型的 `additional_color_hexes` 值，並將所有解碼的顏色納入 `unique_id` 的雜湊計算。
+- 拉取請求的 CI 會執行 `spool_history_test.py`、`test_openrfid_wrapper.py`、`test_helixscreen_wifi_hook.py` 和 `test_multiace_config_sanitizer.sh`。測試已安裝的 OpenRFID 套件時，迴圈會略過獨立的包裝程式測試。
 - `48-feature-https` 將 `acme.sh` 更新至 `3.1.8`，並將 `dnspython` 更新至 `2.9.2`。`forgeu1-https` 請求 `ec-384` 金鑰，並在 `--issue` 時使用 `acme.sh` 的分階段金鑰輪換，讓排程續約不需 `--force` 即可遷移現有的 `ec-256` 憑證。
 - `01-system-utils` 以 OpenSSL 3 從原始碼建置 `rsync` `3.2.9`（3.2 LTS），在維持協定 31 的同時納入 `3.2.8` 與 `3.2.9` 的安全性及資料保護修正。
 

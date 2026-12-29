@@ -17,8 +17,10 @@ title: "שינויים במזלג"
 - **הגבלת Cloudflare Pages**: ‏[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) מוגבל ל־`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` כך שדחיפה למזלג לא תפרוס את התיעוד של מאגר המקור.
 - **שיטת הסנכרון עם מאגר המקור**: שינויים ממאגר המקור משולבים דרך `git merge upstream/develop`. קובצי זהות המזלג והענפים של בקשות המיזוג שמשולבות בו נשארים מעל לקומיטים ממאגר המקור.
 
-**שינויים בענף `develop` אחרי `v1.1.0`** (`5f0b8790..d5e5ae29`)
+**שינויים בענף `develop` אחרי `v1.1.0`** (`5f0b8790..7827850d`)
 
+- `64-app-openrfid` משלב את `OpenRFID#28`, את תיקון טמפרטורת משטח ההדפסה מ־`OpenRFID#32` ואת השיפור בטיפול בכמה צבעים מ־`OpenRFID#37`. כש־`bed_temp` לא מוגדר, OpenTag3D משתמש ב־`min_bed_temp` או ב־`max_bed_temp`. TigerTag מדווח על טמפרטורת משטח ההדפסה מהתג במקום `0`. OpenSpool מתעלם מערכי `additional_color_hexes` שאינם רשימות וכולל את כל הצבעים המפוענחים בחישוב הגיבוב של `unique_id`.
+- ה־CI של בקשות המיזוג מריץ את `spool_history_test.py`,‏ `test_openrfid_wrapper.py`,‏ `test_helixscreen_wifi_hook.py` ואת `test_multiace_config_sanitizer.sh`. לולאת הבדיקות של חבילת OpenRFID המותקנת מדלגת על הבדיקה העצמאית של העטיפה.
 - `48-feature-https` מעדכן את `acme.sh` לגרסה `3.1.8` ואת `dnspython` לגרסה `2.9.2`. `forgeu1-https` מבקש מפתחות `ec-384` ומשתמש בהחלפת המפתחות המדורגת של `acme.sh` במהלך `--issue`, כך שתחזוקת החידושים המתוזמנת מעבירה אישורי `ec-256` קיימים ללא `--force`.
 - `01-system-utils` בונה את `rsync` `3.2.9` (3.2 LTS) מקוד המקור מול OpenSSL 3, וכולל את תיקוני האבטחה והגנת הנתונים של `3.2.8` ו-`3.2.9` תוך שמירה על פרוטוקול 31.
 

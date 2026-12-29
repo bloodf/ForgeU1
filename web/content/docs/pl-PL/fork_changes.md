@@ -17,8 +17,10 @@ title: "Zmiany w forku"
 - **Ograniczenie wdrożeń Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) działa wyłącznie w `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`, więc wypchnięcie zmian do forka nie uruchamia wdrażania dokumentacji projektu źródłowego.
 - **Synchronizacja z projektem źródłowym**: Zmiany z projektu źródłowego trafiają do forka przez `git merge upstream/develop`. Pliki określające tożsamość forka i gałęzie przeniesionych pull requestów pozostają na wierzchu commitów źródłowych.
 
-**Zmiany w gałęzi `develop` po `v1.1.0`** (`5f0b8790..d5e5ae29`)
+**Zmiany w gałęzi `develop` po `v1.1.0`** (`5f0b8790..7827850d`)
 
+- `64-app-openrfid` zawiera `OpenRFID#28`, poprawkę temperatury stołu z `OpenRFID#32` i poprawki obsługi wielu kolorów z `OpenRFID#37`. Gdy `bed_temp` nie jest ustawione, OpenTag3D używa `min_bed_temp` lub `max_bed_temp`. TigerTag zwraca temperaturę stołu zapisaną w tagu zamiast `0`. OpenSpool pomija wartości `additional_color_hexes`, które nie są listami, i uwzględnia wszystkie zdekodowane kolory przy obliczaniu skrótu dla `unique_id`.
+- CI dla żądań scalenia uruchamia `spool_history_test.py`, `test_openrfid_wrapper.py`, `test_helixscreen_wifi_hook.py` i `test_multiace_config_sanitizer.sh`. Pętla testów zainstalowanego pakietu OpenRFID pomija samodzielny test wrappera.
 - `48-feature-https` aktualizuje `acme.sh` do `3.1.8` i `dnspython` do `2.9.2`. `forgeu1-https` żąda kluczy `ec-384` i korzysta z etapowej rotacji kluczy `acme.sh` podczas `--issue`, dzięki czemu zaplanowane odnowienia migrują istniejące certyfikaty `ec-256` bez `--force`.
 - `01-system-utils` buduje `rsync` `3.2.9` (3.2 LTS) ze źródeł z OpenSSL 3, obejmując poprawki bezpieczeństwa i ochrony danych z wersji `3.2.8` oraz `3.2.9` przy zachowaniu protokołu 31.
 

@@ -17,8 +17,10 @@ title: "Cambios de la bifurcación"
 - **Protección de Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) está limitado a `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` para que los envíos de la bifurcación no ejecuten los despliegues de documentación del proyecto original.
 - **Modelo de sincronización con el proyecto original**: Los cambios originales se integran mediante `git merge upstream/develop`, manteniendo los archivos de identidad de la bifurcación y las ramas de solicitudes incorporadas sobre los commits originales.
 
-**Cambios en `develop` después de `v1.1.0`** (`5f0b8790..d5e5ae29`)
+**Cambios en `develop` después de `v1.1.0`** (`5f0b8790..7827850d`)
 
+- `64-app-openrfid` incorpora `OpenRFID#28`, la corrección de la temperatura de la cama de `OpenRFID#32` y las mejoras en el manejo de varios colores de `OpenRFID#37`. Si no se ha definido `bed_temp`, OpenTag3D recurre a `min_bed_temp` o `max_bed_temp`. TigerTag indica la temperatura de la cama registrada en la etiqueta en vez de `0`. OpenSpool ignora los valores de `additional_color_hexes` que no sean listas e incluye todos los colores decodificados al calcular el hash de `unique_id`.
+- La CI de las solicitudes de incorporación de cambios ejecuta `spool_history_test.py`, `test_openrfid_wrapper.py`, `test_helixscreen_wifi_hook.py` y `test_multiace_config_sanitizer.sh`. El bucle de pruebas del paquete OpenRFID instalado omite la prueba independiente del wrapper.
 - `48-feature-https` actualiza `acme.sh` a `3.1.8` y `dnspython` a `2.9.2`. `forgeu1-https` solicita claves `ec-384` y usa la rotación gradual de claves de `acme.sh` durante `--issue` para que las renovaciones programadas migren los certificados `ec-256` existentes sin `--force`.
 - `01-system-utils` compila `rsync` `3.2.9` (3.2 LTS) desde el código fuente contra OpenSSL 3, incorporando las correcciones de seguridad e integridad de datos de `3.2.8` y `3.2.9` sin cambiar el protocolo 31.
 

@@ -17,8 +17,10 @@ title: "フォークでの変更"
 - **Cloudflare Pages の実行制限**：[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) は `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` に限定されるため、フォークへのプッシュで上流のドキュメントがデプロイされることはありません。
 - **上流との同期方式**：`git merge upstream/develop` で上流の変更を取り込みます。フォークの識別情報を持つファイルと取り込み済みの PR ブランチは、上流のコミットの上に重ねます。
 
-**`v1.1.0` 以降の `develop` の変更点** (`5f0b8790..d5e5ae29`)
+**`v1.1.0` 以降の `develop` の変更点** (`5f0b8790..7827850d`)
 
+- `64-app-openrfid` に `OpenRFID#28`、`OpenRFID#32` のベッド温度の修正、`OpenRFID#37` の複数色の処理の修正を取り込みました。OpenTag3D は `bed_temp` が未設定の場合、`min_bed_temp` または `max_bed_temp` を使います。TigerTag は `0` ではなくタグに記録されたベッド温度を返します。OpenSpool はリスト以外の `additional_color_hexes` の値を無視し、デコードされたすべての色を `unique_id` のハッシュ計算に含めます。
+- PR の CI は `spool_history_test.py`、`test_openrfid_wrapper.py`、`test_helixscreen_wifi_hook.py`、`test_multiace_config_sanitizer.sh` を実行します。インストール済みの OpenRFID パッケージを検証するループでは、ラッパー単体のテストをスキップします。
 - `48-feature-https` で `acme.sh` を `3.1.8` に、`dnspython` を `2.9.2` に更新しました。`forgeu1-https` は `ec-384` 鍵を要求し、`--issue` 時に `acme.sh` の段階的な鍵更新を使うため、定期更新で既存の `ec-256` 証明書を `--force` なしで移行できます。
 - `01-system-utils` で OpenSSL 3 に対して `rsync` `3.2.9`（3.2 LTS）をソースからビルドし、プロトコル 31 を維持したまま `3.2.8` と `3.2.9` のセキュリティおよびデータ保全の修正を取り込みました。
 
