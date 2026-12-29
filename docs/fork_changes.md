@@ -17,8 +17,12 @@ title: Fork Changes
 - **Cloudflare Pages guard**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) is restricted to `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` so fork pushes do not run upstream docs deployments.
 - **Upstream sync model**: Upstream changes are integrated via `git merge upstream/develop`, keeping fork identity files and carried PR branches layered on top of upstream commits.
 
-**Changes on `develop` after `v1.1.0`** (`5f0b8790..80fd0fca`)
+**Changes on `develop` after `v1.1.0`** (`5f0b8790..4e3e330d`)
 
+- `octoeverywhered` reads the Moonraker API key in the daemon, keeping it out of startup JSON arguments, the environment, startup logs and `syslog`. It creates a missing `octoeverywhere.conf` with mode `0600`, rejects symlinks and stops startup if it cannot write the companion settings. If you ran OctoEverywhere with Moonraker authentication enabled, rotate your Moonraker API key after updating.
+- `15_settings_security.yaml` sends the new Moonraker `admin` password to `curl` over standard input (`--data-binary @-`) instead of the command line. `extended-config.py` opens lock files with `O_NOFOLLOW` and closes the descriptor on error. `S49extended-config` removes broken symlinks before copying defaults, restoring `extended2.cfg` before USB SSH recovery.
+- `30-helixscreen.sh` checks `/oem/printer_data/gui/wpa_supplicant.conf` and its parent directories for symlinks before access. It sets mode `0600` on the saved Wi-Fi settings and skips restarting `wpa_supplicant` if `chmod` or `chown` fails.
+- `S99openrfid` passes `/var/run/openrfid.cfg` to `openrfid.py`, which writes the merged configuration with `O_NOFOLLOW` and enforces mode `0600`. It opens the log directory with `O_DIRECTORY | O_NOFOLLOW`, checks `openrfid.log` with `fstat` and rejects symlinks during midnight rotation and backup cleanup. If file logging fails, it still logs to `syslog` and `stderr`.
 - `OpenRFID#47` OpenRFID retries empty UID reads within the existing limit. Requests received during a scan keep all their attempts.
 - `#725` SpoolLink records millimetres per spool in the `spool_usage` job history field using Moonraker’s `basic` field tracker strategy.
 - `#1031` USB SSH diagnostics wait in the background for up to 90 seconds for the Dropbear banner and a global-scope IPv4 address on `eth0` or `wlan0` (DHCP or static).

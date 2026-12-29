@@ -17,8 +17,12 @@ title: "分支變更"
 - **Cloudflare Pages 防護**：[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) 限制為 `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`，因此分支推送不會執行上游文件部署。
 - **上游同步模式**：上游變更透過 `git merge upstream/develop` 整合，分支識別檔及移植的 PR 分支保留在上游提交之上。
 
-**`v1.1.0` 之後 `develop` 分支的變更** (`5f0b8790..80fd0fca`)
+**`v1.1.0` 之後 `develop` 分支的變更** (`5f0b8790..4e3e330d`)
 
+- `octoeverywhered` 在背景服務的程序內讀取 Moonraker API 金鑰。金鑰不會出現在啟動時的 JSON 引數、環境變數、啟動記錄或 `syslog` 中。若 `octoeverywhere.conf` 不存在，服務會以 `0600` 權限建立檔案。服務會拒絕符號連結，若無法寫入配套服務的設定，就會中止啟動。如果先前使用 OctoEverywhere 時已啟用 Moonraker 身分驗證，請在更新後更換 Moonraker API 金鑰。
+- `15_settings_security.yaml` 透過標準輸入（`--data-binary @-`）將 Moonraker 的 `admin` 帳號新密碼傳給 `curl`，不再使用命令列引數。`extended-config.py` 使用 `O_NOFOLLOW` 開啟鎖定檔，發生錯誤時會關閉檔案描述元。`S49extended-config` 會在複製預設設定檔前移除失效的符號連結，確保在透過 USB 復原 SSH 存取權之前還原 `extended2.cfg`。
+- `30-helixscreen.sh` 存取 `/oem/printer_data/gui/wpa_supplicant.conf` 前，會檢查該檔案和各層上層目錄是否為符號連結。指令碼會將已儲存的 Wi-Fi 設定檔權限設為 `0600`。若 `chmod` 或 `chown` 失敗，就不會重新啟動 `wpa_supplicant`。
+- `S99openrfid` 將路徑 `/var/run/openrfid.cfg` 傳給 `openrfid.py`。該指令碼使用 `O_NOFOLLOW` 寫入合併後的設定，並將檔案權限設為 `0600`。指令碼使用 `O_DIRECTORY | O_NOFOLLOW` 開啟記錄目錄，以 `fstat` 檢查 `openrfid.log`，並在午夜輪替記錄檔及清理備份時略過符號連結。若系統拒絕寫入記錄檔，指令碼仍會將記錄輸出至 `syslog` 和 `stderr`。
 - `OpenRFID#47` 當 UID 為空時，OpenRFID 會在原有次數限制內重試。掃描期間收到的新請求保留全部嘗試次數。
 - `#725` SpoolLink 會在 Moonraker 工作記錄中依料盤記錄耗材用量（`spool_usage`），單位為毫米。Moonraker 使用 `basic` 策略追蹤此歷史欄位。
 - `#1031` 透過 USB 進行 SSH 診斷時，系統會在背景等候 Dropbear 的識別訊息和 `eth0` 或 `wlan0` 上範圍為全域的 IPv4 位址（DHCP 指派或靜態設定），最多等候 90 秒。

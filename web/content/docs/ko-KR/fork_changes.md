@@ -17,8 +17,12 @@ title: "포크의 변경 사항"
 - **Cloudflare Pages 배포 제한**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml)은 `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`에서만 실행되므로 포크에 푸시해도 업스트림 문서 배포가 실행되지 않습니다.
 - **업스트림 동기화 방식**: `git merge upstream/develop`을 통해 업스트림 변경을 통합하고 포크 전용 파일과 가져온 PR 브랜치를 업스트림 커밋 위에 유지합니다.
 
-**`v1.1.0` 이후 `develop` 브랜치의 변경 사항** (`5f0b8790..80fd0fca`)
+**`v1.1.0` 이후 `develop` 브랜치의 변경 사항** (`5f0b8790..4e3e330d`)
 
+- `octoeverywhered`는 데몬 프로세스 안에서 Moonraker API 키를 읽습니다. 키는 시작 시 전달하는 JSON 인수, 환경 변수, 시작 로그 또는 `syslog`에 남지 않습니다. `octoeverywhere.conf` 파일이 없으면 권한을 `0600`으로 설정해 생성하고 심볼릭 링크는 거부합니다. 연동 서비스 설정을 저장하지 못하면 시작을 중단합니다. Moonraker 인증을 켜고 OctoEverywhere를 사용했다면 업데이트 후 Moonraker API 키를 새로 발급하세요.
+- `15_settings_security.yaml` 파일은 Moonraker `admin` 계정의 새 비밀번호를 명령줄 대신 표준 입력(`--data-binary @-`)으로 `curl`에 전달합니다. `extended-config.py` 스크립트는 `O_NOFOLLOW` 플래그로 잠금 파일을 열고 오류가 발생하면 파일 설명자를 닫습니다. `S49extended-config` 스크립트는 기본 파일을 복사하기 전에 끊어진 심볼릭 링크를 삭제해 USB를 통한 SSH 복구가 시작되기 전에 `extended2.cfg` 파일을 복원합니다.
+- `30-helixscreen.sh` 스크립트는 파일에 접근하기 전에 `/oem/printer_data/gui/wpa_supplicant.conf` 파일과 상위 디렉터리가 심볼릭 링크인지 확인합니다. 저장한 Wi-Fi 설정 파일의 권한을 `0600`으로 지정하고 `chmod` 또는 `chown`이 실패하면 `wpa_supplicant` 서비스를 다시 시작하지 않습니다.
+- `S99openrfid` 스크립트는 `/var/run/openrfid.cfg` 경로를 `openrfid.py`에 전달합니다. 이 프로그램은 `O_NOFOLLOW` 플래그를 사용해 병합한 설정을 쓰고 파일 권한을 `0600`으로 설정합니다. 로그 디렉터리를 `O_DIRECTORY | O_NOFOLLOW`로 열고 `fstat` 호출로 `openrfid.log` 파일을 검사합니다. 자정에 로그를 교체하거나 오래된 백업을 삭제할 때 심볼릭 링크를 따라가지 않습니다. 파일 기록이 거부되어도 `syslog` 및 `stderr`로 계속 출력합니다.
 - `OpenRFID#47` OpenRFID는 UID가 비어 있으면 기존 한도까지 읽기를 재시도합니다. 스캔 중에 들어온 요청은 시도 횟수가 차감되지 않습니다.
 - `#725` SpoolLink는 스풀별 사용량을 밀리미터 단위로 Moonraker 작업 기록(`spool_usage`)에 저장합니다. Moonraker는 이 작업 기록 필드에 `basic` 추적 전략을 사용합니다.
 - `#1031` USB를 통한 SSH 진단은 백그라운드에서 Dropbear 식별 메시지와 `eth0` 또는 `wlan0`의 전역 범위 IPv4 주소(DHCP 또는 고정)를 최대 90초 동안 기다립니다.

@@ -17,8 +17,12 @@ title: "フォークでの変更"
 - **Cloudflare Pages の実行制限**：[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) は `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` に限定されるため、フォークへのプッシュで上流のドキュメントがデプロイされることはありません。
 - **上流との同期方式**：`git merge upstream/develop` で上流の変更を取り込みます。フォークの識別情報を持つファイルと取り込み済みの PR ブランチは、上流のコミットの上に重ねます。
 
-**`v1.1.0` 以降の `develop` の変更点** (`5f0b8790..80fd0fca`)
+**`v1.1.0` 以降の `develop` の変更点** (`5f0b8790..4e3e330d`)
 
+- `octoeverywhered` はデーモンのプロセス内で Moonraker の API キーを読み取ります。キーは起動時の JSON 引数、環境変数、起動ログ、`syslog` に残りません。`octoeverywhere.conf` がなければモード `0600` で作成し、シンボリックリンクは拒否します。連携サービスの設定を書き込めない場合は起動を中止します。Moonraker の認証を有効にして OctoEverywhere を使っていた場合は、更新後に Moonraker の API キーを再発行してください。
+- `15_settings_security.yaml` は Moonraker の `admin` の新しいパスワードを、コマンドラインではなく標準入力（`--data-binary @-`）で `curl` に渡します。`extended-config.py` は `O_NOFOLLOW` でロックファイルを開き、エラー時にファイル記述子を閉じます。`S49extended-config` は既定のファイルをコピーする前にリンク切れのシンボリックリンクを削除し、USB 経由の SSH 復旧が始まる前に `extended2.cfg` を復元します。
+- `30-helixscreen.sh` はアクセス前に `/oem/printer_data/gui/wpa_supplicant.conf` とその親ディレクトリがシンボリックリンクでないことを確認します。保存した Wi-Fi 設定のモードを `0600` に設定し、`chmod` または `chown` が失敗した場合は `wpa_supplicant` を再起動しません。
+- `S99openrfid` は `/var/run/openrfid.cfg` を `openrfid.py` に渡します。このスクリプトは `O_NOFOLLOW` を指定して統合した設定を書き込み、ファイルのモードを `0600` に設定します。ログディレクトリを `O_DIRECTORY | O_NOFOLLOW` で開き、`openrfid.log` を `fstat` で検査します。午前 0 時のログ切り替えや古いバックアップの削除ではシンボリックリンクをたどりません。ファイルへの記録が拒否されても `syslog` と `stderr` への出力は続きます。
 - `OpenRFID#47` OpenRFID は UID が空の場合、従来の上限まで読み取りを再試行します。スキャン中に届いた要求には、規定の試行回数がすべて残ります。
 - `#725` SpoolLink はスプールごとの使用量をミリメートル単位で Moonraker のジョブ履歴（`spool_usage`）に記録します。Moonraker はこの履歴フィールドの追跡に `basic` 戦略を使用します。
 - `#1031` USB 経由の SSH 診断は、Dropbear の識別メッセージと `eth0` または `wlan0` に設定されるグローバルスコープの IPv4 アドレス（DHCP または静的設定）をバックグラウンドで最大 90 秒待ちます。
