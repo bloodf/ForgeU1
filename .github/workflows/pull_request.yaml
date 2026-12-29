@@ -42,6 +42,8 @@ jobs:
           scripts/tests/next_version_test.py \
           scripts/tests/resource_tool_test.py \
           overlays/firmware-extended/13-patch-rfid/test/test_rfid_reader_mapping.py \
+          overlays/firmware-extended/01-system-utils/test/test_init_launch.py \
+          overlays/firmware-extended/02-firmware-config/test/test_config_backup.py \
           overlays/firmware-extended/02-firmware-config/test/test_usb_enable_ssh.py \
           overlays/firmware-extended/02-firmware-config/test/test_extended_config.py \
           overlays/firmware-extended/02-firmware-config/test/test_firmware_config.py \
@@ -55,6 +57,7 @@ jobs:
           overlays/firmware-extended/13-patch-rfid/test/test_openspool_sku.py \
           overlays/firmware-extended/60-app-camera/test/test_camera_controls.py \
           overlays/firmware-extended/60-app-camera/test/test_manual_exposure.py \
+          overlays/firmware-extended/60-app-camera/test/test_camera_hooks.py \
           overlays/firmware-extended/32-feature-klipper-tweaks/test/test_driver_fan.py \
           overlays/firmware-extended/35-feature-klipper-hooks/test/test_smart_toolchange_prime.py \
           overlays/firmware-extended/36-feature-print-preferences/test/test_fast_nozzle_cooldown.py \
@@ -68,11 +71,13 @@ jobs:
           overlays/firmware-extended/46-feature-u1-apis/test/test_night_mode.py \
           overlays/firmware-extended/46-feature-u1-apis/test/test_klipper_extras.py \
           overlays/firmware-extended/46-feature-u1-apis/test/test_hooks.py \
+          overlays/firmware-extended/30-feature-ssh/test/test_dropbear_keys.py \
           overlays/firmware-extended/31-feature-afc-lite/test/test_afc_lite_full_mutual_exclusion_709.py \
           overlays/firmware-extended/38-feature-spoollink/test/spoollink_assign_test.py \
           overlays/firmware-extended/38-feature-spoollink/test/spool_history_test.py \
           overlays/firmware-extended/38-feature-spoollink/test/location_mirror_test.py \
           overlays/firmware-extended/38-feature-spoollink/test/test_klipper_hook.py \
+          overlays/firmware-extended/38-feature-spoollink/test/test_moonraker_hook.py \
           overlays/firmware-extended/38-feature-spoollink/test/test_spoollink_klipper.py \
           overlays/firmware-extended/38-feature-spoollink/test/test_spoollink_migrate.py \
           overlays/firmware-extended/35-feature-klipper-hooks/test/test_print_hooks.py \
@@ -198,7 +203,8 @@ jobs:
         # These suites skip tests when the stock reference tree is missing.
         ref=/tmp/u1-2.2.0-ref
         ln -sT "$PWD/tmp/extracted-$FIRMWARE_VERSION/rootfs/home/lava" "$ref"
-        trap 'unlink "$ref"' EXIT
+        moonraker="$(mktemp -d)"
+        trap 'unlink "$ref"; rm -r "$moonraker"' EXIT
         test -f "$ref/klipper/klippy/extras/flow_calibrator.py"
         for component in klippy_connection file_manager/metadata klippy_apis zeroconf machine; do
           test -f "$ref/moonraker/moonraker/components/$component.py"
@@ -212,6 +218,23 @@ jobs:
           echo "=== Running $t ==="
           python3 -B "$t"
         done
+        # Patch a copy of the stock Moonraker files for the thumbnail suites.
+        mkdir -p "$moonraker/moonraker/components/file_manager"
+        for f in metadata file_manager; do
+          cp "$ref/moonraker/moonraker/components/file_manager/$f.py" "$moonraker/moonraker/components/file_manager/"
+        done
+        for p in overlays/firmware-extended/12-patch-moonraker/patches/home/lava/moonraker/*.patch; do
+          grep -qE '^\+\+\+ b/moonraker/components/file_manager/(metadata|file_manager)\.py' "$p" || continue
+          patch -F 0 --no-backup-if-mismatch -d "$moonraker" -p1 < "$p"
+        done
+        for t in \
+          overlays/firmware-extended/12-patch-moonraker/test/test_metadata_thumbnails_941.py \
+          overlays/firmware-extended/12-patch-moonraker/test/test_metadata_thumbnails_941_slic3rpe.py; do
+          echo "=== Running $t ==="
+          PYTHONDONTWRITEBYTECODE=1 python3 -B "$t" "$moonraker/moonraker/components/file_manager/metadata.py"
+        done
+        STOCK_S50DROPBEAR="$PWD/tmp/extracted-$FIRMWARE_VERSION/rootfs/etc/init.d/S50dropbear" \
+          PYTHONDONTWRITEBYTECODE=1 python3 -B overlays/firmware-extended/30-feature-ssh/test/test_dropbear_keys.py
         PYTHONDONTWRITEBYTECODE=1 python3 -B overlays/firmware-extended/49-feature-wifi-persistence/test/test_wifi_persistence.py
         export FLUIDD_STOCK_SITE="$PWD/tmp/extracted-$FIRMWARE_VERSION/rootfs/etc/nginx/sites-available/fluidd"
         test -f "$FLUIDD_STOCK_SITE"
