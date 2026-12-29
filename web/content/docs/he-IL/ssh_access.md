@@ -52,7 +52,7 @@ title: "גישת SSH"
    ssh-copy-id -i ~/.ssh/id_ed25519.pub lava@<printer-ip>
    ```
 
-   `ssh-copy-id` מוסיף את המפתח אל `~/.ssh/authorized_keys` במדפסת. הקובץ נשמר ב־`/oem/printer_data/dropbear/` (ראו [מפתחות מורשים](#authorized-keys)).
+   `ssh-copy-id` מוסיף את המפתח אל `~/.ssh/authorized_keys` במדפסת. הקובץ הזה מקשר לקובץ באחסון הקבוע (ראו [מפתחות מורשים](#authorized-keys)).
 3. התחברו עם המפתח כדי לוודא שהוא פועל:
 
    ```bash
@@ -73,16 +73,24 @@ ssh root@<printer-ip>
 
 ## מפתחות מורשים {#authorized-keys}
 
-המפתחות הציבוריים של `root` ושל `lava` מאוחסנים ב־`/oem/printer_data/dropbear/`:
+המפתחות הציבוריים מאוחסנים בתיקייה נפרדת לכל משתמש:
 
-- `/oem/printer_data/dropbear/authorized_keys_root`
-- `/oem/printer_data/dropbear/authorized_keys_lava`
+- `root`: `/oem/dropbear/authorized_keys_root`
+- `lava`: `/oem/printer_data/dropbear/authorized_keys_lava`
+
+רק `root` יכול לפתוח את `/oem/dropbear/`. הקושחה המקורית מעבירה בכל אתחול את הבעלות על כל מה שבתוך `/oem/printer_data/` אל `lava`, ולכן מפתחות `root` נשמרים מחוץ לה.
 
 בהפעלה הראשונה של SSH, ‏`~/.ssh/authorized_keys` של כל משתמש נוצר כקישור סמלי לקובץ המתאים שלעיל, כך שמפתחות שנוספים שם נשמרים לאחר הפעלה מחדש. אם `~/.ssh/authorized_keys` כבר קיים כקובץ רגיל, הוא נשאר כפי שהוא ואינו מועבר ל־`/oem`.
 
+גרסאות קודמות שמרו את מפתחות `root` בקובץ `authorized_keys_root` בתוך `/oem/printer_data/dropbear/`. בהפעלה הראשונה של SSH לאחר העדכון הקובץ מועבר אל `/oem/dropbear/`, וקישור סמלי `/root/.ssh/authorized_keys` אל הנתיב הישן מוחלף בקישור אל הנתיב החדש. ההעברה מתבצעת פעם אחת. `lava` יכל לכתוב לקובץ הישן, ולכן ודאו ש־`/oem/dropbear/authorized_keys_root` מכיל רק מפתחות שאתם מזהים.
+
+הגדרת SSH מדלגת על קובץ מפתחות או תיקייה שהם קישור סמלי, ורושמת את הנתיב ביומן.
+
 ## מפתח מארח {#host-key}
 
-מפתח המארח ed25519 שמור ב־`/oem/printer_data/dropbear/dropbear_ed25519_host_key`. אם הוא לא קיים, הוא נוצר באמצעות `dropbearkey`. מפתח שנשמר בעבר ב־`/etc/dropbear/dropbear_ed25519_host_key` מועבר לשם בהפעלה, כך שהמדפסת שומרת על אותו מפתח מארח ולקוחות SSH אינם מציגים אזהרה על שינוי מפתח.
+מפתח המארח ed25519 שמור ב־`/oem/dropbear/dropbear_ed25519_host_key`, ורק `root` יכול לקרוא אותו. אם הוא לא קיים, הוא נוצר באמצעות `dropbearkey`. מפתח `dropbear_ed25519_host_key` שנשמר בעבר ב־`/oem/printer_data/dropbear/` מועבר לשם פעם אחת, בהפעלה הראשונה של SSH לאחר העדכון. אם אין כזה, מועבר במקומו המפתח שב־`/etc/dropbear/dropbear_ed25519_host_key`. בשני המקרים המדפסת שומרת על אותו מפתח מארח ולקוחות SSH אינם מציגים אזהרה על שינוי מפתח.
+
+בשדרוג מגרסאות קודמות, מפתח המארח שהועבר נשמר קודם לכן ב־`/oem/printer_data/dropbear/`, ושם `lava` יכל לקרוא אותו. כדי ליצור מפתח חדש, מחקו את `/oem/dropbear/dropbear_ed25519_host_key`, ואת `/etc/dropbear/dropbear_ed25519_host_key` אם הוא קיים, והפעילו מחדש את SSH. לאחר מכן לקוחות SSH יציגו אזהרה על שינוי מפתח.
 
 ## שינוי סיסמאות {#changing-passwords}
 

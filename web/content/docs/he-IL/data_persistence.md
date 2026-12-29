@@ -38,7 +38,14 @@ reboot
 
 התיקייה `/home/lava/printer_data` נשמרת תמיד, ללא תלות ב־`/oem/.debug`.
 
-מפתחות SSH מורשים ומפתח המארח ed25519 נשמרים ב־`/oem/printer_data/dropbear/`, ולכן הם נשמרים גם לאחר הפעלות מחדש ושדרוגי קושחה. ראו [גישת SSH](ssh_access.md#authorized-keys).
+## מפתחות SSH {#ssh-keys}
+
+מפתחות SSH נשמרים לאחר הפעלות מחדש ושדרוגי קושחה, ללא תלות ב־`/oem/.debug`:
+
+- `/oem/dropbear/` מכילה את המפתחות המורשים של `root` ואת מפתח המארח ed25519. רק `root` יכול לפתוח אותה
+- `/oem/printer_data/dropbear/authorized_keys_lava` מכיל את המפתחות המורשים של `lava`
+
+גרסאות קודמות שמרו את כולם ב־`/oem/printer_data/dropbear/`. מפתחות `root` ומפתח המארח מועברים אל `/oem/dropbear/` פעם אחת, בהפעלה הראשונה של SSH לאחר העדכון. ראו [גישת SSH](ssh_access.md#authorized-keys).
 
 ## שדרוגי קושחה {#firmware-upgrades}
 

@@ -143,7 +143,7 @@ Odak, metin alanları, seçim kutuları ve IME ile metin oluşturma alanı dış
 
 ### Yedekleme ve geri yükleme {#backup-and-restore}
 
-**Dışa Aktar**, `extended` klasörünün `extended2.cfg` ve `klipper/` ile `moonraker/` içindeki dosyaları kapsayan kopyasını `extended-config-backup.tar.gz` olarak indirir. Bu dosyalarda saklanan parolaları ve erişim belirteçlerini içerir. Herkese açık biçimde paylaşmayın. Aygıt yazılımındaki dosyalara bağlantı olan ince ayarlar kopya olarak saklanır. Geri yüklemeden sonra yedekteki halleriyle kalırlar ve aygıt yazılımı güncellemeleri artık bunları güncellemez. Bu tür bir ayarı yeniden bağlamak için devre dışı bırakıp yeniden etkinleştirin.
+**Dışa Aktar**, `extended` klasörünün `extended2.cfg` ve `klipper/` ile `moonraker/` içindeki dosyaları kapsayan kopyasını `extended-config-backup.tar.gz` olarak indirir. Bu dosyalarda saklanan parolaları ve erişim belirteçlerini içerir. Herkese açık biçimde paylaşmayın. Aygıt yazılımındaki dosyalara bağlantı olan ince ayarlar kopya olarak saklanır. Geri yüklemeden sonra yedekteki halleriyle kalırlar ve aygıt yazılımı güncellemeleri artık bunları güncellemez. Bu tür bir ayarı yeniden bağlamak için devre dışı bırakıp yeniden etkinleştirin. Yedek, `extended/` veya `/usr/local/share/` içindeki dosyalar dışında bir yere işaret eden simgesel bağlantıları ve başka bir kullanıcıya ait dosyalara olan sabit bağlantıları içermez.
 
 Bir yedeği geri yüklemek için:
 

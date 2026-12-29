@@ -38,7 +38,14 @@ reboot
 
 不論 `/oem/.debug` 為何，`/home/lava/printer_data` 目錄一律持久保存。
 
-SSH 授權金鑰和 ed25519 主機金鑰儲存於 `/oem/printer_data/dropbear/`，因此重新開機和韌體升級後仍會保留。參閱 [SSH 存取](ssh_access.md#authorized-keys)。
+## SSH 金鑰 {#ssh-keys}
+
+不論 `/oem/.debug` 為何，SSH 金鑰在重新開機和韌體升級後都會保留：
+
+- `/oem/dropbear/` 存放 `root` 的授權金鑰和 ed25519 主機金鑰。只有 `root` 可以開啟
+- `/oem/printer_data/dropbear/authorized_keys_lava` 存放 `lava` 的授權金鑰
+
+舊版本將它們全部儲存於 `/oem/printer_data/dropbear/`。更新後 SSH 首次啟動時，`root` 的金鑰和主機金鑰會移至 `/oem/dropbear/`，且只移動一次。參閱 [SSH 存取](ssh_access.md#authorized-keys)。
 
 ## 韌體升級 {#firmware-upgrades}
 

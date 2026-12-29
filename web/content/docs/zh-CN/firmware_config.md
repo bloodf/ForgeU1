@@ -143,7 +143,7 @@ Firmware Config 一次运行一个更改。其他更改运行时启动的新更�
 
 ### 备份与恢复 {#backup-and-restore}
 
-**导出**会下载 `extended-config-backup.tar.gz`，即包含 `extended2.cfg` 以及 `klipper/` 和 `moonraker/` 中文件的 `extended` 文件夹副本。它包含这些文件中存储的所有密码和令牌，因此请勿公开分享。指向固件中文件的调整项会作为副本保存。恢复后它们保持备份中的状态，固件升级不再更新它们。要重新链接此类调整项，请将其禁用并重新启用。
+**导出**会下载 `extended-config-backup.tar.gz`，即包含 `extended2.cfg` 以及 `klipper/` 和 `moonraker/` 中文件的 `extended` 文件夹副本。它包含这些文件中存储的所有密码和令牌，因此请勿公开分享。指向固件中文件的调整项会作为副本保存。恢复后它们保持备份中的状态，固件升级不再更新它们。要重新链接此类调整项，请将其禁用并重新启用。备份不包含指向 `extended/` 或 `/usr/local/share/` 中文件以外内容的符号链接，也不包含指向其他用户所拥有文件的硬链接。
 
 恢复备份：
 

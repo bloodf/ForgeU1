@@ -38,7 +38,14 @@ reboot
 
 O diretório `/home/lava/printer_data` sempre persiste, independentemente de `/oem/.debug`.
 
-As chaves SSH autorizadas e a chave ed25519 do host são armazenadas em `/oem/printer_data/dropbear/`, portanto persistem entre reinicializações e atualizações de firmware. Consulte [Acesso SSH](ssh_access.md#authorized-keys).
+## Chaves SSH {#ssh-keys}
+
+As chaves SSH persistem entre reinicializações e atualizações de firmware, independentemente de `/oem/.debug`:
+
+- `/oem/dropbear/` contém as chaves autorizadas de `root` e a chave ed25519 do host. Somente `root` pode abri-lo
+- `/oem/printer_data/dropbear/authorized_keys_lava` contém as chaves autorizadas de `lava`
+
+Versões anteriores armazenavam todas em `/oem/printer_data/dropbear/`. As chaves de `root` e a chave do host são movidas para `/oem/dropbear/` uma única vez, na primeira inicialização do SSH após a atualização. Consulte [Acesso SSH](ssh_access.md#authorized-keys).
 
 ## Atualizações de firmware {#firmware-upgrades}
 

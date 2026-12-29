@@ -38,7 +38,14 @@ reboot
 
 `/home/lava/printer_data` 디렉터리는 `/oem/.debug`에 관계없이 항상 유지됩니다.
 
-SSH 인증 키와 ed25519 호스트 키는 `/oem/printer_data/dropbear/`에 저장되므로 재부팅하거나 펌웨어를 업그레이드해도 유지됩니다. [SSH 접속](ssh_access.md#authorized-keys)을 참조하세요.
+## SSH 키 {#ssh-keys}
+
+SSH 키는 `/oem/.debug`에 관계없이 재부팅하거나 펌웨어를 업그레이드해도 유지됩니다.
+
+- `/oem/dropbear/`에는 `root`의 인증 키와 ed25519 호스트 키가 있습니다. `root`만 열 수 있습니다
+- `/oem/printer_data/dropbear/authorized_keys_lava`에는 `lava`의 인증 키가 있습니다
+
+이전 버전은 이 모두를 `/oem/printer_data/dropbear/`에 저장했습니다. `root` 키와 호스트 키는 업데이트 후 SSH가 처음 시작될 때 한 번만 `/oem/dropbear/`로 이동합니다. [SSH 접속](ssh_access.md#authorized-keys)을 참조하세요.
 
 ## 펌웨어 업그레이드 {#firmware-upgrades}
 

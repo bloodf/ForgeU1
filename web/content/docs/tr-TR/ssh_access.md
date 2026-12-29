@@ -52,7 +52,7 @@ Açık anahtarınızı yüklemek için parola ile oturum açma gerekir. `Enabled
    ssh-copy-id -i ~/.ssh/id_ed25519.pub lava@<printer-ip>
    ```
 
-   `ssh-copy-id`, anahtarı yazıcıdaki `~/.ssh/authorized_keys` dosyasının sonuna ekler. Bu dosya `/oem/printer_data/dropbear/` içinde saklanır (bkz. [yetkili anahtarlar](#authorized-keys)).
+   `ssh-copy-id`, anahtarı yazıcıdaki `~/.ssh/authorized_keys` dosyasının sonuna ekler. Bu dosya kalıcı depolamadaki bir dosyaya bağlantıdır (bkz. [yetkili anahtarlar](#authorized-keys)).
 3. Anahtarın çalıştığını doğrulamak için anahtarla oturum açın:
 
    ```bash
@@ -73,16 +73,24 @@ ssh root@<printer-ip>
 
 ## Yetkili anahtarlar {#authorized-keys}
 
-`root` ve `lava` kullanıcılarının açık anahtarları `/oem/printer_data/dropbear/` konumunda saklanır:
+Açık anahtarlar her kullanıcı için ayrı bir dizinde saklanır:
 
-- `/oem/printer_data/dropbear/authorized_keys_root`
-- `/oem/printer_data/dropbear/authorized_keys_lava`
+- `root`: `/oem/dropbear/authorized_keys_root`
+- `lava`: `/oem/printer_data/dropbear/authorized_keys_lava`
+
+`/oem/dropbear/` dizinini yalnızca `root` açabilir. Orijinal aygıt yazılımı her açılışta `/oem/printer_data/` içindeki her şeyin sahipliğini `lava` kullanıcısına verir, bu yüzden `root` anahtarları bu dizinin dışında tutulur.
 
 SSH ilk kez başlatıldığında her kullanıcının `~/.ssh/authorized_keys` dosyası, yukarıda belirtilen dosyaya simgesel bağlantı olarak oluşturulur ve eklenen anahtarlar yeniden başlatmalarda korunur. `~/.ssh/authorized_keys` zaten normal bir dosya olarak varsa olduğu gibi bırakılır ve `/oem` konumuna taşınmaz.
 
+Önceki sürümler `root` anahtarlarını `/oem/printer_data/dropbear/` içindeki `authorized_keys_root` dosyasında saklıyordu. Güncellemeden sonra SSH ilk kez başlatıldığında bu dosya `/oem/dropbear/` konumuna taşınır ve eski yola işaret eden `/root/.ssh/authorized_keys` simgesel bağlantısı yeni yola işaret edenle değiştirilir. Taşıma bir kez yapılır. `lava` eski dosyaya yazabiliyordu, bu nedenle `/oem/dropbear/authorized_keys_root` dosyasında yalnızca tanıdığınız anahtarların bulunduğunu kontrol edin.
+
+SSH kurulumu, simgesel bağlantı olan anahtar dosyalarını veya dizinlerini atlar ve yolu günlüğe kaydeder.
+
 ## Ana makine anahtarı {#host-key}
 
-Ed25519 ana makine anahtarı `/oem/printer_data/dropbear/dropbear_ed25519_host_key` konumunda saklanır. Bu konumda anahtar yoksa `dropbearkey` ile oluşturulur. Önceden `/etc/dropbear/dropbear_ed25519_host_key` konumunda bulunan anahtar açılışta buraya taşınır. Böylece yazıcı aynı ana makine anahtarını korur ve SSH istemcileri anahtar değişikliği uyarısı göstermez.
+Ed25519 ana makine anahtarı `/oem/dropbear/dropbear_ed25519_host_key` konumunda saklanır ve yalnızca `root` okuyabilir. Bu konumda anahtar yoksa `dropbearkey` ile oluşturulur. Önceden `/oem/printer_data/dropbear/` içinde bulunan `dropbear_ed25519_host_key` anahtarı, güncellemeden sonra SSH ilk kez başlatıldığında bir kez buraya taşınır. Böyle bir anahtar yoksa onun yerine `/etc/dropbear/dropbear_ed25519_host_key` konumundaki anahtar taşınır. Her iki durumda da yazıcı aynı ana makine anahtarını korur ve SSH istemcileri anahtar değişikliği uyarısı göstermez.
+
+Önceki derlemelerden yükseltmelerde, taşınan ana makine anahtarı daha önce `lava` kullanıcısının okuyabildiği `/oem/printer_data/dropbear/` konumunda saklanıyordu. Yeni bir anahtar oluşturmak için `/oem/dropbear/dropbear_ed25519_host_key` dosyasını ve varsa `/etc/dropbear/dropbear_ed25519_host_key` dosyasını silip SSH'yi yeniden başlatın. Bundan sonra SSH istemcileri anahtar değişikliği uyarısı gösterir.
 
 ## Parolaları değiştirme {#changing-passwords}
 

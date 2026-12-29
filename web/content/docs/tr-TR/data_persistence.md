@@ -38,7 +38,14 @@ reboot
 
 `/home/lava/printer_data` dizini `/oem/.debug` değerinden bağımsız olarak her zaman korunur.
 
-Yetkili SSH anahtarları ve ed25519 ana makine anahtarı `/oem/printer_data/dropbear/` konumunda saklanır. Bu nedenle yeniden başlatmalarda ve aygıt yazılımı güncellemelerinde korunur. [SSH erişimi](ssh_access.md#authorized-keys) belgesine bakın.
+## SSH anahtarları {#ssh-keys}
+
+SSH anahtarları `/oem/.debug` değerinden bağımsız olarak yeniden başlatmalarda ve aygıt yazılımı güncellemelerinde korunur:
+
+- `/oem/dropbear/`, `root` kullanıcısının yetkili anahtarlarını ve ed25519 ana makine anahtarını tutar. Bu dizini yalnızca `root` açabilir
+- `/oem/printer_data/dropbear/authorized_keys_lava`, `lava` kullanıcısının yetkili anahtarlarını tutar
+
+Önceki sürümler bunların tümünü `/oem/printer_data/dropbear/` içinde saklıyordu. `root` anahtarları ve ana makine anahtarı, güncellemeden sonra SSH ilk kez başlatıldığında bir kez `/oem/dropbear/` konumuna taşınır. [SSH erişimi](ssh_access.md#authorized-keys) belgesine bakın.
 
 ## Aygıt yazılımı güncellemeleri {#firmware-upgrades}
 

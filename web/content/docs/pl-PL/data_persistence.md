@@ -38,7 +38,14 @@ reboot
 
 Katalog `/home/lava/printer_data` jest zawsze zachowywany, niezależnie od `/oem/.debug`.
 
-Autoryzowane klucze SSH i klucz hosta ed25519 są przechowywane w `/oem/printer_data/dropbear/`, więc przetrwają ponowne uruchomienia i aktualizacje oprogramowania układowego. Zobacz [Dostęp przez SSH](ssh_access.md#authorized-keys).
+## Klucze SSH {#ssh-keys}
+
+Klucze SSH przetrwają ponowne uruchomienia i aktualizacje oprogramowania układowego, niezależnie od `/oem/.debug`:
+
+- `/oem/dropbear/` zawiera autoryzowane klucze `root` i klucz hosta ed25519. Tylko `root` może go otworzyć
+- `/oem/printer_data/dropbear/authorized_keys_lava` zawiera autoryzowane klucze `lava`
+
+Wcześniejsze wersje przechowywały je wszystkie w `/oem/printer_data/dropbear/`. Klucze `root` i klucz hosta są przenoszone do `/oem/dropbear/` jednorazowo, przy pierwszym uruchomieniu SSH po aktualizacji. Zobacz [Dostęp przez SSH](ssh_access.md#authorized-keys).
 
 ## Aktualizacje oprogramowania układowego {#firmware-upgrades}
 

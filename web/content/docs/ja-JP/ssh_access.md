@@ -52,7 +52,7 @@ v1.2.0 以降では、プリンターの GUI が SSH アクセスに標準対応
    ssh-copy-id -i ~/.ssh/id_ed25519.pub lava@<printer-ip>
    ```
 
-   `ssh-copy-id` は、プリンター上の `~/.ssh/authorized_keys` に鍵を追記します。このファイルは `/oem/printer_data/dropbear/` に保存されています（[許可済み公開鍵](#authorized-keys) を参照）。
+   `ssh-copy-id` は、プリンター上の `~/.ssh/authorized_keys` に鍵を追記します。このファイルは永続ストレージ上のファイルへのリンクです（[許可済み公開鍵](#authorized-keys) を参照）。
 3. 鍵でログインして動作を確認します。
 
    ```bash
@@ -73,16 +73,24 @@ ssh root@<printer-ip>
 
 ## 許可済み公開鍵 {#authorized-keys}
 
-`root` と `lava` の公開鍵は `/oem/printer_data/dropbear/` に保存されます。
+公開鍵はユーザーごとに別のディレクトリに保存されます。
 
-- `/oem/printer_data/dropbear/authorized_keys_root`
-- `/oem/printer_data/dropbear/authorized_keys_lava`
+- `root`: `/oem/dropbear/authorized_keys_root`
+- `lava`: `/oem/printer_data/dropbear/authorized_keys_lava`
+
+`/oem/dropbear/` を開けるのは `root` だけです。純正ファームウェアは起動のたびに `/oem/printer_data/` 内のすべてを `lava` の所有にするため、`root` の鍵はその外に置きます。
 
 SSH の初回起動時に、ユーザーごとの `~/.ssh/authorized_keys` が上記の対応ファイルへのシンボリックリンクとして作成されます。そこに追加した鍵は再起動後も保持されます。`~/.ssh/authorized_keys` が通常ファイルとして既に存在する場合は、そのまま保持し、`/oem` には移動しません。
 
+以前のバージョンは `root` の鍵を `/oem/printer_data/dropbear/` 内の `authorized_keys_root` に保存していました。更新後に SSH が初めて起動すると、このファイルは `/oem/dropbear/` に移され、古いパスを指すシンボリックリンク `/root/.ssh/authorized_keys` は新しいパスを指すものに置き換えられます。移動は一度だけです。古いファイルには `lava` が書き込めたため、`/oem/dropbear/authorized_keys_root` に見覚えのある鍵だけが並んでいることを確認してください。
+
+SSH のセットアップは、シンボリックリンクになっている鍵ファイルやディレクトリをスキップし、そのパスをログに記録します。
+
 ## ホスト鍵 {#host-key}
 
-ed25519 ホスト鍵は `/oem/printer_data/dropbear/dropbear_ed25519_host_key` に保存されます。ファイルがなければ `dropbearkey` で生成します。以前 `/etc/dropbear/dropbear_ed25519_host_key` に保存されていた鍵は、起動時にこの場所に移されます。プリンターは同じホスト鍵を使い続けるため、SSH クライアントは鍵が変更されたという警告を表示しません。
+ed25519 ホスト鍵は `/oem/dropbear/dropbear_ed25519_host_key` に保存され、`root` だけが読めます。ファイルがなければ `dropbearkey` で生成します。以前 `/oem/printer_data/dropbear/` にあった `dropbear_ed25519_host_key` は、更新後に SSH が初めて起動するときに一度だけこの場所へ移されます。それがない場合は、代わりに `/etc/dropbear/dropbear_ed25519_host_key` の鍵が移されます。どちらの場合もプリンターは同じホスト鍵を使い続けるため、SSH クライアントは鍵が変更されたという警告を表示しません。
+
+以前のビルドから更新した場合、移行されたホスト鍵はそれまで `/oem/printer_data/dropbear/` に保存されていて、`lava` が読める状態でした。新しい鍵を生成するには、`/oem/dropbear/dropbear_ed25519_host_key` と、存在する場合は `/etc/dropbear/dropbear_ed25519_host_key` を削除してから SSH を再起動してください。その後、SSH クライアントは鍵が変更されたという警告を表示します。
 
 ## パスワードの変更 {#changing-passwords}
 

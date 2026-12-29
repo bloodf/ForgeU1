@@ -52,7 +52,7 @@ v1.2.0부터 프린터 GUI에서 SSH 접속을 기본 지원합니다.
    ssh-copy-id -i ~/.ssh/id_ed25519.pub lava@<printer-ip>
    ```
 
-   `ssh-copy-id`은 프린터의 `~/.ssh/authorized_keys`에 키를 추가합니다. 이 파일은 `/oem/printer_data/dropbear/`에 저장됩니다([인증된 키](#authorized-keys) 참조).
+   `ssh-copy-id`은 프린터의 `~/.ssh/authorized_keys`에 키를 추가합니다. 이 파일은 영구 저장소의 파일에 연결되어 있습니다([인증된 키](#authorized-keys) 참조).
 3. 키로 로그인하여 작동하는지 확인하세요.
 
    ```bash
@@ -73,16 +73,24 @@ ssh root@<printer-ip>
 
 ## 인증된 키 {#authorized-keys}
 
-`root` 및 `lava`의 공개 키는 `/oem/printer_data/dropbear/`에 저장됩니다.
+공개 키는 사용자마다 별도의 디렉터리에 저장됩니다.
 
-- `/oem/printer_data/dropbear/authorized_keys_root`
-- `/oem/printer_data/dropbear/authorized_keys_lava`
+- `root`: `/oem/dropbear/authorized_keys_root`
+- `lava`: `/oem/printer_data/dropbear/authorized_keys_lava`
+
+`/oem/dropbear/`는 `root`만 열 수 있습니다. 순정 펌웨어는 부팅할 때마다 `/oem/printer_data/`의 모든 항목을 `lava` 소유로 바꾸므로 `root` 키는 그 밖에 보관합니다.
 
 SSH가 처음 시작될 때 각 사용자의 `~/.ssh/authorized_keys`은 위에 나열된 해당 파일을 가리키는 심볼릭 링크로 만들어집니다. 여기에 추가한 키는 재부팅해도 유지됩니다. `~/.ssh/authorized_keys`가 이미 일반 파일로 존재하면 그대로 두며 `/oem`으로 옮기지 않습니다.
 
+이전 버전은 `root` 키를 `/oem/printer_data/dropbear/`의 `authorized_keys_root`에 저장했습니다. 업데이트 후 SSH가 처음 시작될 때 이 파일은 `/oem/dropbear/`로 이동하며, 이전 경로를 가리키는 `/root/.ssh/authorized_keys` 심볼릭 링크는 새 경로를 가리키는 링크로 교체됩니다. 이동은 한 번만 이루어집니다. 이전 파일에는 `lava`가 쓸 수 있었으므로 `/oem/dropbear/authorized_keys_root`에 알고 있는 키만 있는지 확인하세요.
+
+SSH 설정은 심볼릭 링크인 키 파일이나 디렉터리를 건너뛰고 해당 경로를 로그에 남깁니다.
+
 ## 호스트 키 {#host-key}
 
-ed25519 호스트 키는 `/oem/printer_data/dropbear/dropbear_ed25519_host_key`에 저장됩니다. 없으면 `dropbearkey`로 생성합니다. 이전에 `/etc/dropbear/dropbear_ed25519_host_key`에 있던 키는 시작할 때 새 위치로 이동하므로 프린터가 같은 호스트 키를 유지하며 SSH 클라이언트에 키 변경 경고가 표시되지 않습니다.
+ed25519 호스트 키는 `/oem/dropbear/dropbear_ed25519_host_key`에 저장되며 `root`만 읽을 수 있습니다. 없으면 `dropbearkey`로 생성합니다. 이전에 `/oem/printer_data/dropbear/`에 있던 `dropbear_ed25519_host_key`는 업데이트 후 SSH가 처음 시작될 때 한 번만 새 위치로 이동합니다. 해당 키가 없으면 대신 `/etc/dropbear/dropbear_ed25519_host_key`의 키가 이동합니다. 두 경우 모두 프린터가 같은 호스트 키를 유지하며 SSH 클라이언트에 키 변경 경고가 표시되지 않습니다.
+
+이전 빌드에서 업그레이드한 경우, 이전된 호스트 키는 원래 `/oem/printer_data/dropbear/`에 저장되어 있어 `lava`가 읽을 수 있었습니다. 새 키를 생성하려면 `/oem/dropbear/dropbear_ed25519_host_key`와 `/etc/dropbear/dropbear_ed25519_host_key`(있는 경우)를 삭제한 다음 SSH를 다시 시작하세요. 그러면 SSH 클라이언트에 키 변경 경고가 표시됩니다.
 
 ## 비밀번호 변경 {#changing-passwords}
 

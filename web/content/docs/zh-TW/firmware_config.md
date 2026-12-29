@@ -143,7 +143,7 @@ title: "韌體設定"
 
 ### 備份與還原 {#backup-and-restore}
 
-**匯出**會下載 `extended-config-backup.tar.gz`，其中包含 `extended` 資料夾及 `extended2.cfg`、`klipper/` 和 `moonraker/` 中的檔案副本。這些檔案包含其中儲存的密碼與權杖，請勿公開分享。連結至韌體檔案的微調會儲存為副本。還原後，它們會維持備份中的狀態，韌體升級不再更新這些檔案。若要重新連結此類微調，請將其停用再啟用。
+**匯出**會下載 `extended-config-backup.tar.gz`，其中包含 `extended` 資料夾及 `extended2.cfg`、`klipper/` 和 `moonraker/` 中的檔案副本。這些檔案包含其中儲存的密碼與權杖，請勿公開分享。連結至韌體檔案的微調會儲存為副本。還原後，它們會維持備份中的狀態，韌體升級不再更新這些檔案。若要重新連結此類微調，請將其停用再啟用。備份不包含指向 `extended/` 或 `/usr/local/share/` 中檔案以外內容的符號連結，也不包含指向其他使用者所擁有檔案的硬連結。
 
 還原備份：
 

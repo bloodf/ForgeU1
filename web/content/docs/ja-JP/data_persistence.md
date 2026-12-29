@@ -38,7 +38,14 @@ reboot
 
 `/home/lava/printer_data` ディレクトリは、`/oem/.debug` にかかわらず常に保持されます。
 
-SSH の許可済み公開鍵と ed25519 ホスト鍵は `/oem/printer_data/dropbear/` に保存されるため、再起動やファームウェア更新後も保持されます。[SSH アクセス](ssh_access.md#authorized-keys) を参照してください。
+## SSH 鍵 {#ssh-keys}
+
+SSH の鍵は `/oem/.debug` にかかわらず、再起動やファームウェア更新後も保持されます。
+
+- `/oem/dropbear/` には `root` の許可済み公開鍵と ed25519 ホスト鍵があります。開けるのは `root` だけです
+- `/oem/printer_data/dropbear/authorized_keys_lava` には `lava` の許可済み公開鍵があります
+
+以前のバージョンはこれらをすべて `/oem/printer_data/dropbear/` に保存していました。`root` の鍵とホスト鍵は、更新後に SSH が初めて起動するときに一度だけ `/oem/dropbear/` へ移されます。[SSH アクセス](ssh_access.md#authorized-keys) を参照してください。
 
 ## ファームウェアの更新 {#firmware-upgrades}
 

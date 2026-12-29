@@ -52,7 +52,7 @@ title: "Доступ по SSH"
    ssh-copy-id -i ~/.ssh/id_ed25519.pub lava@<printer-ip>
    ```
 
-   `ssh-copy-id` добавляет ключ в `~/.ssh/authorized_keys` на принтере. Этот файл хранится в `/oem/printer_data/dropbear/` (см. [Разрешённые ключи](#authorized-keys)).
+   `ssh-copy-id` добавляет ключ в `~/.ssh/authorized_keys` на принтере. Этот файл — ссылка на файл в постоянном хранилище (см. [Разрешённые ключи](#authorized-keys)).
 3. Войдите по ключу, чтобы проверить его:
 
    ```bash
@@ -73,16 +73,24 @@ ssh root@<printer-ip>
 
 ## Разрешённые ключи {#authorized-keys}
 
-Открытые ключи пользователей `root` и `lava` хранятся в `/oem/printer_data/dropbear/`:
+Открытые ключи хранятся в отдельной папке для каждого пользователя:
 
-- `/oem/printer_data/dropbear/authorized_keys_root`
-- `/oem/printer_data/dropbear/authorized_keys_lava`
+- `root`: `/oem/dropbear/authorized_keys_root`
+- `lava`: `/oem/printer_data/dropbear/authorized_keys_lava`
+
+Открыть `/oem/dropbear/` может только `root`. Заводская прошивка при каждой загрузке передаёт всё содержимое `/oem/printer_data/` пользователю `lava`, поэтому ключи `root` хранятся вне этой папки.
 
 При первом запуске SSH для каждого пользователя создаётся `~/.ssh/authorized_keys` — символическая ссылка на указанный выше файл. Добавленные туда ключи сохраняются после перезагрузки. Если `~/.ssh/authorized_keys` уже существует как обычный файл, он остаётся на месте без изменений и не переносится в `/oem`.
 
+Прежние версии хранили ключи `root` в файле `authorized_keys_root` в `/oem/printer_data/dropbear/`. При первом запуске SSH после обновления этот файл переносится в `/oem/dropbear/`, а символическая ссылка `/root/.ssh/authorized_keys` на старый путь заменяется ссылкой на новый. Перенос выполняется один раз. Пользователь `lava` мог изменять старый файл, поэтому убедитесь, что в `/oem/dropbear/authorized_keys_root` есть только знакомые вам ключи.
+
+Настройка SSH пропускает файлы и папки ключей, являющиеся символическими ссылками, и записывает путь в журнал.
+
 ## Ключ хоста {#host-key}
 
-Ключ хоста ed25519 хранится в `/oem/printer_data/dropbear/dropbear_ed25519_host_key`. Если ключа нет, он создаётся командой `dropbearkey`. Прежний ключ из `/etc/dropbear/dropbear_ed25519_host_key` при запуске переносится туда, поэтому ключ хоста принтера остаётся прежним и клиенты SSH не предупреждают о его смене.
+Ключ хоста ed25519 хранится в `/oem/dropbear/dropbear_ed25519_host_key`, прочитать его может только `root`. Если ключа нет, он создаётся командой `dropbearkey`. Прежний ключ `dropbear_ed25519_host_key` из `/oem/printer_data/dropbear/` переносится туда один раз, при первом запуске SSH после обновления. Если его нет, вместо него переносится ключ из `/etc/dropbear/dropbear_ed25519_host_key`. В обоих случаях ключ хоста принтера остаётся прежним и клиенты SSH не предупреждают о его смене.
+
+При обновлении с прежних сборок перенесённый ключ хоста раньше хранился в `/oem/printer_data/dropbear/`, где `lava` мог его прочитать. Чтобы создать новый ключ, удалите `/oem/dropbear/dropbear_ed25519_host_key` и, если он существует, `/etc/dropbear/dropbear_ed25519_host_key`, затем перезапустите SSH. После этого клиенты SSH предупредят о смене ключа.
 
 ## Смена паролей {#changing-passwords}
 

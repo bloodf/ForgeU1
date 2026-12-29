@@ -52,7 +52,7 @@ title: "SSH 存取"
    ssh-copy-id -i ~/.ssh/id_ed25519.pub lava@<printer-ip>
    ```
 
-   `ssh-copy-id` 會將金鑰附加至印表機上的 `~/.ssh/authorized_keys`，該檔案儲存於 `/oem/printer_data/dropbear/`（參閱[授權金鑰](#authorized-keys)）。
+   `ssh-copy-id` 會將金鑰附加至印表機上的 `~/.ssh/authorized_keys`，該檔案會連結至持久儲存空間上的檔案（參閱[授權金鑰](#authorized-keys)）。
 3. 使用金鑰登入以確認可用：
 
    ```bash
@@ -73,16 +73,24 @@ ssh root@<printer-ip>
 
 ## 授權金鑰 {#authorized-keys}
 
-`root` 和 `lava` 的公開金鑰儲存於 `/oem/printer_data/dropbear/`：
+每位使用者的公開金鑰儲存於各自獨立的目錄：
 
-- `/oem/printer_data/dropbear/authorized_keys_root`
-- `/oem/printer_data/dropbear/authorized_keys_lava`
+- `root`：`/oem/dropbear/authorized_keys_root`
+- `lava`：`/oem/printer_data/dropbear/authorized_keys_lava`
+
+只有 `root` 可以開啟 `/oem/dropbear/`。原廠韌體會在每次開機時將 `/oem/printer_data/` 中的所有內容交給 `lava`，因此 `root` 的金鑰存放在該目錄之外。
 
 SSH 首次啟動時，每位使用者的 `~/.ssh/authorized_keys` 都會建立為指向上述檔案的符號連結，因此加入其中的金鑰在重新開機後仍會保留。若 `~/.ssh/authorized_keys` 已是一般檔案，則保持不變，也不會移至 `/oem`。
 
+舊版本將 `root` 的金鑰儲存於 `/oem/printer_data/dropbear/` 下的 `authorized_keys_root`。更新後 SSH 首次啟動時，該檔案會移至 `/oem/dropbear/`，指向舊路徑的 `/root/.ssh/authorized_keys` 符號連結會換成指向新路徑的連結。此移動只執行一次。`lava` 曾可寫入舊檔案，因此請確認 `/oem/dropbear/authorized_keys_root` 只列出您認得的金鑰。
+
+SSH 設定會略過屬於符號連結的金鑰檔案或目錄，並將路徑記錄於日誌。
+
 ## 主機金鑰 {#host-key}
 
-ed25519 主機金鑰儲存於 `/oem/printer_data/dropbear/dropbear_ed25519_host_key`。若不存在，則使用 `dropbearkey` 產生。先前位於 `/etc/dropbear/dropbear_ed25519_host_key` 的金鑰會在啟動時移至該處，因此印表機保留相同的主機金鑰，SSH 用戶端不會顯示金鑰變更警告。
+ed25519 主機金鑰儲存於 `/oem/dropbear/dropbear_ed25519_host_key`，只有 `root` 可以讀取。若不存在，則使用 `dropbearkey` 產生。先前位於 `/oem/printer_data/dropbear/` 的 `dropbear_ed25519_host_key` 會在更新後 SSH 首次啟動時移至該處，且只移動一次。若沒有該金鑰，則改為移動 `/etc/dropbear/dropbear_ed25519_host_key` 的金鑰。兩種情況下印表機都保留相同的主機金鑰，SSH 用戶端不會顯示金鑰變更警告。
+
+從舊版本升級時，遷移的主機金鑰先前儲存於 `/oem/printer_data/dropbear/`，`lava` 可以讀取。若要產生新金鑰，請刪除 `/oem/dropbear/dropbear_ed25519_host_key`，以及 `/etc/dropbear/dropbear_ed25519_host_key`（如果存在），然後重新啟動 SSH。之後 SSH 用戶端會顯示金鑰變更警告。
 
 ## 變更密碼 {#changing-passwords}
 

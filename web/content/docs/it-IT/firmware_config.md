@@ -143,7 +143,7 @@ Quando il focus è fuori dai campi di testo, dai selettori e dalla composizione 
 
 ### Backup e ripristino {#backup-and-restore}
 
-**Esporta** scarica `extended-config-backup.tar.gz`, una copia della cartella `extended` con `extended2.cfg` e i file in `klipper/` e `moonraker/`. Contiene eventuali password e token memorizzati in questi file, quindi non condividerla pubblicamente. Le modifiche che sono collegamenti a file nel firmware vengono memorizzate come copie. Dopo un ripristino rimangono come nel backup e gli aggiornamenti firmware non le aggiornano più. Per ricollegare una modifica, disabilitala e riabilitala.
+**Esporta** scarica `extended-config-backup.tar.gz`, una copia della cartella `extended` con `extended2.cfg` e i file in `klipper/` e `moonraker/`. Contiene eventuali password e token memorizzati in questi file, quindi non condividerla pubblicamente. Le modifiche che sono collegamenti a file nel firmware vengono memorizzate come copie. Dopo un ripristino rimangono come nel backup e gli aggiornamenti firmware non le aggiornano più. Per ricollegare una modifica, disabilitala e riabilitala. Il backup esclude i collegamenti simbolici che puntano a qualcosa di diverso dai file in `extended/` o `/usr/local/share/`, e i collegamenti fisici a file che appartengono a un altro utente.
 
 Per ripristinare un backup:
 

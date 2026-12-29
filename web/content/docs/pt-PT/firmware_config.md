@@ -143,7 +143,7 @@ Quando o foco está fora de campos de texto, seletores e composição IME:
 
 ### Cópia de segurança e restauro {#backup-and-restore}
 
-**Exportar** transfere `extended-config-backup.tar.gz`, uma cópia da pasta `extended` com `extended2.cfg` e os ficheiros em `klipper/` e `moonraker/`. Contém quaisquer palavras-passe e tokens guardados nesses ficheiros, pelo que não deve ser partilhada publicamente. Os ajustes que são ligações a ficheiros no firmware são guardados como cópias. Após o restauro, mantêm-se como estavam na cópia de segurança e as atualizações de firmware deixam de os atualizar. Para voltar a associar um desses ajustes, desative-o e ative-o.
+**Exportar** transfere `extended-config-backup.tar.gz`, uma cópia da pasta `extended` com `extended2.cfg` e os ficheiros em `klipper/` e `moonraker/`. Contém quaisquer palavras-passe e tokens guardados nesses ficheiros, pelo que não deve ser partilhada publicamente. Os ajustes que são ligações a ficheiros no firmware são guardados como cópias. Após o restauro, mantêm-se como estavam na cópia de segurança e as atualizações de firmware deixam de os atualizar. Para voltar a associar um desses ajustes, desative-o e ative-o. A cópia de segurança exclui ligações simbólicas para algo que não sejam ficheiros em `extended/` ou `/usr/local/share/`, e ligações físicas para ficheiros que pertençam a outro utilizador.
 
 Para restaurar uma cópia de segurança:
 

@@ -52,7 +52,7 @@ O login por senha é necessário para enviar sua chave pública, portanto faça 
    ssh-copy-id -i ~/.ssh/id_ed25519.pub lava@<printer-ip>
    ```
 
-   `ssh-copy-id` adiciona a chave a `~/.ssh/authorized_keys` na impressora, que é o arquivo armazenado em `/oem/printer_data/dropbear/` (consulte [Chaves autorizadas](#authorized-keys)).
+   `ssh-copy-id` adiciona a chave a `~/.ssh/authorized_keys` na impressora, que aponta para um arquivo no armazenamento persistente (consulte [Chaves autorizadas](#authorized-keys)).
 3. Entre com a chave para confirmar que funciona:
 
    ```bash
@@ -73,16 +73,24 @@ Substitua `<printer-ip>` pelo endereço IP da impressora.
 
 ## Chaves autorizadas {#authorized-keys}
 
-Chaves públicas para `root` e `lava` são armazenadas em `/oem/printer_data/dropbear/`:
+As chaves públicas são armazenadas em um diretório separado para cada usuário:
 
-- `/oem/printer_data/dropbear/authorized_keys_root`
-- `/oem/printer_data/dropbear/authorized_keys_lava`
+- `root`: `/oem/dropbear/authorized_keys_root`
+- `lava`: `/oem/printer_data/dropbear/authorized_keys_lava`
+
+Somente `root` pode abrir `/oem/dropbear/`. O firmware original entrega a `lava` tudo o que está em `/oem/printer_data/` a cada inicialização, por isso as chaves de `root` ficam fora dele.
 
 Na primeira inicialização do SSH, o `~/.ssh/authorized_keys` de cada usuário é criado como link simbólico para seu arquivo acima, portanto as chaves adicionadas nele persistem entre reinicializações. Se `~/.ssh/authorized_keys` já existir como arquivo comum, ele permanece inalterado e não é movido para `/oem`.
 
+Versões anteriores armazenavam as chaves de `root` em `authorized_keys_root`, dentro de `/oem/printer_data/dropbear/`. Na primeira inicialização do SSH após a atualização, esse arquivo é movido para `/oem/dropbear/`, e um link simbólico `/root/.ssh/authorized_keys` para o caminho antigo é substituído por um para o novo. A movimentação acontece uma única vez. `lava` podia gravar no arquivo antigo, portanto verifique se `/oem/dropbear/authorized_keys_root` lista apenas chaves que você reconhece.
+
+A configuração do SSH ignora arquivos ou diretórios de chaves que sejam links simbólicos e registra o caminho no log.
+
 ## Chave do host {#host-key}
 
-A chave ed25519 do host é armazenada em `/oem/printer_data/dropbear/dropbear_ed25519_host_key`. Se não existir, é gerada com `dropbearkey`. Uma chave anteriormente em `/etc/dropbear/dropbear_ed25519_host_key` é movida para lá na inicialização, portanto a impressora mantém a mesma chave de host e os clientes SSH não exibem aviso de chave alterada.
+A chave ed25519 do host é armazenada em `/oem/dropbear/dropbear_ed25519_host_key`, que somente `root` pode ler. Se não existir, é gerada com `dropbearkey`. Uma chave `dropbear_ed25519_host_key` anteriormente em `/oem/printer_data/dropbear/` é movida para lá uma única vez, na primeira inicialização do SSH após a atualização. Se não houver nenhuma, a chave em `/etc/dropbear/dropbear_ed25519_host_key` é movida no lugar. Nos dois casos a impressora mantém a mesma chave de host e os clientes SSH não exibem aviso de chave alterada.
+
+Em atualizações a partir de builds anteriores, a chave de host migrada ficava armazenada em `/oem/printer_data/dropbear/`, onde `lava` podia lê-la. Para gerar uma chave nova, exclua `/oem/dropbear/dropbear_ed25519_host_key`, e `/etc/dropbear/dropbear_ed25519_host_key` se existir, e reinicie o SSH. Os clientes SSH passam então a exibir um aviso de chave alterada.
 
 ## Alterar senhas {#changing-passwords}
 

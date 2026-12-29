@@ -38,7 +38,14 @@ reboot
 
 Das Verzeichnis `/home/lava/printer_data` bleibt unabhängig von `/oem/.debug` immer erhalten.
 
-Autorisierte SSH-Schlüssel und der ed25519-Hostschlüssel liegen in `/oem/printer_data/dropbear/` und bleiben deshalb bei Neustarts und Firmware-Updates erhalten. Siehe [SSH-Zugriff](ssh_access.md#authorized-keys).
+## SSH-Schlüssel {#ssh-keys}
+
+SSH-Schlüssel bleiben unabhängig von `/oem/.debug` bei Neustarts und Firmware-Updates erhalten:
+
+- `/oem/dropbear/` enthält die autorisierten Schlüssel für `root` und den ed25519-Hostschlüssel. Nur `root` kann das Verzeichnis öffnen
+- `/oem/printer_data/dropbear/authorized_keys_lava` enthält die autorisierten Schlüssel für `lava`
+
+Frühere Versionen haben alle in `/oem/printer_data/dropbear/` gespeichert. Die `root`-Schlüssel und der Hostschlüssel werden beim ersten Start von SSH nach dem Update einmalig nach `/oem/dropbear/` verschoben. Siehe [SSH-Zugriff](ssh_access.md#authorized-keys).
 
 ## Firmware-Updates {#firmware-upgrades}
 

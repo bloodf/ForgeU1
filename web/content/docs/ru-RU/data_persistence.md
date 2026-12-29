@@ -38,7 +38,14 @@ reboot
 
 Папка `/home/lava/printer_data` сохраняется всегда, независимо от `/oem/.debug`.
 
-Разрешённые ключи SSH и ключ хоста ed25519 хранятся в `/oem/printer_data/dropbear/` и сохраняются при перезагрузках и обновлениях прошивки. См. [Доступ по SSH](ssh_access.md#authorized-keys).
+## Ключи SSH {#ssh-keys}
+
+Ключи SSH сохраняются при перезагрузках и обновлениях прошивки независимо от `/oem/.debug`:
+
+- `/oem/dropbear/` содержит разрешённые ключи `root` и ключ хоста ed25519. Открыть эту папку может только `root`
+- `/oem/printer_data/dropbear/authorized_keys_lava` содержит разрешённые ключи `lava`
+
+Прежние версии хранили все ключи в `/oem/printer_data/dropbear/`. Ключи `root` и ключ хоста переносятся в `/oem/dropbear/` один раз, при первом запуске SSH после обновления. См. [Доступ по SSH](ssh_access.md#authorized-keys).
 
 ## Обновление прошивки {#firmware-upgrades}
 

@@ -38,7 +38,14 @@ reboot
 
 Le répertoire `/home/lava/printer_data` est toujours conservé, quelle que soit la valeur de `/oem/.debug`.
 
-Les clés SSH autorisées et la clé d'hôte ed25519 sont stockées dans `/oem/printer_data/dropbear/` et sont donc conservées après les redémarrages et les mises à niveau du firmware. Voir [Accès SSH](ssh_access.md#authorized-keys).
+## Clés SSH {#ssh-keys}
+
+Les clés SSH sont conservées après les redémarrages et les mises à niveau du firmware, quelle que soit la valeur de `/oem/.debug` :
+
+- `/oem/dropbear/` contient les clés autorisées de `root` et la clé d'hôte ed25519. Seul `root` peut l'ouvrir
+- `/oem/printer_data/dropbear/authorized_keys_lava` contient les clés autorisées de `lava`
+
+Les versions précédentes les stockaient toutes dans `/oem/printer_data/dropbear/`. Les clés de `root` et la clé d'hôte sont déplacées vers `/oem/dropbear/` une seule fois, au premier démarrage de SSH après la mise à jour. Voir [Accès SSH](ssh_access.md#authorized-keys).
 
 ## Mises à niveau du firmware {#firmware-upgrades}
 

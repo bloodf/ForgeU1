@@ -143,7 +143,7 @@ Gdy aktywny element nie jest polem tekstowym, listą wyboru ani polem, w którym
 
 ### Kopia zapasowa i przywracanie {#backup-and-restore}
 
-Przycisk **Eksportuj** pobiera `extended-config-backup.tar.gz`, czyli kopię katalogu `extended` z plikiem `extended2.cfg` i plikami z `klipper/` oraz `moonraker/`. Kopia zawiera wszelkie hasła i tokeny zapisane w tych plikach. Nie udostępniaj jej publicznie. Dostosowania będące dowiązaniami do plików z oprogramowania układowego są zapisywane jako kopie plików. Po przywróceniu zachowują zawartość z kopii zapasowej, a aktualizacje oprogramowania już ich nie zmieniają. Aby ponownie utworzyć dowiązanie, wyłącz i włącz dane dostosowanie.
+Przycisk **Eksportuj** pobiera `extended-config-backup.tar.gz`, czyli kopię katalogu `extended` z plikiem `extended2.cfg` i plikami z `klipper/` oraz `moonraker/`. Kopia zawiera wszelkie hasła i tokeny zapisane w tych plikach. Nie udostępniaj jej publicznie. Dostosowania będące dowiązaniami do plików z oprogramowania układowego są zapisywane jako kopie plików. Po przywróceniu zachowują zawartość z kopii zapasowej, a aktualizacje oprogramowania już ich nie zmieniają. Aby ponownie utworzyć dowiązanie, wyłącz i włącz dane dostosowanie. Kopia zapasowa pomija dowiązania symboliczne prowadzące do czegokolwiek innego niż pliki w `extended/` lub `/usr/local/share/` oraz dowiązania twarde do plików należących do innego użytkownika.
 
 Aby przywrócić kopię zapasową:
 

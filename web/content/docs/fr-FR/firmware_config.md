@@ -143,7 +143,7 @@ Lorsque le focus est hors des champs de texte, sélecteurs et compositions IME :
 
 ### Sauvegarde et restauration {#backup-and-restore}
 
-**Exporter** télécharge `extended-config-backup.tar.gz`, une copie du dossier `extended` contenant `extended2.cfg` et les fichiers de `klipper/` et `moonraker/`. Elle contient les mots de passe et jetons stockés dans ces fichiers : ne la partagez donc pas publiquement. Les ajustements qui sont des liens vers des fichiers du firmware sont enregistrés sous forme de copies. Après restauration, ils restent tels qu'ils étaient dans la sauvegarde et les mises à niveau du firmware ne les mettent plus à jour. Pour relier à nouveau un tel ajustement, désactivez-le puis activez-le.
+**Exporter** télécharge `extended-config-backup.tar.gz`, une copie du dossier `extended` contenant `extended2.cfg` et les fichiers de `klipper/` et `moonraker/`. Elle contient les mots de passe et jetons stockés dans ces fichiers : ne la partagez donc pas publiquement. Les ajustements qui sont des liens vers des fichiers du firmware sont enregistrés sous forme de copies. Après restauration, ils restent tels qu'ils étaient dans la sauvegarde et les mises à niveau du firmware ne les mettent plus à jour. Pour relier à nouveau un tel ajustement, désactivez-le puis activez-le. La sauvegarde exclut les liens symboliques qui pointent vers autre chose que des fichiers de `extended/` ou `/usr/local/share/`, ainsi que les liens physiques vers des fichiers appartenant à un autre utilisateur.
 
 Pour restaurer une sauvegarde :
 

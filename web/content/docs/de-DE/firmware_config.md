@@ -143,7 +143,7 @@ Die Kürzel gelten, wenn der Fokus außerhalb von Text- und Auswahlfeldern liegt
 
 ### Sichern und wiederherstellen {#backup-and-restore}
 
-**Exportieren** lädt `extended-config-backup.tar.gz` herunter, eine Kopie des Ordners `extended` mit `extended2.cfg` und den Dateien in `klipper/` und `moonraker/`. Die Sicherung enthält alle in diesen Dateien gespeicherten Passwörter und Tokens. Gib sie daher nicht öffentlich weiter. Anpassungen, die über Links auf Dateien in der Firmware verweisen, werden als Kopien gespeichert. Nach der Wiederherstellung behalten sie den Stand der Sicherung und werden bei Firmware-Updates nicht mehr aktualisiert. Deaktiviere und aktiviere die jeweilige Anpassung, um sie wieder zu verknüpfen.
+**Exportieren** lädt `extended-config-backup.tar.gz` herunter, eine Kopie des Ordners `extended` mit `extended2.cfg` und den Dateien in `klipper/` und `moonraker/`. Die Sicherung enthält alle in diesen Dateien gespeicherten Passwörter und Tokens. Gib sie daher nicht öffentlich weiter. Anpassungen, die über Links auf Dateien in der Firmware verweisen, werden als Kopien gespeichert. Nach der Wiederherstellung behalten sie den Stand der Sicherung und werden bei Firmware-Updates nicht mehr aktualisiert. Deaktiviere und aktiviere die jeweilige Anpassung, um sie wieder zu verknüpfen. Die Sicherung lässt symbolische Links aus, die nicht auf Dateien in `extended/` oder `/usr/local/share/` zeigen, ebenso harte Links auf Dateien, die einem anderen Benutzer gehören.
 
 So stellst du eine Sicherung wieder her:
 

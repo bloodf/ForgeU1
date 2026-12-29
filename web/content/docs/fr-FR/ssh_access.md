@@ -52,7 +52,7 @@ La connexion par mot de passe est nécessaire pour envoyer votre clé publique ;
    ssh-copy-id -i ~/.ssh/id_ed25519.pub lava@<printer-ip>
    ```
 
-   `ssh-copy-id` ajoute la clé à `~/.ssh/authorized_keys` sur l'imprimante, fichier stocké dans `/oem/printer_data/dropbear/` (voir [Clés autorisées](#authorized-keys)).
+   `ssh-copy-id` ajoute la clé à `~/.ssh/authorized_keys` sur l'imprimante, qui est un lien vers un fichier du stockage persistant (voir [Clés autorisées](#authorized-keys)).
 3. Connectez-vous avec la clé pour confirmer son fonctionnement :
 
    ```bash
@@ -73,16 +73,24 @@ Remplacez `<printer-ip>` par l'adresse IP de votre imprimante.
 
 ## Clés autorisées {#authorized-keys}
 
-Les clés publiques de `root` et `lava` sont stockées dans `/oem/printer_data/dropbear/` :
+Les clés publiques sont stockées dans un répertoire distinct pour chaque utilisateur :
 
-- `/oem/printer_data/dropbear/authorized_keys_root`
-- `/oem/printer_data/dropbear/authorized_keys_lava`
+- `root` : `/oem/dropbear/authorized_keys_root`
+- `lava` : `/oem/printer_data/dropbear/authorized_keys_lava`
+
+Seul `root` peut ouvrir `/oem/dropbear/`. Le firmware d'origine attribue à `lava` tout le contenu de `/oem/printer_data/` à chaque démarrage, les clés de `root` sont donc conservées en dehors.
 
 Au premier démarrage de SSH, le `~/.ssh/authorized_keys` de chaque utilisateur est créé comme lien symbolique vers son fichier ci-dessus ; les clés ajoutées à cet endroit persistent donc après redémarrage. Si `~/.ssh/authorized_keys` existe déjà comme fichier ordinaire, il reste inchangé et n'est pas déplacé vers `/oem`.
 
+Les versions précédentes stockaient les clés de `root` dans `authorized_keys_root`, sous `/oem/printer_data/dropbear/`. Au premier démarrage de SSH après la mise à jour, ce fichier est déplacé vers `/oem/dropbear/`, et un lien symbolique `/root/.ssh/authorized_keys` vers l'ancien chemin est remplacé par un lien vers le nouveau. Le déplacement n'a lieu qu'une fois. `lava` pouvait écrire dans l'ancien fichier : vérifiez que `/oem/dropbear/authorized_keys_root` ne contient que des clés que vous reconnaissez.
+
+La configuration SSH ignore les fichiers ou répertoires de clés qui sont des liens symboliques et consigne le chemin dans le journal.
+
 ## Clé d'hôte {#host-key}
 
-La clé d'hôte ed25519 est stockée à `/oem/printer_data/dropbear/dropbear_ed25519_host_key`. Si elle n'existe pas, elle est générée avec `dropbearkey`. Une clé précédemment située à `/etc/dropbear/dropbear_ed25519_host_key` y est déplacée au démarrage, afin que l'imprimante conserve la même clé d'hôte et que les clients SSH n'affichent pas d'avertissement de changement de clé.
+La clé d'hôte ed25519 est stockée à `/oem/dropbear/dropbear_ed25519_host_key`, lisible uniquement par `root`. Si elle n'existe pas, elle est générée avec `dropbearkey`. Une clé `dropbear_ed25519_host_key` précédemment située dans `/oem/printer_data/dropbear/` y est déplacée une seule fois, au premier démarrage de SSH après la mise à jour. S'il n'y en a pas, la clé située à `/etc/dropbear/dropbear_ed25519_host_key` est déplacée à la place. Dans les deux cas, l'imprimante conserve la même clé d'hôte et les clients SSH n'affichent pas d'avertissement de changement de clé.
+
+Lors d'une mise à niveau depuis d'anciennes versions, la clé d'hôte migrée était auparavant stockée dans `/oem/printer_data/dropbear/`, où `lava` pouvait la lire. Pour générer une nouvelle clé, supprimez `/oem/dropbear/dropbear_ed25519_host_key`, ainsi que `/etc/dropbear/dropbear_ed25519_host_key` s'il existe, puis redémarrez SSH. Les clients SSH affichent alors un avertissement de changement de clé.
 
 ## Modifier les mots de passe {#changing-passwords}
 
