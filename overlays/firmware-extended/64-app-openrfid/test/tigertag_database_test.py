@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+
+"""Run tigertag_database_test.py <patched-openrfid-tree-root>."""
+import struct
+import sys
+import unittest
+
+
+def process(brand_id, material_id):
+    from reader.scan_result import ScanResult
+    from tag.tag_types import TagType
+    from tag.tigertag import TigerTagProcessor
+
+    processor = TigerTagProcessor({"__name": "tigertag_tag_processor"})
+    scan = ScanResult(TagType.MifareUltralight, bytes(7), bytes(2), bytes(1), bytes(1))
+    # User data starts at byte 16. Bicolor aspect, two colors and a bed range.
+    tag = bytearray(16 + 44)
+    struct.pack_into(">IIHBB", tag, 16, 0xBC0FCB97, 12345, material_id, 252, 0)
+    struct.pack_into(">HBBBB", tag, 30, brand_id, 0x11, 0x22, 0x33, 255)
+    struct.pack_into(">BB", tag, 46, 80, 100)
+    tag[52:55] = bytes.fromhex("445566")
+    return processor.process_tag(scan, bytes(tag))
+
+
+class TigerTagDatabaseTest(unittest.TestCase):
+    def test_brands_and_materials(self):
+        # New IDs from the update, then IDs that existed before it.
+        for brand_id, brand, material_id, material in (
+                (2049, "Inslogic", 6605, "PA-GF"),
+                (51978, "Inland", 18451, "PA11-CF"),
+                (47930, "eSun", 38219, "PLA"),
+                (47930, "eSun", 56527, "PEI-1010")):
+            with self.subTest(brand=brand, material=material):
+                filament = process(brand_id, material_id)
+                self.assertEqual((filament.manufacturer, filament.type), (brand, material))
+                self.assertEqual(filament.colors, [0xFF112233, 0xFF445566])
+                self.assertEqual(filament.bed_temp_c, 80)
+
+    def test_unsupported_materials_are_rejected(self):
+        # PEI-9085, PEI-1010-GF, PEI-9085-GF and PEI-9085-CF resolve to PEI types
+        # that are not valid materials. The processor logs and returns no filament.
+        for material_id in (14508, 38250, 35377, 41134):
+            with self.subTest(material_id=material_id):
+                with self.assertLogs(level="ERROR") as logs:
+                    self.assertIsNone(process(47930, material_id))
+                self.assertIn("Invalid filament type: PEI", logs.output[0])
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        sys.exit("Usage: tigertag_database_test.py <openrfid-tree-root>")
+    sys.path.insert(0, sys.argv.pop())
+    unittest.main()
