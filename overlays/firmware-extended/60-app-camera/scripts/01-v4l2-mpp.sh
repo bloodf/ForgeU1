@@ -28,6 +28,8 @@ git -C "$SOURCE_DIR" archive "$GIT_SHA" Makefile apps common tests | tar -xf - -
 ln -s "$SOURCE_DIR/deps" "$TARGET_DIR/deps"
 patch -F 0 --no-backup-if-mismatch -d "$TARGET_DIR" -p1 < "$PATCH_DIR/01-rtsp-recovery.patch"
 patch -F 0 --no-backup-if-mismatch -d "$TARGET_DIR" -p1 < "$PATCH_DIR/02-webrtc-ice-servers.patch"
+patch -F 0 --no-backup-if-mismatch -d "$TARGET_DIR" -p1 < "$PATCH_DIR/03-capture-fps-pacer.patch"
+install -m 644 "$PATCH_DIR/frame_pacer.h" "$TARGET_DIR/common/capture-common/"
 install -m 644 "$PATCH_DIR/rtsp_queue.h" "$TARGET_DIR/apps/stream-rtsp/"
 
 echo ">> Setting up cross-compilation environment..."

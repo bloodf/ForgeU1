@@ -1,0 +1,126 @@
+--- a/apps/capture-v4l2-jpeg-mpp/main.c
++++ b/apps/capture-v4l2-jpeg-mpp/main.c
+@@ -25,4 +25,5 @@
+
+ #include "v4l2_capture.h"
++#include "frame_pacer.h"
+ #include "sock_ctx.h"
+ #include "callback_chain.h"
+@@ -239,11 +240,10 @@ int main(int argc, char *argv[])
+     }
+
+-    int frame_delay_us = 1000000 / fps;
++    frame_pacer_t pacer;
++    frame_pacer_init(&pacer, fps);
+     int frames_captured = 0;
+
+     struct timespec stats_time;
+-    struct timespec last_frame;
+     clock_gettime(CLOCK_MONOTONIC, &stats_time);
+-    clock_gettime(CLOCK_MONOTONIC, &last_frame);
+     int frames_this_second = 0;
+     int frames_this_jpeg_captured = 0;
+@@ -283,4 +283,14 @@ int main(int argc, char *argv[])
+         };
+
++        struct timespec now;
++        clock_gettime(CLOCK_MONOTONIC, &now);
++        int64_t now_ns = (int64_t)now.tv_sec * 1000000000 + now.tv_nsec;
++        bool jpeg_active = callback_chain_active(jpeg_chain);
++        if ((jpeg_active || h264_sock.num_clients > 0) &&
++            !frame_pacer_should_encode(&pacer, now_ns)) {
++            v4l2_capture_release_frame(&v4l2, &buf);
++            continue;
++        }
++
+         frames_captured++;
+         frames_this_second++;
+@@ -288,5 +298,5 @@ int main(int argc, char *argv[])
+         int encoded_any = 0;
+
+-        if (callback_chain_active(jpeg_chain)) {
++        if (jpeg_active) {
+             callback_chain_write_cb(frame_data, bytesused, (void *)jpeg_chain);
+             frames_this_jpeg_captured++;
+@@ -312,6 +322,4 @@ int main(int argc, char *argv[])
+         v4l2_capture_release_frame(&v4l2, &buf);
+
+-        struct timespec now;
+-        clock_gettime(CLOCK_MONOTONIC, &now);
+         long elapsed_ns = (now.tv_sec - stats_time.tv_sec) * 1000000000L +
+                           (now.tv_nsec - stats_time.tv_nsec);
+@@ -330,11 +338,4 @@ int main(int argc, char *argv[])
+         }
+
+-        long frame_elapsed_ns = (now.tv_sec - last_frame.tv_sec) * 1000000000L +
+-                                (now.tv_nsec - last_frame.tv_nsec);
+-        if (frame_elapsed_ns < frame_delay_us * 1000L) {
+-            usleep(frame_delay_us - frame_elapsed_ns / 1000L);
+-        }
+-        last_frame = now;
+-
+         if (!encoded_any && idle_ms > 0) {
+             sock_ctx_t *socks[] = { &jpeg_sock, &mjpeg_sock, &h264_sock, NULL };
+--- a/apps/capture-v4l2-raw-mpp/main.c
++++ b/apps/capture-v4l2-raw-mpp/main.c
+@@ -25,4 +25,5 @@
+
+ #include "v4l2_capture.h"
++#include "frame_pacer.h"
+ #include "sock_ctx.h"
+ #include "callback_chain.h"
+@@ -304,11 +305,10 @@ int main(int argc, char *argv[])
+     }
+
+-    int frame_delay_us = 1000000 / fps;
++    frame_pacer_t pacer;
++    frame_pacer_init(&pacer, fps);
+     int frames_captured = 0;
+
+     struct timespec stats_time;
+-    struct timespec last_frame;
+     clock_gettime(CLOCK_MONOTONIC, &stats_time);
+-    clock_gettime(CLOCK_MONOTONIC, &last_frame);
+     int frames_this_second = 0;
+     int frames_this_jpeg_captured = 0;
+@@ -349,4 +349,14 @@ int main(int argc, char *argv[])
+         };
+
++        struct timespec now;
++        clock_gettime(CLOCK_MONOTONIC, &now);
++        int64_t now_ns = (int64_t)now.tv_sec * 1000000000 + now.tv_nsec;
++        bool jpeg_active = callback_chain_active(jpeg_chain);
++        if ((jpeg_active || h264_sock.num_clients > 0 || raw_frame_sock.num_clients > 0) &&
++            !frame_pacer_should_encode(&pacer, now_ns)) {
++            v4l2_capture_release_frame(&v4l2, &buf);
++            continue;
++        }
++
+         frames_captured++;
+         frames_this_second++;
+@@ -354,5 +364,5 @@ int main(int argc, char *argv[])
+         int encoded_any = 0;
+
+-        if (callback_chain_active(jpeg_chain)) {
++        if (jpeg_active) {
+             MppPacket packet = mpp_encode_frame(&mpp_jpeg, frame_data, bytesused, 0);
+             if (packet) {
+@@ -383,6 +393,4 @@ int main(int argc, char *argv[])
+         v4l2_capture_release_frame(&v4l2, &buf);
+
+-        struct timespec now;
+-        clock_gettime(CLOCK_MONOTONIC, &now);
+         long elapsed_ns = (now.tv_sec - stats_time.tv_sec) * 1000000000L +
+                           (now.tv_nsec - stats_time.tv_nsec);
+@@ -401,11 +409,4 @@ int main(int argc, char *argv[])
+         }
+
+-        long frame_elapsed_ns = (now.tv_sec - last_frame.tv_sec) * 1000000000L +
+-                                (now.tv_nsec - last_frame.tv_nsec);
+-        if (frame_elapsed_ns < frame_delay_us * 1000L) {
+-            usleep(frame_delay_us - frame_elapsed_ns / 1000L);
+-        }
+-        last_frame = now;
+-
+         if (!encoded_any && idle_ms > 0) {
+             sock_ctx_t *socks[] = { &jpeg_sock, &mjpeg_sock, &h264_sock, &raw_frame_sock, NULL };
