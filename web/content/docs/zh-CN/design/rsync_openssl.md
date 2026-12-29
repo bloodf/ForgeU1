@@ -9,7 +9,7 @@ ForgeU1 从源码构建 rsync 而不是提供预构建二进制文件的原因�
 ## 所在位置 {#where-it-lives}
 
 - 安装程序：`overlays/firmware-extended/01-system-utils/scripts/rsync_install.sh`
-  （从上游源码 tar 包构建 rsync 3.2.7，将二进制文件安装到 `/usr/local/bin/rsync`）。
+  （从上游源码 tar 包构建 rsync 3.2.9，将二进制文件安装到 `/usr/local/bin/rsync`）。
 - 叠加层说明：`overlays/firmware-extended/01-system-utils/README.md`。
 - 测试：`overlays/firmware-extended/01-system-utils/test/test_rsync.sh`
   （针对原厂 rootfs 的链接检查及 `qemu-aarch64` 运行，无需打印机）。
@@ -44,7 +44,7 @@ rsync: /lib64/libcrypto.so.1.1: version `OPENSSL_1_1_0' not found
 
 ## 修复后的行为 {#behaviour-after-the-fix}
 
-`rsync_install.sh` 下载上游**源码** tar 包（`https://download.samba.org/pub/rsync/src/rsync-3.2.7.tar.gz`，SHA-256 `4e7d9d3f6ed10878c58c5fb724a67dacf4b6aac7340b13e488fb2dc41346f2bb`，与 Debian 为原始上游 tar 包记录的哈希相同），将其缓存为 `rsync-src-3.2.7.tar.gz`（不同于旧的预构建 `rsync-3.2.7.tar.gz` 缓存项），并使用仓库的 aarch64 工具链针对构建镜像中的 arm64 OpenSSL 3 开发文件交叉编译（`libssl-dev:arm64`，已由 `.github/dev/Dockerfile` 安装）。
+`rsync_install.sh` 下载上游**源码** tar 包（`https://download.samba.org/pub/rsync/src/rsync-3.2.9.tar.gz`，SHA-256 `fd5572a74f80436b13e3265fc8aaf85bfe74be27895831abcb6db34717cd790e`，与上游项目为 `v3.2.9` 版本源码包公布的哈希值一致），将其缓存为 `rsync-src-3.2.9.tar.gz`（不同于旧的预构建 `rsync-3.2.7.tar.gz` 缓存项），并使用仓库的 aarch64 工具链针对构建镜像中的 arm64 OpenSSL 3 开发文件交叉编译（`libssl-dev:arm64`，已由 `.github/dev/Dockerfile` 安装）。
 
 三个不变量（均由脚本或测试强制执行）：
 

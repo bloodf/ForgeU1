@@ -9,7 +9,7 @@ Por que o ForgeU1 compila o rsync a partir do código-fonte em vez de distribuir
 ## Localização {#where-it-lives}
 
 - Instalador: `overlays/firmware-extended/01-system-utils/scripts/rsync_install.sh`
-  (compila o rsync 3.2.7 a partir do tarball de código-fonte upstream e instala o binário em `/usr/local/bin/rsync`).
+  (compila o rsync 3.2.9 a partir do tarball de código-fonte upstream e instala o binário em `/usr/local/bin/rsync`).
 - Notas do overlay: `overlays/firmware-extended/01-system-utils/README.md`.
 - Teste: `overlays/firmware-extended/01-system-utils/test/test_rsync.sh`
   (verificações de vinculação com o rootfs original + execução de `qemu-aarch64`, sem necessidade de impressora).
@@ -44,7 +44,7 @@ O link simbólico não resolve: os símbolos versionados que o binário exige n�
 
 ## Comportamento após a correção {#behaviour-after-the-fix}
 
-`rsync_install.sh` baixa o tarball de **código-fonte** upstream (`https://download.samba.org/pub/rsync/src/rsync-3.2.7.tar.gz`, SHA-256 `4e7d9d3f6ed10878c58c5fb724a67dacf4b6aac7340b13e488fb2dc41346f2bb` — o mesmo hash registrado pelo Debian para o tarball upstream original), armazena-o em cache como `rsync-src-3.2.7.tar.gz` (distinto da entrada de cache pré-compilada antiga `rsync-3.2.7.tar.gz`) e o compila de forma cruzada com a cadeia de ferramentas aarch64 do repositório usando os arquivos de desenvolvimento arm64 do OpenSSL 3 da imagem de compilação (`libssl-dev:arm64`, já instalado por `.github/dev/Dockerfile`).
+`rsync_install.sh` baixa o tarball de **código-fonte** upstream (`https://download.samba.org/pub/rsync/src/rsync-3.2.9.tar.gz`, SHA-256 `fd5572a74f80436b13e3265fc8aaf85bfe74be27895831abcb6db34717cd790e` — coincide com o hash publicado pelo projeto original para o tarball da versão `v3.2.9`), armazena-o em cache como `rsync-src-3.2.9.tar.gz` (distinto da entrada de cache pré-compilada antiga `rsync-3.2.7.tar.gz`) e o compila de forma cruzada com a cadeia de ferramentas aarch64 do repositório usando os arquivos de desenvolvimento arm64 do OpenSSL 3 da imagem de compilação (`libssl-dev:arm64`, já instalado por `.github/dev/Dockerfile`).
 
 Três invariantes (todas impostas pelo script ou pelo teste):
 

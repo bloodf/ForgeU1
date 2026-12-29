@@ -10,7 +10,7 @@ a prebuilt binary, and what the build must keep true.
 ## Where it lives
 
 - Installer: `overlays/firmware-extended/01-system-utils/scripts/rsync_install.sh`
-  (builds rsync 3.2.7 from the upstream source tarball, installs the
+  (builds rsync 3.2.9 from the upstream source tarball, installs the
   binary to `/usr/local/bin/rsync`).
 - Overlay notes: `overlays/firmware-extended/01-system-utils/README.md`.
 - Test: `overlays/firmware-extended/01-system-utils/test/test_rsync.sh`
@@ -61,10 +61,10 @@ this — the binary has to be built.
 ## Behaviour after the fix
 
 `rsync_install.sh` downloads the upstream **source** tarball
-(`https://download.samba.org/pub/rsync/src/rsync-3.2.7.tar.gz`, SHA-256
-`4e7d9d3f6ed10878c58c5fb724a67dacf4b6aac7340b13e488fb2dc41346f2bb` —
-the same hash Debian records for the pristine upstream tarball), caches
-it as `rsync-src-3.2.7.tar.gz` (distinct from the old prebuilt
+(`https://download.samba.org/pub/rsync/src/rsync-3.2.9.tar.gz`, SHA-256
+`fd5572a74f80436b13e3265fc8aaf85bfe74be27895831abcb6db34717cd790e` —
+matches the digest published upstream for the `v3.2.9` release tarball), caches
+it as `rsync-src-3.2.9.tar.gz` (distinct from the old prebuilt
 `rsync-3.2.7.tar.gz` cache entry), and cross-compiles it with the repo's
 aarch64 toolchain against the arm64 OpenSSL 3 development files from the
 build image (`libssl-dev:arm64`, already installed by

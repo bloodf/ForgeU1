@@ -9,7 +9,7 @@ Perché ForgeU1 compila rsync dai sorgenti invece di distribuire un binario prec
 ## Dove si trova {#where-it-lives}
 
 - Installatore: `overlays/firmware-extended/01-system-utils/scripts/rsync_install.sh`
-  (compila rsync 3.2.7 dal tarball sorgente upstream e installa il binario in `/usr/local/bin/rsync`).
+  (compila rsync 3.2.9 dal tarball sorgente upstream e installa il binario in `/usr/local/bin/rsync`).
 - Note dell'overlay: `overlays/firmware-extended/01-system-utils/README.md`.
 - Test: `overlays/firmware-extended/01-system-utils/test/test_rsync.sh`
   (controlli dei collegamenti rispetto al rootfs originale + esecuzione `qemu-aarch64`, senza stampante).
@@ -44,7 +44,7 @@ Il collegamento simbolico non aiuta: i simboli con versione richiesti dal binari
 
 ## Comportamento dopo la correzione {#behaviour-after-the-fix}
 
-`rsync_install.sh` scarica il tarball **sorgente** upstream (`https://download.samba.org/pub/rsync/src/rsync-3.2.7.tar.gz`, SHA-256 `4e7d9d3f6ed10878c58c5fb724a67dacf4b6aac7340b13e488fb2dc41346f2bb`: lo stesso hash registrato da Debian per il tarball upstream originale), lo salva nella cache come `rsync-src-3.2.7.tar.gz` (distinto dalla vecchia voce precompilata `rsync-3.2.7.tar.gz`) e lo cross-compila con la toolchain aarch64 del repository usando i file di sviluppo arm64 OpenSSL 3 dell'immagine di compilazione (`libssl-dev:arm64`, già installati da `.github/dev/Dockerfile`).
+`rsync_install.sh` scarica il tarball **sorgente** upstream (`https://download.samba.org/pub/rsync/src/rsync-3.2.9.tar.gz`, SHA-256 `fd5572a74f80436b13e3265fc8aaf85bfe74be27895831abcb6db34717cd790e`, coincide con l’hash pubblicato dal progetto upstream per il tarball della versione `v3.2.9`), lo salva nella cache come `rsync-src-3.2.9.tar.gz` (distinto dalla vecchia voce precompilata `rsync-3.2.7.tar.gz`) e lo cross-compila con la toolchain aarch64 del repository usando i file di sviluppo arm64 OpenSSL 3 dell'immagine di compilazione (`libssl-dev:arm64`, già installati da `.github/dev/Dockerfile`).
 
 Tre invarianti (tutte applicate dallo script o dal test):
 

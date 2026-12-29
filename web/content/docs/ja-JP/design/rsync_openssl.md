@@ -9,7 +9,7 @@ ForgeU1 がビルド済みの rsync バイナリを同梱せず、ソースか�
 ## 関連ファイルの場所 {#where-it-lives}
 
 - インストーラー：`overlays/firmware-extended/01-system-utils/scripts/rsync_install.sh`
-  （上流のソースアーカイブから rsync 3.2.7 をビルドし、`/usr/local/bin/rsync` にバイナリをインストールします）。
+  （上流のソースアーカイブから rsync 3.2.9 をビルドし、`/usr/local/bin/rsync` にバイナリをインストールします）。
 - オーバーレイの説明：`overlays/firmware-extended/01-system-utils/README.md`。
 - テスト：`overlays/firmware-extended/01-system-utils/test/test_rsync.sh`
   （純正のルートファイルシステムでリンクを検証し、`qemu-aarch64` を実行します。プリンターは不要です）。
@@ -44,7 +44,7 @@ rsync: /lib64/libcrypto.so.1.1: version `OPENSSL_1_1_0' not found
 
 ## 修正後の動作 {#behaviour-after-the-fix}
 
-`rsync_install.sh` は上流の**ソース**アーカイブ（`https://download.samba.org/pub/rsync/src/rsync-3.2.7.tar.gz`、SHA-256 `4e7d9d3f6ed10878c58c5fb724a67dacf4b6aac7340b13e488fb2dc41346f2bb`。Debian が未変更の上流アーカイブに記録している値と同じ）を取得します。以前のビルド済みアーカイブのキャッシュ `rsync-3.2.7.tar.gz` とは別の `rsync-src-3.2.7.tar.gz` に保存します。リポジトリの aarch64 ツールチェーンで、ビルドイメージの arm64 向け OpenSSL 3 開発ファイル（`libssl-dev:arm64`、`.github/dev/Dockerfile` がインストール済み）に対してクロスコンパイルします。
+`rsync_install.sh` は上流の**ソース**アーカイブ（`https://download.samba.org/pub/rsync/src/rsync-3.2.9.tar.gz`、SHA-256 `fd5572a74f80436b13e3265fc8aaf85bfe74be27895831abcb6db34717cd790e`。上流プロジェクトがリリース `v3.2.9` のアーカイブ用に公開したハッシュ値と一致）を取得します。以前のビルド済みアーカイブのキャッシュ `rsync-3.2.7.tar.gz` とは別の `rsync-src-3.2.9.tar.gz` に保存します。リポジトリの aarch64 ツールチェーンで、ビルドイメージの arm64 向け OpenSSL 3 開発ファイル（`libssl-dev:arm64`、`.github/dev/Dockerfile` がインストール済み）に対してクロスコンパイルします。
 
 次の 3 つの条件は、いずれもスクリプトかテストで確認します。
 

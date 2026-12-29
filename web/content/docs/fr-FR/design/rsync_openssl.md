@@ -9,7 +9,7 @@ Pourquoi ForgeU1 compile rsync depuis les sources au lieu de fournir un binaire 
 ## Emplacement {#where-it-lives}
 
 - Programme d’installation : `overlays/firmware-extended/01-system-utils/scripts/rsync_install.sh`
-  (compile rsync 3.2.7 depuis l’archive source amont et installe le binaire dans `/usr/local/bin/rsync`).
+  (compile rsync 3.2.9 depuis l’archive source amont et installe le binaire dans `/usr/local/bin/rsync`).
 - Notes de l’overlay : `overlays/firmware-extended/01-system-utils/README.md`.
 - Test : `overlays/firmware-extended/01-system-utils/test/test_rsync.sh`
   (vérifications de liaison contre le système de fichiers racine d’origine et exécution de `qemu-aarch64`, sans imprimante).
@@ -44,7 +44,7 @@ Le lien symbolique ne résout rien : les symboles versionnés requis par le bina
 
 ## Comportement après correction {#behaviour-after-the-fix}
 
-`rsync_install.sh` télécharge l’archive **source** amont (`https://download.samba.org/pub/rsync/src/rsync-3.2.7.tar.gz`, SHA-256 `4e7d9d3f6ed10878c58c5fb724a67dacf4b6aac7340b13e488fb2dc41346f2bb` — le même hash que Debian enregistre pour l’archive amont intacte), la met en cache sous `rsync-src-3.2.7.tar.gz` (distinct de l’ancienne entrée de cache précompilée `rsync-3.2.7.tar.gz`), puis la compile avec la chaîne croisée aarch64 du dépôt et les fichiers de développement OpenSSL 3 arm64 de l’image de compilation (`libssl-dev:arm64`, déjà installés par `.github/dev/Dockerfile`).
+`rsync_install.sh` télécharge l’archive **source** amont (`https://download.samba.org/pub/rsync/src/rsync-3.2.9.tar.gz`, SHA-256 `fd5572a74f80436b13e3265fc8aaf85bfe74be27895831abcb6db34717cd790e` — correspond à l’empreinte publiée par le projet amont pour l’archive de la version `v3.2.9`), la met en cache sous `rsync-src-3.2.9.tar.gz` (distinct de l’ancienne entrée de cache précompilée `rsync-3.2.7.tar.gz`), puis la compile avec la chaîne croisée aarch64 du dépôt et les fichiers de développement OpenSSL 3 arm64 de l’image de compilation (`libssl-dev:arm64`, déjà installés par `.github/dev/Dockerfile`).
 
 Trois invariants (tous imposés par le script ou le test) :
 

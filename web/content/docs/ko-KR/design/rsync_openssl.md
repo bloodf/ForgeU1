@@ -9,7 +9,7 @@ ForgeU1에서 사전 빌드한 바이너리를 배포하는 대신 소스에서 
 ## 파일 위치 {#where-it-lives}
 
 - 설치 스크립트: `overlays/firmware-extended/01-system-utils/scripts/rsync_install.sh`
-  (업스트림 소스 tarball에서 rsync 3.2.7을 빌드하고 바이너리를 `/usr/local/bin/rsync`에 설치합니다.)
+  (업스트림 소스 tarball에서 rsync 3.2.9를 빌드하고 바이너리를 `/usr/local/bin/rsync`에 설치합니다.)
 - 오버레이 설명: `overlays/firmware-extended/01-system-utils/README.md`.
 - 테스트: `overlays/firmware-extended/01-system-utils/test/test_rsync.sh`
   (순정 rootfs를 기준으로 링크를 검사하고 `qemu-aarch64`을 실행합니다. 프린터는 필요하지 않습니다.)
@@ -44,7 +44,7 @@ rsync: /lib64/libcrypto.so.1.1: version `OPENSSL_1_1_0' not found
 
 ## 수정 후 동작 {#behaviour-after-the-fix}
 
-`rsync_install.sh`은 업스트림 **소스** tarball(`https://download.samba.org/pub/rsync/src/rsync-3.2.7.tar.gz`, SHA-256 `4e7d9d3f6ed10878c58c5fb724a67dacf4b6aac7340b13e488fb2dc41346f2bb`, Debian이 원본 업스트림 tarball에 기록한 것과 같은 해시)을 다운로드합니다. 이전 사전 빌드 캐시 항목 `rsync-3.2.7.tar.gz`과 구분되는 `rsync-src-3.2.7.tar.gz`로 캐시합니다. 빌드 이미지에서 `.github/dev/Dockerfile`이 설치한 arm64 OpenSSL 3 개발 파일(`libssl-dev:arm64`)을 사용해 저장소의 aarch64 툴체인으로 교차 컴파일합니다.
+`rsync_install.sh`은 업스트림 **소스** tarball(`https://download.samba.org/pub/rsync/src/rsync-3.2.9.tar.gz`, SHA-256 `fd5572a74f80436b13e3265fc8aaf85bfe74be27895831abcb6db34717cd790e`, 업스트림 프로젝트가 `v3.2.9` 릴리스 tarball에 대해 공개한 해시와 일치)을 다운로드합니다. 이전 사전 빌드 캐시 항목 `rsync-3.2.7.tar.gz`과 구분되는 `rsync-src-3.2.9.tar.gz`로 캐시합니다. 빌드 이미지에서 `.github/dev/Dockerfile`이 설치한 arm64 OpenSSL 3 개발 파일(`libssl-dev:arm64`)을 사용해 저장소의 aarch64 툴체인으로 교차 컴파일합니다.
 
 다음 세 조건을 스크립트 또는 테스트에서 모두 검사합니다.
 

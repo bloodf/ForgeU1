@@ -9,7 +9,7 @@ title: "rsync ו־OpenSSL"
 ## מיקום הקבצים {#where-it-lives}
 
 - מתקין: `overlays/firmware-extended/01-system-utils/scripts/rsync_install.sh`
-  (בונה את rsync 3.2.7 מארכיון קוד המקור של הפרויקט ומתקין את הקובץ הבינארי ב־`/usr/local/bin/rsync`).
+  (בונה את rsync 3.2.9 מארכיון קוד המקור של הפרויקט ומתקין את הקובץ הבינארי ב־`/usr/local/bin/rsync`).
 - הערות על השכבה: `overlays/firmware-extended/01-system-utils/README.md`.
 - בדיקה: `overlays/firmware-extended/01-system-utils/test/test_rsync.sh`
   (בדיקת קישור ספריות מול מערכת הקבצים הראשית של קושחת המקור והרצת `qemu-aarch64`, ללא מדפסת).
@@ -44,7 +44,7 @@ rsync: /lib64/libcrypto.so.1.1: version `OPENSSL_1_1_0' not found
 
 ## התנהגות לאחר התיקון {#behaviour-after-the-fix}
 
-`rsync_install.sh` מוריד את ארכיון **קוד המקור** של הפרויקט (`https://download.samba.org/pub/rsync/src/rsync-3.2.7.tar.gz`,‏ SHA-256‏ `4e7d9d3f6ed10878c58c5fb724a67dacf4b6aac7340b13e488fb2dc41346f2bb`, אותו סכום ש־Debian שומר לארכיון המקורי ללא שינויים), שומר במטמון בתור `rsync-src-3.2.7.tar.gz` (רשומה נפרדת מרשומת הקובץ הבינארי הישן `rsync-3.2.7.tar.gz`) ומהדר ליעד באמצעות כלי ה־aarch64 של המאגר מול קובצי הפיתוח של OpenSSL 3 ל־arm64 מתמונת הבנייה (`libssl-dev:arm64`, שכבר מותקנים באמצעות `.github/dev/Dockerfile`).
+`rsync_install.sh` מוריד את ארכיון **קוד המקור** של הפרויקט (`https://download.samba.org/pub/rsync/src/rsync-3.2.9.tar.gz`,‏ SHA-256‏ `fd5572a74f80436b13e3265fc8aaf85bfe74be27895831abcb6db34717cd790e`, תואם לסכום הביקורת שפרסם פרויקט המקור עבור ארכיון גרסה `v3.2.9`), שומר במטמון בתור `rsync-src-3.2.9.tar.gz` (רשומה נפרדת מרשומת הקובץ הבינארי הישן `rsync-3.2.7.tar.gz`) ומהדר ליעד באמצעות כלי ה־aarch64 של המאגר מול קובצי הפיתוח של OpenSSL 3 ל־arm64 מתמונת הבנייה (`libssl-dev:arm64`, שכבר מותקנים באמצעות `.github/dev/Dockerfile`).
 
 שלוש דרישות שנאכפות על ידי הסקריפט או הבדיקה:
 

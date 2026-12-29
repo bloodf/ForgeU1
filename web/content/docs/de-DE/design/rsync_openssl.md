@@ -9,7 +9,7 @@ ForgeU1 baut rsync aus dem Quellcode. Dieser Leitfaden beschreibt den Grund und 
 ## Dateipfade {#where-it-lives}
 
 - Installationsskript: `overlays/firmware-extended/01-system-utils/scripts/rsync_install.sh`
-  (baut rsync 3.2.7 aus dem Upstream-Quellarchiv und installiert die Binärdatei unter `/usr/local/bin/rsync`).
+  (baut rsync 3.2.9 aus dem Upstream-Quellarchiv und installiert die Binärdatei unter `/usr/local/bin/rsync`).
 - Hinweise zum Overlay: `overlays/firmware-extended/01-system-utils/README.md`.
 - Test: `overlays/firmware-extended/01-system-utils/test/test_rsync.sh`
   (prüft die Bibliotheksverknüpfungen gegen das werkseitige Root-Dateisystem und führt `qemu-aarch64` aus. Ein Drucker ist nicht erforderlich).
@@ -44,7 +44,7 @@ Der symbolische Link hilft nicht, weil OpenSSL 3 die von der Binärdatei benöti
 
 ## Verhalten nach der Korrektur {#behaviour-after-the-fix}
 
-`rsync_install.sh` lädt das **Quellarchiv** des Upstream-Projekts herunter (`https://download.samba.org/pub/rsync/src/rsync-3.2.7.tar.gz`, SHA-256 `4e7d9d3f6ed10878c58c5fb724a67dacf4b6aac7340b13e488fb2dc41346f2bb`, dieselbe Prüfsumme, die Debian für das unveränderte Upstream-Archiv verzeichnet). Das Skript speichert es als `rsync-src-3.2.7.tar.gz` im Cache, getrennt vom alten Cache-Eintrag `rsync-3.2.7.tar.gz` für die vorgefertigte Binärdatei. Es kompiliert rsync mit der aarch64-Toolchain des Repositorys und verwendet dabei die arm64-Entwicklungsdateien für OpenSSL 3 aus dem Build-Abbild (`libssl-dev:arm64`, bereits durch `.github/dev/Dockerfile` installiert).
+`rsync_install.sh` lädt das **Quellarchiv** des Upstream-Projekts herunter (`https://download.samba.org/pub/rsync/src/rsync-3.2.9.tar.gz`, SHA-256 `fd5572a74f80436b13e3265fc8aaf85bfe74be27895831abcb6db34717cd790e`, identisch mit der vom Upstream-Projekt veröffentlichten Prüfsumme für das Archiv der Version `v3.2.9`). Das Skript speichert es als `rsync-src-3.2.9.tar.gz` im Cache, getrennt vom alten Cache-Eintrag `rsync-3.2.7.tar.gz` für die vorgefertigte Binärdatei. Es kompiliert rsync mit der aarch64-Toolchain des Repositorys und verwendet dabei die arm64-Entwicklungsdateien für OpenSSL 3 aus dem Build-Abbild (`libssl-dev:arm64`, bereits durch `.github/dev/Dockerfile` installiert).
 
 Diese drei Anforderungen werden vom Skript oder vom Test geprüft:
 

@@ -10,16 +10,16 @@ if [[ -z "$CREATE_FIRMWARE" ]]; then
   exit 1
 fi
 
-# rsync 3.2.7, built from source for aarch64 against the OpenSSL 3 the
+# rsync 3.2.9, built from source for aarch64 against the OpenSSL 3 the
 # firmware ships (see docs/design/rsync_openssl.md). The previously
 # installed prebuilt CentOS 8 binary linked libcrypto.so.1.1 (OpenSSL
 # 1.1) and could not start on the firmware at all (#632):
 #   rsync: error while loading shared libraries: libcrypto.so.1.1:
 #   cannot open shared object file: No such file or directory
-VERSION=3.2.7
+VERSION=3.2.9
 FILENAME=rsync-$VERSION.tar.gz
 URL=https://download.samba.org/pub/rsync/src/$FILENAME
-SRC_SHA256=4e7d9d3f6ed10878c58c5fb724a67dacf4b6aac7340b13e488fb2dc41346f2bb
+SRC_SHA256=fd5572a74f80436b13e3265fc8aaf85bfe74be27895831abcb6db34717cd790e
 
 cache_file.sh "$CACHE_DIR/rsync-src-$VERSION.tar.gz" "$URL" "$SRC_SHA256" "$BUILD_DIR/rsync-src"
 

@@ -9,7 +9,7 @@ ForgeU1 為何從原始碼建置 rsync 而非提供預建二進位檔，以及�
 ## 檔案位置 {#where-it-lives}
 
 - 安裝程式：`overlays/firmware-extended/01-system-utils/scripts/rsync_install.sh`
-  （從上游原始碼 tarball 建置 rsync 3.2.7，將二進位檔安裝至 `/usr/local/bin/rsync`）。
+  （從上游原始碼 tarball 建置 rsync 3.2.9，將二進位檔安裝至 `/usr/local/bin/rsync`）。
 - Overlay 說明：`overlays/firmware-extended/01-system-utils/README.md`。
 - 測試：`overlays/firmware-extended/01-system-utils/test/test_rsync.sh`
   （針對原廠 rootfs 的連結檢查及 `qemu-aarch64` 執行，不需要印表機）。
@@ -44,7 +44,7 @@ rsync: /lib64/libcrypto.so.1.1: version `OPENSSL_1_1_0' not found
 
 ## 修正後的行為 {#behaviour-after-the-fix}
 
-`rsync_install.sh` 下載上游**原始碼** tarball（`https://download.samba.org/pub/rsync/src/rsync-3.2.7.tar.gz`，SHA-256 `4e7d9d3f6ed10878c58c5fb724a67dacf4b6aac7340b13e488fb2dc41346f2bb`，與 Debian 記錄的原始上游 tarball 雜湊相同），快取為 `rsync-src-3.2.7.tar.gz`（不同於舊預建 `rsync-3.2.7.tar.gz` 快取項目），並使用儲存庫的 aarch64 工具鏈，針對建置映像中的 arm64 OpenSSL 3 開發檔案（`libssl-dev:arm64`，已由 `.github/dev/Dockerfile` 安裝）進行交叉編譯。
+`rsync_install.sh` 下載上游**原始碼** tarball（`https://download.samba.org/pub/rsync/src/rsync-3.2.9.tar.gz`，SHA-256 `fd5572a74f80436b13e3265fc8aaf85bfe74be27895831abcb6db34717cd790e`，與上游專案為 `v3.2.9` 版原始碼封存檔公布的雜湊值一致），快取為 `rsync-src-3.2.9.tar.gz`（不同於舊預建 `rsync-3.2.7.tar.gz` 快取項目），並使用儲存庫的 aarch64 工具鏈，針對建置映像中的 arm64 OpenSSL 3 開發檔案（`libssl-dev:arm64`，已由 `.github/dev/Dockerfile` 安裝）進行交叉編譯。
 
 三項不變條件（均由指令碼或測試強制執行）：
 

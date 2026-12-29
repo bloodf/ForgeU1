@@ -9,7 +9,7 @@ title: "rsync и OpenSSL"
 ## Расположение файлов {#where-it-lives}
 
 - Установщик: `overlays/firmware-extended/01-system-utils/scripts/rsync_install.sh`
-  (собирает rsync 3.2.7 из архива исходников разработчика и устанавливает двоичный файл в `/usr/local/bin/rsync`).
+  (собирает rsync 3.2.9 из архива исходников разработчика и устанавливает двоичный файл в `/usr/local/bin/rsync`).
 - Примечания к оверлею: `overlays/firmware-extended/01-system-utils/README.md`.
 - Тест: `overlays/firmware-extended/01-system-utils/test/test_rsync.sh`
   (проверки связывания со штатной корневой файловой системой и запуск `qemu-aarch64`, принтер не требуется).
@@ -44,7 +44,7 @@ rsync: /lib64/libcrypto.so.1.1: version `OPENSSL_1_1_0' not found
 
 ## Поведение после исправления {#behaviour-after-the-fix}
 
-`rsync_install.sh` скачивает архив **исходников** из основного проекта (`https://download.samba.org/pub/rsync/src/rsync-3.2.7.tar.gz`, SHA-256 `4e7d9d3f6ed10878c58c5fb724a67dacf4b6aac7340b13e488fb2dc41346f2bb` — та же сумма, которую Debian указывает для исходного архива без изменений), кэширует его как `rsync-src-3.2.7.tar.gz` (отдельно от старой записи `rsync-3.2.7.tar.gz` для готового файла) и выполняет кросс-компиляцию инструментами aarch64 из репозитория. Для сборки используются файлы разработки OpenSSL 3 для arm64 из образа сборки (`libssl-dev:arm64`, уже устанавливаются через `.github/dev/Dockerfile`).
+`rsync_install.sh` скачивает архив **исходников** из основного проекта (`https://download.samba.org/pub/rsync/src/rsync-3.2.9.tar.gz`, SHA-256 `fd5572a74f80436b13e3265fc8aaf85bfe74be27895831abcb6db34717cd790e` — совпадает с контрольной суммой, опубликованной исходным проектом для архива выпуска `v3.2.9`), кэширует его как `rsync-src-3.2.9.tar.gz` (отдельно от старой записи `rsync-3.2.7.tar.gz` для готового файла) и выполняет кросс-компиляцию инструментами aarch64 из репозитория. Для сборки используются файлы разработки OpenSSL 3 для arm64 из образа сборки (`libssl-dev:arm64`, уже устанавливаются через `.github/dev/Dockerfile`).
 
 Три обязательных условия, которые проверяет скрипт или тест:
 

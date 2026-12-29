@@ -9,7 +9,7 @@ ForgeU1'in neden hazır bir rsync ikilisi sunmak yerine rsync'i kaynak koddan de
 ## Dosya konumları {#where-it-lives}
 
 - Kurucu: `overlays/firmware-extended/01-system-utils/scripts/rsync_install.sh`
-  (rsync 3.2.7'yi kaynak projenin tar arşivinden derler ve ikili dosyayı `/usr/local/bin/rsync` konumuna kurar).
+  (rsync 3.2.9'u kaynak projenin tar arşivinden derler ve ikili dosyayı `/usr/local/bin/rsync` konumuna kurar).
 - Genişletme katmanı notları: `overlays/firmware-extended/01-system-utils/README.md`.
 - Test: `overlays/firmware-extended/01-system-utils/test/test_rsync.sh`
   (stok kök dosya sistemine göre bağlama kontrolleri ve `qemu-aarch64` çalıştırması, yazıcı gerekmez).
@@ -44,7 +44,7 @@ Sembolik bağlantı sorunu çözmez. İkili dosyanın istediği sürümlü sembo
 
 ## Düzeltme sonrası davranış {#behaviour-after-the-fix}
 
-`rsync_install.sh`, kaynak projenin **kaynak kodu** arşivini indirir (`https://download.samba.org/pub/rsync/src/rsync-3.2.7.tar.gz`, SHA-256 `4e7d9d3f6ed10878c58c5fb724a67dacf4b6aac7340b13e488fb2dc41346f2bb`, Debian'ın değiştirilmemiş kaynak arşivi için kaydettiği karmayla aynı). Arşivi `rsync-src-3.2.7.tar.gz` olarak önbelleğe alır. Bu giriş eski hazır `rsync-3.2.7.tar.gz` önbellek girişinden ayrıdır. Depodaki aarch64 araç zinciriyle, derleme kalıbındaki arm64 OpenSSL 3 geliştirme dosyalarını kullanarak çapraz derler (`libssl-dev:arm64`, `.github/dev/Dockerfile` tarafından zaten kurulmuş).
+`rsync_install.sh`, kaynak projenin **kaynak kodu** arşivini indirir (`https://download.samba.org/pub/rsync/src/rsync-3.2.9.tar.gz`, SHA-256 `fd5572a74f80436b13e3265fc8aaf85bfe74be27895831abcb6db34717cd790e`, kaynak projenin `v3.2.9` sürüm arşivi için yayımladığı karma değeriyle aynı). Arşivi `rsync-src-3.2.9.tar.gz` olarak önbelleğe alır. Bu giriş eski hazır `rsync-3.2.7.tar.gz` önbellek girişinden ayrıdır. Depodaki aarch64 araç zinciriyle, derleme kalıbındaki arm64 OpenSSL 3 geliştirme dosyalarını kullanarak çapraz derler (`libssl-dev:arm64`, `.github/dev/Dockerfile` tarafından zaten kurulmuş).
 
 Üç koşul (tümü betik veya test tarafından doğrulanır):
 

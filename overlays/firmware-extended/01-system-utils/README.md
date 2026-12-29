@@ -8,7 +8,7 @@ package manager runs on the printer.
 
 ## rsync — `scripts/rsync_install.sh`
 
-Installs rsync 3.2.7 to `/usr/local/bin/rsync`, **built from source** for
+Installs rsync 3.2.9 to `/usr/local/bin/rsync`, **built from source** for
 aarch64 against the OpenSSL 3 the firmware ships. See
 `docs/design/rsync_openssl.md` for the full story.
 
@@ -29,7 +29,7 @@ Optional libraries the firmware does not ship (xxhash, zstd, lz4, ACLs,
 xattrs) are explicitly disabled at configure time, and bundled popt and
 zlib are forced (`--with-included-popt --with-included-zlib`), so the
 build can never silently pick up host libraries. The source tarball is
-cached as `rsync-src-3.2.7.tar.gz` to avoid colliding with the previous
+cached as `rsync-src-3.2.9.tar.gz` to avoid colliding with the previous
 prebuilt tarball (`rsync-3.2.7.tar.gz`) in CI caches.
 
 Test: `test/test_rsync.sh <stock-rootfs-dir> <rsync-binary>

@@ -9,7 +9,7 @@ Dlaczego ForgeU1 kompiluje rsync ze źródeł i jakie warunki musi spełniać ta
 ## Pliki {#where-it-lives}
 
 - Instalator: `overlays/firmware-extended/01-system-utils/scripts/rsync_install.sh`
-  (kompiluje rsync 3.2.7 z archiwum źródłowego projektu i instaluje plik binarny w `/usr/local/bin/rsync`).
+  (kompiluje rsync 3.2.9 z archiwum źródłowego projektu i instaluje plik binarny w `/usr/local/bin/rsync`).
 - Uwagi o nakładce: `overlays/firmware-extended/01-system-utils/README.md`.
 - Test: `overlays/firmware-extended/01-system-utils/test/test_rsync.sh`
   (kontrole powiązań z bibliotekami z fabrycznego głównego systemu plików i uruchomienie `qemu-aarch64` bez drukarki).
@@ -44,7 +44,7 @@ Dowiązanie symboliczne nie rozwiązuje problemu, ponieważ OpenSSL 3 nie zawier
 
 ## Zachowanie po poprawce {#behaviour-after-the-fix}
 
-`rsync_install.sh` pobiera oryginalne archiwum **źródeł** (`https://download.samba.org/pub/rsync/src/rsync-3.2.7.tar.gz`, SHA-256 `4e7d9d3f6ed10878c58c5fb724a67dacf4b6aac7340b13e488fb2dc41346f2bb`, zgodne z sumą katalogowaną przez Debiana dla niezmodyfikowanego archiwum projektu). Zapisuje je w pamięci podręcznej jako `rsync-src-3.2.7.tar.gz` (osobno od poprzedniego gotowego pliku `rsync-3.2.7.tar.gz`). Następnie kompiluje je skrośnie zestawem narzędzi aarch64 z repozytorium, używając plików programistycznych OpenSSL 3 dla arm64 z obrazu kompilacji (`libssl-dev:arm64`, zainstalowane przez `.github/dev/Dockerfile`).
+`rsync_install.sh` pobiera oryginalne archiwum **źródeł** (`https://download.samba.org/pub/rsync/src/rsync-3.2.9.tar.gz`, SHA-256 `fd5572a74f80436b13e3265fc8aaf85bfe74be27895831abcb6db34717cd790e`, zgodna z sumą kontrolną opublikowaną przez projekt źródłowy dla archiwum wydania `v3.2.9`). Zapisuje je w pamięci podręcznej jako `rsync-src-3.2.9.tar.gz` (osobno od poprzedniego gotowego pliku `rsync-3.2.7.tar.gz`). Następnie kompiluje je skrośnie zestawem narzędzi aarch64 z repozytorium, używając plików programistycznych OpenSSL 3 dla arm64 z obrazu kompilacji (`libssl-dev:arm64`, zainstalowane przez `.github/dev/Dockerfile`).
 
 Trzy warunki sprawdzane przez skrypt lub test:
 
