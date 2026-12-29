@@ -570,7 +570,9 @@ async def test_no_tag_read():
     check("no tag after SET_SPOOL_ID on an empty channel: spool kept",
           (await read(1), ptc[1]), ([], 6))
 
+    del link.server.components["spoolman"]
     await read(0, [0xCC, 0x01], "NTAG")
+    check("card reloads its spool without Moonraker's spoolman component", ptc[0], 5)
     check("tag answered, no UID read: spool kept",
           (await read(0, card_type="NTAG"), ptc[0]), ([], 5))
     sets = await read(0)

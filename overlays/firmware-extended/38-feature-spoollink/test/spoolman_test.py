@@ -130,8 +130,10 @@ class Server:
     def __init__(self):
         self.components = {"http_client": HttpClient(), "klippy_apis": KlippyAPI()}
 
-    def lookup_component(self, name, default=None):
-        return self.components.get(name, default)
+    def lookup_component(self, name, default=KeyError):
+        if name not in self.components and default is not KeyError:
+            return default
+        return self.components[name]
 
     def register_remote_method(self, *args):
         pass
