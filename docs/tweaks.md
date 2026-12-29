@@ -267,6 +267,8 @@ Configure under **Settings → Print Preferences → Force Bed Mesh Calibration*
 
 Allows `TIMELAPSE_START` to bypass the Snapmaker timelapse preference and record a timelapse whenever your slicer invokes the timelapse macros (`extended/klipper/timelapse_force.cfg`).
 
+If your slicer offers both methods, Traditional takes a frame at each layer change. Smooth parks the toolhead first. Forcing recording neither selects a method nor adds missing macros.
+
 Your slicer G-code must call `TIMELAPSE_START`, `TIMELAPSE_TAKE_FRAME`, and `TIMELAPSE_STOP`.
 
 Configure under **Settings → Print Preferences → Force Timelapse** (`disabled` by default). Blocked while a print is active.

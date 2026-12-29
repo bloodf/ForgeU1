@@ -236,4 +236,8 @@ Les journaux sont disponibles dans `/var/log/messages`.
 
 ## Prise en charge du timelapse {#timelapse-support}
 
-Le plugin timelapse de Fluidd est inclus (sans prise en charge des paramètres).
+Activez le timelapse dans les préférences d’impression de Snapmaker. Le micrologiciel d’origine enregistre avec la caméra interne. Le flux vidéo USB ne la remplace pas. Si Fluidd affiche un écran noir, vérifiez le flux séparément sur `/webcam/`.
+
+Le module de compatibilité de Moonraker expose le dossier de la caméra sous le nom `timelapse` dans Fluidd et Mainsail. Il renvoie toujours `enabled: false` et ne conserve aucun réglage. Vérifiez le G-code du slicer dans les [réglages d’impression](tweaks.md).
+
+Si un MP4 est illisible, essayez `fix_timelapse broken.mp4 recovered.mp4` via SSH. Seules les images existantes peuvent être récupérées.

@@ -233,6 +233,8 @@ Aktiviert die Objektverarbeitung in der Dateiverwaltung von Moonraker für adapt
 
 Erlaubt `TIMELAPSE_START`, die Snapmaker-Zeitraffereinstellung zu umgehen und einen Zeitraffer aufzunehmen, sobald dein Slicer die Zeitraffermakros (`extended/klipper/timelapse_force.cfg`) aufruft.
 
+Wenn dein Slicer beide Methoden anbietet, nimmt der traditionelle Modus bei jedem Schichtwechsel ein Bild auf. Der glatte Modus parkt vorher den Druckkopf. Das Erzwingen der Aufnahme wählt keine Methode und ergänzt keine fehlenden Makros.
+
 Der G-Code deines Slicers muss `TIMELAPSE_START`, `TIMELAPSE_TAKE_FRAME` und `TIMELAPSE_STOP` aufrufen.
 
 Öffne **Einstellungen → Druckeinstellungen → Zeitraffer erzwingen** (Standard `disabled`). Während eines aktiven Drucks ist die Einstellung gesperrt.

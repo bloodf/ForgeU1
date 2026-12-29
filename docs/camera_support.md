@@ -236,4 +236,8 @@ Logs are available in `/var/log/messages`.
 
 ## Timelapse Support
 
-Fluidd timelapse plugin is included (no settings support).
+Enable timelapse in Snapmaker’s print preferences. The stock recorder uses the internal camera. A USB live feed cannot replace it. If Fluidd shows a black screen, check the live feed at `/webcam/` separately.
+
+The Moonraker stub exposes the camera folder as `timelapse` in Fluidd and Mainsail. It always returns `enabled: false` and saves no settings. Check the slicer G-code in [Print tweaks](tweaks.md).
+
+If an MP4 won’t play, try `fix_timelapse broken.mp4 recovered.mp4` over SSH. This can salvage existing frames only.

@@ -233,6 +233,8 @@ Configure em **Configurações → Preferências de impressão → Forçar calib
 
 Permite que `TIMELAPSE_START` ignore a preferência de timelapse da Snapmaker e grave um timelapse sempre que o fatiador chamar as macros de timelapse (`extended/klipper/timelapse_force.cfg`).
 
+Se o fatiador oferecer os dois métodos, o tradicional captura um quadro a cada troca de camada. O suave estaciona o cabeçote antes da captura. Forçar a gravação não escolhe o método nem adiciona as macros que faltam.
+
 O G-code do fatiador deve chamar `TIMELAPSE_START`, `TIMELAPSE_TAKE_FRAME` e `TIMELAPSE_STOP`.
 
 Configure em **Configurações → Preferências de impressão → Forçar timelapse** (`disabled` por padrão). Bloqueado durante uma impressão.

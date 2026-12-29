@@ -233,6 +233,8 @@ R3men 标定该热床最高可达 130°C。选择 R3men 配置是可选的，但
 
 允许 `TIMELAPSE_START` 绕过 Snapmaker 延时摄影首选项，在切片软件调用延时摄影宏（`extended/klipper/timelapse_force.cfg`）时录制延时视频。
 
+如果切片软件提供两种方式，传统模式会在每次换层时拍照，平滑模式会先将打印头移到停靠位置。强制录制不会选择拍摄方式，也不会补上缺失的宏。
+
 切片软件 G-code 必须调用 `TIMELAPSE_START`、`TIMELAPSE_TAKE_FRAME` 和 `TIMELAPSE_STOP`。
 
 在**设置 → 打印首选项 → 强制延时摄影**下配置（默认为 `disabled`）。打印活动时不可更改。

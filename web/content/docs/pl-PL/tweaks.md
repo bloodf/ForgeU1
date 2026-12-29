@@ -233,6 +233,8 @@ Ustaw w sekcji **Ustawienia → Preferencje druku → Wymuś kalibrację siatki 
 
 Pozwala `TIMELAPSE_START` pominąć ustawienie filmu poklatkowego Snapmaker i nagrywać film poklatkowy zawsze, gdy slicer wywoła odpowiednie makra (`extended/klipper/timelapse_force.cfg`).
 
+Jeśli slicer oferuje obie metody, tryb tradycyjny robi zdjęcie przy każdej zmianie warstwy. Tryb płynny najpierw parkuje głowicę. Wymuszenie nagrywania nie wybiera metody ani nie dodaje brakujących makr.
+
 G-code slicera musi wywoływać `TIMELAPSE_START`, `TIMELAPSE_TAKE_FRAME` i `TIMELAPSE_STOP`.
 
 Ustaw w sekcji **Ustawienia → Preferencje druku → Wymuś film poklatkowy** (domyślnie `disabled`). Ustawienie zablokowane podczas aktywnego druku.

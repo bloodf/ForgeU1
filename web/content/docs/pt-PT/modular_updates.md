@@ -14,7 +14,9 @@ O ForgeU1 divide as atualizações em três camadas. Depois de instalar a base `
 |---|---|---|---|
 | Base `.bin` | `U1_<profile>_<version>_upgrade.bin` | ~260 MB | Atualizações do sistema operativo original Snapmaker, atualizações de kernel/módulos, instalações em MCU ou alterações aos scripts de arranque inicial/recuperação |
 | Camada alargada | `U1_layer_<profile>_<version>.tar.gz` | ~8–15 MB | Interface/backend Firmware Config, SpoolLink, Gestor de filamentos, configurações OpenRFID, Fluidd/Mainsail, excertos nginx, rotinas e ficheiros Python Klipper/Moonraker corrigidos |
-| Aplicações autónomas | `U1_apps_manifest_<version>.json` + `extended-pkg` | 2–25 MB cada | `helixscreen`, `octoeverywhere`, `tailscale`, `multiace` |
+| Aplicações autónomas | `U1_apps_manifest_<version>.json` + `extended-pkg` | 2–25 MB cada | `helixscreen`, `octoeverywhere`, `tailscale`, `multiace`, `syncthing` (`v2.2.0`) |
+
+O manifesto só atualiza aplicações definidas na imagem base instalada. O [Syncthing](syncthing.md) requer o ForgeU1 Base `v1.1.0` ou posterior e o MultiACE requer o perfil `extended-multiace`.
 
 O arranque principal, SSH (`S50dropbear`), `S49extended-config`, `S49modular-layer`, `extended-module`, `fake-service`, `limits-helper.sh` e os scripts de recuperação permanecem sempre na imagem base SquashFS só de leitura e não podem ser substituídos por uma camada modular.
 

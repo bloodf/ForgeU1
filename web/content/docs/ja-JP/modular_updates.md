@@ -14,7 +14,9 @@ ForgeU1 は更新を 3 つのレイヤーに分けています。ベースの `.
 |---|---|---|---|
 | ベース `.bin` | `U1_<profile>_<version>_upgrade.bin` | 約 260 MB | Snapmaker 純正 OS のバージョン変更、カーネルやモジュールの更新、MCU の書き込み、初期起動や復旧用スクリプトの変更 |
 | 拡張レイヤー | `U1_layer_<profile>_<version>.tar.gz` | 約 8～15 MB | Firmware Config の UI やバックエンド、SpoolLink、フィラメントマネージャー、OpenRFID 設定、Fluidd／Mainsail、nginx スニペット、フック、パッチ適用済みの Klipper／Moonraker の Python ファイル |
-| 単体アプリ | `U1_apps_manifest_<version>.json` ＋ `extended-pkg` | 各 2～25 MB | `helixscreen`、`octoeverywhere`、`tailscale`、`multiace` |
+| 単体アプリ | `U1_apps_manifest_<version>.json` ＋ `extended-pkg` | 各 2～25 MB | `helixscreen`、`octoeverywhere`、`tailscale`、`multiace`、`syncthing` (`v2.2.0`) |
+
+マニフェストで更新できるのは、インストール済みのベースイメージに定義されたアプリだけです。[Syncthing](syncthing.md) には ForgeU1 Base `v1.1.0` 以降、MultiACE には `extended-multiace` プロファイルが必要です。
 
 起動の中核、SSH（`S50dropbear`）、`S49extended-config`、`S49modular-layer`、`extended-module`、`fake-service`、`limits-helper.sh`、復旧スクリプトは常に読み取り専用の SquashFS ベースイメージに残り、モジュール式レイヤーでは上書きできません。
 

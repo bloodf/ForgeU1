@@ -236,4 +236,8 @@ Günlükler `/var/log/messages` konumundadır.
 
 ## Hızlandırılmış Çekim Desteği {#timelapse-support}
 
-Fluidd hızlandırılmış çekim eklentisi dahildir. Ayar desteği yoktur.
+Snapmaker baskı tercihlerinde hızlandırılmış çekimi açın. Orijinal aygıt yazılımı dahili kamerayla kayıt yapar. USB kameranın canlı yayını onun yerini tutmaz. Fluidd siyah ekran gösterirse canlı yayını ayrıca `/webcam/` adresinden kontrol edin.
+
+Moonraker uyumluluk modülü kamera klasörünü Fluidd ve Mainsail’de `timelapse` adıyla sunar. Her zaman `enabled: false` döndürür ve ayarları kaydetmez. Dilimleyicinin G kodunu [baskı ayarları](tweaks.md) bölümünden kontrol edin.
+
+MP4 oynatılamıyorsa SSH üzerinden `fix_timelapse broken.mp4 recovered.mp4` komutunu deneyin. Yalnızca mevcut kareler kurtarılabilir.

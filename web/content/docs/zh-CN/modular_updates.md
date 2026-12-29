@@ -14,7 +14,9 @@ ForgeU1 将更新拆分为三层。刷入基础 `.bin` 后，可以从 [ForgeU1 
 |---|---|---|---|
 | 基础 `.bin` | `U1_<profile>_<version>_upgrade.bin` | 约 260 MB | 原厂 Snapmaker 操作系统版本升级、内核/模块更新、MCU 刷写或早期启动/恢复脚本更改 |
 | 扩展层 | `U1_layer_<profile>_<version>.tar.gz` | 约 8–15 MB | Firmware Config 界面/后端、SpoolLink、耗材管理器、OpenRFID 配置、Fluidd/Mainsail、nginx 片段、钩子及打补丁的 Klipper/Moonraker Python 文件 |
-| 独立应用 | `U1_apps_manifest_<version>.json` + `extended-pkg` | 每个 2–25 MB | `helixscreen`、`octoeverywhere`、`tailscale`、`multiace` |
+| 独立应用 | `U1_apps_manifest_<version>.json` + `extended-pkg` | 每个 2–25 MB | `helixscreen`、`octoeverywhere`、`tailscale`、`multiace`、`syncthing` (`v2.2.0`) |
+
+清单只能更新已安装的基础固件中定义的应用。[Syncthing](syncthing.md) 需要 ForgeU1 Base `v1.1.0` 或更高版本，MultiACE 需要 `extended-multiace` 配置。
 
 核心启动、SSH（`S50dropbear`）、`S49extended-config`、`S49modular-layer`、`extended-module`、`fake-service`、`limits-helper.sh` 和恢复脚本始终保留在只读 SquashFS 基础镜像中，不能被模块化层覆盖。
 

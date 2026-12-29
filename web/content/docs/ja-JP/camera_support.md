@@ -236,4 +236,8 @@ logs: syslog
 
 ## タイムラプス対応 {#timelapse-support}
 
-Fluidd のタイムラプスプラグインを同梱しています。設定の変更には対応していません。
+Snapmaker の印刷設定でタイムラプスを有効にします。純正ファームウェアは内蔵カメラで録画します。USB カメラのライブ映像では代用できません。Fluidd の画面が黒い場合は、`/webcam/` でライブ映像を別途確認してください。
+
+Moonraker の互換モジュールは、カメラのフォルダーを Fluidd と Mainsail に `timelapse` として公開します。常に `enabled: false` を返し、設定は保存しません。[印刷設定](tweaks.md)を参照して、スライサーの G-code を確認してください。
+
+MP4 を再生できない場合は、SSH で `fix_timelapse broken.mp4 recovered.mp4` を試してください。復元できるのは記録済みのフレームだけです。

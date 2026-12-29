@@ -236,4 +236,8 @@ logs: syslog
 
 ## 延时摄影支持 {#timelapse-support}
 
-包含 Fluidd 延时摄影插件（不支持设置）。
+请在 Snapmaker 打印偏好设置中启用延时摄影。原厂固件使用内置摄像头录制，USB 摄像头的实时画面无法替代它。如果 Fluidd 显示黑屏，请单独访问 `/webcam/` 检查实时画面。
+
+Moonraker 兼容模块将摄像头文件夹以 `timelapse` 的名称提供给 Fluidd 和 Mainsail。它始终返回 `enabled: false`，不会保存设置。请参照[打印调整](tweaks.md)检查切片软件生成的 G-code。
+
+如果 MP4 无法播放，请尝试通过 SSH 运行 `fix_timelapse broken.mp4 recovered.mp4`。只能恢复已录制的帧。

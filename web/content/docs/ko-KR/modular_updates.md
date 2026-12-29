@@ -14,7 +14,9 @@ ForgeU1은 업데이트를 세 레이어로 나눕니다. 기본 `.bin`을 플�
 |---|---|---|---|
 | 기본 `.bin` | `U1_<profile>_<version>_upgrade.bin` | 약 260 MB | 순정 Snapmaker OS 버전 변경, 커널 및 모듈 업데이트, MCU 플래시 또는 초기 부팅 및 복구 스크립트 변경 |
 | 확장 레이어 | `U1_layer_<profile>_<version>.tar.gz` | 약 8–15 MB | 펌웨어 설정 UI 및 백엔드, SpoolLink, 필라멘트 관리자, OpenRFID 설정, Fluidd/Mainsail, nginx 설정 조각, 후크 및 패치된 Klipper/Moonraker Python 파일 |
-| 독립 실행형 앱 | `U1_apps_manifest_<version>.json` + `extended-pkg` | 각각 2–25 MB | `helixscreen`, `octoeverywhere`, `tailscale`, `multiace` |
+| 독립 실행형 앱 | `U1_apps_manifest_<version>.json` + `extended-pkg` | 각각 2–25 MB | `helixscreen`, `octoeverywhere`, `tailscale`, `multiace`, `syncthing` (`v2.2.0`) |
+
+매니페스트는 설치된 기본 이미지에 정의된 앱만 업데이트합니다. [Syncthing](syncthing.md)에는 ForgeU1 Base `v1.1.0` 이상이 필요하고 MultiACE에는 `extended-multiace` 프로필이 필요합니다.
 
 핵심 부팅 구성 요소, SSH(`S50dropbear`), `S49extended-config`, `S49modular-layer`, `extended-module`, `fake-service`, `limits-helper.sh` 및 복구 스크립트는 항상 읽기 전용 SquashFS 기본 이미지에 남으며 모듈형 레이어에서 덮어쓸 수 없습니다.
 

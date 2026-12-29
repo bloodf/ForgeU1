@@ -236,4 +236,8 @@ Die Protokolle liegen in `/var/log/messages`.
 
 ## Zeitraffer {#timelapse-support}
 
-Das Zeitraffer-Plugin für Fluidd ist enthalten. Einstellungen werden nicht unterstützt.
+Aktiviere den Zeitraffer in den Druckeinstellungen von Snapmaker. Die Originalfirmware nimmt mit der internen Kamera auf. Ein USB-Livestream kann sie nicht ersetzen. Bleibt das Bild in Fluidd schwarz, prüfe den Livestream separat unter `/webcam/`.
+
+Das Moonraker-Modul stellt den Kameraordner in Fluidd und Mainsail als `timelapse` bereit. Es meldet immer `enabled: false` und speichert keine Einstellungen. Prüfe den G-Code des Slicers unter [Druckanpassungen](tweaks.md).
+
+Wenn eine MP4-Datei nicht abspielbar ist, versuche über SSH `fix_timelapse broken.mp4 recovered.mp4`. Damit kannst du nur vorhandene Bilder retten.

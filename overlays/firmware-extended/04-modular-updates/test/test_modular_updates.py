@@ -219,9 +219,10 @@ class ModularArtifactsBuildTests(unittest.TestCase):
             "https://github.com/bloodf/SnapmakerU1-Extended-Firmware",
         )
         self.assertEqual(manifest["schema"], 1)
-        for pkg in ("helixscreen", "octoeverywhere", "tailscale", "multiace"):
-            self.assertIn(pkg, manifest["packages"])
-            entry = manifest["packages"][pkg]
+        packages = manifest["packages"]
+        self.assertEqual(set(packages), {"helixscreen", "octoeverywhere", "tailscale", "multiace", "syncthing"})
+        self.assertEqual(packages["syncthing"]["version"], "2.2.0")
+        for entry in packages.values():
             self.assertTrue(entry["url"].startswith("https://"))
             self.assertRegex(entry["sha256"], r"^[0-9a-f]{64}$")
             self.assertIn(entry["strip_components"], (0, 1))

@@ -233,6 +233,8 @@ R3men 指定此熱床最高可達 130°C。選用 R3men 設定並非必要，但
 
 允許 `TIMELAPSE_START` 略過 Snapmaker 縮時攝影偏好設定，並在切片軟體呼叫縮時攝影巨集（`extended/klipper/timelapse_force.cfg`）時錄製縮時影片。
 
+如果切片軟體提供兩種方式，傳統模式會在每次換層時拍照，平滑模式會先將列印頭移到停靠位置。強制錄影不會選擇拍攝方式，也不會補上缺少的巨集。
+
 切片軟體的 G-code 必須呼叫 `TIMELAPSE_START`、`TIMELAPSE_TAKE_FRAME` 和 `TIMELAPSE_STOP`。
 
 在**設定 → 列印偏好設定 → 強制縮時攝影**下設定（預設為 `disabled`）。列印進行中無法變更。

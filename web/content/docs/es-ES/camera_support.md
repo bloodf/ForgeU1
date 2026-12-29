@@ -236,4 +236,8 @@ Los registros están disponibles en `/var/log/messages`.
 
 ## Compatibilidad con capturas a intervalos {#timelapse-support}
 
-Se incluye el complemento de capturas a intervalos de Fluidd (sin compatibilidad con ajustes).
+Activa las capturas a intervalos en las preferencias de impresión de Snapmaker. El firmware original usa la cámara interna. La vista en directo por USB no la sustituye. Si Fluidd muestra una pantalla negra, comprueba la transmisión por separado en `/webcam/`.
+
+El módulo de compatibilidad de Moonraker muestra la carpeta de la cámara como `timelapse` en Fluidd y Mainsail. Siempre devuelve `enabled: false` y no guarda ajustes. Comprueba el G-code del laminador en [Ajustes de impresión](tweaks.md).
+
+Si un MP4 no se reproduce, prueba `fix_timelapse broken.mp4 recovered.mp4` por SSH. Solo se pueden recuperar fotogramas existentes.

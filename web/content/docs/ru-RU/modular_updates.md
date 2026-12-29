@@ -14,7 +14,9 @@ ForgeU1 делит обновления на три слоя. После уст�
 |---|---|---|---|
 | Базовый `.bin` | `U1_<profile>_<version>_upgrade.bin` | ~260 МБ | Новая версия заводской ОС Snapmaker, обновление ядра или модулей, прошивка микроконтроллеров либо изменение скриптов ранней загрузки и восстановления |
 | Слой расширений | `U1_layer_<profile>_<version>.tar.gz` | ~8–15 МБ | Интерфейс и сервер настроек прошивки, SpoolLink, управление филаментом, настройки OpenRFID, Fluidd/Mainsail, фрагменты конфигурации nginx, обработчики и исправленные файлы Python Klipper/Moonraker |
-| Автономные приложения | `U1_apps_manifest_<version>.json` + `extended-pkg` | По 2–25 МБ | `helixscreen`, `octoeverywhere`, `tailscale`, `multiace` |
+| Автономные приложения | `U1_apps_manifest_<version>.json` + `extended-pkg` | По 2–25 МБ | `helixscreen`, `octoeverywhere`, `tailscale`, `multiace`, `syncthing` (`v2.2.0`) |
+
+Манифест обновляет только приложения, описанные в установленном базовом образе. Для [Syncthing](syncthing.md) нужна ForgeU1 Base `v1.1.0` или новее, а для MultiACE — профиль `extended-multiace`.
 
 Основная загрузка, SSH (`S50dropbear`), `S49extended-config`, `S49modular-layer`, `extended-module`, `fake-service`, `limits-helper.sh` и скрипты восстановления всегда остаются в базовом образе SquashFS только для чтения. Модульный слой не может их перезаписать.
 

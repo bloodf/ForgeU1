@@ -236,4 +236,8 @@ logs: syslog
 
 ## 縮時攝影支援 {#timelapse-support}
 
-包含 Fluidd 縮時攝影外掛（不支援設定）。
+請在 Snapmaker 列印偏好設定中啟用縮時攝影。原廠韌體使用內建攝影機錄影，USB 攝影機的即時影像無法取代它。如果 Fluidd 顯示黑畫面，請另外開啟 `/webcam/` 檢查即時影像。
+
+Moonraker 相容模組將攝影機資料夾以 `timelapse` 的名稱提供給 Fluidd 和 Mainsail。它一律傳回 `enabled: false`，不會儲存設定。請參照[列印調整](tweaks.md)檢查切片軟體產生的 G-code。
+
+如果 MP4 無法播放，請嘗試透過 SSH 執行 `fix_timelapse broken.mp4 recovered.mp4`。只能復原已錄製的畫格。

@@ -236,4 +236,8 @@ logs: syslog
 
 ## 타임랩스 지원 {#timelapse-support}
 
-Fluidd 타임랩스 플러그인이 포함되어 있습니다. 설정 변경은 지원하지 않습니다.
+Snapmaker 인쇄 환경설정에서 타임랩스를 켜세요. 기본 펌웨어는 내장 카메라로 녹화합니다. USB 카메라의 실시간 영상으로 대체할 수 없습니다. Fluidd에 검은 화면이 나타나면 `/webcam/`에서 실시간 영상을 따로 확인하세요.
+
+Moonraker 호환 모듈은 Fluidd와 Mainsail에 카메라 폴더를 `timelapse`로 표시합니다. 항상 `enabled: false`를 반환하며 설정을 저장하지 않습니다. [인쇄 설정](tweaks.md)을 참고해 슬라이서의 G-code를 확인하세요.
+
+MP4가 재생되지 않으면 SSH에서 `fix_timelapse broken.mp4 recovered.mp4` 명령을 실행해 보세요. 이미 기록된 프레임만 복구할 수 있습니다.

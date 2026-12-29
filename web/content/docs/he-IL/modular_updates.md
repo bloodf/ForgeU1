@@ -14,7 +14,9 @@ ForgeU1 מחלק את העדכונים לשלוש שכבות. אחרי צריב�
 |---|---|---|---|
 | בסיס `.bin` | `U1_<profile>_<version>_upgrade.bin` | כ־260 MB | שדרוגי מערכת ההפעלה המקורית של Snapmaker, עדכוני ליבה ומודולים, צריבת מיקרו־בקרים או שינויים בסקריפטים לאתחול מוקדם ולשחזור |
 | שכבת הרחבה | `U1_layer_<profile>_<version>.tar.gz` | כ־8–15 MB | ממשק ושרת הגדרות הקושחה, SpoolLink, מנהל הפילמנט, תצורות OpenRFID, ‏Fluidd ו־Mainsail, מקטעי nginx, פעולות מחזור חיים וקובצי Python מתוקנים של Klipper ו־Moonraker |
-| יישומים עצמאיים | `U1_apps_manifest_<version>.json` + `extended-pkg` | 2–25 MB לכל יישום | `helixscreen`, ‏`octoeverywhere`, ‏`tailscale`, ‏`multiace` |
+| יישומים עצמאיים | `U1_apps_manifest_<version>.json` + `extended-pkg` | 2–25 MB לכל יישום | `helixscreen`, ‏`octoeverywhere`, ‏`tailscale`, ‏`multiace`, ‏`syncthing` (`v2.2.0`) |
+
+קובץ המניפסט מעדכן רק יישומים שמוגדרים בקושחת הבסיס המותקנת. [Syncthing](syncthing.md) דורש ForgeU1 Base בגרסה `v1.1.0` ומעלה, ו־MultiACE דורש את הפרופיל `extended-multiace`.
 
 רכיבי ליבת האתחול, SSH ‏(`S50dropbear`), ‏`S49extended-config`, ‏`S49modular-layer`, ‏`extended-module`, ‏`fake-service`, ‏`limits-helper.sh` וסקריפטי השחזור נשארים תמיד בתמונת הבסיס SquashFS לקריאה בלבד. שכבה מודולרית אינה יכולה לדרוס אותם.
 

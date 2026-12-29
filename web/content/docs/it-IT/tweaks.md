@@ -233,6 +233,8 @@ Configura in **Settings → Print Preferences → Force Bed Mesh Calibration**. 
 
 Consente a `TIMELAPSE_START` di ignorare la preferenza timelapse Snapmaker e registrare un timelapse ogni volta che lo slicer richiama le macro timelapse (`extended/klipper/timelapse_force.cfg`).
 
+Se lo slicer offre entrambi i metodi, quello tradizionale scatta una foto a ogni cambio di strato. Quello fluido parcheggia prima la testina. Forzare la registrazione non seleziona il metodo né aggiunge le macro mancanti.
+
 Il G-code dello slicer deve chiamare `TIMELAPSE_START`, `TIMELAPSE_TAKE_FRAME` e `TIMELAPSE_STOP`.
 
 Configura in **Settings → Print Preferences → Force Timelapse** (`disabled` per impostazione predefinita). Bloccato durante una stampa.

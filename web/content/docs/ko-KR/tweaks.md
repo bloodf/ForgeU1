@@ -233,6 +233,8 @@ Klipper 확장 모듈 `print_hooks`(`RUN_PRINT_HOOKS`)을 통해 `_PRINT_START_`
 
 `TIMELAPSE_START`이 Snapmaker 타임랩스 환경설정을 무시하도록 허용합니다. 슬라이서가 타임랩스 매크로를 호출할 때마다 타임랩스를 기록합니다(`extended/klipper/timelapse_force.cfg`).
 
+슬라이서가 두 방식을 모두 지원하면 일반 모드에서는 레이어가 바뀔 때마다 촬영합니다. 부드러운 모드에서는 먼저 헤드를 대기 위치로 옮깁니다. 녹화를 강제해도 방식이 선택되거나 누락된 매크로가 추가되지는 않습니다.
+
 슬라이서의 G-code가 `TIMELAPSE_START`, `TIMELAPSE_TAKE_FRAME`, `TIMELAPSE_STOP`을 호출해야 합니다.
 
 **설정 → 출력 환경설정 → 타임랩스 강제 적용**에서 설정하세요(기본값 `disabled`). 출력이 진행 중일 때는 차단됩니다.

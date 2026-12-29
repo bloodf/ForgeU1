@@ -236,4 +236,8 @@ Dzienniki znajdziesz w `/var/log/messages`.
 
 ## Filmy poklatkowe {#timelapse-support}
 
-Zawiera wtyczkę filmów poklatkowych dla Fluidd (bez obsługi ustawień).
+Włącz film poklatkowy w preferencjach druku Snapmaker. Oryginalne oprogramowanie nagrywa obraz z kamery wewnętrznej. Podgląd z kamery USB jej nie zastępuje. Jeśli Fluidd wyświetla czarny ekran, sprawdź podgląd osobno pod adresem `/webcam/`.
+
+Moduł zgodności Moonraker udostępnia folder kamery jako `timelapse` w Fluidd i Mainsail. Zawsze zwraca `enabled: false` i nie zapisuje ustawień. Sprawdź G-code ze slicera w [ustawieniach druku](tweaks.md).
+
+Jeśli pliku MP4 nie da się odtworzyć, wypróbuj `fix_timelapse broken.mp4 recovered.mp4` przez SSH. Można odzyskać tylko istniejące klatki.

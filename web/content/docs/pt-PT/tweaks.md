@@ -233,6 +233,8 @@ Configure em **Definições → Preferências de impressão → Forçar calibra�
 
 Permite que `TIMELAPSE_START` ignore a preferência de imagens sequenciais da Snapmaker e grave imagens sequenciais sempre que o slicer invocar as respetivas macros (`extended/klipper/timelapse_force.cfg`).
 
+Se o slicer disponibilizar ambos os métodos, o tradicional captura uma imagem a cada mudança de camada. O suave estaciona primeiro a cabeça de impressão. Forçar a gravação não escolhe o método nem acrescenta as macros em falta.
+
 O G-code do slicer tem de chamar `TIMELAPSE_START`, `TIMELAPSE_TAKE_FRAME` e `TIMELAPSE_STOP`.
 
 Configure em **Definições → Preferências de impressão → Forçar imagens sequenciais** (`disabled` por predefinição). Bloqueado durante uma impressão ativa.

@@ -14,7 +14,9 @@ ForgeU1, güncellemeleri üç katmana böler. Temel `.bin` imajını yükledikte
 |---|---|---|---|
 | Temel `.bin` | `U1_<profile>_<version>_upgrade.bin` | Yaklaşık 260 MB | Orijinal Snapmaker işletim sistemi, çekirdek veya modüller güncellendiğinde, MCU'lara yazıldığında ya da erken açılış ve kurtarma betikleri değiştiğinde |
 | Genişletme katmanı | `U1_layer_<profile>_<version>.tar.gz` | Yaklaşık 8–15 MB | Aygıt Yazılımı Yapılandırması arayüzü veya arka ucu, SpoolLink, Filament Yöneticisi, OpenRFID yapılandırmaları, Fluidd/Mainsail, nginx parçaları, kancalar veya yamalanmış Klipper/Moonraker Python dosyaları değiştiğinde |
-| Bağımsız uygulamalar | `U1_apps_manifest_<version>.json` + `extended-pkg` | Her biri 2–25 MB | `helixscreen`, `octoeverywhere`, `tailscale`, `multiace` |
+| Bağımsız uygulamalar | `U1_apps_manifest_<version>.json` + `extended-pkg` | Her biri 2–25 MB | `helixscreen`, `octoeverywhere`, `tailscale`, `multiace`, `syncthing` (`v2.2.0`) |
+
+Bildirim dosyası yalnızca kurulu temel imajda tanımlı uygulamaları günceller. [Syncthing](syncthing.md) için ForgeU1 Base `v1.1.0` veya üzeri, MultiACE için `extended-multiace` profili gerekir.
 
 Temel açılış, SSH (`S50dropbear`), `S49extended-config`, `S49modular-layer`, `extended-module`, `fake-service`, `limits-helper.sh` ve kurtarma betikleri her zaman salt okunur SquashFS temel imajında kalır. Modüler katman bunların üzerine yazamaz.
 

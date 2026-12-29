@@ -233,6 +233,8 @@ Klipper 拡張 `print_hooks`（`RUN_PRINT_HOOKS`）を通じて、`_PRINT_START_
 
 `TIMELAPSE_START` を設定すると、Snapmaker のタイムラプス設定に関係なく、スライサーがタイムラプスマクロ（`extended/klipper/timelapse_force.cfg`）を呼び出すたびに録画できます。
 
+スライサーで両方の方式を選べる場合、従来方式ではレイヤーが変わるたびに撮影します。スムーズ方式では先にヘッドを退避させます。録画を強制しても方式は選択されず、不足しているマクロも追加されません。
+
 スライサーの G-code から `TIMELAPSE_START`、`TIMELAPSE_TAKE_FRAME`、`TIMELAPSE_STOP` を呼び出す必要があります。
 
 **設定 → 造形設定 → タイムラプスの強制** で設定します（既定は `disabled`）。造形中は変更できません。

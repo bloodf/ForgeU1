@@ -14,7 +14,9 @@ ForgeU1 dzieli aktualizacje na trzy warstwy. Po wgraniu bazowego `.bin` można o
 |---|---|---|---|
 | Bazowy `.bin` | `U1_<profile>_<version>_upgrade.bin` | ~260 MB | Nowe wersje fabrycznego systemu Snapmaker, aktualizacje jądra lub modułów, wgrywanie oprogramowania MCU albo zmiany skryptów wczesnego rozruchu lub odzyskiwania |
 | Warstwa rozszerzona | `U1_layer_<profile>_<version>.tar.gz` | ~8–15 MB | Interfejs i zaplecze konfiguracji oprogramowania układowego, SpoolLink, menedżer filamentu, konfiguracje OpenRFID, Fluidd i Mainsail, fragmenty konfiguracji nginx, mechanizmy obsługi zdarzeń oraz zmodyfikowane pliki Pythona Klippera i Moonrakera |
-| Samodzielne aplikacje | `U1_apps_manifest_<version>.json` + `extended-pkg` | Po 2–25 MB | `helixscreen`, `octoeverywhere`, `tailscale`, `multiace` |
+| Samodzielne aplikacje | `U1_apps_manifest_<version>.json` + `extended-pkg` | Po 2–25 MB | `helixscreen`, `octoeverywhere`, `tailscale`, `multiace`, `syncthing` (`v2.2.0`) |
+
+Manifest aktualizuje tylko aplikacje zdefiniowane w zainstalowanym obrazie bazowym. [Syncthing](syncthing.md) wymaga ForgeU1 Base w wersji `v1.1.0` lub nowszej, a MultiACE profilu `extended-multiace`.
 
 Podstawowy rozruch, SSH (`S50dropbear`), `S49extended-config`, `S49modular-layer`, `extended-module`, `fake-service`, `limits-helper.sh` i skrypty odzyskiwania zawsze pozostają w bazowym obrazie SquashFS tylko do odczytu i nie mogą zostać nadpisane przez warstwę modułową.
 

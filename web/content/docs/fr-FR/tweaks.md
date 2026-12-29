@@ -233,6 +233,8 @@ Configurez sous **Paramètres → Préférences d'impression → Forcer la calib
 
 Autorise `TIMELAPSE_START` à ignorer la préférence timelapse de Snapmaker et à enregistrer un timelapse chaque fois que le slicer appelle les macros timelapse (`extended/klipper/timelapse_force.cfg`).
 
+Si votre slicer propose les deux méthodes, le mode traditionnel prend une image à chaque changement de couche. Le mode fluide gare d’abord la tête. Forcer l’enregistrement ne sélectionne aucune méthode et n’ajoute pas les macros manquantes.
+
 Le G-code de votre slicer doit appeler `TIMELAPSE_START`, `TIMELAPSE_TAKE_FRAME` et `TIMELAPSE_STOP`.
 
 Configurez sous **Paramètres → Préférences d'impression → Forcer le timelapse** (`disabled` par défaut). Bloqué pendant une impression active.

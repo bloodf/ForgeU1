@@ -233,6 +233,8 @@ Her baskı başlamadan önce tabla ağı oluşturmak için yazıcının tabla a�
 
 `TIMELAPSE_START`, Snapmaker'ın hızlandırılmış çekim tercihini geçersiz kılabilir ve dilimleyici hızlandırılmış çekim makrolarını (`extended/klipper/timelapse_force.cfg`) her çağırdığında kayıt yapabilir.
 
+Dilimleyici iki yöntemi de sunuyorsa geleneksel mod her katman değişiminde bir kare çeker. Akıcı mod önce baskı kafasını park eder. Kaydı zorlamak yöntem seçmez ve eksik makroları eklemez.
+
 Dilimleyicinin G kodu `TIMELAPSE_START`, `TIMELAPSE_TAKE_FRAME` ve `TIMELAPSE_STOP` makrolarını çağırmalıdır.
 
 **Ayarlar → Baskı Tercihleri → Hızlandırılmış Çekimi Zorla** altında yapılandırın (varsayılan `disabled`). Baskı sırasında değiştirilemez.
