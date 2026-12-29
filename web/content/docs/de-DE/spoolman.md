@@ -19,6 +19,7 @@ Filamentdaten automatisch synchronisieren und Spulen mit [Spoolman](https://gith
   keinen Tag findet. So bleiben weder die Anzeige noch die aktive Spulenzuordnung auf der entfernten Spule stehen. Eine Spule, die du ohne Tag auf dem Kanal mit `SET_SPOOL_ID` zugeordnet hast, bleibt erhalten. Das gilt auch, wenn ein Tag antwortet, sich aber nicht lesen lässt. Dafür gibt es die Einstellung **Spule bei fehlendem Tag entfernen** (`clear_missing_card` unter `[spoolman]` in `extended2.cfg`, standardmäßig aktiviert).
 - Verfolgt die aktive Spule in Moonraker, damit Spoolman das verbleibende
   Filamentgewicht während des Drucks aktualisieren kann.
+- Erfasst den Verbrauch in Millimetern pro Spulen-ID im Auftragsverlauf von Moonraker (`spool_usage` in `auxiliary_data`). Kanäle ohne zugewiesene Spule bleiben unberücksichtigt. Dieser Eintrag zieht in Spoolman kein zweites Mal Filament ab.
 
 ## Bildschirmfotos {#screenshots}
 

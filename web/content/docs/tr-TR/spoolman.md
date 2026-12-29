@@ -19,6 +19,7 @@ title: "Spoolman entegrasyonu"
   Böylece çıkarılan makara ekranda ve etkin makara olarak kalmaz. Kanalda kart yokken `SET_SPOOL_ID` ile atanan makara korunur. Etiketi yanıt veren ancak okunamayan makara da korunur. Bu davranışı **Etiket Yoksa Makarayı Temizle** ayarı belirler (`extended2.cfg` dosyasındaki `[spoolman]` bölümünde `clear_missing_card`, varsayılan olarak etkin).
 - Etkin makarayı Moonraker'da izler.
   Böylece Spoolman baskı sırasında kalan filament ağırlığını günceller.
+- Moonraker iş geçmişine her makara kimliği için tüketimi milimetre cinsinden kaydeder (`auxiliary_data` içindeki `spool_usage`). Makara atanmamış kanalları atlar. Bu kayıt Spoolman’da filament miktarını ikinci kez düşürmez.
 
 ## Ekran Görüntüleri {#screenshots}
 

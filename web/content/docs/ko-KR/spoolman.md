@@ -19,6 +19,7 @@ title: "Spoolman 연동"
   태그가 감지되지 않으면 연결을 해제합니다. 따라서 제거된 스풀이 화면이나 활성 스풀 상태에 남지 않습니다. 채널에 카드가 없을 때 `SET_SPOOL_ID`로 할당한 스풀은 유지됩니다. 태그가 응답했지만 읽을 수 없었던 스풀도 유지됩니다. **태그가 없으면 스풀 지우기**로 제어합니다(`extended2.cfg`의 `[spoolman]` 아래 `clear_missing_card`, 기본값은 켜짐).
 - Moonraker에서 활성 스풀을 추적해 Spoolman이 출력 중
   남은 필라멘트 무게를 갱신할 수 있게 합니다.
+- Moonraker 작업 기록의 `auxiliary_data`에 있는 `spool_usage`에 스풀 ID별 사용량을 밀리미터 단위로 기록합니다. 스풀이 할당되지 않은 채널은 제외합니다. 이 기록으로 인해 Spoolman에서 필라멘트가 이중으로 차감되지는 않습니다.
 
 ## 화면 예시 {#screenshots}
 

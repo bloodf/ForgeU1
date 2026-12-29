@@ -19,6 +19,7 @@ Sincronização automática de metadados de filamento e acompanhamento de carret
   não encontra etiqueta, para que a tela e o carretel ativo não mantenham um carretel ausente. Um carretel atribuído com `SET_SPOOL_ID` enquanto não havia cartão no canal permanece, assim como um carretel cuja etiqueta respondeu, mas não pôde ser lida. Controlado por **Limpar carretel quando a etiqueta estiver ausente** (`clear_missing_card` em `[spoolman]` de `extended2.cfg`, ativado por padrão).
 - Acompanha o carretel ativo no Moonraker para que o Spoolman atualize o peso
   restante do filamento durante a impressão.
+- Registra o consumo em milímetros por ID de carretel no histórico de trabalhos do Moonraker (`spool_usage` em `auxiliary_data`). Ignora canais sem carretel atribuído. Esse registro não desconta filamento do Spoolman duas vezes.
 
 ## Capturas de tela {#screenshots}
 

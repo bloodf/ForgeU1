@@ -19,6 +19,7 @@ title: "Spoolman 整合"
   避免螢幕和作用中捲盤仍保留已移除的捲盤。通道沒有卡片時使用 `SET_SPOOL_ID` 指派的捲盤會保留，標籤有回應但無法讀取的捲盤也會保留。由**標籤遺失時清除捲盤**控制（`extended2.cfg` 的 `[spoolman]` 下的 `clear_missing_card`，預設啟用）。
 - 在 Moonraker 中追蹤作用中捲盤，使 Spoolman 能在列印時更新剩餘
   線材重量。
+- 在 Moonraker 工作記錄的 `auxiliary_data` 中，以 `spool_usage` 依線軸 ID 記錄用量（毫米）。略過未指派線軸的通道。這筆記錄不會在 Spoolman 中重複扣除耗材。
 
 ## 螢幕截圖 {#screenshots}
 

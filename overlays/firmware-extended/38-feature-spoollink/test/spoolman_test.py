@@ -176,12 +176,15 @@ class ConfigHelper:
         return choices[value]
 
 
-def load_spoollink(**config):
+def load_spoollink(history=None, **config):
     sys.modules["moonraker.common"] = Common
     spec = importlib.util.spec_from_file_location("moonraker.components.spoollink", COMPONENT)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.SpoolLink(ConfigHelper({"server": URL, **config}))
+    helper = ConfigHelper({"server": URL, **config})
+    if history is not None:
+        helper.server.components["history"] = history
+    return module.SpoolLink(helper)
 
 
 def last_set(link):

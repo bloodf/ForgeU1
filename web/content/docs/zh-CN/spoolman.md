@@ -19,6 +19,7 @@ title: "Spoolman 集成"
   避免屏幕和活动料盘继续显示已移除的料盘。通道上没有卡片时使用 `SET_SPOOL_ID` 分配的料盘会保留，标签响应但无法读取的料盘也会保留。由**标签缺失时清除料盘**控制（`extended2.cfg` 中 `[spoolman]` 下的 `clear_missing_card`，默认启用）。
 - 在 Moonraker 中跟踪活动料盘，以便 Spoolman 在打印时更新剩余
   耗材重量。
+- 在 Moonraker 作业历史的 `auxiliary_data` 中，通过 `spool_usage` 按料盘 ID 记录用量（毫米）。跳过未分配料盘的通道。这项记录不会在 Spoolman 中重复扣减耗材。
 
 ## 截图 {#screenshots}
 

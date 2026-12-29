@@ -162,6 +162,22 @@ class SpoolLink:
         printer_name = config.get("printer_name", "").strip()
         self._printer_name: str = printer_name or socket.gethostname()
 
+        self._last_filament_used: Optional[float] = None
+        self._print_state = ""
+        self._net_usage: Dict[int, float] = {}
+        try:
+            history = self.server.lookup_component("history")
+        except self.server.error:
+            history = None
+        self._history = history
+        if history is not None:
+            from ..common import HistoryFieldData
+            self._spool_usage = HistoryFieldData(
+                "spool_usage", "spoollink", "Filament used per spool", "basic",
+                units="mm", reset_callback=self._reset_spool_usage,
+                exclude_paused=True)
+            history.register_auxiliary_field(self._spool_usage)
+
         self.server.register_remote_method(RESOLVE_METHOD, self._resolve_spool)
         self.server.register_remote_method(UNLINK_METHOD, self._unlink_card)
         self.server.register_endpoint(
@@ -201,6 +217,7 @@ class SpoolLink:
             "filament_detect": None,
             "print_task_config": ["filament_spool_id"],
             "toolhead": ["extruder"],
+            "print_stats": ["state", "filament_used"],
         }, self._handle_status_update, {})
         self._handle_status_update(status, 0.)
         self._fire(self._probe_spoolman_time())
@@ -217,6 +234,8 @@ class SpoolLink:
         self._duplicate_uids = {}
         self._ptc_spool_ids = []
         self._active_spool_id = None
+        self._last_filament_used = None
+        self._print_state = ""
 
     # -- Status and assign endpoints ----------------------------------------
 
@@ -361,6 +380,17 @@ class SpoolLink:
             await self._sync_active_spool()
 
     def _handle_status_update(self, status: Dict[str, Any], eventtime: float) -> None:
+        # shortcut: charge a batched tool change to the previous spool until Klipper reports per-tool totals.
+        stats = status.get("print_stats", {})
+        state = stats.get("state", self._print_state)
+        if state == "standby":
+            self._last_filament_used = 0.
+        elif state == "printing" and self._print_state not in ("printing", "paused"):
+            self._last_filament_used = stats.get("filament_used", 0.)
+        elif "filament_used" in stats:
+            self._record_spool_usage(stats["filament_used"])
+        self._print_state = state
+
         th = status.get("toolhead")
         if th is not None:
             extruder = th.get("extruder")
@@ -491,6 +521,29 @@ class SpoolLink:
                     "klippy_ready": self._klippy_ready,
                     "spoolman_connected": self._spoolman_connected}))
 
+    # -- Job history --------------------------------------------------------
+
+    def _reset_spool_usage(self) -> Dict[int, float]:
+        # The start status can arrive before Moonraker resets the history field.
+        self._net_usage.clear()
+        return {}
+
+    def _record_spool_usage(self, used: float) -> None:
+        previous = self._last_filament_used
+        self._last_filament_used = used
+        if previous is None or used == previous or self._history is None:
+            return
+        if not self._history.tracking_enabled(True):
+            return
+        channel = self._extruder_to_channel(self._toolhead_extruder)
+        spool_id = self._channel_spool_id(channel)
+        if spool_id:
+            # Keep retraction debt internally. History retains each snapshot by reference.
+            self._net_usage[spool_id] = self._net_usage.get(spool_id, 0.) + (used - previous)
+            self._spool_usage.tracker.update({
+                sid: max(0., total) for sid, total in self._net_usage.items()
+            })
+
     # -- Active spool sync --------------------------------------------------
 
     @staticmethod
@@ -512,10 +565,13 @@ class SpoolLink:
         except ValueError:
             return 0
 
+    def _channel_spool_id(self, channel: int) -> int:
+        return (self._ptc_spool_ids[channel]
+                if channel < len(self._ptc_spool_ids) else 0) or 0
+
     async def _sync_active_spool(self) -> None:
         channel = self._extruder_to_channel(self._toolhead_extruder)
-        spool_id = (self._ptc_spool_ids[channel]
-                    if channel < len(self._ptc_spool_ids) else 0) or 0
+        spool_id = self._channel_spool_id(channel)
         if spool_id == self._active_spool_id:
             return
         logging.info("[spoollink] set active spool: channel=%d spool_id=%s → %s",

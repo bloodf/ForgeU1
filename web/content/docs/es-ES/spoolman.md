@@ -19,6 +19,7 @@ Sincronización automática de metadatos de filamento y seguimiento de bobinas m
   no encuentra ninguna etiqueta, para que la pantalla y la bobina activa no conserven una bobina que ya no está. Se conserva una bobina asignada con `SET_SPOOL_ID` cuando no había tarjeta en el canal, al igual que una bobina cuya etiqueta respondió pero no pudo leerse. Se controla mediante **Clear Spool When Tag Missing** (`clear_missing_card` bajo `[spoolman]` en `extended2.cfg`, activado de forma predeterminada).
 - Hace seguimiento de la bobina activa en Moonraker para que Spoolman pueda actualizar el peso
   de filamento restante mientras imprimes.
+- Registra el consumo en milímetros por ID de bobina en el historial de trabajos de Moonraker (`spool_usage` en `auxiliary_data`). Omite los canales sin bobina asignada. Este registro no vuelve a descontar filamento en Spoolman.
 
 ## Capturas de pantalla {#screenshots}
 

@@ -19,6 +19,7 @@ Automatyczna synchronizacja danych filamentu i śledzenie szpul za pomocą [Spoo
   nie wykryje tagu. Dzięki temu ekran i aktywna szpula nie wskazują już zdjętej szpuli. Szpula przypisana przez `SET_SPOOL_ID` przy braku tagu pozostaje przypisana. To samo dotyczy szpuli, której tag odpowiedział, ale nie dał się odczytać. Decyduje opcja **Usuń przypisanie szpuli przy braku tagu** (`clear_missing_card` w sekcji `[spoolman]` pliku `extended2.cfg`, domyślnie włączona).
 - Śledzi aktywną szpulę w Moonrakerze, dzięki czemu Spoolman aktualizuje
   pozostałą masę filamentu w trakcie drukowania.
+- Zapisuje zużycie w milimetrach dla każdego identyfikatora szpuli w historii zadań Moonrakera (`spool_usage` w `auxiliary_data`). Pomija kanały bez przypisanej szpuli. Ten wpis nie powoduje ponownego odliczenia filamentu w Spoolmanie.
 
 ## Zrzuty ekranu {#screenshots}
 

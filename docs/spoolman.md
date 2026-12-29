@@ -24,6 +24,9 @@ Automatic filament metadata sync and spool tracking via
   `[spoolman]` in `extended2.cfg`, enabled by default).
 - Tracks the active spool in Moonraker so Spoolman can update remaining
   filament weight as you print.
+- Records filament use in millimetres by spool ID in Moonraker job history
+  (`spool_usage` in `auxiliary_data`). Unassigned channels are skipped.
+  This record does not deduct filament from Spoolman a second time.
 
 ## Screenshots
 
