@@ -219,3 +219,7 @@ class OpenRFIDWrapperTest(unittest.TestCase):
         for shell in ("sh", "bash"):
             with self.subTest(shell=shell):
                 subprocess.run([shell, "-n", init_script], check=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

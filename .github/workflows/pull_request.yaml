@@ -70,6 +70,7 @@ jobs:
           overlays/firmware-extended/46-feature-u1-apis/test/test_hooks.py \
           overlays/firmware-extended/31-feature-afc-lite/test/test_afc_lite_full_mutual_exclusion_709.py \
           overlays/firmware-extended/38-feature-spoollink/test/spoollink_assign_test.py \
+          overlays/firmware-extended/38-feature-spoollink/test/spool_history_test.py \
           overlays/firmware-extended/38-feature-spoollink/test/location_mirror_test.py \
           overlays/firmware-extended/38-feature-spoollink/test/test_klipper_hook.py \
           overlays/firmware-extended/38-feature-spoollink/test/test_spoollink_klipper.py \
@@ -81,6 +82,8 @@ jobs:
           overlays/firmware-extended/17-feature-sudo-shim/test/sudo_shim_test.py \
           overlays/firmware-extended/65-app-cloud/test/test_octoeverywhered_auth.py \
           overlays/firmware-extended/63-app-mainsail/test/test_nginx_camera_auth.py \
+          overlays/firmware-extended/64-app-openrfid/test/test_openrfid_wrapper.py \
+          overlays/firmware-extended/69-app-helixscreen/test/test_helixscreen_wifi_hook.py \
           overlays/firmware-extended/44-feature-device-hostname/test/test_device_hostname.py \
           overlays/firmware-extended/45-feature-skip-current-mcu/test/test_skip_mcu_config.py \
           overlays/firmware-extended/47-feature-bespok3d/test/test_bespok3d_pkg.py \
@@ -92,6 +95,7 @@ jobs:
           echo "=== Running $t ==="
           PYTHONDONTWRITEBYTECODE=1 python3 -B "$t"
         done
+        sh overlays/mods/multiace/70-app-multiace/test_multiace_config_sanitizer.sh
         if [ -f overlays/firmware-extended/13-patch-rfid/test/tag_writer_test.py ]; then
           echo "=== Running overlays/firmware-extended/13-patch-rfid/test/tag_writer_test.py ==="
           (cd overlays/firmware-extended/13-patch-rfid/test && PYTHONDONTWRITEBYTECODE=1 python3 -B tag_writer_test.py --full)
@@ -258,6 +262,7 @@ jobs:
     - name: Test the installed OpenRFID package
       run: |
         for t in overlays/firmware-extended/64-app-openrfid/test/*.py; do
+          [ "${t##*/}" = "test_openrfid_wrapper.py" ] && continue
           PYTHONDONTWRITEBYTECODE=1 python3 -B "$t" tmp/firmware/rootfs/usr/local/share/openrfid
         done
 

@@ -146,3 +146,7 @@ class HelixScreenWifiHookTest(unittest.TestCase):
 
         self.assertEqual(self.wifi.read_text(), "existing config\n")
         self.assertEqual(stat.S_IMODE(self.wifi.stat().st_mode), 0o600)
+
+
+if __name__ == "__main__":
+    unittest.main()
