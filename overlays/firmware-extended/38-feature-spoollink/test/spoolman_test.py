@@ -24,6 +24,7 @@ import json
 import logging
 import os
 import re
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -320,13 +321,19 @@ def test_firmware_config(native):
         setting = settings["settings"]["integrations"]["items"]["spoolman_tag_store"]
         retry = actions["actions"]["troubleshooting"]["items"]["spoollink-retry-migration"]
 
+        firmware = runpy.run_path(os.path.join(os.path.dirname(EXTENDED_CONFIG), "firmware-config.py"))
+
         def current():
-            return run(setting["get_cmd"]).stdout.strip()
+            cmd = setting["get_cmd"].copy()
+            cmd[2] = localize(cmd[2])
+            return firmware["run_read_cmd"](cmd)[1]
 
         check("setting visible", (setting.get("hidden"), retry.get("hidden")), (None, None))
         check("native marked experimental", "(Experimental)" in setting["options"]["native"]["label"], True)
-        check("shown with Spoolman enabled",
-              subprocess.run(localize(setting["if_cmd"]), shell=True).returncode, 0)
+        for item in (setting, retry):
+            condition = item["if_config"]
+            condition["file"] = localize(condition["file"])
+            check("shown with Spoolman enabled", firmware["_matches_config"](item), True)
         check("defaults to card_uids", current(), "card_uids")
 
         result = run(setting["options"]["native"]["cmd"])

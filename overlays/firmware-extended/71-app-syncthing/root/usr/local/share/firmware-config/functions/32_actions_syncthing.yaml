@@ -8,7 +8,8 @@ actions:
       restart-syncthing:
         label: Restart Syncthing
         description: Restart Syncthing if it is enabled.
-        if_cmd: test -x /etc/init.d/S99syncthing && test "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg components syncthing false)" = "true"
+        if_config: {section: components, key: syncthing, default: false, is: true}
+        if_cmd: test -x /etc/init.d/S99syncthing
         block_while_printing: true
         confirm: true
         cmd: [/etc/init.d/S99syncthing, restart]

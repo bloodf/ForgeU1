@@ -486,7 +486,8 @@ def replace_config_dir(new_dir, config_dir):
         raise
     return backup
 
-READ_WORKERS = 4
+# Limit concurrent page-load helpers to keep the service within its memory budget.
+READ_WORKERS = 2
 READ_TIMEOUT = 5
 
 _SAFE_PATH_RE = r"[A-Za-z0-9_./:+-]+"
@@ -607,6 +608,44 @@ def _fast_ext_get(cfg_file, section, key, default=None):
         if not cfg.has_section(section) or not cfg.has_option(section, key):
             return 1, ""
     return 0, cfg.get(section, key, fallback=default).strip()
+
+
+def _valid_if_config(cond):
+    if not isinstance(cond, dict) or cond.keys() - {"file", "section", "key", "default", "is", "not"}:
+        return False
+    if ("is" in cond) == ("not" in cond):
+        return False
+    path = cond.get("file", EXTENDED_CFG)
+    fields = (cond.get("section"), cond.get("key"), path)
+    if not all(isinstance(field, str) and field.strip() and "\x00" not in field for field in fields):
+        return False
+    if not os.path.isabs(path) or ".." in path.split("/"):
+        return False
+    expected = cond.get("is", cond.get("not"))
+    choices = expected if isinstance(expected, list) else [expected]
+    return bool(choices) and all(
+        isinstance(v, (bool, int, float)) or (isinstance(v, str) and "\x00" not in v)
+        for v in [cond.get("default", ""), *choices]
+    )
+
+
+def _matches_config(config):
+    """Check a function's if_config before running its commands."""
+    if "if_config" not in config:
+        return True
+    cond = config["if_config"]
+    if not _valid_if_config(cond):
+        return False
+
+    def text(value):
+        return str(value).lower() if isinstance(value, bool) else str(value)
+
+    _, value = _fast_ext_get(cond.get("file", EXTENDED_CFG), cond["section"], cond["key"],
+                             text(cond.get("default", "")))
+    expected = cond.get("is", cond.get("not"))
+    choices = expected if isinstance(expected, list) else [expected]
+    matches = any(value == text(choice) for choice in choices)
+    return matches if "is" in cond else not matches
 
 
 def _fast_ext_has(cfg_file, section):
@@ -1185,11 +1224,12 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
     def _refuse_unavailable(self, config, body_read=False):
         # A mounted layer or a driver change can invalidate an open panel.
         condition = config.get("if_cmd")
-        if not condition:
-            return False
-        result = run_read_cmd(condition)
-        if result and result[0] == 0:
-            return False
+        if _matches_config(config):
+            if not condition:
+                return False
+            result = run_read_cmd(condition)
+            if result and result[0] == 0:
+                return False
         self._reject(409, "This option is unavailable in the current configuration.", body_read)
         return True
 
@@ -1384,14 +1424,21 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
         self.wfile.write(response)
 
     def _submit_reads(self, entries):
-        """Submit (if_cmd, cmds) entries. Returns the futures of each entry, or None where if_cmd failed."""
+        """Return read futures for each entry, or None if either condition failed."""
         def submit(cmds):
             return [self.read_pool.submit(cmd) if cmd else None for cmd in cmds]
 
-        conditions = [self.read_pool.submit(if_cmd) if if_cmd else None for if_cmd, _ in entries]
-        reads = [submit(cmds) if not if_cmd else None for if_cmd, cmds in entries]
-        for i, condition in enumerate(conditions):
-            if condition and self._read_result(condition) is not None:
+        reads = [None] * len(entries)
+        pending = []
+        for i, (config, cmds) in enumerate(entries):
+            if not _matches_config(config):
+                continue
+            if config.get("if_cmd"):
+                pending.append((i, self.read_pool.submit(config["if_cmd"])))
+            else:
+                reads[i] = submit(cmds)
+        for i, condition in pending:
+            if self._read_result(condition) is not None:
                 reads[i] = submit(entries[i][1])
         return reads
 
@@ -1404,14 +1451,14 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             status_config = self.functions.get('status', {})
             result = {}
             reads = self._submit_reads([
-                (cfg.get('if_cmd'), [item.get('cmd') for item in cfg.get('items', [])])
+                (cfg, [item.get('cmd') for item in cfg.get('items', [])])
                 for cfg in status_config.values()
             ])
 
             for (section_key, section_cfg), values in zip(status_config.items(), reads):
                 if values is None:
                     continue
-                if_cmd = section_cfg.get('if_cmd')
+                conditional = section_cfg.get('if_cmd') or section_cfg.get('if_config')
 
                 section_items = []
                 has_value = False
@@ -1424,7 +1471,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                         'value': value
                     })
 
-                if if_cmd and not has_value:
+                if conditional and not has_value:
                     continue
 
                 result[section_key] = {
@@ -1788,7 +1835,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             settings = self.functions.get('settings', {})
             result = {}
             reads = iter(self._submit_reads([
-                (config.get('if_cmd'), [config.get('get_cmd')])
+                (config, [config.get('get_cmd')])
                 for group_cfg in settings.values()
                 for config in group_cfg.get('items', {}).values()
             ]))
@@ -1847,9 +1894,11 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
 
     def handle_get_links(self):
         try:
-            links = self.functions.get('links', {})
+            links = self.functions.get('links', {}).values()
+            visibility = self._submit_reads([(link, []) for link in links])
+            visible_links = [link for link, reads in zip(links, visibility) if reads is not None]
             settings = {}
-            for link in links.values():
+            for link in visible_links:
                 condition = link.get("condition")
                 if condition and condition["setting"] not in settings:
                     key = condition["setting"]
@@ -1858,7 +1907,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                         settings[key] = config
 
             reads = self._submit_reads([
-                (config.get("if_cmd"), [config.get("get_cmd")]) for config in settings.values()
+                (config, [config.get("get_cmd")]) for config in settings.values()
             ])
             settings_cache = {
                 key: self._read_result(values[0], config.get("default", ""))
@@ -1866,7 +1915,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             }
 
             links_list = []
-            for _, link_config in links.items():
+            for link_config in visible_links:
                 condition = link_config.get("condition")
 
                 if condition is None:
@@ -1903,7 +1952,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             actions_cfg = self.functions.get(key, {})
             result = {}
             reads = iter(self._submit_reads([
-                (cfg.get('if_cmd'), [])
+                (cfg, [])
                 for group_cfg in actions_cfg.values()
                 for cfg in group_cfg.get('items', {}).values()
             ]))

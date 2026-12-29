@@ -73,10 +73,8 @@ quick_actions:
       fork-firmware-upgrade-check:
         label: Check for Firmware Upgrade
         description: Query this fork's GitHub Releases on the selected channel and show release notes if a newer build is available.
-        if_cmd: >-
-          [ ! -e /etc/FIRMWARE_UPGRADE_URL ] &&
-          [ -s /etc/FIRMWARE_SOURCE_URL ] &&
-          [ "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg components fork_upgrade auto)" != "none" ]
+        if_config: {section: components, key: fork_upgrade, default: auto, not: none}
+        if_cmd: "[ ! -e /etc/FIRMWARE_UPGRADE_URL ] && [ -s /etc/FIRMWARE_SOURCE_URL ]"
         cmd:
           - python3
           - /usr/local/bin/fork-firmware-upgrade.py

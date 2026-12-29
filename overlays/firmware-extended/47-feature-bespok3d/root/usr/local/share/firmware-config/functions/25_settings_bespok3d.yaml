@@ -43,9 +43,8 @@ quick_actions:
       bespok3d-catalog-refresh:
         label: Refresh Bespok3d Plugin Catalog
         description: Download the latest Bespok3d plugin index so compatible community .b3 packages appear in Updates & Plugins.
-        if_cmd: >-
-          [ -x /usr/local/bin/bespok3d-pkg ] &&
-          [ "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg components bespok3d_plugins true)" != "false" ]
+        if_config: {section: components, key: bespok3d_plugins, default: true, not: false}
+        if_cmd: test -x /usr/local/bin/bespok3d-pkg
         cmd:
           - /usr/local/bin/bespok3d-pkg
           - refresh

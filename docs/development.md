@@ -207,6 +207,30 @@ Overlays are applied in the following order:
 1. Firmware-specific overlays from `firmware-${firmware}/` (in numeric order)
 1. Mod-specific overlays from `mods/${mod}/` (in numeric order), for each `-${mod}` in `PROFILE`, in the order given
 
+**Firmware Config functions**
+
+Overlays add YAML files to `/usr/local/share/firmware-config/functions/`.
+Use an argument list for a setting that reads a value directly. Firmware Config
+reads the file in-process with the same parser and defaults as `extended-config.py get`.
+The final argument is optional.
+
+```yaml
+get_cmd: [/usr/local/bin/extended-config.py, get, /home/lava/printer_data/config/extended/extended2.cfg, camera, internal, paxx12]
+```
+
+Use `if_config` to show a setting, action, quick action, status section or link
+when a value matches. Choose either `is` or `not` with a single value or a list.
+The file defaults to `extended2.cfg` and the fallback to an empty string.
+
+```yaml
+if_config: {section: camera, key: internal, default: paxx12, is: [paxx12, paxx12-ai]}
+```
+
+Keep `if_cmd` for checks such as whether a helper exists on the installed Base.
+When both conditions are present, both must pass. Firmware Config rechecks them
+before running a setting or action. A link can also require a setting through
+its existing `condition` field.
+
 ### Integrating Upstream Klipper Patches
 
 The `11-patch-klipper` overlay in `firmware-extended/` backports upstream Klipper commits. To add new patches:

@@ -6,6 +6,7 @@
 """Tests for `firmware-config.py` over HTTP, with a fake Moonraker and temporary files."""
 
 import concurrent.futures
+import fcntl
 import glob
 import importlib.util
 import io
@@ -24,6 +25,7 @@ import unittest
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
 
 import yaml
 
@@ -135,6 +137,7 @@ class ReadPoolTest(ServerTestCase):
         )
         with concurrent.futures.ThreadPoolExecutor(16) as clients:
             results = list(clients.map(self.get, ["/api/status", "/api/settings"] * 8))
+        self.assertEqual(fc.READ_WORKERS, 2)
         self.assertEqual(peak, fc.READ_WORKERS)
         for status, settings in zip(results[::2], results[1::2]):
             self.assertEqual([i["value"] for i in status["s"]["items"]], [str(i) for i in range(8)])
@@ -192,6 +195,36 @@ class ReadPoolTest(ServerTestCase):
                          [("yes", "v", "def")])
         self.assertEqual([i["id"] for i in self.get("/api/actions")["g"]["items"]], ["yes", "always"])
         self.assertEqual([i["url"] for i in self.get("/api/links")], ["yes"])
+        self.assertFalse(os.path.exists(ran))
+
+    def test_if_config_gates_reads_links_and_stale_posts(self):
+        ran = self.path("ran")
+        cmd = ["touch", ran]
+        gate = {"section": "web", "key": "enabled", "default": True, "is": [True, "auto"]}
+        hidden = {"if_config": {**gate, "is": False}, "if_cmd": cmd}
+        visible = {"if_config": gate, "if_cmd": "true"}
+        option = setting(["echo", "on"], **visible, options={"on": {"label": "On", "cmd": cmd}})
+        link = {"url": "/", "icon": "", "label": "Link"}
+        self.serve(
+            settings={"g": {"items": {"k": option, "hidden": setting(cmd, **hidden)}}},
+            actions=action(cmd, **visible, download_file=ran),
+            quick_actions={"g": {"items": {"quick": {**hidden, "cmd": cmd}}}},
+            status={"empty": {"if_config": gate, "items": [{"cmd": "true"}]},
+                    "ok": {**visible, "items": [{"cmd": "echo ok"}]}},
+            links={"ok": {**link, **visible, "condition": {"setting": "k", "value": "on"}},
+                   "hidden": {**link, **hidden}, "blocked": {**link, **visible, "if_cmd": "false"}},
+        )
+        self.assertEqual([item["id"] for item in self.get("/api/settings")["g"]["items"]], ["k"])
+        self.assertEqual(self.get("/api/links"), [link])
+        self.assertEqual(list(self.get("/api/status")), ["ok"])
+        self.assertEqual(self.get("/api/quick-actions"), {})
+        self.assertTrue(self.get("/api/actions"))
+        with open(self.cfg, "w") as f:
+            f.write("[web]\nenabled: disabled\n")
+        self.assertEqual(self.get("/api/links"), [])
+        self.assertEqual(self.get("/api/actions"), {})
+        for path in ("/api/settings/k/on", "/api/action/run", "/api/action/run/download"):
+            self.assert_refused(409, "unavailable", path, b"{}")
         self.assertFalse(os.path.exists(ran))
 
     def test_failed_command_uses_the_default(self):
@@ -808,21 +841,22 @@ def missing_print_blocks(functions, helper_roots=()):
 class CapabilitiesAndBlockTest(ServerTestCase):
     def test_manual_exposure_requires_base_helpers_and_paxx12(self):
         camera = load_repo_functions()["settings"]["camera"]["items"]
-        condition = camera["camera-internal-exposure"]["if_cmd"]
+        entry = camera["camera-internal-exposure"]
+        condition = entry["if_cmd"]
         for path, name in (("/etc/init.d/S50camera-exposure", "init"),
-                           ("/usr/local/sbin/camera-exposure-manual.sh", "helper"),
-                           ("/usr/local/bin/extended-config.py", "config")):
+                           ("/usr/local/sbin/camera-exposure-manual.sh", "helper")):
             condition = condition.replace(path, self.path(name))
+            open(self.path(name), "w").close()
         for driver in ("paxx12", "paxx12-ai", "snapmaker"):
-            with open(self.path("config"), "w") as f:
-                f.write(f"#!/bin/sh\necho {driver}\n")
-            os.chmod(self.path("config"), 0o755)
-            for name in ("init", "helper"):
-                open(self.path(name), "w").close()
+            with open(self.cfg, "w") as f:
+                f.write(f"[camera]\ninternal: {driver}\n")
+            for key in ("camera-internal-stream-mode", "camera-internal-resolution"):
+                self.assertEqual(fc._matches_config(camera[key]), driver in ("paxx12", "paxx12-ai"))
             for init, helper in ((False, True), (True, False), (True, True)):
                 os.chmod(self.path("init"), 0o755 if init else 0o644)
                 os.chmod(self.path("helper"), 0o755 if helper else 0o644)
-                self.assertEqual(fc.run_read_cmd(condition)[0] == 0, init and helper and driver == "paxx12")
+                visible = fc._matches_config(entry) and fc.run_read_cmd(condition)[0] == 0
+                self.assertEqual(visible, init and helper and driver == "paxx12")
 
     def test_assistant_requires_opt_in_and_installed_script(self):
         self.serve()
@@ -1201,6 +1235,69 @@ class FastReadCmdTest(unittest.TestCase):
         self.assertIsNone(fc._try_fast_read_cmd(["uname", "-a"]))
         self.assertIsNone(fc._try_fast_read_cmd("test -d /sys/bus/mmc/devices/mmc0:*"))
         self.assertIsNone(fc._try_fast_read_cmd(["bash", "-c", "echo custom | tr a-z A-Z"]))
+
+    def test_in_process_get_matches_cli_while_writer_holds_lock(self):
+        script = os.path.join(OVERLAY_DIR, "root/usr/local/bin/extended-config.py")
+        with open(os.path.join(self.td.name, ".extended2.cfg.lock"), "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            for content in (None, b"[other]\nkey: x\n", b"[web]\nother: x\n", b"[web]\nkey: old\nkey: 90%\n",
+                            b"[web]\nkey: partial\nbroken\n", b"[web]\nkey: \xff\n"):
+                if content is None:
+                    os.unlink(self.cfg)
+                else:
+                    with open(self.cfg, "wb") as f:
+                        f.write(content)
+                for default in ([], [""], [" fallback "]):
+                    with self.subTest(content=content, default=default):
+                        args = ["get", self.cfg, "web", "key", *default]
+                        real = subprocess.run([sys.executable, "-B", script, *args], timeout=5,
+                                              capture_output=True, text=True)
+                        with mock.patch.object(subprocess, "Popen") as popen:
+                            fast = fc.run_read_cmd([fc._EXT_CFG_BIN, *args])
+                            popen.assert_not_called()
+                        self.assertEqual(fast, (real.returncode, real.stdout.strip()))
+
+    def test_if_config_file_defaults_and_invalid_conditions(self):
+        cond = {"file": self.cfg, "section": "web", "key": "theme", "not": ["stock", "u1-dark"]}
+        self.assertTrue(fc._matches_config({"if_config": cond}))
+        self.assertFalse(fc._matches_config({"if_config": {**cond, "key": "missing", "default": "stock"}}))
+        for invalid in (None, {}, {**cond, "is": True}, {**cond, "not": []}, {**cond, "file": []}):
+            self.assertFalse(fc._matches_config({"if_config": invalid}))
+
+    def test_malformed_if_config_fails_before_read(self):
+        cond = {"file": self.cfg, "section": "web", "key": "theme", "not": "stock"}
+        with mock.patch.object(fc, "_fast_ext_get") as read:
+            for field in ("file", "section", "key"):
+                for value in (False, "", " \t", cond[field] + "\x00"):
+                    with self.subTest(field=field, value=value):
+                        self.assertFalse(fc._matches_config({"if_config": {**cond, field: value}}))
+            for invalid in ({"file": "relative.cfg"}, {"file": "/etc/../config"},
+                            {"default": "bad\x00"}, {"not": ["stock", "bad\x00"]}):
+                with self.subTest(invalid=invalid):
+                    self.assertFalse(fc._matches_config({"if_config": {**cond, **invalid}}))
+            self.assertFalse(fc._matches_config({"if_config": {"section": "web", "key": "theme", "is": "bad\x00"}}))
+            read.assert_not_called()
+
+    def test_all_overlay_read_definitions(self):
+        overlays = os.path.dirname(os.path.dirname(OVERLAY_DIR))
+        paths = glob.glob(os.path.join(overlays, "**/functions/*.yaml"), recursive=True)
+        self.assertTrue(paths)
+        for path in paths:
+            with self.subTest(path=path), open(path, encoding="utf-8") as f:
+                data = yaml.safe_load(f)
+                entries = list(data.get("links", {}).values()) + list(data.get("status", {}).values())
+                for kind in ("settings", "actions", "quick_actions"):
+                    for group in data.get(kind, {}).values():
+                        entries.extend(group.get("items", {}).values())
+                for entry in entries:
+                    if "if_config" in entry:
+                        self.assertTrue(fc._valid_if_config(entry["if_config"]), entry["if_config"])
+                    if "if_cmd" in entry:
+                        self.assertIsInstance(entry["if_cmd"], (str, list))
+                    cmd = entry.get("get_cmd")
+                    if cmd and cmd[:2] == [fc._EXT_CFG_BIN, "get"]:
+                        self.assertIn(len(cmd), (5, 6))
+                        self.assertTrue(all(isinstance(arg, str) for arg in cmd))
 
     def test_fast_ext_get_matches_real_script_and_invalidates_on_replace(self):
         script = os.path.join(OVERLAY_DIR, "root/usr/local/bin/extended-config.py")
