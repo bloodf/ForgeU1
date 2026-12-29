@@ -32,18 +32,120 @@ actions:
         description: Bundle and download the extended configuration.
         confirm: "The backup contains your extended configuration, including any passwords and tokens stored in it. Do not share it publicly. Continue?"
         cmd:
-          - /bin/bash
+          - python3
           - -c
           - |
-            # -h stores the content of linked tweaks, because a restore refuses links.
-            umask 077
-            rm -f /userdata/extended-config-backup.tar.gz
-            if ! tar -czhf /userdata/extended-config-backup.tar.gz -C /home/lava/printer_data/config extended; then
-              rm -f /userdata/extended-config-backup.tar.gz
-              echo "Failed to create the backup."
-              exit 1
-            fi
-            ls -lh /userdata/extended-config-backup.tar.gz
+            import os
+            import stat
+            import sys
+            import tarfile
+            import tempfile
+
+            CONFIG_DIR = os.environ.get("EXTENDED_CONFIG_DIR", "/home/lava/printer_data/config/extended")
+            BACKUP_OUT = os.environ.get("BACKUP_OUT", "/userdata/extended-config-backup.tar.gz")
+            ALLOWED_SYMLINK_ROOT = os.environ.get("ALLOWED_SYMLINK_ROOT", "/usr/local/share")
+
+            # This runs as root on a folder that `lava` can change at any time, so every
+            # path is opened one component at a time without following links.
+            DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+
+            def inside(root, path):
+                return path != root and os.path.commonpath([root, path]) == root
+
+            def open_beneath(root_fd, rel):
+                *folders, name = rel.split("/")
+                fd = os.dup(root_fd)
+                try:
+                    for folder in folders:
+                        parent, fd = fd, os.open(folder, DIR_FLAGS, dir_fd=fd)
+                        os.close(parent)
+                    return os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+                finally:
+                    os.close(fd)
+
+            def skip(reason, arcname):
+                # `ascii` keeps a line break in a name from faking a log line.
+                print(f"Skipping {reason}: {ascii(arcname)}")
+
+            def add_file(tar, root_fd, rel, arcname, owner=None):
+                with open(open_beneath(root_fd, rel), "rb") as f:
+                    st = os.fstat(f.fileno())
+                    # `lava` can hard-link a file that only root can read. A single
+                    # link is fine, because root also writes files to this folder.
+                    if owner is not None and st.st_nlink > 1 and st.st_uid != owner:
+                        skip("hard link with another owner", arcname)
+                        return
+                    info = tar.gettarinfo(arcname=arcname, fileobj=f)
+                    if info is None or not info.isreg():
+                        skip("special file", arcname)
+                        return
+                    tar.addfile(info, f)
+
+            def add_folder(tar, folder_fd, arcname):
+                st = os.fstat(folder_fd)
+                info = tarfile.TarInfo(arcname)
+                info.type = tarfile.DIRTYPE
+                info.mode = stat.S_IMODE(st.st_mode)
+                info.mtime = int(st.st_mtime)
+                info.uid, info.gid = st.st_uid, st.st_gid
+                tar.addfile(info)
+
+            def fail(error):
+                raise error
+
+            def add_config(tar, src_root, src_fd, allowed_root, allowed_fd):
+                owner = os.fstat(src_fd).st_uid
+                roots = ((src_root, src_fd, owner), (allowed_root, allowed_fd, None))
+                for folder, folders, files, folder_fd in os.fwalk(".", dir_fd=src_fd, onerror=fail):
+                    add_folder(tar, folder_fd, os.path.normpath(os.path.join("extended", folder)))
+                    for name in sorted(folders + files):
+                        rel = os.path.normpath(os.path.join(folder, name))
+                        arcname = f"extended/{rel}"
+                        mode = os.stat(name, dir_fd=folder_fd, follow_symlinks=False).st_mode
+                        if stat.S_ISREG(mode):
+                            add_file(tar, src_fd, rel, arcname, owner)
+                        elif stat.S_ISLNK(mode):
+                            # A restore refuses links, so store the content of allowed ones.
+                            target = os.path.realpath(os.path.join(src_root, rel))
+                            for root, root_fd, root_owner in roots:
+                                if root_fd is not None and inside(root, target) and os.path.isfile(target):
+                                    add_file(tar, root_fd, os.path.relpath(target, root), arcname, root_owner)
+                                    break
+                            else:
+                                skip("disallowed symlink", arcname)
+                        elif not stat.S_ISDIR(mode):
+                            skip("special file", arcname)
+
+            def main():
+                out_dir = os.path.dirname(BACKUP_OUT)
+                if os.path.islink(CONFIG_DIR) or not os.path.isdir(CONFIG_DIR):
+                    raise OSError(f"{CONFIG_DIR} is not a folder")
+                if os.path.islink(out_dir) or os.path.islink(BACKUP_OUT):
+                    raise OSError(f"{BACKUP_OUT} or its folder is a symlink")
+
+                src_root = os.path.realpath(CONFIG_DIR)
+                src_fd = os.open(src_root, DIR_FLAGS)
+                allowed_root = os.path.realpath(ALLOWED_SYMLINK_ROOT)
+                allowed_fd = os.open(allowed_root, DIR_FLAGS) if os.path.isdir(allowed_root) else None
+
+                # Created exclusively, with mode 0600.
+                with tempfile.NamedTemporaryFile(dir=out_dir, prefix=".extended-config-backup-", delete=False) as out:
+                    try:
+                        # `dereference` keeps hard links as files.
+                        with tarfile.open(fileobj=out, mode="w:gz", dereference=True) as tar:
+                            add_config(tar, src_root, src_fd, allowed_root, allowed_fd)
+                        out.close()
+                        os.replace(out.name, BACKUP_OUT)
+                    except BaseException:
+                        os.unlink(out.name)
+                        raise
+                print(f"Created {BACKUP_OUT} ({os.path.getsize(BACKUP_OUT)} bytes)")
+
+            try:
+                main()
+            except (OSError, tarfile.TarError) as e:
+                print(f"Failed to create the backup: {e}")
+                sys.exit(1)
         message: "Creating extended config backup..."
         download_file: /userdata/extended-config-backup.tar.gz
 

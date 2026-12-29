@@ -18,8 +18,10 @@ quick_actions:
             import json
             import os
             import re
+            import stat
             import subprocess
             import sys
+            import tempfile
 
             # Keep in sync with `parse_semver_key` in `fork-firmware-upgrade.py`.
             def parse_semver_key(ver):
@@ -41,8 +43,31 @@ quick_actions:
                 )
                 return (core, {"rc": 3, "beta": 2, "alpha": 1}.get(tokens[0][2], 0) if tokens else 0, tokens)
 
-            LATEST_JSON = "/tmp/.firmware-upgrade-latest.json"
-            DESC_JSON = "/tmp/.firmware-upgrade-latest-desc.json"
+            STATE_DIR = os.environ.get("FIRMWARE_UPGRADE_STATE_DIR", "/run/firmware-upgrade")
+            LATEST_JSON = os.path.join(STATE_DIR, "latest.json")
+            DESC_JSON = os.path.join(STATE_DIR, "desc.json")
+
+            def prepare_state_dir():
+                """Create the root-only state directory, or refuse one that another user could control."""
+                try:
+                    os.mkdir(STATE_DIR, 0o700)
+                except FileExistsError:
+                    pass
+                st = os.lstat(STATE_DIR)
+                if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.geteuid():
+                    raise OSError(f"{STATE_DIR} is not a directory owned by the current user")
+                os.chmod(STATE_DIR, 0o700)
+
+            def write_json_atomic(path, payload):
+                # The temporary file is created exclusively, with mode 0600.
+                with tempfile.NamedTemporaryFile("w", dir=STATE_DIR, prefix=".tmp-", delete=False) as f:
+                    try:
+                        json.dump(payload, f)
+                        f.close()
+                        os.replace(f.name, path)
+                    except BaseException:
+                        cleanup(f.name)
+                        raise
 
             def cleanup(*paths):
                 for path in paths:
@@ -62,7 +87,12 @@ quick_actions:
                 return data
 
             def main():
-                cleanup(LATEST_JSON, DESC_JSON)
+                try:
+                    prepare_state_dir()
+                    cleanup(LATEST_JSON, DESC_JSON)
+                except OSError as e:
+                    print(f"ERROR: Cannot use the firmware upgrade state directory: {e}")
+                    return 1
 
                 hook = subprocess.run(
                     ["bash", "-c", 'source /etc/hooks/lmd.d/10-firmware-imposter.sh start >/dev/null 2>&1; echo "$FW_UPDATE_REWRITE_URL"'],
@@ -129,14 +159,14 @@ quick_actions:
                 for item in items:
                     print(f"  - {item}")
                 print()
-                print('Use "Install Firmware Upgrade" to download and install this update.')
 
-                with open(LATEST_JSON + ".tmp", "w") as f:
-                    json.dump(latest, f)
-                with open(DESC_JSON + ".tmp", "w") as f:
-                    json.dump(desc, f)
-                os.replace(LATEST_JSON + ".tmp", LATEST_JSON)
-                os.replace(DESC_JSON + ".tmp", DESC_JSON)
+                try:
+                    write_json_atomic(LATEST_JSON, latest)
+                    write_json_atomic(DESC_JSON, desc)
+                except OSError as e:
+                    print(f"ERROR: Failed to save pending upgrade state: {e}")
+                    return 1
+                print('Use "Install Firmware Upgrade" to download and install this update.')
                 return 0
 
             sys.exit(main())
@@ -146,7 +176,9 @@ quick_actions:
         label: Install Firmware Upgrade
         description: Download the checked firmware upgrade, verify its checksum, and install it.
         if_cmd: >-
-          [ -s /tmp/.firmware-upgrade-latest.json ] && [ -s /tmp/.firmware-upgrade-latest-desc.json ]
+          [ -d /run/firmware-upgrade ] && [ ! -L /run/firmware-upgrade ] &&
+          [ -s /run/firmware-upgrade/latest.json ] && [ ! -L /run/firmware-upgrade/latest.json ] &&
+          [ -s /run/firmware-upgrade/desc.json ] && [ ! -L /run/firmware-upgrade/desc.json ]
         confirm: "Download and install the firmware upgrade now? The printer will reboot when finished."
         block_while_printing: true
         cmd:
@@ -157,11 +189,13 @@ quick_actions:
             import json
             import os
             import runpy
+            import stat
             import subprocess
             import sys
 
-            LATEST_JSON = "/tmp/.firmware-upgrade-latest.json"
-            DESC_JSON = "/tmp/.firmware-upgrade-latest-desc.json"
+            STATE_DIR = os.environ.get("FIRMWARE_UPGRADE_STATE_DIR", "/run/firmware-upgrade")
+            LATEST_JSON = os.path.join(STATE_DIR, "latest.json")
+            DESC_JSON = os.path.join(STATE_DIR, "desc.json")
             BIN_FILE = "/userdata/firmware_upgrade.bin"
 
             def remove_quiet(path):
@@ -170,13 +204,24 @@ quick_actions:
                 except FileNotFoundError:
                     pass
 
+            def check_state_dir():
+                st = os.lstat(STATE_DIR)
+                if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.geteuid():
+                    raise OSError(f"{STATE_DIR} is not a directory owned by the current user")
+
+            def read_json(path):
+                # O_NONBLOCK keeps a FIFO from blocking the open.
+                with open(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)) as f:
+                    if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+                        raise OSError(f"{path} is not a regular file")
+                    return json.load(f)
+
             def main():
                 try:
-                    with open(LATEST_JSON) as f:
-                        latest = json.load(f)
-                    with open(DESC_JSON) as f:
-                        desc = json.load(f)
-                except (FileNotFoundError, json.JSONDecodeError):
+                    check_state_dir()
+                    latest = read_json(LATEST_JSON)
+                    desc = read_json(DESC_JSON)
+                except (OSError, ValueError):
                     print('ERROR: No pending firmware upgrade. Run "Check for Firmware Upgrade" first.')
                     return 1
 

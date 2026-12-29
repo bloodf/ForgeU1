@@ -13,6 +13,7 @@ import json
 import os
 import pathlib
 import re
+import stat
 import tempfile
 import textwrap
 import unittest
@@ -726,10 +727,13 @@ class ForkUpgradeTests(unittest.TestCase):
             code = code.replace("/usr/local/bin/fork-firmware-upgrade.py", str(SCRIPT_PATH))
             code = code.replace("/etc/FIRMWARE_SOURCE_URL", str(source))
             inline = {}
-            exec(code, inline)
-            latest = root / ".firmware-upgrade-latest.json"
-            desc = root / ".firmware-upgrade-latest-desc.json"
-            inline.update(LATEST_JSON=str(latest), DESC_JSON=str(desc), BIN_FILE=str(root / "upgrade.bin"))
+            state = root / "state"
+            state.mkdir(mode=0o700)
+            with mock.patch.dict(os.environ, FIRMWARE_UPGRADE_STATE_DIR=str(state)):
+                exec(code, inline)
+            latest = state / "latest.json"
+            desc = state / "desc.json"
+            inline.update(BIN_FILE=str(root / "upgrade.bin"))
             desc.write_text(json.dumps({"size": 1, "sha256": "a" * 64}))
             forge = "https://github.com/bloodf/ForgeU1"
             custom = "https://github.com/example/firmware"
@@ -765,10 +769,109 @@ class ForkUpgradeTests(unittest.TestCase):
                     else:
                         curl.assert_not_called()
 
+    def _quick_action(self, name, state):
+        """Load the inline script of a quick action with its state in `state`."""
+        yaml_text = (OVERLAY_DIR / "root/usr/local/share/firmware-config/functions/18_firmware_upgrade.yaml").read_text()
+        action = yaml_text.split(f"      {name}:", 1)[1]
+        code = textwrap.dedent(action.split("          - |\n", 1)[1].split("            sys.exit(main())", 1)[0])
+        inline = {}
+        with mock.patch.dict(os.environ, FIRMWARE_UPGRADE_STATE_DIR=str(state)):
+            exec(code, inline)
+        return inline
+
+    def _run_check(self, state):
+        inline = self._quick_action("firmware-upgrade-check", state)
+        latest = {"code": 200, "data": {"note": "https://example.com/note", "url": "https://example.com/fw"}}
+        desc = {"fullversion": "999.0.0", "name": "fw", "size": 1}
+        inline["curl_json"] = mock.Mock(side_effect=[latest, desc])
+        with mock.patch("subprocess.run") as hook, contextlib.redirect_stdout(io.StringIO()) as out:
+            hook.return_value.stdout = "https://example.com/latest"
+            return inline["main"](), out.getvalue()
+
+    def _run_install(self, state):
+        inline = self._quick_action("firmware-upgrade-install", state)
+        with mock.patch("subprocess.run") as curl, contextlib.redirect_stdout(io.StringIO()) as out:
+            rc = inline["main"]()
+        curl.assert_not_called()
+        return rc, out.getvalue()
+
+    def test_check_keeps_state_private(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            state = pathlib.Path(tmp) / "state"
+            for existing_mode in (None, 0o755):
+                if existing_mode is not None:
+                    state.chmod(existing_mode)
+                rc, out = self._run_check(state)
+                self.assertEqual(rc, 0, out)
+                self.assertEqual(stat.S_IMODE(state.stat().st_mode), 0o700)
+                self.assertEqual(sorted(os.listdir(state)), ["desc.json", "latest.json"])
+                for path in state.iterdir():
+                    self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+
+    def test_failed_state_write_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            state = pathlib.Path(tmp) / "state"
+            with mock.patch("os.replace", side_effect=OSError("disk full")):
+                rc, out = self._run_check(state)
+            self.assertEqual(rc, 1)
+            self.assertIn("ERROR: Failed to save pending upgrade state: disk full", out)
+            self.assertNotIn("Install Firmware Upgrade", out)
+            self.assertEqual(os.listdir(state), [])
+
+    def test_symlinked_state_dir_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            target, state = root / "target", root / "state"
+            target.mkdir(mode=0o755)
+            for name in ("latest.json", "desc.json"):
+                (target / name).write_text("{}")
+            state.symlink_to(target)
+            rc, out = self._run_check(state)
+            self.assertEqual(rc, 1)
+            self.assertIn("Cannot use the firmware upgrade state directory", out)
+            rc, out = self._run_install(state)
+            self.assertEqual(rc, 1)
+            self.assertIn("No pending firmware upgrade", out)
+            self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o755)
+            self.assertEqual({p.name: p.read_text() for p in target.iterdir()}, {"latest.json": "{}", "desc.json": "{}"})
+
+    def test_state_dir_of_another_user_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            state = pathlib.Path(tmp) / "state"
+            state.mkdir(mode=0o755)
+            for name in ("latest.json", "desc.json"):
+                (state / name).write_text("{}")
+            with mock.patch("os.geteuid", return_value=os.geteuid() + 1):
+                self.assertEqual(self._run_check(state)[0], 1)
+                rc, out = self._run_install(state)
+            self.assertEqual(rc, 1)
+            self.assertIn("No pending firmware upgrade", out)
+            self.assertEqual(stat.S_IMODE(state.stat().st_mode), 0o755)
+            self.assertEqual((state / "latest.json").read_text(), "{}")
+
+    def test_symlinked_state_file_is_not_followed(self) -> None:
+        for name in ("latest.json", "desc.json"):
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
+                root = pathlib.Path(tmp)
+                state, target = root / "state", root / "target"
+                state.mkdir(mode=0o700)
+                for other in ("latest.json", "desc.json"):
+                    (state / other).write_text("{}")
+                target.write_text("{}")
+                (state / name).unlink()
+                (state / name).symlink_to(target)
+                rc, out = self._run_install(state)
+                self.assertEqual(rc, 1)
+                self.assertIn("No pending firmware upgrade", out)
+                # The check replaces the link itself.
+                self.assertEqual(self._run_check(state)[0], 0)
+                self.assertFalse((state / name).is_symlink())
+                self.assertEqual(target.read_text(), "{}")
+
     def test_version_order(self) -> None:
         # The quick action of `18_firmware_upgrade.yaml` has its own copy of the parser.
         yaml_text = (OVERLAY_DIR / "root/usr/local/share/firmware-config/functions/18_firmware_upgrade.yaml").read_text()
-        source = re.search(r"^ +def parse_semver_key.*?(?=^ +LATEST_JSON)", yaml_text, re.M | re.S).group(0)
+        source = re.search(r"^ +def parse_semver_key.*?(?=^ +STATE_DIR)", yaml_text, re.M | re.S).group(0)
         inline = {"re": re}
         exec(textwrap.dedent(source), inline)
         for text in VERSION_ORDER + NOT_SEMVER:

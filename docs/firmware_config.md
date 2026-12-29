@@ -179,6 +179,8 @@ contains any passwords and tokens stored in these files, so don't share it
 publicly. Tweaks that are links to files in the firmware are stored as copies.
 After a restore they stay as they were in the backup, and firmware upgrades no
 longer update them. To link such a tweak again, disable and enable it.
+The backup leaves out symlinks to anything other than files in `extended/` or
+`/usr/local/share/`, and hard links to files that belong to another user.
 
 To restore a backup:
 
