@@ -22,17 +22,21 @@ if [ "$1" = start ]; then
 		# only when a config exists and wpa_supplicant is not already using it.
 		HELIX_WPA_CONF=/oem/printer_data/gui/wpa_supplicant.conf
 		HELIX_WPA_RUNNING=
-		if [ ! -f /etc/wpa_supplicant.conf ] && [ ! -f "$HELIX_WPA_CONF" ]; then
+		if [ -L /oem ] || [ -L /oem/printer_data ] ||
+		   [ -L /oem/printer_data/gui ] || [ -L "$HELIX_WPA_CONF" ]; then
+			logger -p user.warning -t "lmd[$$]" -- "HelixScreen: refusing symlink in path to $HELIX_WPA_CONF; skipping wpa_supplicant restart"
+		elif [ ! -f /etc/wpa_supplicant.conf ] && [ ! -f "$HELIX_WPA_CONF" ]; then
 			logger -p user.warning -t "lmd[$$]" -- "HelixScreen: missing /etc/wpa_supplicant.conf and $HELIX_WPA_CONF; skipping wpa_supplicant restart"
 		else
 			mkdir -p "$(dirname "$HELIX_WPA_CONF")"
-			if [ ! -f "$HELIX_WPA_CONF" ] && [ -f /etc/wpa_supplicant.conf ]; then
-				cp -n /etc/wpa_supplicant.conf "$HELIX_WPA_CONF"
+			if [ ! -e "$HELIX_WPA_CONF" ] && [ ! -L "$HELIX_WPA_CONF" ] && [ -f /etc/wpa_supplicant.conf ]; then
+				(umask 077 && cp -n /etc/wpa_supplicant.conf "$HELIX_WPA_CONF")
 			fi
-			if [ ! -f "$HELIX_WPA_CONF" ]; then
+			if [ ! -f "$HELIX_WPA_CONF" ] || [ -L "$HELIX_WPA_CONF" ]; then
 				logger -p user.warning -t "lmd[$$]" -- "HelixScreen: $HELIX_WPA_CONF unavailable; skipping wpa_supplicant restart"
+			elif ! chmod 600 "$HELIX_WPA_CONF" || ! chown lava:lava "$HELIX_WPA_CONF"; then
+				logger -p user.warning -t "lmd[$$]" -- "HelixScreen: failed to set permissions or owner on $HELIX_WPA_CONF; skipping wpa_supplicant restart"
 			else
-				chown lava:lava "$HELIX_WPA_CONF"
 				for HELIX_CMDLINE in /proc/[0-9]*/cmdline; do
 					[ -r "$HELIX_CMDLINE" ] || continue
 					case "$(tr '\0' ' ' < "$HELIX_CMDLINE" 2>/dev/null)" in
