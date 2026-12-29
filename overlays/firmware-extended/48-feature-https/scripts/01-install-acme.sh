@@ -6,11 +6,11 @@
 set -euo pipefail
 : "${CREATE_FIRMWARE:?Run inside create_firmware.sh}"
 
-version=3.1.6
+version=3.1.8
 archive="acme.sh-$version.tar.gz"
 cache_file.sh "$CACHE_DIR/$archive" \
     "https://github.com/acmesh-official/acme.sh/archive/refs/tags/$version.tar.gz" \
-    0d3f9000ac44a6331314742a88c475f79134e24fc991997883652adc59efc486 \
+    86aaff8ad8b4fd1c93a3fd376d2f7a90640d904fd84ccb28fdb60bdd72a1a3a7 \
     "$BUILD_DIR/forgeu1-acme"
 
 source_dir="$BUILD_DIR/forgeu1-acme/acme.sh-$version"
@@ -26,6 +26,11 @@ import sys
 source, dest = map(Path, sys.argv[1:])
 script = source.read_text()
 replacements = {
+    # ForgeU1 renews with --issue. Stage the old ec-256 key's replacement as --renew does.
+    'elif [ "$_ACME_IS_RENEW" ] && [ -s "$CERT_KEY_PATH" ] && [ "$_key_length" != "$_key" ]; then': (
+        'elif { [ "$_ACME_IS_RENEW" ] || [ "$_key" = ec-256 ]; } && '
+        '[ -s "$CERT_KEY_PATH" ] && [ "$_key_length" != "$_key" ]; then'
+    ),
     '  _eab_kid=""\n  _eab_hmac_key=""': (
         '  _eab_kid="${FORGEU1_EAB_KID:-}"\n'
         '  _eab_hmac_key="${FORGEU1_EAB_HMAC:-}"\n'
@@ -51,7 +56,7 @@ replacements = {
 }
 for original, replacement in replacements.items():
     if script.count(original) != 1:
-        raise SystemExit("acme.sh EAB security patch anchor changed")
+        raise SystemExit("acme.sh patch anchor changed")
     script = script.replace(original, replacement)
 dest.write_text(script)
 dest.chmod(0o755)

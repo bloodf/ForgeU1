@@ -293,15 +293,17 @@ exec {cmd}
         acme.write_text("""#!/bin/sh
 while [ "$#" -gt 0 ]; do
     case "$1" in
+        --keylength) keylength="$2"; shift ;;
         --cert-home) home="$2"; shift ;;
         -d) domain="$2"; shift ;;
     esac
     shift
 done
+[ "$keylength" = "ec-384" ] || exit 1
 [ "$domain" = "printer.example.net" ] || exit 1
 dir="$home/${domain}_ecc"
 mkdir -p "$dir" || exit
-exec openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
+exec openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:secp384r1 \
     -nodes -days 1 -subj "/CN=$domain" -addext "subjectAltName=IP:127.0.0.2" \
     -keyout "$dir/$domain.key" -out "$dir/fullchain.cer"
 """)

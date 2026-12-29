@@ -355,7 +355,7 @@ def issue(acme, *, force):
     home.mkdir(mode=0o700, exist_ok=True)
     args = [
         str(ACME), "--issue", "--home", str(home), "--config-home", str(home),
-        "--cert-home", str(home), "--server", server, "--keylength", "ec-256",
+        "--cert-home", str(home), "--server", server, "--keylength", "ec-384",
     ]
     email = acme.get("email", "")
     if email:
