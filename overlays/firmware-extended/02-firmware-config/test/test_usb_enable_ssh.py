@@ -147,6 +147,26 @@ class UsbEnableSshTests(unittest.TestCase):
         with open(path, "w", encoding="utf-8"):
             pass
 
+    def test_reseed_dangling_config_before_enabling_ssh(self):
+        os.mkdir(self.extended)
+        cfg = Path(self.extended, "extended2.cfg")
+        cfg.symlink_to("missing.cfg")
+        trigger = Path(self.udisk, "enable-ssh.txt")
+        trigger.touch()
+        self._run_init_script()
+        self.assertTrue(cfg.is_file())
+        self.assertFalse(cfg.is_symlink())
+        self.assertEqual(self._get_ssh_value(), "true")
+        defaults = configparser.ConfigParser()
+        with Path(DEFAULT_DIR, cfg.name).open(encoding="utf-8") as f:
+            defaults.read_file(f)
+        defaults["remote_access"]["ssh"] = "true"
+        reseeded = configparser.ConfigParser()
+        with cfg.open(encoding="utf-8") as f:
+            reseeded.read_file(f)
+        self.assertEqual(reseeded, defaults)
+        self.assertFalse(os.path.lexists(trigger))
+
     def test_enable_ssh_txt(self):
         trigger = os.path.join(self.udisk, "enable-ssh.txt")
         self._touch(trigger)

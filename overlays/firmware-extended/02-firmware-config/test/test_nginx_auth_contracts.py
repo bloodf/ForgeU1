@@ -5,8 +5,13 @@
 """Contract tests for nginx auth_request blocks (JWT, cookie, X-Api-Key, oneshot)."""
 
 import ipaddress
+import json
 import pathlib
 import re
+import secrets
+import shlex
+import subprocess
+import tempfile
 import unittest
 
 OVERLAYS = pathlib.Path(__file__).resolve().parents[2]
@@ -97,6 +102,39 @@ class NginxAuthContractsTest(unittest.TestCase):
         self.assertIn("auth_request /firmware-config/auth_check;", api_body)
         self.assertIn("proxy_set_header Authorization $http_authorization;", api_body)
         self.assertIn("proxy_set_header X-Api-Key $http_x_api_key;", api_body)
+
+    def test_admin_password_goes_to_curl_over_stdin(self):
+        security = (OVERLAYS / "02-firmware-config/root/usr/local/share/firmware-config/functions"
+                    / "15_settings_security.yaml").read_text(encoding="utf-8")
+        post = next(line for line in security.splitlines() if 'POST "$URL/access/user"' in line)
+        password = secrets.token_hex(8)
+        curl_path = "/usr/local/bin/curl "
+        self.assertIn(curl_path, post)
+        with tempfile.TemporaryDirectory() as tmp:
+            curl = pathlib.Path(tmp, "curl")
+            curl.write_text(
+                "#!/bin/sh\n"
+                "printf '%s\\0' \"$@\" > curl.argv\n"
+                "cat > curl.stdin\n",
+                encoding="utf-8",
+            )
+            curl.chmod(0o755)
+            post = post.replace(curl_path, f"{shlex.quote(str(curl))} ", 1)
+            subprocess.run(
+                ["sh", "-ec", f'read -r PASSWORD\nURL=http://127.0.0.1:1\n{post}'],
+                cwd=tmp,
+                input=f"{password}\n",
+                text=True,
+                check=True,
+                timeout=5,
+            )
+            argv = pathlib.Path(tmp, "curl.argv").read_text(encoding="utf-8").split("\0")[:-1]
+            self.assertEqual(argv, [
+                "-s", "-X", "POST", "http://127.0.0.1:1/access/user",
+                "-H", "Content-Type: application/json", "--data-binary", "@-",
+            ])
+            stdin = pathlib.Path(tmp, "curl.stdin").read_text(encoding="utf-8")
+            self.assertEqual(json.loads(stdin), {"username": "admin", "password": password})
 
     def test_firmware_config_auth_check_when_moonraker_is_down(self):
         code = strip_comments(FW_CONF.read_text(encoding="utf-8"))

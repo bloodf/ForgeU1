@@ -58,7 +58,7 @@ settings:
                 fi
                 PASSWORD=$(head -c 12 /dev/urandom | base64 | tr -dc 'a-zA-Z0-9' | head -c 16)
                 echo "Creating new admin user..."
-                RESULT=$(/usr/local/bin/curl -s -X POST "$URL/access/user" -H "Content-Type: application/json" -d "{\"username\": \"admin\", \"password\": \"$PASSWORD\"}")
+                RESULT=$(printf '{"username": "admin", "password": "%s"}' "$PASSWORD" | /usr/local/bin/curl -s -X POST "$URL/access/user" -H "Content-Type: application/json" --data-binary @-)
                 if echo "$RESULT" | grep -q '"action": "user_created"'; then
                   echo ""
                   echo "============================================"

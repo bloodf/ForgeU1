@@ -86,13 +86,16 @@ def locked(cfg_file):
     if not os.path.exists(cfg_file):
         fail(f"Config file '{cfg_file}' does not exist")
     lock_path = os.path.join(os.path.dirname(cfg_file), f".{os.path.basename(cfg_file)}.lock")
-    with open(lock_path, "a") as lock:
+    fd = os.open(lock_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o644)
+    try:
         if os.geteuid() == 0:
             # The owner of the config must be able to take the lock too.
             st = os.stat(cfg_file)
-            os.fchown(lock.fileno(), st.st_uid, st.st_gid)
-        fcntl.flock(lock, fcntl.LOCK_EX)
+            os.fchown(fd, st.st_uid, st.st_gid)
+        fcntl.flock(fd, fcntl.LOCK_EX)
         yield cfg_file
+    finally:
+        os.close(fd)
 
 def section_end(lines, start):
     """Index of the first section header after `start`, or the end of the file."""

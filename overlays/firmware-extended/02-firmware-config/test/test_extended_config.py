@@ -217,6 +217,18 @@ class ExtendedConfigTest(unittest.TestCase):
             list(pool.map(lambda i: self.run_config("add", "web", f"key{i}", str(i)), range(24)))
         self.assertEqual(self.parse(), {"web": {f"key{i}": str(i) for i in range(24)}})
 
+    def test_writer_rejects_symlinked_lock(self):
+        self.write("[web]\na: 1\n")
+        target = self.cfg + ".target"
+        with open(target, "w") as f:
+            f.write("untouched")
+        os.symlink(target, os.path.join(os.path.dirname(self.cfg), ".test.cfg.lock"))
+        before = os.stat(target)
+        result = self.run_config("add", "web", "a", "2", code=1)
+        self.assertIn(".test.cfg.lock", result.stderr)
+        self.assertEqual(os.stat(target), before)
+        self.assertEqual(self.read(), "[web]\na: 1\n")
+
     def test_writer_waits_for_the_lock(self):
         self.write("[web]\na: 1\n")
         lock_path = os.path.join(os.path.dirname(self.cfg), f".{os.path.basename(self.cfg)}.lock")
