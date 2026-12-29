@@ -22,6 +22,7 @@ OVERLAY_DIR = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 INIT_SCRIPT = os.path.join(OVERLAY_DIR, "root/etc/init.d/S49extended-config")
 EXTENDED_CONFIG_PY = os.path.join(OVERLAY_DIR, "root/usr/local/bin/extended-config.py")
 DEFAULT_DIR = os.path.join(OVERLAY_DIR, "root/usr/local/share/firmware-config/extended")
+SYNC_CONFIG = os.path.join(OVERLAY_DIR, "root/usr/local/share/firmware-config/bin/sync-extended-config")
 FORCE_CLEANUP = os.path.join(
     OVERLAY_DIR, "root/usr/local/share/firmware-config/force-cleanup.sha256"
 )
@@ -32,9 +33,9 @@ class UsbEnableSshTests(unittest.TestCase):
         self.tmpdir = tempfile.mkdtemp(prefix="test-usb-enable-ssh-")
         self.udisk = os.path.join(self.tmpdir, "udisk")
         self.oem = os.path.join(self.tmpdir, "oem")
-        self.extended = os.path.join(self.tmpdir, "extended")
+        self.extended = os.path.join(self.oem, "printer_data/config/extended")
         os.makedirs(self.udisk)
-        os.makedirs(self.oem)
+        os.makedirs(os.path.dirname(self.extended))
 
         self.log = Path(self.udisk, "enable-ssh-log.txt")
         self.ips = Path(self.tmpdir, "addresses")
@@ -82,9 +83,9 @@ class UsbEnableSshTests(unittest.TestCase):
             ("time.monotonic() + 90", f"time.monotonic() + {timeout}"),
             ("min(2, deadline", "min(0.05, deadline"),
             ("python3 - <<", f"{shlex.quote(sys.executable)} - <<"),
+            ("/usr/local/share/firmware-config/bin/sync-extended-config", SYNC_CONFIG),
             ("/usr/local/share/firmware-config/extended", DEFAULT_DIR),
             ("/usr/local/share/firmware-config/force-cleanup.sha256", FORCE_CLEANUP),
-            ("/home/lava/printer_data/config/extended", self.extended),
             ("/usr/local/bin/extended-config.py", config_cmd or self.config_wrapper),
             ("/mnt/udisk", self.udisk),
             ("/run/forgeu1-https-recover", os.path.join(self.tmpdir, "https-recover")),

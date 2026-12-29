@@ -4,7 +4,9 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
 
 DEFAULT_DIR="/usr/local/share/firmware-config/extended"
-EXTENDED_DIR="/home/lava/printer_data/config/extended"
+# Not through `/home/lava/printer_data`, a symlink that `lava` can replace.
+EXTENDED_DIR="/oem/printer_data/config/extended"
+SYNC_CONFIG="/usr/local/share/firmware-config/bin/sync-extended-config"
 BESPOK3D_PKG="/usr/local/bin/bespok3d-pkg"
 NGINX_DIR="/etc/nginx/fluidd.d"
 
@@ -111,6 +113,37 @@ reset_optional_services() {
     fi
 }
 
+# `lava` owns `printer_data`, so a symlink in this path could point root at any folder.
+config_parent_linked() {
+    [ -L "${EXTENDED_DIR%/*/*}" ] || [ -L "${EXTENDED_DIR%/*}" ]
+}
+
+prepare_extended_dir() {
+    if config_parent_linked || [ -L "$EXTENDED_DIR" ]; then
+        echo "Warning: $EXTENDED_DIR or a folder above it is a symlink, skipping the extended config setup." >&2
+        return 1
+    fi
+
+    mkdir -p "$EXTENDED_DIR"
+
+    # Delete old files with matching checksums to force cleanup
+    echo "Performing forced cleanup of old config files..."
+    pushd "$EXTENDED_DIR"
+    sha256sum -c /usr/local/share/firmware-config/force-cleanup.sha256 | \
+        awk -F':' '/: OK/{print $1}' |
+        xargs -r rm -v --
+    popd
+
+    # Remove invalid symlinks that may exist in the extended config directory
+    # The busybox `find` command does not support `-xtype l`, so we use a workaround to find broken symlinks
+    echo "Removing invalid symlinks..."
+    find "$EXTENDED_DIR" -type l ! -exec test -e {} \; -exec rm -v {} \;
+
+    # Copy default config files without overwriting existing ones
+    echo "Copying default config files..."
+    "$SYNC_CONFIG" copy "$DEFAULT_DIR" "$EXTENDED_DIR"
+}
+
 start() {
     # `.txt.txt` covers Windows users with "Hide extensions for known file types" enabled,
     # who type `extended-recover.txt`, `full-recover.txt` or `enable-ssh.txt` but get a
@@ -137,9 +170,12 @@ start() {
         reset_optional_services
         # Move existing extended config to a backup location
         # find the next available backup number
-        if [ -d "$EXTENDED_DIR" ]; then
+        # A symlink in place of the folder is moved away too.
+        if config_parent_linked; then
+            echo "Warning: a folder above $EXTENDED_DIR is a symlink, not moving the extended config." >&2
+        elif [ -d "$EXTENDED_DIR" ] || [ -L "$EXTENDED_DIR" ]; then
             BACKUP_NUM=1
-            while [ -d "$EXTENDED_DIR.backup.$BACKUP_NUM" ]; do
+            while [ -e "$EXTENDED_DIR.backup.$BACKUP_NUM" ] || [ -L "$EXTENDED_DIR.backup.$BACKUP_NUM" ]; do
                 BACKUP_NUM=$((BACKUP_NUM + 1))
             done
             mv "$EXTENDED_DIR" "$EXTENDED_DIR.backup.$BACKUP_NUM"
@@ -158,28 +194,12 @@ start() {
         fi
     fi
 
-    mkdir -p "$EXTENDED_DIR"
-
-    # Delete old files with matching checksums to force cleanup
-    echo "Performing forced cleanup of old config files..."
-    pushd "$EXTENDED_DIR"
-    sha256sum -c /usr/local/share/firmware-config/force-cleanup.sha256 | \
-        awk -F':' '/: OK/{print $1}' |
-        xargs -r rm -v --
-    popd
-
-    # Remove invalid symlinks that may exist in the extended config directory
-    # The busybox `find` command does not support `-xtype l`, so we use a workaround to find broken symlinks
-    echo "Removing invalid symlinks..."
-    find "$EXTENDED_DIR" -type l ! -exec test -e {} \; -exec rm -v {} \;
-
-    # Copy default config files without overwriting existing ones
-    echo "Copying default config files..."
-    cp -rn "$DEFAULT_DIR/." "$EXTENDED_DIR/"
+    CONFIG_READY=true
+    prepare_extended_dir || CONFIG_READY=false
 
     if [ -f /mnt/udisk/enable-ssh.txt ] || [ -f /mnt/udisk/enable-ssh.txt.txt ]; then
         echo "Enabling SSH from USB trigger..."
-        if /usr/local/bin/extended-config.py add "$EXTENDED_DIR/extended2.cfg" remote_access ssh true; then
+        if [ "$CONFIG_READY" = true ] && /usr/local/bin/extended-config.py add "$EXTENDED_DIR/extended2.cfg" remote_access ssh true; then
             # `add` edits lines and succeeds even if the file does not parse. Read the value
             # back the way `S50dropbear` does, with the parse error included.
             SSH_VALUE=$(/usr/local/bin/extended-config.py get "$EXTENDED_DIR/extended2.cfg" remote_access ssh false 2>&1)
@@ -199,14 +219,11 @@ start() {
         log_usb_ssh </dev/null >/dev/null 2>&1 &
     fi
 
+    [ "$CONFIG_READY" = true ] || return 0
+
     # Remove old .default files and create new ones for files that differ
     echo "Updating .default files..."
-    find "$EXTENDED_DIR" -name "*.default" -exec rm -v {} +
-    pushd "$DEFAULT_DIR" > /dev/null
-    diff -rq . "$EXTENDED_DIR" \
-        | sed -n 's/^Files \.\/\(.*\) and .* differ$/\1/p' \
-        | xargs -I{} cp -v {} "$EXTENDED_DIR/{}.default"
-    popd > /dev/null
+    "$SYNC_CONFIG" update-defaults "$DEFAULT_DIR" "$EXTENDED_DIR"
 
     echo "Setting ownership to lava user..."
     chown -R lava:lava "$EXTENDED_DIR"

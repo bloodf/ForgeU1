@@ -5,6 +5,7 @@
 
 import argparse
 import configparser
+import contextlib
 import functools
 import glob
 import gzip
@@ -18,9 +19,9 @@ import runpy
 import shutil
 import signal
 import socket
+import stat
 import subprocess
 import tarfile
-import tempfile
 import threading
 import time
 import fcntl
@@ -77,7 +78,10 @@ def shell_to_cmd(shell, *args):
     return cmd
 
 EXTENDED_CFG = os.environ.get("EXTENDED_CFG", "/home/lava/printer_data/config/extended/extended2.cfg")
-EXTENDED_DIR = os.environ.get("EXTENDED_DIR", "/home/lava/printer_data/config/extended")
+# Not through `/home/lava/printer_data`, a symlink that `lava` can replace.
+EXTENDED_DIR = os.environ.get("EXTENDED_DIR", "/oem/printer_data/config/extended")
+# On the same filesystem as `EXTENDED_DIR`, in a folder that only root can change.
+RESTORE_STAGING_DIR = os.environ.get("RESTORE_STAGING_DIR", "/oem/.firmware-config-restore")
 MOONRAKER_URL = os.environ.get("MOONRAKER_URL", "http://127.0.0.1:7125")
 MOONRAKER_TIMEOUT = 2
 KLIPPY_SOCK_PATH = os.environ.get("KLIPPY_SOCK_PATH", "/home/lava/printer_data/comms/klippy.sock")
@@ -457,7 +461,27 @@ def unpack_config_backup(archive, workdir):
         raise ValueError("Archive does not contain extended2.cfg")
     return root
 
+@contextlib.contextmanager
+def restore_staging():
+    """Yields a new private folder for a restore, and removes it afterwards."""
+    path = RESTORE_STAGING_DIR
+    if os.path.lexists(path):
+        # Left behind by a restore that was interrupted.
+        st = os.lstat(path)
+        if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.geteuid():
+            raise OSError(f"{path} is not a folder of this service")
+        shutil.rmtree(path)
+    os.mkdir(path, 0o700)
+    try:
+        yield path
+    finally:
+        shutil.rmtree(path, ignore_errors=True)
+
 def chown_to_lava(root):
+    for folder, folders, files in os.walk(root):
+        for name in folders + files:
+            if os.path.islink(os.path.join(folder, name)):
+                raise ValueError(f"Unexpected symlink in the restored config: {name}")
     if os.geteuid() != 0:
         return
     try:
@@ -467,24 +491,46 @@ def chown_to_lava(root):
         return
     for folder, _, files in os.walk(root):
         for path in (folder, *(os.path.join(folder, name) for name in files)):
-            os.chown(path, user.pw_uid, user.pw_gid)
+            os.lchown(path, user.pw_uid, user.pw_gid)
 
 def replace_config_dir(new_dir, config_dir):
     """Move `new_dir` to `config_dir`. Returns the path that the old config was moved to, if any."""
-    backup = None
-    if os.path.isdir(config_dir):
-        number = 1
-        while os.path.lexists(f"{config_dir}.backup.{number}"):
-            number += 1
-        backup = f"{config_dir}.backup.{number}"
-        os.rename(config_dir, backup)
+    parent, name = os.path.split(config_dir)
+    printer_data, config = os.path.split(parent)
+    # `lava` can swap these folders at any time, so work in the open folder and follow no symlinks.
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    data_fd = os.open(printer_data, flags)
     try:
-        os.rename(new_dir, config_dir)
-    except OSError:
-        if backup:
-            os.rename(backup, config_dir)
-        raise
-    return backup
+        fd = os.open(config, flags, dir_fd=data_fd)
+    finally:
+        os.close(data_fd)
+
+    def mode(entry):
+        try:
+            return os.stat(entry, dir_fd=fd, follow_symlinks=False).st_mode
+        except FileNotFoundError:
+            return None
+
+    try:
+        backup = None
+        current = mode(name)
+        if current is not None:
+            if not stat.S_ISDIR(current):
+                raise OSError(f"{config_dir} is a symlink or not a folder")
+            number = 1
+            while mode(f"{name}.backup.{number}") is not None:
+                number += 1
+            backup = f"{name}.backup.{number}"
+            os.rename(name, backup, src_dir_fd=fd, dst_dir_fd=fd)
+        try:
+            os.rename(new_dir, name, dst_dir_fd=fd)
+        except OSError:
+            if backup:
+                os.rename(backup, name, src_dir_fd=fd, dst_dir_fd=fd)
+            raise
+    finally:
+        os.close(fd)
+    return backup and os.path.join(parent, backup)
 
 # Limit concurrent page-load helpers to keep the service within its memory budget.
 READ_WORKERS = 2
@@ -2168,10 +2214,11 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
         if self._refuse_while_printing():
             return
 
-        config_dir = os.path.realpath(EXTENDED_DIR)
+        config_dir = EXTENDED_DIR
+        body_read = False
         try:
-            # Next to the config, so the new folder can be moved into place with a rename.
-            with tempfile.TemporaryDirectory(prefix=".extended-restore-", dir=os.path.dirname(config_dir)) as workdir:
+            with restore_staging() as workdir:
+                body_read = True
                 archive, size = self.stream_multipart_to_file("file", os.path.join(workdir, "upload.tar.gz"))
                 if not size:
                     raise ValueError("No file in request")
@@ -2184,7 +2231,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             self._reject(400, str(e), body_read=True)
             return
         except OSError as e:
-            self._reject(500, f"Restore failed: {e}", body_read=True)
+            self._reject(500, f"Restore failed: {e}", body_read=body_read)
             return
 
         self.read_pool.invalidate()

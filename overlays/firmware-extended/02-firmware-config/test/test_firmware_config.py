@@ -15,6 +15,7 @@ import os
 import random
 import re
 import socket
+import stat
 import subprocess
 import sys
 import tarfile
@@ -640,6 +641,8 @@ class ConfigRestoreTest(ServerTestCase):
         self.extended = os.path.join(self.parent, "extended")
         os.makedirs(self.extended)
         self.patch("EXTENDED_DIR", self.extended)
+        self.staging = self.path("staging")
+        self.patch("RESTORE_STAGING_DIR", self.staging)
         with open(os.path.join(self.extended, "extended2.cfg"), "w") as f:
             f.write("old")
         self.serve()
@@ -669,6 +672,7 @@ class ConfigRestoreTest(ServerTestCase):
         # Neither the config nor the folder around it changed.
         self.assertEqual(os.listdir(self.parent), ["extended"])
         self.assertEqual(self.read("extended2.cfg"), "old")
+        self.assertFalse(os.path.lexists(self.staging))
 
     def read(self, name, folder=None):
         with open(os.path.join(folder or self.extended, name)) as f:
@@ -691,6 +695,7 @@ class ConfigRestoreTest(ServerTestCase):
                 self.assertTrue(os.path.isdir(os.path.join(self.extended, "klipper")))
                 self.assertEqual(self.read("extended2.cfg", f"{self.extended}.backup.{number}"), previous)
                 self.assertEqual(len(os.listdir(self.parent)), number + 1)
+                self.assertFalse(os.path.lexists(self.staging))
 
     def test_unsafe_archives_are_refused(self):
         cfg = ("extended/extended2.cfg", b"new")
@@ -728,6 +733,85 @@ class ConfigRestoreTest(ServerTestCase):
         with self.assertRaises(OSError):
             fc.replace_config_dir(self.path("missing"), self.extended)
         self.assertEqual(os.listdir(self.parent), ["extended"])
+
+    def test_restore_unpacks_in_a_private_folder(self):
+        # Left behind by an interrupted restore.
+        os.makedirs(os.path.join(self.staging, "config"))
+        os.chmod(self.staging, 0o755)
+        seen = []
+        unpack = fc.unpack_config_backup
+
+        def spy(archive, workdir):
+            seen.append((workdir, stat.S_IMODE(os.lstat(workdir).st_mode), os.listdir(workdir), os.listdir(self.parent)))
+            return unpack(archive, workdir)
+
+        self.patch("unpack_config_backup", spy)
+        self.restore(self.archive(("extended2.cfg", b"new")))
+        self.assertEqual(seen, [(self.staging, 0o700, ["upload.tar.gz"], ["extended"])])
+        self.assertEqual(self.read("extended2.cfg"), "new")
+        self.assertFalse(os.path.lexists(self.staging))
+
+    def test_unexpected_staging_folder_is_refused(self):
+        outside = self.path("outside")
+        os.mkdir(outside)
+        with open(os.path.join(outside, "keep"), "w"):
+            pass
+        os.symlink(outside, self.staging)
+        archive = self.archive(("extended2.cfg", b"new"))
+        self.restore(archive, lambda *args: self.assert_refused(500, "not a folder of this service", *args))
+        self.assertEqual(os.listdir(outside), ["keep"])
+        self.assertTrue(os.path.islink(self.staging))
+        os.unlink(self.staging)
+        os.mkdir(self.staging)
+        with mock.patch.object(fc.os, "geteuid", return_value=os.geteuid() + 1), self.assertRaises(OSError):
+            with fc.restore_staging():
+                self.fail("a folder of another user was accepted")
+
+    def test_symlinked_config_is_refused(self):
+        archive = self.archive(("extended2.cfg", b"new"))
+        moved = self.path("moved")
+        for link in (self.extended, self.parent):
+            with self.subTest(os.path.basename(link)):
+                os.rename(link, moved)
+                os.symlink(moved, link)
+                before = sorted(os.listdir(moved))
+                self.restore(archive, lambda *args: self.assert_refused(500, "Restore failed", *args))
+                self.assertTrue(os.path.islink(link))
+                self.assertEqual(sorted(os.listdir(moved)), before)
+                self.assertEqual(self.read("extended2.cfg"), "old")
+                self.assertFalse(os.path.lexists(self.staging))
+                os.unlink(link)
+                os.rename(moved, link)
+
+    def test_planted_backup_symlink_is_not_used(self):
+        outside = self.path("outside")
+        os.mkdir(outside)
+        os.symlink(outside, f"{self.extended}.backup.1")
+        self.assertIn("extended.backup.2", self.restore(self.archive(("extended2.cfg", b"new"))))
+        self.assertEqual(os.listdir(outside), [])
+        self.assertEqual(self.read("extended2.cfg", f"{self.extended}.backup.2"), "old")
+
+    def test_owner_is_set_without_following_symlinks(self):
+        root = self.path("new")
+        os.makedirs(os.path.join(root, "klipper"))
+        with open(os.path.join(root, "klipper/a.cfg"), "w"):
+            pass
+        user = mock.Mock(pw_uid=1000, pw_gid=1000)
+        with mock.patch.object(fc.os, "geteuid", return_value=0), \
+                mock.patch.object(fc.pwd, "getpwnam", return_value=user), \
+                mock.patch.object(fc.os, "chown") as chown, mock.patch.object(fc.os, "lchown") as lchown:
+            fc.chown_to_lava(root)
+            self.assertEqual({call.args for call in lchown.call_args_list}, {
+                (path, 1000, 1000) for path in
+                (root, os.path.join(root, "klipper"), os.path.join(root, "klipper/a.cfg"))})
+            lchown.reset_mock()
+            for target in ("/etc/passwd", "/etc"):
+                os.symlink(target, os.path.join(root, "link"))
+                with self.assertRaisesRegex(ValueError, "Unexpected symlink"):
+                    fc.chown_to_lava(root)
+                os.unlink(os.path.join(root, "link"))
+            lchown.assert_not_called()
+            chown.assert_not_called()
 
     def test_restore_can_be_disabled(self):
         with open(self.cfg, "w") as f:

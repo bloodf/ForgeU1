@@ -7,14 +7,18 @@
 # and before nginx, Dropbear, Klipper, Moonraker, and lmd start.
 
 MOD_BIN="/usr/local/bin/extended-module"
+DEFAULT_DIR="/usr/local/share/firmware-config/extended"
+EXTENDED_DIR="/oem/printer_data/config/extended"
+SYNC_CONFIG="/usr/local/share/firmware-config/bin/sync-extended-config"
 
 case "$1" in
     start)
         if [ -x "$MOD_BIN" ]; then
             "$MOD_BIN" boot-activate || true
-            if [ -f /run/modular-layer/active.json ] && [ -d /usr/local/share/firmware-config/extended ]; then
-                cp -rn /usr/local/share/firmware-config/extended/. /home/lava/printer_data/config/extended/ 2>/dev/null || true
-                chown -R lava:lava /home/lava/printer_data/config/extended 2>/dev/null || true
+            if [ -f /run/modular-layer/active.json ] && [ -d "$DEFAULT_DIR" ]; then
+                # Fails without a change if the path to the config has a symlink.
+                "$SYNC_CONFIG" copy "$DEFAULT_DIR" "$EXTENDED_DIR" &&
+                    chown -R lava:lava "$EXTENDED_DIR" 2>/dev/null || true
             fi
         fi
         ;;

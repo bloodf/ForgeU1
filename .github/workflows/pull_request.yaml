@@ -46,6 +46,7 @@ jobs:
           overlays/firmware-extended/02-firmware-config/test/test_config_backup.py \
           overlays/firmware-extended/02-firmware-config/test/test_usb_enable_ssh.py \
           overlays/firmware-extended/02-firmware-config/test/test_extended_config.py \
+          overlays/firmware-extended/02-firmware-config/test/test_extended_config_sync.py \
           overlays/firmware-extended/02-firmware-config/test/test_firmware_config.py \
           overlays/firmware-extended/02-firmware-config/test/test_gui_i18n_upload.py \
           overlays/firmware-extended/02-firmware-config/test/test_web_i18n.py \
