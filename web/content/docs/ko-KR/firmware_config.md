@@ -486,8 +486,8 @@ Windows에서 “알려진 파일 형식의 파일 확장명 숨기기”를 켜
 2. USB 드라이브를 프린터에 꽂으세요
 3. 프린터를 다시 시작하세요
 4. 부팅 중에 `S49extended-config`은 `[remote_access]` `ssh` 값을 `true`으로 설정합니다. 해당 설정은
-   `extended2.cfg`에 있습니다. 실행 결과와 현재 IPv4 주소를 `/mnt/udisk/enable-ssh-log.txt`에 기록합니다. 업데이트가 성공하고 `[remote_access]` `ssh`를 다시 읽었을 때 `true`이면 트리거 파일을 삭제합니다. 실패하면 `enable-ssh.txt`은 USB 드라이브에 남고 로그에 오류와 `extended-recover.txt`을 사용하라는 안내를 기록합니다. 이후 `S50dropbear`이 SSH를 시작합니다
-5. USB 드라이브를 제거하세요
+   `extended2.cfg`에 있습니다. 실행 결과와 현재 IPv4 주소를 `/mnt/udisk/enable-ssh-log.txt`에 기록합니다. 업데이트가 성공하고 `[remote_access]` `ssh`를 다시 읽었을 때 `true`이면 트리거 파일을 삭제합니다. 실패하면 `enable-ssh.txt`은 USB 드라이브에 남고 로그에 오류와 `extended-recover.txt`을 사용하라는 안내를 기록합니다.
+5. 프린터는 백그라운드에서 Dropbear의 응답과 IPv4 주소 할당을 최대 90초 동안 기다립니다. 로그에서 `dropbear`는 서비스 응답 여부를, `ssh_enable`은 설정 적용 여부를 나타냅니다. USB 드라이브를 제거하기 전에 2분이 지날 때까지 기다리세요.
 
 같은 USB 드라이브에 `extended-recover.txt`(또는 `full-recover.txt`)와 함께 `enable-ssh.txt`을 넣으면 설정을 초기화하고 복구 후에도 SSH를 활성화 상태로 유지할 수 있습니다.
 

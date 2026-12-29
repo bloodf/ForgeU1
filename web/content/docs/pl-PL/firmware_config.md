@@ -486,8 +486,8 @@ Zarówno `extended-recover.txt`, jak i `full-recover.txt` przywracają `[remote_
 2. Podłącz nośnik USB do drukarki
 3. Uruchom drukarkę ponownie
 4. Podczas uruchamiania `S49extended-config` ustawia `[remote_access]` `ssh` na `true` w pliku
-   `extended2.cfg`, zapisuje wynik i bieżące adresy IPv4 w `/mnt/udisk/enable-ssh-log.txt` oraz usuwa plik wyzwalający tylko wtedy, gdy aktualizacja się powiedzie, a odczyt `[remote_access]` `ssh` zwróci `true`. W przeciwnym razie `enable-ssh.txt` pozostaje na nośniku USB, a w dzienniku zapisywany jest błąd i wskazówka użycia `extended-recover.txt`. Następnie `S50dropbear` uruchamia SSH
-5. Odłącz nośnik USB
+   `extended2.cfg`, zapisuje wynik i bieżące adresy IPv4 w `/mnt/udisk/enable-ssh-log.txt` oraz usuwa plik wyzwalający tylko wtedy, gdy aktualizacja się powiedzie, a odczyt `[remote_access]` `ssh` zwróci `true`. W przeciwnym razie `enable-ssh.txt` pozostaje na nośniku USB, a w dzienniku zapisywany jest błąd i wskazówka użycia `extended-recover.txt`.
+5. Drukarka czeka w tle do 90 sekund na odpowiedź usługi Dropbear i przydzielenie adresu IPv4. W dzienniku `dropbear` wskazuje, czy usługa odpowiada, a `ssh_enable` informuje, czy zastosowano ustawienie. Przed odłączeniem nośnika USB odczekaj pełne 2 minuty.
 
 Możesz umieścić `enable-ssh.txt` obok `extended-recover.txt` (lub `full-recover.txt`) na tym samym nośniku USB, aby zresetować konfigurację i zachować dostęp przez SSH po odzyskaniu.
 

@@ -24,8 +24,9 @@ v1.2.0부터 프린터 GUI에서 SSH 접속을 기본 지원합니다.
    (Windows에서 파일 확장명이 숨겨져 있으면 `enable-ssh.txt.txt`도 인식됩니다.)
 2. USB 드라이브를 프린터에 꽂고 다시 시작하세요.
 3. 부팅 중에 `S49extended-config`은 `[remote_access]` `ssh` 값을 `true`으로 설정합니다. 해당 설정은
-   `extended2.cfg`은 `[remote_access]` `ssh`을 다시 읽었을 때 `true`이면 트리거 파일을 삭제합니다. USB 드라이브의 `enable-ssh-log.txt`에 진단 로그(UTC 타임스탬프, SSH 활성화 결과, `eth0` 및 `wlan0`의 IPv4 주소)를 기록하고 드라이브를 동기화합니다. `extended2.cfg`을 해석할 수 없거나 `ssh`를 다시 읽었을 때 `true`이 아니면 `enable-ssh.txt`은 USB 드라이브에 남고 `enable-ssh-log.txt`에 오류와 `extended-recover.txt`을 사용하라는 안내를 기록합니다. 이후 `S50dropbear`가 SSH를 시작합니다.
-4. USB 드라이브를 제거하고 필요한 경우 `enable-ssh-log.txt`에서
+   `extended2.cfg`은 `[remote_access]` `ssh`을 다시 읽었을 때 `true`이면 트리거 파일을 삭제합니다. USB 드라이브의 `enable-ssh-log.txt`에 진단 로그(UTC 타임스탬프, SSH 활성화 결과, `eth0` 및 `wlan0`의 IPv4 주소)를 기록하고 드라이브를 동기화합니다. `extended2.cfg`을 해석할 수 없거나 `ssh`를 다시 읽었을 때 `true`이 아니면 `enable-ssh.txt`은 USB 드라이브에 남고 `enable-ssh-log.txt`에 오류와 `extended-recover.txt`을 사용하라는 안내를 기록합니다.
+4. 프린터는 백그라운드에서 Dropbear의 응답과 IPv4 주소 할당을 최대 90초 동안 기다립니다. 로그에서 `dropbear`는 서비스 응답 여부를, `ssh_enable`은 설정 적용 여부를 나타냅니다. USB 드라이브를 제거하기 전에 2분이 지날 때까지 기다리세요.
+5. USB 드라이브를 제거하고 필요한 경우 `enable-ssh-log.txt`에서
    실행 결과나 프린터 IP 주소를 확인하세요.
 
 `enable-ssh.txt`은 항상 `ssh`를 `true`으로 설정합니다. `ssh`가 `pubkey_only`였다면 트리거에서 덮어쓰므로 웹 인터페이스에서 `Enabled (Public key only)`을 다시 설정할 때까지 비밀번호 로그인을 사용할 수 있습니다.

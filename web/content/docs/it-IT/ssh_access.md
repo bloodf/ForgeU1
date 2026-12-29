@@ -24,8 +24,9 @@ Se la configurazione iniziale non può essere completata o non riesci a raggiung
    (anche `enable-ssh.txt.txt` è riconosciuto su Windows con estensioni dei file nascoste).
 2. Inserisci l'unità USB nella stampante e riavviala.
 3. Durante l'avvio, `S49extended-config` imposta `[remote_access]` `ssh` su `true` in
-   `extended2.cfg`, elimina il file di attivazione solo se `[remote_access]` `ssh` viene riletto come `true`, scrive un log diagnostico in `enable-ssh-log.txt` sull'unità USB (data e ora UTC, risultato dell'abilitazione SSH e indirizzi IPv4 su `eth0` e `wlan0`) e sincronizza l'unità. Se `extended2.cfg` non può essere analizzato o `ssh` non viene riletto come `true`, `enable-ssh.txt` rimane sull'unità USB e `enable-ssh-log.txt` registra l'errore e suggerisce `extended-recover.txt`. Poi `S50dropbear` avvia SSH.
-4. Rimuovi l'unità USB e controlla `enable-ssh-log.txt` se devi confermare
+   `extended2.cfg`, elimina il file di attivazione solo se `[remote_access]` `ssh` viene riletto come `true`, scrive un log diagnostico in `enable-ssh-log.txt` sull'unità USB (data e ora UTC, risultato dell'abilitazione SSH e indirizzi IPv4 su `eth0` e `wlan0`) e sincronizza l'unità. Se `extended2.cfg` non può essere analizzato o `ssh` non viene riletto come `true`, `enable-ssh.txt` rimane sull'unità USB e `enable-ssh-log.txt` registra l'errore e suggerisce `extended-recover.txt`.
+4. La stampante attende in background fino a 90 secondi che Dropbear risponda e che venga assegnato un indirizzo IPv4. Nel registro, `dropbear` indica se il servizio risponde e `ssh_enable` se l'impostazione è stata applicata. Attendi 2 minuti interi prima di rimuovere l'unità USB.
+5. Rimuovi l'unità USB e controlla `enable-ssh-log.txt` se devi confermare
    il risultato o trovare l'indirizzo IP della stampante.
 
 `enable-ssh.txt` imposta sempre `ssh` su `true`. Se `ssh` era `pubkey_only`, il file di attivazione lo sovrascrive e l'accesso con password funziona di nuovo finché non imposti nuovamente `Enabled (Public key only)` nell'interfaccia web.

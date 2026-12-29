@@ -486,8 +486,8 @@ cloud: none
 2. 将 USB 驱动器插入打印机
 3. 重启打印机
 4. 启动期间，`S49extended-config` 将 `[remote_access]` `ssh` 设为 `true`，位置为
-   `extended2.cfg`，并将结果和当前 IPv4 地址写入 `/mnt/udisk/enable-ssh-log.txt`。仅在更新成功且回读的 `[remote_access]` `ssh` 为 `true` 时删除触发文件；否则 `enable-ssh.txt` 保留在 USB 驱动器上，日志会记录错误并建议 `extended-recover.txt`。随后 `S50dropbear` 启动 SSH
-5. 移除 USB 驱动器
+   `extended2.cfg`，并将结果和当前 IPv4 地址写入 `/mnt/udisk/enable-ssh-log.txt`。仅在更新成功且回读的 `[remote_access]` `ssh` 为 `true` 时删除触发文件；否则 `enable-ssh.txt` 保留在 USB 驱动器上，日志会记录错误并建议 `extended-recover.txt`。
+5. 打印机在后台等待 Dropbear 响应和 IPv4 地址分配，最长等待 90 秒。日志中的 `dropbear` 表示服务是否响应，`ssh_enable` 表示设置是否生效。请等待整整 2 分钟后再移除 USB 驱动器。
 
 可以在同一 USB 驱动器上将 `enable-ssh.txt` 与 `extended-recover.txt`（或 `full-recover.txt`）一同放置，以便重置配置并在恢复后保持 SSH 启用。
 

@@ -24,8 +24,9 @@ title: "SSH 访问"
    （在隐藏文件扩展名的 Windows 上也可识别 `enable-ssh.txt.txt`）。
 2. 将 USB 驱动器插入打印机并重启。
 3. 启动期间，`S49extended-config` 将 `[remote_access]` `ssh` 设为 `true`，位置为
-   `extended2.cfg`，仅当回读的 `[remote_access]` `ssh` 为 `true` 时删除触发文件，将诊断日志写入 USB 驱动器上的 `enable-ssh-log.txt`（UTC 时间戳、SSH 启用结果以及 `eth0` 和 `wlan0` 上的 IPv4 地址），然后同步驱动器。如果 `extended2.cfg` 无法解析或回读的 `ssh` 不为 `true`，`enable-ssh.txt` 将保留在 USB 驱动器上，`enable-ssh-log.txt` 记录错误并建议 `extended-recover.txt`。随后 `S50dropbear` 启动 SSH。
-4. 移除 USB 驱动器，必要时检查 `enable-ssh-log.txt`
+   `extended2.cfg`，仅当回读的 `[remote_access]` `ssh` 为 `true` 时删除触发文件，将诊断日志写入 USB 驱动器上的 `enable-ssh-log.txt`（UTC 时间戳、SSH 启用结果以及 `eth0` 和 `wlan0` 上的 IPv4 地址），然后同步驱动器。如果 `extended2.cfg` 无法解析或回读的 `ssh` 不为 `true`，`enable-ssh.txt` 将保留在 USB 驱动器上，`enable-ssh-log.txt` 记录错误并建议 `extended-recover.txt`。
+4. 打印机在后台等待 Dropbear 响应和 IPv4 地址分配，最长等待 90 秒。日志中的 `dropbear` 表示服务是否响应，`ssh_enable` 表示设置是否生效。请等待整整 2 分钟后再移除 USB 驱动器。
+5. 移除 USB 驱动器，必要时检查 `enable-ssh-log.txt`
    以确认结果或查询打印机 IP 地址。
 
 `enable-ssh.txt` 始终将 `ssh` 设为 `true`。如果 `ssh` 为 `pubkey_only`，触发文件会覆盖该值，密码登录将重新生效，直到您再次在 Web 界面中设置 `Enabled (Public key only)`。

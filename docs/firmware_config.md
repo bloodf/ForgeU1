@@ -543,11 +543,15 @@ To enable SSH on boot without the touchscreen or web interface:
 3. Restart the printer
 4. During boot, `S49extended-config` sets `[remote_access]` `ssh` to `true` in
    `extended2.cfg`, writes `/mnt/udisk/enable-ssh-log.txt` with the result and
-   current IPv4 addresses, and deletes the trigger file only if the update
+   IPv4 addresses, and deletes the trigger file only if the update
    succeeds and `[remote_access]` `ssh` reads back as `true`; otherwise
    `enable-ssh.txt` stays on the USB drive and the log records the error and
-   suggests `extended-recover.txt`. Then `S50dropbear` starts SSH
-5. Remove the USB drive
+   suggests `extended-recover.txt`.
+5. The printer waits up to 90 seconds in the background for Dropbear to
+   answer and for an IPv4 address on `eth0` or `wlan0`. In the log, `dropbear`
+   shows whether the service answered and `ssh_enable` shows whether the
+   printer applied the setting.
+   Wait 2 full minutes before removing the USB drive.
 
 You can place `enable-ssh.txt` alongside `extended-recover.txt` (or
 `full-recover.txt`) on the same USB drive to reset the configuration and keep

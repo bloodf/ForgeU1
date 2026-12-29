@@ -486,8 +486,8 @@ Tanto `extended-recover.txt` como `full-recover.txt` repõem `[remote_access]` `
 2. Insira a unidade USB na impressora
 3. Reinicie a impressora
 4. Durante o arranque, `S49extended-config` define `[remote_access]` `ssh` como `true` em
-   `extended2.cfg`, escreve `/mnt/udisk/enable-ssh-log.txt` com o resultado e os endereços IPv4 atuais e elimina o ficheiro de ativação apenas se a atualização for bem-sucedida e `[remote_access]` `ssh` for lido de volta como `true`; caso contrário, `enable-ssh.txt` permanece na unidade USB e o registo contém o erro e sugere `extended-recover.txt`. Em seguida, `S50dropbear` inicia o SSH
-5. Retire a unidade USB
+   `extended2.cfg`, escreve `/mnt/udisk/enable-ssh-log.txt` com o resultado e os endereços IPv4 atuais e elimina o ficheiro de ativação apenas se a atualização for bem-sucedida e `[remote_access]` `ssh` for lido de volta como `true`; caso contrário, `enable-ssh.txt` permanece na unidade USB e o registo contém o erro e sugere `extended-recover.txt`.
+5. A impressora aguarda em segundo plano até 90 segundos pela resposta do Dropbear e pela atribuição de um endereço IPv4. No registo, `dropbear` indica se o serviço responde e `ssh_enable` indica se a definição foi aplicada. Aguarde 2 minutos completos antes de retirar a unidade USB.
 
 Pode colocar `enable-ssh.txt` juntamente com `extended-recover.txt` (ou `full-recover.txt`) na mesma unidade USB para repor a configuração e manter o SSH ativado após a recuperação.
 

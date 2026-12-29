@@ -9,11 +9,14 @@ import configparser
 import os
 import shlex
 import shutil
+import socket
 import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+from pathlib import Path
 
 OVERLAY_DIR = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 INIT_SCRIPT = os.path.join(OVERLAY_DIR, "root/etc/init.d/S49extended-config")
@@ -32,6 +35,20 @@ class UsbEnableSshTests(unittest.TestCase):
         self.extended = os.path.join(self.tmpdir, "extended")
         os.makedirs(self.udisk)
         os.makedirs(self.oem)
+
+        self.log = Path(self.udisk, "enable-ssh-log.txt")
+        self.ips = Path(self.tmpdir, "addresses")
+        self.ips.touch()
+        fake_ip = Path(self.tmpdir, "ip")
+        fake_ip.write_text(f"#!/bin/sh\ncat {shlex.quote(str(self.ips))}\n")
+        fake_ip.chmod(0o755)
+        fake_sync = Path(self.tmpdir, "sync")
+        fake_sync.write_text("#!/bin/sh\nexit 0\n")
+        fake_sync.chmod(0o755)
+        self.listener = socket.socket()
+        self.addCleanup(self.listener.close)
+        self.listener.bind(("127.0.0.1", 0))
+        self.listener.settimeout(3)
 
         # Wrapper so the script invokes `extended-config.py` with the active Python
         # interpreter and without writing bytecode.
@@ -53,11 +70,18 @@ class UsbEnableSshTests(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmpdir, ignore_errors=True)
 
-    def _run_init_script(self, config_cmd=None, extra_path=None):
+    def _run_init_script(self, config_cmd=None, background=False, timeout=None):
         with open(INIT_SCRIPT, "r", encoding="utf-8") as f:
             script = f.read()
 
+        # Keep the real socket probe on an isolated port. Shorten retries for tests.
+        if timeout is None:
+            timeout = 5 if background else 0.2
         replacements = [
+            ('("127.0.0.1", 22)', repr(self.listener.getsockname())),
+            ("time.monotonic() + 90", f"time.monotonic() + {timeout}"),
+            ("min(2, deadline", "min(0.05, deadline"),
+            ("python3 - <<", f"{shlex.quote(sys.executable)} - <<"),
             ("/usr/local/share/firmware-config/extended", DEFAULT_DIR),
             ("/usr/local/share/firmware-config/force-cleanup.sha256", FORCE_CLEANUP),
             ("/home/lava/printer_data/config/extended", self.extended),
@@ -73,6 +97,9 @@ class UsbEnableSshTests(unittest.TestCase):
             self.assertIn(old, script, f"Expected literal {old!r} in S49extended-config")
             script = script.replace(old, new)
 
+        if not background:
+            script = script.replace("\nexit 0", "\nwait\nexit 0")
+
         run_script = os.path.join(self.tmpdir, "S49extended-config")
         with open(run_script, "w", encoding="utf-8") as f:
             f.write(script)
@@ -80,13 +107,13 @@ class UsbEnableSshTests(unittest.TestCase):
 
         env = os.environ.copy()
         env["PYTHONDONTWRITEBYTECODE"] = "1"
-        if extra_path:
-            env["PATH"] = f"{extra_path}:{env.get('PATH', '')}"
+        env["PATH"] = f"{self.tmpdir}:{env.get('PATH', '')}"
         result = subprocess.run(
             ["bash", run_script, "start"],
             capture_output=True,
             text=True,
             env=env,
+            timeout=3,
         )
         self.assertEqual(
             result.returncode,
@@ -124,21 +151,11 @@ class UsbEnableSshTests(unittest.TestCase):
         trigger = os.path.join(self.udisk, "enable-ssh.txt")
         self._touch(trigger)
 
-        fake_bin = os.path.join(self.tmpdir, "fake-bin")
-        os.makedirs(fake_bin)
-        fake_ip = os.path.join(fake_bin, "ip")
-        with open(fake_ip, "w", encoding="utf-8") as f:
-            f.write(
-                "#!/bin/sh\n"
-                'if [ "$4" = "eth0" ]; then\n'
-                '  echo "    inet 192.168.1.42/24 brd 192.168.1.255 scope global eth0"\n'
-                'elif [ "$4" = "wlan0" ]; then\n'
-                '  echo "    inet 10.0.0.15/24 brd 10.0.0.255 scope global wlan0"\n'
-                "fi\n"
-            )
-        os.chmod(fake_ip, 0o755)
-
-        result = self._run_init_script(extra_path=fake_bin)
+        self.ips.write_text(
+            "2: eth0    inet 192.168.1.42/24 brd 192.168.1.255 scope global eth0\n"
+            "3: wlan0   inet 10.0.0.15/24 brd 10.0.0.255 scope global wlan0\n"
+        )
+        result = self._run_init_script()
 
         self.assertIn("Enabling SSH from USB trigger...", result.stdout)
         self.assertEqual(self._get_ssh_value(), "true")
@@ -154,6 +171,95 @@ class UsbEnableSshTests(unittest.TestCase):
         self.assertIn("ssh_enable: ok (remote_access.ssh=true)", log_text)
         self.assertIn("eth0: 192.168.1.42", log_text)
         self.assertIn("wlan0: 10.0.0.15", log_text)
+        self.assertIn("diagnostics: timed out", log_text)
+        self.assertIn("dropbear: not ready", log_text)
+
+    def _answer(self, banner=b"SSH-2.0-dropbear_2022.83"):
+        conn, _ = self.listener.accept()
+        with conn:
+            conn.sendall(banner + b"\r\n")
+
+    def _finished_log(self):
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            if self.log.exists() and "wlan0:" in self.log.read_text():
+                return self.log.read_text()
+            time.sleep(0.01)
+        self.fail("USB diagnostics did not finish")
+
+    def test_boot_returns_before_dropbear_answers(self):
+        self._touch(os.path.join(self.udisk, "enable-ssh.txt"))
+        self.ips.write_text("2: eth0 inet 192.0.2.7/24 scope global eth0\n")
+        self.listener.listen()
+        self._run_init_script(background=True)
+
+        # S50dropbear can only answer after S49 exits and releases the boot pipes.
+        self.assertEqual(self._get_ssh_value(), "true")
+        self._answer(b"not an SSH banner")
+        self._answer()
+        log = self._finished_log()
+        self.assertIn("dropbear: ready", log)
+        self.assertIn("eth0: 192.0.2.7", log)
+        self.assertNotIn("timed out", log)
+
+    def test_slow_banner_cannot_extend_deadline(self):
+        self._touch(os.path.join(self.udisk, "enable-ssh.txt"))
+        self.ips.write_text("2: eth0 inet 192.0.2.7/24 scope global eth0\n")
+        self.listener.listen()
+        self._run_init_script(background=True, timeout=1)
+
+        conn, _ = self.listener.accept()
+        with conn:
+            conn.sendall(b"SSH-2.0-dropbear_")
+            # Keep each read active past the total budget without completing the line.
+            for _ in range(25):
+                if "diagnostics: timed out" in self.log.read_text():
+                    break
+                try:
+                    conn.sendall(b"x")
+                except OSError:
+                    break
+                time.sleep(0.1)
+            else:
+                self.fail("Slow banner extended the diagnostic deadline")
+        log = self._finished_log()
+        self.assertIn("diagnostics: timed out", log)
+        self.assertIn("dropbear: not ready", log)
+
+    def test_waits_for_dhcp_after_dropbear_answers(self):
+        self._touch(os.path.join(self.udisk, "enable-ssh.txt"))
+        self.ips.write_text("1: lo inet 127.0.0.1/8 scope host lo\n")
+        self.listener.listen()
+        self._run_init_script(background=True)
+
+        # The first address lookup has finished. Hold its reply until DHCP is visible.
+        conn, _ = self.listener.accept()
+        with conn:
+            self.ips.write_text("3: wlan0 inet 192.0.2.8/24 scope global wlan0\n")
+            conn.sendall(b"SSH-2.0-dropbear_2022.83\r\n")
+        self._answer()
+        log = self._finished_log()
+        self.assertIn("dropbear: ready", log)
+        self.assertIn("eth0: none", log)
+        self.assertIn("wlan0: 192.0.2.8", log)
+        self.assertNotIn("timed out", log)
+
+    def test_log_replaced_while_waiting_does_not_redirect_output(self):
+        self._touch(os.path.join(self.udisk, "enable-ssh.txt"))
+        self.ips.write_text("2: eth0 inet 192.0.2.7/24 scope global eth0\n")
+        self.listener.listen()
+        self._run_init_script(background=True)
+
+        outside = Path(self.tmpdir, "outside")
+        outside.write_text("original\n")
+        self._answer(b"not ready")
+        original = self.log
+        self.log = original.rename(original.with_suffix(".saved"))
+        original.symlink_to(outside)
+        self._answer()
+
+        self.assertIn("dropbear: ready", self._finished_log())
+        self.assertEqual(outside.read_text(), "original\n")
 
     def test_enable_ssh_double_extension(self):
         trigger = os.path.join(self.udisk, "enable-ssh.txt.txt")

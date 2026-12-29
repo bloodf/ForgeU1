@@ -486,8 +486,8 @@ Si la réinitialisation étendue ci-dessus ne suffit pas, par exemple si une mod
 2. Insérez la clé USB dans l'imprimante
 3. Redémarrez l'imprimante
 4. Au démarrage, `S49extended-config` définit `[remote_access]` `ssh` à `true` dans
-   `extended2.cfg`, écrit le résultat et les adresses IPv4 actuelles dans `/mnt/udisk/enable-ssh-log.txt` et ne supprime le fichier déclencheur que si la mise à jour réussit et que la relecture de `[remote_access]` `ssh` donne `true` ; sinon `enable-ssh.txt` reste sur la clé USB et le journal enregistre l'erreur et suggère `extended-recover.txt`. Ensuite `S50dropbear` démarre SSH
-5. Retirez la clé USB
+   `extended2.cfg`, écrit le résultat et les adresses IPv4 actuelles dans `/mnt/udisk/enable-ssh-log.txt` et ne supprime le fichier déclencheur que si la mise à jour réussit et que la relecture de `[remote_access]` `ssh` donne `true` ; sinon `enable-ssh.txt` reste sur la clé USB et le journal enregistre l'erreur et suggère `extended-recover.txt`.
+5. L’imprimante attend en arrière-plan jusqu’à 90 secondes que Dropbear réponde et qu’une adresse IPv4 soit attribuée. Dans le journal, `dropbear` indique si le service répond et `ssh_enable` si le réglage a été appliqué. Patientez 2 minutes complètes avant de retirer la clé USB.
 
 Vous pouvez placer `enable-ssh.txt` à côté de `extended-recover.txt` (ou `full-recover.txt`) sur la même clé USB pour réinitialiser la configuration et garder SSH activé après récupération.
 

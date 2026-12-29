@@ -24,8 +24,9 @@ SSH'yi yazıcının web arayüzünden açıp kapatın:
    (Windows'ta dosya uzantıları gizliyse `enable-ssh.txt.txt` adı da tanınır).
 2. USB belleği yazıcıya takın ve yazıcıyı yeniden başlatın.
 3. Açılış sırasında `S49extended-config`, `[remote_access]` `ssh` ayarına `true` değerini yazar. Bunun için
-   `extended2.cfg`, tetikleyici dosyayı yalnızca `[remote_access]` `ssh` ayarı `true` olarak okunursa siler. USB bellekteki `enable-ssh-log.txt` dosyasına bir tanılama günlüğü (UTC zaman damgası, SSH etkinleştirme sonucu ve `eth0` ile `wlan0` üzerindeki IPv4 adresleri) yazar ve bellekteki yazma işlemlerini diske aktarır. `extended2.cfg` ayrıştırılamazsa veya `ssh` değeri `true` olarak okunmazsa `enable-ssh.txt` USB bellekte kalır, `enable-ssh-log.txt` hatayı kaydeder ve `extended-recover.txt` önerir. Ardından `S50dropbear` SSH'yi başlatır.
-4. USB belleği çıkarın ve gerekirse `enable-ssh-log.txt` dosyasını kontrol edin.
+   `extended2.cfg`, tetikleyici dosyayı yalnızca `[remote_access]` `ssh` ayarı `true` olarak okunursa siler. USB bellekteki `enable-ssh-log.txt` dosyasına bir tanılama günlüğü (UTC zaman damgası, SSH etkinleştirme sonucu ve `eth0` ile `wlan0` üzerindeki IPv4 adresleri) yazar ve bellekteki yazma işlemlerini diske aktarır. `extended2.cfg` ayrıştırılamazsa veya `ssh` değeri `true` olarak okunmazsa `enable-ssh.txt` USB bellekte kalır, `enable-ssh-log.txt` hatayı kaydeder ve `extended-recover.txt` önerir.
+4. Yazıcı arka planda Dropbear yanıtını ve IPv4 adresi atanmasını en fazla 90 saniye bekler. Günlükte `dropbear` hizmetin yanıt verip vermediğini, `ssh_enable` ise ayarın uygulanıp uygulanmadığını gösterir. USB belleği çıkarmadan önce tam 2 dakika bekleyin.
+5. USB belleği çıkarın ve gerekirse `enable-ssh-log.txt` dosyasını kontrol edin.
    Bu dosyadan sonucu doğrulayabilir veya yazıcının IP adresini öğrenebilirsiniz.
 
 `enable-ssh.txt`, `ssh` ayarını her zaman `true` yapar. `ssh` değeri `pubkey_only` idiyse tetikleyici bu değeri değiştirir ve web arayüzünde `Enabled (Public key only)` değerini yeniden ayarlayana kadar parola ile oturum açılabilir.

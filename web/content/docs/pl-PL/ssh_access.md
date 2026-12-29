@@ -24,8 +24,9 @@ Jeśli nie da się ukończyć wstępnej konfiguracji lub nie masz dostępu do ek
    (W systemie Windows z ukrytymi rozszerzeniami plików rozpoznawana jest również nazwa `enable-ssh.txt.txt`).
 2. Podłącz nośnik USB do drukarki i uruchom ją ponownie.
 3. Podczas uruchamiania `S49extended-config` ustawia `[remote_access]` `ssh` na `true` w pliku
-   `extended2.cfg`, usuwa plik wyzwalający tylko wtedy, gdy odczyt `[remote_access]` `ssh` zwróci `true`. Zapisuje dziennik diagnostyczny w `enable-ssh-log.txt` na nośniku USB (znacznik czasu UTC, wynik włączenia SSH i adresy IPv4 na `eth0` i `wlan0`) i synchronizuje zapis na nośniku. Jeśli nie można przetworzyć `extended2.cfg` lub odczyt `ssh` nie zwróci `true`, `enable-ssh.txt` pozostaje na nośniku USB, a `enable-ssh-log.txt` rejestruje błąd i sugeruje `extended-recover.txt`. Następnie `S50dropbear` uruchamia SSH.
-4. Odłącz nośnik USB i sprawdź `enable-ssh-log.txt`, jeśli potrzebujesz potwierdzić
+   `extended2.cfg`, usuwa plik wyzwalający tylko wtedy, gdy odczyt `[remote_access]` `ssh` zwróci `true`. Zapisuje dziennik diagnostyczny w `enable-ssh-log.txt` na nośniku USB (znacznik czasu UTC, wynik włączenia SSH i adresy IPv4 na `eth0` i `wlan0`) i synchronizuje zapis na nośniku. Jeśli nie można przetworzyć `extended2.cfg` lub odczyt `ssh` nie zwróci `true`, `enable-ssh.txt` pozostaje na nośniku USB, a `enable-ssh-log.txt` rejestruje błąd i sugeruje `extended-recover.txt`.
+4. Drukarka czeka w tle do 90 sekund na odpowiedź usługi Dropbear i przydzielenie adresu IPv4. W dzienniku `dropbear` wskazuje, czy usługa odpowiada, a `ssh_enable` informuje, czy zastosowano ustawienie. Przed odłączeniem nośnika USB odczekaj pełne 2 minuty.
+5. Odłącz nośnik USB i sprawdź `enable-ssh-log.txt`, jeśli potrzebujesz potwierdzić
    wynik lub odczytać adres IP drukarki.
 
 `enable-ssh.txt` zawsze ustawia `ssh` na `true`. Jeśli `ssh` miało wartość `pubkey_only`, plik wyzwalający zmienia to ustawienie. Logowanie hasłem działa ponownie do czasu ponownego ustawienia `Enabled (Public key only)` w interfejsie internetowym.

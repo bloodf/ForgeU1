@@ -34,8 +34,13 @@ you can enable SSH on boot with a FAT32 USB drive:
    `eth0` and `wlan0`), and syncs the drive. If `extended2.cfg` cannot be
    parsed or `ssh` does not read back as `true`, `enable-ssh.txt` stays on the
    USB drive and `enable-ssh-log.txt` records the error and suggests
-   `extended-recover.txt`. `S50dropbear` then starts SSH.
-4. Remove the USB drive and check `enable-ssh-log.txt` if you need to confirm
+   `extended-recover.txt`.
+4. The printer waits up to 90 seconds in the background for Dropbear to
+   answer and for an IPv4 address on `eth0` or `wlan0`. In the log, `dropbear`
+   shows whether the service answered and `ssh_enable` shows whether the
+   printer applied the setting.
+   Wait 2 full minutes before removing the USB drive.
+5. Remove the USB drive and check `enable-ssh-log.txt` if you need to confirm
    the result or look up the printer's IP address.
 
 `enable-ssh.txt` always sets `ssh` to `true`. If `ssh` was `pubkey_only`, the

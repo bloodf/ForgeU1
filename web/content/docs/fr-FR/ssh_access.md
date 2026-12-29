@@ -24,8 +24,9 @@ Si la configuration initiale ne peut pas se terminer ou si vous ne pouvez pas ac
    (`enable-ssh.txt.txt` est aussi reconnu sous Windows lorsque les extensions sont masquées).
 2. Insérez la clé USB dans l'imprimante et redémarrez-la.
 3. Au démarrage, `S49extended-config` définit `[remote_access]` `ssh` à `true` dans
-   `extended2.cfg`, ne supprime le fichier déclencheur que si la relecture de `[remote_access]` `ssh` donne `true`, écrit un journal de diagnostic dans `enable-ssh-log.txt` sur la clé USB (horodatage UTC, résultat d'activation SSH et adresses IPv4 sur `eth0` et `wlan0`), puis synchronise la clé. Si `extended2.cfg` ne peut pas être analysé ou si la relecture de `ssh` ne donne pas `true`, `enable-ssh.txt` reste sur la clé USB et `enable-ssh-log.txt` enregistre l'erreur et suggère `extended-recover.txt`. `S50dropbear` démarre ensuite SSH.
-4. Retirez la clé USB et consultez `enable-ssh-log.txt` si vous devez confirmer
+   `extended2.cfg`, ne supprime le fichier déclencheur que si la relecture de `[remote_access]` `ssh` donne `true`, écrit un journal de diagnostic dans `enable-ssh-log.txt` sur la clé USB (horodatage UTC, résultat d'activation SSH et adresses IPv4 sur `eth0` et `wlan0`), puis synchronise la clé. Si `extended2.cfg` ne peut pas être analysé ou si la relecture de `ssh` ne donne pas `true`, `enable-ssh.txt` reste sur la clé USB et `enable-ssh-log.txt` enregistre l'erreur et suggère `extended-recover.txt`.
+4. L’imprimante attend en arrière-plan jusqu’à 90 secondes que Dropbear réponde et qu’une adresse IPv4 soit attribuée. Dans le journal, `dropbear` indique si le service répond et `ssh_enable` si le réglage a été appliqué. Patientez 2 minutes complètes avant de retirer la clé USB.
+5. Retirez la clé USB et consultez `enable-ssh-log.txt` si vous devez confirmer
    le résultat ou rechercher l'adresse IP de l'imprimante.
 
 `enable-ssh.txt` définit toujours `ssh` à `true`. Si `ssh` valait `pubkey_only`, le déclencheur le remplace et la connexion par mot de passe fonctionne à nouveau jusqu'à ce que vous définissiez de nouveau `Enabled (Public key only)` dans l'interface web.

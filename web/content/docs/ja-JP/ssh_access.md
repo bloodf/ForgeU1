@@ -24,8 +24,9 @@ v1.2.0 以降では、プリンターの GUI が SSH アクセスに標準対応
    （Windows で拡張子が非表示の場合は `enable-ssh.txt.txt` も認識します）。
 2. USB メモリーをプリンターに挿し、再起動します。
 3. 起動中に、`S49extended-config` が次のファイルの `[remote_access]` `ssh` を `true` に設定します。
-   `extended2.cfg` を処理し、読み戻した `[remote_access]` `ssh` が `true` の場合に限りトリガーファイルを削除します。USB メモリー上の `enable-ssh-log.txt` に、UTC のタイムスタンプ、SSH の有効化結果、`eth0` と `wlan0` の IPv4 アドレスを診断ログとして書き込み、USB メモリーへの書き込みを同期します。`extended2.cfg` を解析できない場合や、`ssh` の読み戻し結果が `true` でない場合、`enable-ssh.txt` は USB メモリーに残ります。`enable-ssh-log.txt` はエラーと対処法 `extended-recover.txt` を記録します。その後、`S50dropbear` が SSH を起動します。
-4. USB メモリーを取り外し、必要に応じて `enable-ssh-log.txt` を確認して
+   `extended2.cfg` を処理し、読み戻した `[remote_access]` `ssh` が `true` の場合に限りトリガーファイルを削除します。USB メモリー上の `enable-ssh-log.txt` に、UTC のタイムスタンプ、SSH の有効化結果、`eth0` と `wlan0` の IPv4 アドレスを診断ログとして書き込み、USB メモリーへの書き込みを同期します。`extended2.cfg` を解析できない場合や、`ssh` の読み戻し結果が `true` でない場合、`enable-ssh.txt` は USB メモリーに残ります。`enable-ssh-log.txt` はエラーと対処法 `extended-recover.txt` を記録します。
+4. プリンターはバックグラウンドで Dropbear の応答と IPv4 アドレスの割り当てを最大 90 秒間待ちます。ログの `dropbear` はサービスが応答したかどうかを、`ssh_enable` は設定が適用されたかどうかを示します。USB メモリーを取り外す前に、必ず 2 分間待ってください。
+5. USB メモリーを取り外し、必要に応じて `enable-ssh-log.txt` を確認して
    結果やプリンターの IP アドレスを調べます。
 
 `enable-ssh.txt` は常に `ssh` を `true` に設定します。`ssh` が `pubkey_only` だった場合でもトリガーが上書きするため、Web インターフェースで `Enabled (Public key only)` に設定し直すまで、再びパスワードでログインできます。

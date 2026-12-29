@@ -486,8 +486,8 @@ Sowohl `extended-recover.txt` als auch `full-recover.txt` setzen `[remote_access
 2. Stecke den USB-Stick in den Drucker
 3. Starte den Drucker neu
 4. Beim Start setzt `S49extended-config` den Eintrag `[remote_access]` `ssh` auf `true` in
-   `extended2.cfg`, schreibt das Ergebnis und die aktuellen IPv4-Adressen nach `/mnt/udisk/enable-ssh-log.txt` und löscht die Auslösedatei nur, wenn die Änderung gelingt und `[remote_access]` `ssh` beim erneuten Lesen `true` ergibt. Andernfalls bleibt `enable-ssh.txt` auf dem USB-Stick. Das Protokoll nennt den Fehler und schlägt `extended-recover.txt` vor. Anschließend startet `S50dropbear` SSH
-5. Ziehe den USB-Stick ab
+   `extended2.cfg`, schreibt das Ergebnis und die aktuellen IPv4-Adressen nach `/mnt/udisk/enable-ssh-log.txt` und löscht die Auslösedatei nur, wenn die Änderung gelingt und `[remote_access]` `ssh` beim erneuten Lesen `true` ergibt. Andernfalls bleibt `enable-ssh.txt` auf dem USB-Stick. Das Protokoll nennt den Fehler und schlägt `extended-recover.txt` vor.
+5. Der Drucker wartet im Hintergrund bis zu 90 Sekunden auf eine Antwort von Dropbear und eine IPv4-Adresse. Im Protokoll zeigt `dropbear`, ob der Dienst antwortet, und `ssh_enable`, ob die Einstellung übernommen wurde. Warte 2 volle Minuten, bevor du den USB-Stick abziehst.
 
 Du kannst `enable-ssh.txt` zusammen mit `extended-recover.txt` oder `full-recover.txt` auf demselben USB-Stick ablegen, um die Konfiguration zurückzusetzen und SSH nach der Wiederherstellung aktiviert zu lassen.
 

@@ -486,8 +486,8 @@ cloud: none
 2. חברו את כונן ה־USB למדפסת
 3. הפעילו מחדש את המדפסת
 4. במהלך האתחול, `S49extended-config` מגדיר את `[remote_access]` ‏`ssh` ל־`true` בקובץ
-   `extended2.cfg`, כותב ל־`/mnt/udisk/enable-ssh-log.txt` את התוצאה וכתובות ה־IPv4 הנוכחיות, ומוחק את קובץ ההפעלה רק אם העדכון מצליח וקריאה חוזרת של `[remote_access]` ‏`ssh` מחזירה `true`. אחרת `enable-ssh.txt` נשאר בכונן ה־USB וביומן נרשמת השגיאה ומופיעה הצעה ל־`extended-recover.txt`. לאחר מכן `S50dropbear` מפעיל SSH
-5. הסירו את כונן ה־USB
+   `extended2.cfg`, כותב ל־`/mnt/udisk/enable-ssh-log.txt` את התוצאה וכתובות ה־IPv4 הנוכחיות, ומוחק את קובץ ההפעלה רק אם העדכון מצליח וקריאה חוזרת של `[remote_access]` ‏`ssh` מחזירה `true`. אחרת `enable-ssh.txt` נשאר בכונן ה־USB וביומן נרשמת השגיאה ומופיעה הצעה ל־`extended-recover.txt`.
+5. המדפסת ממתינה ברקע עד 90 שניות לתשובה מ־Dropbear ולהקצאת כתובת IPv4. ביומן, `dropbear` מציין אם השירות מגיב ו־`ssh_enable` מציין אם ההגדרה הוחלה. המתינו 2 דקות מלאות לפני שתסירו את כונן ה־USB.
 
 אפשר לשים את `enable-ssh.txt` לצד `extended-recover.txt` (או `full-recover.txt`) באותו כונן USB כדי לאפס את התצורה ולהשאיר את SSH פעיל אחרי השחזור.
 

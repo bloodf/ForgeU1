@@ -486,8 +486,8 @@ Windows で「登録されている拡張子は表示しない」が有効な場
 2. USB メモリーをプリンターに挿します
 3. プリンターを再起動します
 4. 起動中に、`S49extended-config` が次のファイルの `[remote_access]` `ssh` を `true` に設定します。
-   対象は `extended2.cfg` です。結果と現在の IPv4 アドレスを `/mnt/udisk/enable-ssh-log.txt` に書き込みます。更新が成功し、読み戻した `[remote_access]` `ssh` が `true` の場合に限り、トリガーファイルを削除します。それ以外の場合は `enable-ssh.txt` が USB メモリーに残り、ログにエラーと対処法 `extended-recover.txt` が記録されます。その後、`S50dropbear` が SSH を起動します
-5. USB メモリーを取り外します
+   対象は `extended2.cfg` です。結果と現在の IPv4 アドレスを `/mnt/udisk/enable-ssh-log.txt` に書き込みます。更新が成功し、読み戻した `[remote_access]` `ssh` が `true` の場合に限り、トリガーファイルを削除します。それ以外の場合は `enable-ssh.txt` が USB メモリーに残り、ログにエラーと対処法 `extended-recover.txt` が記録されます。
+5. プリンターはバックグラウンドで Dropbear の応答と IPv4 アドレスの割り当てを最大 90 秒間待ちます。ログの `dropbear` はサービスが応答したかどうかを、`ssh_enable` は設定が適用されたかどうかを示します。USB メモリーを取り外す前に、必ず 2 分間待ってください。
 
 同じ USB メモリーに `enable-ssh.txt` と `extended-recover.txt`（または `full-recover.txt`）を置くと、設定をリセットしつつ、復旧後も SSH を有効にできます。
 

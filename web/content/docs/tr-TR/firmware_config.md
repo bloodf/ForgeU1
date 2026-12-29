@@ -486,8 +486,8 @@ Hem `extended-recover.txt` hem `full-recover.txt`, `extended2.cfg` içindeki `[r
 2. USB belleği yazıcıya takın
 3. Yazıcıyı yeniden başlatın
 4. Açılış sırasında `S49extended-config`, `[remote_access]` `ssh` ayarına `true` değerini yazar. Bunun için
-   `extended2.cfg` dosyasını kullanır, sonucu ve geçerli IPv4 adreslerini `/mnt/udisk/enable-ssh-log.txt` dosyasına yazar. Tetikleyici dosyayı yalnızca güncelleme başarılıysa ve `[remote_access]` `ssh` ayarı `true` olarak okunuyorsa siler. Aksi takdirde `enable-ssh.txt` USB bellekte kalır, günlük hatayı kaydeder ve `extended-recover.txt` önerir. Ardından `S50dropbear` SSH'yi başlatır
-5. USB belleği çıkarın
+   `extended2.cfg` dosyasını kullanır, sonucu ve geçerli IPv4 adreslerini `/mnt/udisk/enable-ssh-log.txt` dosyasına yazar. Tetikleyici dosyayı yalnızca güncelleme başarılıysa ve `[remote_access]` `ssh` ayarı `true` olarak okunuyorsa siler. Aksi takdirde `enable-ssh.txt` USB bellekte kalır, günlük hatayı kaydeder ve `extended-recover.txt` önerir.
+5. Yazıcı arka planda Dropbear yanıtını ve IPv4 adresi atanmasını en fazla 90 saniye bekler. Günlükte `dropbear` hizmetin yanıt verip vermediğini, `ssh_enable` ise ayarın uygulanıp uygulanmadığını gösterir. USB belleği çıkarmadan önce tam 2 dakika bekleyin.
 
 Yapılandırmayı sıfırlamak ve kurtarma sonrasında SSH'yi etkin tutmak için `enable-ssh.txt` dosyasını aynı USB bellekte `extended-recover.txt` (veya `full-recover.txt`) dosyasının yanına koyabilirsiniz.
 

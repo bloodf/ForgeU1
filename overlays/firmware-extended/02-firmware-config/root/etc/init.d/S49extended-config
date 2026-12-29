@@ -20,12 +20,74 @@ take_usb_trigger() {
     fi
 }
 
-iface_ipv4() {
-    if command -v ip >/dev/null 2>&1; then
-        ip -4 addr show "$1" 2>/dev/null | awk '/inet /{sub(/\/.*/, "", $2); out = (out ? out " " : "") $2} END {print (out ? out : "none")}'
-    else
-        echo "none"
+log_usb_ssh() {
+    USB_SSH_LOG="/mnt/udisk/enable-ssh-log.txt"
+    rm -f "$USB_SSH_LOG" 2>/dev/null || true
+    if [ ! -e "$USB_SSH_LOG" ] && [ ! -L "$USB_SSH_LOG" ]; then
+        # Keep the same file open while waiting. Never follow a replacement symlink.
+        set -C
+        {
+            echo "timestamp: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+            printf 'ssh_enable: %s\n' "$SSH_RESULT"
+            sync
+            python3 - <<'PY'
+import socket
+import subprocess
+import time
+
+ready = False
+addresses = {"eth0": [], "wlan0": []}
+deadline = time.monotonic() + 90
+
+def probe_timeout():
+    return max(0.001, min(1, deadline - time.monotonic()))
+
+while time.monotonic() < deadline:
+    try:
+        output = subprocess.check_output(
+            ["ip", "-4", "-o", "addr", "show", "scope", "global"], text=True, timeout=probe_timeout()
+        )
+        for ips in addresses.values():
+            ips.clear()
+        for line in output.splitlines():
+            fields = line.split()
+            if len(fields) >= 4 and fields[1] in addresses and fields[2] == "inet":
+                addresses[fields[1]].append(fields[3].split("/")[0])
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+    try:
+        with socket.create_connection(("127.0.0.1", 22), timeout=probe_timeout()) as conn:
+            banner = b""
+            ready = False
+            while len(banner) < 255:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                conn.settimeout(remaining)
+                chunk = conn.recv(255 - len(banner))
+                if not chunk:
+                    break
+                banner += chunk
+                if b"\n" in chunk:
+                    ready = banner.startswith(b"SSH-2.0-dropbear")
+                    break
+    except OSError:
+        ready = False
+
+    if ready and any(addresses.values()):
+        break
+    time.sleep(max(0, min(2, deadline - time.monotonic())))
+else:
+    print("diagnostics: timed out")
+
+print("dropbear:", "ready" if ready else "not ready")
+for iface, ips in addresses.items():
+    print(f"{iface}: {' '.join(ips) or 'none'}")
+PY
+        } > "$USB_SSH_LOG" 2>/dev/null || true
     fi
+    sync
 }
 
 # Remove the symlinks that Bespok3d plugins placed. `relink` finds them in `/oem/bespok3d`, so
@@ -128,17 +190,8 @@ start() {
             echo "Warning: failed to enable SSH in extended2.cfg; keeping USB trigger file." >&2
             SSH_RESULT="failed (could not update extended2.cfg; trigger file kept)"
         fi
-        USB_SSH_LOG="/mnt/udisk/enable-ssh-log.txt"
-        rm -f "$USB_SSH_LOG" 2>/dev/null || true
-        if [ ! -e "$USB_SSH_LOG" ] && [ ! -L "$USB_SSH_LOG" ]; then
-            {
-                echo "timestamp: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
-                echo "ssh_enable: $SSH_RESULT"
-                echo "eth0: $(iface_ipv4 eth0)"
-                echo "wlan0: $(iface_ipv4 wlan0)"
-            } > "$USB_SSH_LOG" 2>/dev/null || true
-        fi
-        sync
+        # S50dropbear cannot start until S49 returns.
+        log_usb_ssh </dev/null >/dev/null 2>&1 &
     fi
 
     # Remove invalid symlinks that may exist in the extended config directory

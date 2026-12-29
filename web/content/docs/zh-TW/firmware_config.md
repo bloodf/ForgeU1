@@ -486,8 +486,8 @@ cloud: none
 2. 將 USB 隨身碟插入印表機
 3. 重新啟動印表機
 4. 開機期間，`S49extended-config` 會將 `[remote_access]` `ssh` 設為 `true`，所在檔案為
-   `extended2.cfg`，將結果和目前 IPv4 位址寫入 `/mnt/udisk/enable-ssh-log.txt`，且僅在更新成功並讀回 `[remote_access]` `ssh` 為 `true` 時刪除觸發檔案；否則 `enable-ssh.txt` 會留在 USB 隨身碟上，日誌會記錄錯誤並建議使用 `extended-recover.txt`。接著 `S50dropbear` 會啟動 SSH
-5. 移除 USB 隨身碟
+   `extended2.cfg`，將結果和目前 IPv4 位址寫入 `/mnt/udisk/enable-ssh-log.txt`，且僅在更新成功並讀回 `[remote_access]` `ssh` 為 `true` 時刪除觸發檔案；否則 `enable-ssh.txt` 會留在 USB 隨身碟上，日誌會記錄錯誤並建議使用 `extended-recover.txt`。
+5. 印表機會在背景等待 Dropbear 回應和 IPv4 位址分配，最長等待 90 秒。日誌中的 `dropbear` 表示服務是否回應，`ssh_enable` 表示設定是否生效。請等滿 2 分鐘再移除 USB 隨身碟。
 
 您可以在同一個 USB 隨身碟上將 `enable-ssh.txt` 與 `extended-recover.txt`（或 `full-recover.txt`）一起放置，以重設設定並在復原後保持 SSH 啟用。
 

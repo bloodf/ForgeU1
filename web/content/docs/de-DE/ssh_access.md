@@ -24,8 +24,9 @@ Wenn die Ersteinrichtung nicht abgeschlossen werden kann oder Touchscreen und We
    (Unter Windows mit ausgeblendeten Dateierweiterungen wird auch `enable-ssh.txt.txt` erkannt).
 2. Stecke den USB-Stick in den Drucker und starte ihn neu.
 3. Beim Start setzt `S49extended-config` den Eintrag `[remote_access]` `ssh` auf `true` in
-   `extended2.cfg`, löscht die Auslösedatei nur, wenn `[remote_access]` `ssh` beim erneuten Lesen `true` ergibt, schreibt ein Diagnoseprotokoll nach `enable-ssh-log.txt` auf dem USB-Stick (UTC-Zeitstempel, Ergebnis der SSH-Aktivierung und IPv4-Adressen auf `eth0` und `wlan0`) und synchronisiert den Datenträger. Falls `extended2.cfg` nicht gelesen werden kann oder `ssh` beim erneuten Lesen nicht `true` ergibt, bleibt `enable-ssh.txt` auf dem USB-Stick. `enable-ssh-log.txt` protokolliert den Fehler und schlägt `extended-recover.txt` vor. Danach startet `S50dropbear` SSH.
-4. Ziehe den USB-Stick ab und lies bei Bedarf `enable-ssh-log.txt`,
+   `extended2.cfg`, löscht die Auslösedatei nur, wenn `[remote_access]` `ssh` beim erneuten Lesen `true` ergibt, schreibt ein Diagnoseprotokoll nach `enable-ssh-log.txt` auf dem USB-Stick (UTC-Zeitstempel, Ergebnis der SSH-Aktivierung und IPv4-Adressen auf `eth0` und `wlan0`) und synchronisiert den Datenträger. Falls `extended2.cfg` nicht gelesen werden kann oder `ssh` beim erneuten Lesen nicht `true` ergibt, bleibt `enable-ssh.txt` auf dem USB-Stick. `enable-ssh-log.txt` protokolliert den Fehler und schlägt `extended-recover.txt` vor.
+4. Der Drucker wartet im Hintergrund bis zu 90 Sekunden auf eine Antwort von Dropbear und eine IPv4-Adresse. Im Protokoll zeigt `dropbear`, ob der Dienst antwortet, und `ssh_enable`, ob die Einstellung übernommen wurde. Warte 2 volle Minuten, bevor du den USB-Stick abziehst.
+5. Ziehe den USB-Stick ab und lies bei Bedarf `enable-ssh-log.txt`,
    um das Ergebnis zu prüfen oder die IP-Adresse des Druckers zu ermitteln.
 
 `enable-ssh.txt` setzt `ssh` immer auf `true`. Wenn `ssh` zuvor auf `pubkey_only` stand, überschreibt die Auslösedatei diese Einstellung. Die Anmeldung mit Passwort funktioniert wieder, bis du in der Weboberfläche erneut `Enabled (Public key only)` einstellst.

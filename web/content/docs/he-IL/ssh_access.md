@@ -24,8 +24,9 @@ title: "גישת SSH"
    (גם `enable-ssh.txt.txt` מזוהה ב־Windows כאשר סיומות הקבצים מוסתרות).
 2. חברו את כונן ה־USB למדפסת והפעילו אותה מחדש.
 3. במהלך האתחול, `S49extended-config` מגדיר את `[remote_access]` ‏`ssh` ל־`true` בקובץ
-   `extended2.cfg`, מוחק את קובץ ההפעלה רק אם קריאה חוזרת של `[remote_access]` ‏`ssh` מחזירה `true`, כותב יומן אבחון אל `enable-ssh-log.txt` בכונן ה־USB (חותמת זמן UTC, תוצאת הפעלת SSH וכתובות IPv4 ב־`eth0` וב־`wlan0`), ומסנכרן את הכונן. אם `extended2.cfg` אינו ניתן לפענוח או אם בקריאה חוזרת `ssh` אינו מחזיר `true`, ‏`enable-ssh.txt` נשאר בכונן ה־USB ו־`enable-ssh-log.txt` מתעד את השגיאה ומציע את `extended-recover.txt`. לאחר מכן `S50dropbear` מפעיל SSH.
-4. הסירו את כונן ה־USB ובדקו את `enable-ssh-log.txt` אם עליכם לאמת
+   `extended2.cfg`, מוחק את קובץ ההפעלה רק אם קריאה חוזרת של `[remote_access]` ‏`ssh` מחזירה `true`, כותב יומן אבחון אל `enable-ssh-log.txt` בכונן ה־USB (חותמת זמן UTC, תוצאת הפעלת SSH וכתובות IPv4 ב־`eth0` וב־`wlan0`), ומסנכרן את הכונן. אם `extended2.cfg` אינו ניתן לפענוח או אם בקריאה חוזרת `ssh` אינו מחזיר `true`, ‏`enable-ssh.txt` נשאר בכונן ה־USB ו־`enable-ssh-log.txt` מתעד את השגיאה ומציע את `extended-recover.txt`.
+4. המדפסת ממתינה ברקע עד 90 שניות לתשובה מ־Dropbear ולהקצאת כתובת IPv4. ביומן, `dropbear` מציין אם השירות מגיב ו־`ssh_enable` מציין אם ההגדרה הוחלה. המתינו 2 דקות מלאות לפני שתסירו את כונן ה־USB.
+5. הסירו את כונן ה־USB ובדקו את `enable-ssh-log.txt` אם עליכם לאמת
    את התוצאה או למצוא את כתובת ה־IP של המדפסת.
 
 `enable-ssh.txt` תמיד מגדיר את `ssh` ל־`true`. אם `ssh` הוגדר ל־`pubkey_only`, קובץ ההפעלה דורס את ההגדרה וניתן שוב להתחבר בסיסמה עד שתגדירו שוב את `Enabled (Public key only)` בממשק האינטרנט.

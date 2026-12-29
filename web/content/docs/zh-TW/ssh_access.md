@@ -24,8 +24,9 @@ title: "SSH 存取"
    （Windows 隱藏副檔名時也可辨識 `enable-ssh.txt.txt`）。
 2. 將 USB 隨身碟插入印表機並重新啟動。
 3. 開機期間，`S49extended-config` 會將 `[remote_access]` `ssh` 設為 `true`，所在檔案為
-   `extended2.cfg` 僅在讀回 `[remote_access]` `ssh` 為 `true` 時刪除觸發檔案，將診斷日誌寫入 USB 隨身碟的 `enable-ssh-log.txt`（UTC 時間戳記、SSH 啟用結果，以及 `eth0` 和 `wlan0` 上的 IPv4 位址），然後同步隨身碟。若無法解析 `extended2.cfg` 或讀回的 `ssh` 不是 `true`，`enable-ssh.txt` 會留在 USB 隨身碟上，`enable-ssh-log.txt` 會記錄錯誤並建議使用 `extended-recover.txt`。接著 `S50dropbear` 會啟動 SSH。
-4. 移除 USB 隨身碟；如需確認結果，請檢查 `enable-ssh-log.txt`，或查詢
+   `extended2.cfg` 僅在讀回 `[remote_access]` `ssh` 為 `true` 時刪除觸發檔案，將診斷日誌寫入 USB 隨身碟的 `enable-ssh-log.txt`（UTC 時間戳記、SSH 啟用結果，以及 `eth0` 和 `wlan0` 上的 IPv4 位址），然後同步隨身碟。若無法解析 `extended2.cfg` 或讀回的 `ssh` 不是 `true`，`enable-ssh.txt` 會留在 USB 隨身碟上，`enable-ssh-log.txt` 會記錄錯誤並建議使用 `extended-recover.txt`。
+4. 印表機會在背景等待 Dropbear 回應和 IPv4 位址分配，最長等待 90 秒。日誌中的 `dropbear` 表示服務是否回應，`ssh_enable` 表示設定是否生效。請等滿 2 分鐘再移除 USB 隨身碟。
+5. 移除 USB 隨身碟；如需確認結果，請檢查 `enable-ssh-log.txt`，或查詢
    印表機 IP 位址。
 
 `enable-ssh.txt` 一律將 `ssh` 設為 `true`。若 `ssh` 原為 `pubkey_only`，觸發檔會覆寫此設定，密碼登入會再次運作，直到您在網頁介面中重新設為 `Enabled (Public key only)`。

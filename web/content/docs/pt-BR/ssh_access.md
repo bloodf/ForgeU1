@@ -24,8 +24,9 @@ Se a configuração inicial não puder terminar ou você não conseguir acessar 
    (`enable-ssh.txt.txt` também é reconhecido no Windows com extensões de arquivo ocultas).
 2. Insira a unidade USB na impressora e reinicie-a.
 3. Durante a inicialização, `S49extended-config` define `[remote_access]` `ssh` como `true` em
-   `extended2.cfg`, exclui o arquivo de acionamento somente se a leitura de `[remote_access]` `ssh` retornar `true`, grava um registro de diagnóstico em `enable-ssh-log.txt` na unidade USB (data e hora UTC, resultado da ativação de SSH e endereços IPv4 em `eth0` e `wlan0`) e sincroniza a unidade. Se `extended2.cfg` não puder ser interpretado ou a leitura de `ssh` não retornar `true`, `enable-ssh.txt` permanece na unidade USB e `enable-ssh-log.txt` registra o erro e sugere `extended-recover.txt`. Então `S50dropbear` inicia o SSH.
-4. Remova a unidade USB e verifique `enable-ssh-log.txt` se precisar confirmar
+   `extended2.cfg`, exclui o arquivo de acionamento somente se a leitura de `[remote_access]` `ssh` retornar `true`, grava um registro de diagnóstico em `enable-ssh-log.txt` na unidade USB (data e hora UTC, resultado da ativação de SSH e endereços IPv4 em `eth0` e `wlan0`) e sincroniza a unidade. Se `extended2.cfg` não puder ser interpretado ou a leitura de `ssh` não retornar `true`, `enable-ssh.txt` permanece na unidade USB e `enable-ssh-log.txt` registra o erro e sugere `extended-recover.txt`.
+4. A impressora aguarda em segundo plano por até 90 segundos pela resposta do Dropbear e pela atribuição de um endereço IPv4. No registro, `dropbear` indica se o serviço responde e `ssh_enable` indica se a configuração foi aplicada. Espere 2 minutos completos antes de remover a unidade USB.
+5. Remova a unidade USB e verifique `enable-ssh-log.txt` se precisar confirmar
    o resultado ou descobrir o endereço IP da impressora.
 
 `enable-ssh.txt` sempre define `ssh` como `true`. Se `ssh` era `pubkey_only`, o acionamento o substitui e o login por senha volta a funcionar até você definir `Enabled (Public key only)` novamente na interface web.
