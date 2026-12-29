@@ -46,6 +46,8 @@
 #
 #   PKG_SHARE_DIR    Directory with the package definitions
 #   PKG_CURL         Download tool, called as `curl`
+#   PKG_LIMITS_HELPER
+#                    Path to `limits-helper.sh` (empty disables cgroup switch)
 #
 
 set -u
@@ -53,6 +55,7 @@ set -u
 PKG_SHARE_DIR="${PKG_SHARE_DIR:-/usr/local/share/extended-pkg}"
 PKG_OVERRIDE_DIR="${PKG_OVERRIDE_DIR:-/oem/modules/extended-pkg}"
 PKG_CURL="${PKG_CURL:-/usr/local/bin/curl}"
+PKG_LIMITS_HELPER="${PKG_LIMITS_HELPER-/usr/local/sbin/limits-helper.sh}"
 
 usage() {
     echo "Usage: extended-pkg <name> check|needs_upgrade|download|upgrade|clean"
@@ -413,8 +416,8 @@ download() {
 # 64M, which a venv install regularly exceeds. Degrades gracefully via
 # limits_enter itself if cgroup v2 or the helper is unavailable.
 enter_actions_cgroup() {
-    # shellcheck disable=SC1091
-    [ -f /usr/local/sbin/limits-helper.sh ] && . /usr/local/sbin/limits-helper.sh
+    # shellcheck disable=SC1090
+    [ -n "$PKG_LIMITS_HELPER" ] && [ -f "$PKG_LIMITS_HELPER" ] && . "$PKG_LIMITS_HELPER"
     declare -F limits_enter >/dev/null && limits_enter actions max
 }
 

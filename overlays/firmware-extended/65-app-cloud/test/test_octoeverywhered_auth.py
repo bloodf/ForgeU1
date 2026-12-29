@@ -3,7 +3,7 @@
 # SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
 # SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
 
-"""Isolated tests for the Moonraker API key lookup in `octoeverywhered`.
+"""Isolated tests for the OctoEverywhere package and Moonraker API key lookup.
 
 Runs the real script with `OE_*` overrides that point it at a scratch tree
 and a mock Moonraker unix socket. The daemon's Python is a wrapper that
@@ -21,9 +21,11 @@ Run: PYTHONDONTWRITEBYTECODE=1 python3 -B test_octoeverywhered_auth.py
 """
 
 import base64
+import configparser
 import json
 import os
 import pathlib
+import runpy
 import shutil
 import socket
 import stat
@@ -34,8 +36,52 @@ import threading
 import time
 import unittest
 
-SCRIPT = (pathlib.Path(__file__).resolve().parents[1] / "root" / "usr"
-          / "local" / "sbin" / "octoeverywhered")
+OVERLAY = pathlib.Path(__file__).resolve().parents[1]
+SCRIPT = OVERLAY / "root/usr/local/sbin/octoeverywhered"
+PACKAGE = OVERLAY / "root/usr/local/share/extended-pkg/octoeverywhere"
+EXTENDED_PKG = OVERLAY.parent / "01-system-utils/root/usr/local/bin/extended-pkg"
+
+
+class OctoEverywherePackageTest(unittest.TestCase):
+    def test_manifest_pins_release_zip(self):
+        builder = runpy.run_path(str(OVERLAY.parents[2] / "scripts/build_apps_manifest.py"))
+        pkg = builder["parse_pkg_definition"](PACKAGE)
+        self.assertEqual(pkg["version"], "5.5.2")
+        self.assertEqual(pkg["url"], "https://github.com/QuinnDamerell/"
+                         f"OctoPrint-OctoEverywhere/archive/refs/tags/{pkg['version']}.zip")
+        self.assertEqual(pkg["sha256"],
+                         "e9a7250d63ec4c22ad59c2624919b04cd6f221d5a275a052b5a12da60115ddcb")
+        self.assertEqual(pkg["strip_components"], 1)
+
+    def test_bad_checksum_keeps_installed_venv(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = pathlib.Path(directory)
+            app = tmp / "app"
+            old = app / "OctoPrint-OctoEverywhere-5.4.1"
+            (old / "venv/bin").mkdir(parents=True)
+            (old / "venv/bin/python3").write_text("previous interpreter")
+            (app / "latest").symlink_to(old.name)
+            (tmp / PACKAGE.name).write_text(
+                PACKAGE.read_text() + '\nPKG_APP_DIR="$PKG_SHARE_DIR/app"\n')
+            curl = tmp / "curl"
+            curl.write_text('#!/usr/bin/env python3\nimport pathlib, sys\n'
+                            'pathlib.Path(sys.argv[sys.argv.index("-o") + 1]).write_bytes(b"corrupt")\n')
+            curl.chmod(0o755)
+            env = dict(os.environ, PKG_SHARE_DIR=directory, PKG_OVERRIDE_DIR=directory,
+                       PKG_CURL=str(curl), PKG_LIMITS_HELPER="", LC_ALL="C")
+            if sys.platform == "darwin":
+                checksum = tmp / "sha256sum"
+                checksum.write_text('#!/bin/sh\nexec shasum -a 256 "$@"\n')
+                checksum.chmod(0o755)
+                env["PATH"] = directory + os.pathsep + env["PATH"]
+            proc = subprocess.run(["bash", EXTENDED_PKG, PACKAGE.name, "upgrade"],
+                                  env=env, capture_output=True, text=True, timeout=10)
+            self.assertEqual(proc.returncode, 1, proc.stderr)
+            self.assertIn(".zip: FAILED", proc.stdout)
+            self.assertIn("Checksum verification failed", proc.stdout)
+            self.assertEqual(os.readlink(app / "latest"), old.name)
+            self.assertEqual((app / "latest/venv/bin/python3").read_text(), "previous interpreter")
+            self.assertFalse((app / "tmp").exists())
 
 
 class MockMoonraker:
@@ -100,7 +146,10 @@ class OctoEverywhereAuthTest(unittest.TestCase):
         wrapper = app / "latest" / "venv" / "bin" / "python3"
         wrapper.write_text(
             "#!/bin/sh\n"
-            'if [ "$1" = "-m" ]; then printf %s "$3" > "$OE_TEST_CAPTURE"; exit 0; fi\n'
+            'if [ "$1" = "-m" ]; then\n'
+            '  [ "$2" = moonraker_octoeverywhere ] || exit 1\n'
+            '  printf %s "$3" > "$OE_TEST_CAPTURE"; exit 0\n'
+            'fi\n'
             f'exec "{sys.executable}" -B "$@"\n')
         wrapper.chmod(wrapper.stat().st_mode | stat.S_IXUSR)
         cfgtool = self.tmp / "extended-config.py"
@@ -134,11 +183,20 @@ class OctoEverywhereAuthTest(unittest.TestCase):
         return srv
 
     def test_key_is_forwarded(self):
+        self.env["OE_EXTENDED_CONFIG"] = str(
+            OVERLAY.parent / "02-firmware-config/root/usr/local/bin/extended-config.py")
+        pathlib.Path(self.env["OE_CONF"]).touch()
         srv = self._serve(result="0123456789abcdef")
         cfg, proc = self._run()
+        conf = configparser.ConfigParser()
+        conf.read(self.env["OE_CONF"])
+        self.assertEqual(conf["companion"]["ip_or_hostname"], "localhost")
+        self.assertEqual(conf["companion"]["port"], "7125")
         self.assertEqual(cfg["MoonrakerApiKey"], "0123456789abcdef")
         self.assertTrue(cfg["IsCompanion"])
         self.assertEqual(cfg["ServiceName"], "octoeverywhere")
+        self.assertEqual(cfg["RepoRootFolder"], str(self.tmp / "app/latest"))
+        self.assertEqual(cfg["VirtualEnvPath"], str(self.tmp / "app/latest/venv"))
         self.assertEqual(srv.requests[0]["method"], "access.get_api_key")
         self.assertNotIn("0123456789abcdef", proc.stdout + proc.stderr)
 
