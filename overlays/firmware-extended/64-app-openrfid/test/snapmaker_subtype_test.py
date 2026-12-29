@@ -20,8 +20,8 @@
 #
 # The test stubs the RSA signature check (real tag signatures cannot be
 # forged for a test) and the `cryptography` package (not needed once the
-# signature check is stubbed). It only exercises the subtype decoding
-# path in processor.process_tag().
+# signature check is stubbed). It exercises material and subtype decoding
+# in processor.process_tag().
 
 import logging
 import sys
@@ -51,8 +51,15 @@ class _InvalidSignature(Exception):
 sys.modules["cryptography.exceptions"].InvalidSignature = _InvalidSignature
 
 
-# Stock Klipper subtype table (Snapmaker/u1-klipper
+# Stock Klipper material and subtype tables (U1 2.2.0.262,
 # klippy/extras/filament_protocol.py) — the oracle this decoder must match.
+STOCK_MAIN_TYPES = {
+    1: "PLA", 2: "PETG", 3: "ABS", 4: "TPU", 5: "PVA", 6: "ASA",
+    9: "PA", 10: "PA-CF", 11: "PA-GF", 12: "PC", 17: "PETG-CF",
+    20: "PLA-CF", 22: "PEBA", 23: "TPE", 24: "PAHT-CF", 25: "PA6-CF",
+    26: "PA6-GF", 27: "ASA-CF",
+}
+
 STOCK_SUB_TYPES = {
     0: "Reserved", 1: "Basic", 2: "Matte", 3: "SnapSpeed", 4: "Silk",
     5: "Support", 6: "HF", 7: "95A", 8: "95A HF", 9: "90A", 10: "85A",
@@ -129,13 +136,35 @@ def main():
 
     proc = SnapmakerTagProcessor({"__name": "snapmaker_tag_processor"})
     # No real Snapmaker auth key is available to a test; enable the
-    # processor directly and stub the RSA signature check. Only the
-    # subtype decoding path is under test here.
+    # processor directly and stub the RSA signature check.
     proc.enabled = True
     proc._SnapmakerTagProcessor__verify_signature = lambda data: (True, 0)
 
     scan = ScanResult(TagType.MifareClassic1k, bytes((0xD0, 0x4C, 0x71, 0x6A)),
                       bytes((0x04, 0x00)), bytes((0x87,)), bytes((0x08,)))
+
+    print("\n=== Main types decode to the stock Klipper names ===")
+    for code, name in STOCK_MAIN_TYPES.items():
+        result = proc.process_tag(scan, make_m1_tag(C, code, 1))
+        check(f"main type {code} decodes as {name}",
+              (result.type, result.modifiers) if result else None, (name, ["Basic"]))
+
+    for code in (0, 7, 21, 28, 0xFFFF):
+        check(f"reserved or unknown main type {code} is rejected",
+              proc.process_tag(scan, make_m1_tag(C, code, 1)), None)
+
+    for subtype, modifier in ((19, "Gradient"), (99, "Basic")):
+        tag = bytearray(make_m1_tag(C, 22, subtype))
+        tag[C.M1_PROTO_COLOR_NUMS_POS] = 2
+        tag[C.M1_PROTO_RGB_2_POS:C.M1_PROTO_RGB_2_POS + 3] = bytes((0x11, 0x22, 0x33))
+        result = proc.process_tag(scan, bytes(tag))
+        check(f"PEBA subtype {subtype} keeps both colors",
+              (result.type, result.modifiers, result.colors) if result else None,
+              ("PEBA", [modifier], [0xFFFF0000, 0xFF112233]))
+        put_le32(tag, C.M1_PROTO_SKU_POS, 12346)
+        other = proc.process_tag(scan, bytes(tag))
+        check(f"PEBA subtype {subtype} distinguishes SKUs",
+              result and other and result.unique_id != other.unique_id, True)
 
     print("\n=== Subtype codes 0-19 decode to the stock Klipper names ===")
     for code, name in sorted(STOCK_SUB_TYPES.items()):

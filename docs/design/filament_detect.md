@@ -20,7 +20,7 @@ Writable fields:
 | Field | Type | Accepted values / format | Notes |
 |---|---|---|---|
 | `VENDOR` | `string` | Any string | |
-| `MAIN_TYPE` | `string` | `PLA`, `PETG`, `ABS`, `TPU`, `PVA` | Other values accepted but not RFID-protocol-mapped |
+| `MAIN_TYPE` | `string` | `PLA`, `PETG`, `ABS`, `TPU`, `PVA`, `ASA`, `PA`, `PA-CF`, `PA-GF`, `PC`, `PETG-CF`, `PLA-CF`, `PEBA`, `TPE`, `PAHT-CF`, `PA6-CF`, `PA6-GF`, `ASA-CF` | Other values accepted but not RFID-protocol-mapped |
 | `SUB_TYPE` | `string` | `Basic`, `Matte`, `SnapSpeed`, `Silk`, `Support`, `HF`, `95A`, `95A HF` | Other values accepted but not RFID-protocol-mapped |
 | `RGB_1` | `int` | Integer RGB value | |
 | `RGB_2` | `int` | Integer RGB value | Requires `COLOR_NUMS` >= 2 on read |

@@ -18,7 +18,7 @@ Campos graváveis:
 | Campo | Tipo | Valores aceitos / formato | Notas |
 |---|---|---|---|
 | `VENDOR` | `string` | Qualquer string | |
-| `MAIN_TYPE` | `string` | `PLA`, `PETG`, `ABS`, `TPU`, `PVA` | Outros valores são aceitos, mas não mapeados para o protocolo RFID |
+| `MAIN_TYPE` | `string` | `PLA`, `PETG`, `ABS`, `TPU`, `PVA`, `ASA`, `PA`, `PA-CF`, `PA-GF`, `PC`, `PETG-CF`, `PLA-CF`, `PEBA`, `TPE`, `PAHT-CF`, `PA6-CF`, `PA6-GF`, `ASA-CF` | Outros valores são aceitos, mas não mapeados para o protocolo RFID |
 | `SUB_TYPE` | `string` | `Basic`, `Matte`, `SnapSpeed`, `Silk`, `Support`, `HF`, `95A`, `95A HF` | Outros valores são aceitos, mas não mapeados para o protocolo RFID |
 | `RGB_1` | `int` | Valor RGB inteiro | |
 | `RGB_2` | `int` | Valor RGB inteiro | Exige `COLOR_NUMS` >= 2 na leitura |

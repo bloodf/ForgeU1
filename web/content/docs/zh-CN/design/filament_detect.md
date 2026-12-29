@@ -18,7 +18,7 @@ title: "外部 RFID 支持"
 | 字段 | 类型 | 接受的值 / 格式 | 备注 |
 |---|---|---|---|
 | `VENDOR` | `string` | 任意字符串 | |
-| `MAIN_TYPE` | `string` | `PLA`、`PETG`、`ABS`、`TPU`、`PVA` | 接受其他值，但不映射到 RFID 协议 |
+| `MAIN_TYPE` | `string` | `PLA`、`PETG`、`ABS`、`TPU`、`PVA`、`ASA`、`PA`、`PA-CF`、`PA-GF`、`PC`、`PETG-CF`、`PLA-CF`、`PEBA`、`TPE`、`PAHT-CF`、`PA6-CF`、`PA6-GF`、`ASA-CF` | 接受其他值，但不映射到 RFID 协议 |
 | `SUB_TYPE` | `string` | `Basic`、`Matte`、`SnapSpeed`、`Silk`、`Support`、`HF`、`95A`、`95A HF` | 接受其他值，但不映射到 RFID 协议 |
 | `RGB_1` | `int` | 整数 RGB 值 | |
 | `RGB_2` | `int` | 整数 RGB 值 | 读取时要求 `COLOR_NUMS` >= 2 |

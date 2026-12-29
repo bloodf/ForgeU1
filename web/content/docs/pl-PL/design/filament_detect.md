@@ -18,7 +18,7 @@ Pola zapisywalne:
 | Pole | Typ | Akceptowane wartości i format | Uwagi |
 |---|---|---|---|
 | `VENDOR` | `string` | Dowolny ciąg znaków | |
-| `MAIN_TYPE` | `string` | `PLA`, `PETG`, `ABS`, `TPU`, `PVA` | Inne wartości są akceptowane, ale nie są mapowane na protokół RFID |
+| `MAIN_TYPE` | `string` | `PLA`, `PETG`, `ABS`, `TPU`, `PVA`, `ASA`, `PA`, `PA-CF`, `PA-GF`, `PC`, `PETG-CF`, `PLA-CF`, `PEBA`, `TPE`, `PAHT-CF`, `PA6-CF`, `PA6-GF`, `ASA-CF` | Inne wartości są akceptowane, ale nie są mapowane na protokół RFID |
 | `SUB_TYPE` | `string` | `Basic`, `Matte`, `SnapSpeed`, `Silk`, `Support`, `HF`, `95A`, `95A HF` | Inne wartości są akceptowane, ale nie są mapowane na protokół RFID |
 | `RGB_1` | `int` | Całkowita wartość RGB | |
 | `RGB_2` | `int` | Całkowita wartość RGB | Przy odczycie wymaga `COLOR_NUMS` >= 2 |

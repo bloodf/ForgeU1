@@ -18,7 +18,7 @@ title: "외부 RFID 지원"
 | 필드 | 유형 | 허용 값 / 형식 | 비고 |
 |---|---|---|---|
 | `VENDOR` | `string` | 임의 문자열 | |
-| `MAIN_TYPE` | `string` | `PLA`, `PETG`, `ABS`, `TPU`, `PVA` | 다른 값도 허용하지만 RFID 프로토콜에는 매핑하지 않음 |
+| `MAIN_TYPE` | `string` | `PLA`, `PETG`, `ABS`, `TPU`, `PVA`, `ASA`, `PA`, `PA-CF`, `PA-GF`, `PC`, `PETG-CF`, `PLA-CF`, `PEBA`, `TPE`, `PAHT-CF`, `PA6-CF`, `PA6-GF`, `ASA-CF` | 다른 값도 허용하지만 RFID 프로토콜에는 매핑하지 않음 |
 | `SUB_TYPE` | `string` | `Basic`, `Matte`, `SnapSpeed`, `Silk`, `Support`, `HF`, `95A`, `95A HF` | 다른 값도 허용하지만 RFID 프로토콜에는 매핑하지 않음 |
 | `RGB_1` | `int` | 정수 RGB 값 | |
 | `RGB_2` | `int` | 정수 RGB 값 | 읽으려면 `COLOR_NUMS` >= 2 필요 |

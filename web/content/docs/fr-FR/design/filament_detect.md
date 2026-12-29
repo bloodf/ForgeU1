@@ -18,7 +18,7 @@ Champs modifiables :
 | Champ | Type | Valeurs / format acceptés | Notes |
 |---|---|---|---|
 | `VENDOR` | `string` | Toute chaîne | |
-| `MAIN_TYPE` | `string` | `PLA`, `PETG`, `ABS`, `TPU`, `PVA` | Autres valeurs acceptées mais non associées au protocole RFID |
+| `MAIN_TYPE` | `string` | `PLA`, `PETG`, `ABS`, `TPU`, `PVA`, `ASA`, `PA`, `PA-CF`, `PA-GF`, `PC`, `PETG-CF`, `PLA-CF`, `PEBA`, `TPE`, `PAHT-CF`, `PA6-CF`, `PA6-GF`, `ASA-CF` | Autres valeurs acceptées mais non associées au protocole RFID |
 | `SUB_TYPE` | `string` | `Basic`, `Matte`, `SnapSpeed`, `Silk`, `Support`, `HF`, `95A`, `95A HF` | Autres valeurs acceptées mais non associées au protocole RFID |
 | `RGB_1` | `int` | Valeur RVB entière | |
 | `RGB_2` | `int` | Valeur RVB entière | Nécessite `COLOR_NUMS` >= 2 en lecture |

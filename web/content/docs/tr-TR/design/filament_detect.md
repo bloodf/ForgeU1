@@ -18,7 +18,7 @@ Yazılabilir alanlar:
 | Alan | Tür | Kabul edilen değerler / biçim | Notlar |
 |---|---|---|---|
 | `VENDOR` | `string` | Herhangi bir dize | |
-| `MAIN_TYPE` | `string` | `PLA`, `PETG`, `ABS`, `TPU`, `PVA` | Diğer değerler kabul edilir ancak RFID protokolüyle eşlenmez |
+| `MAIN_TYPE` | `string` | `PLA`, `PETG`, `ABS`, `TPU`, `PVA`, `ASA`, `PA`, `PA-CF`, `PA-GF`, `PC`, `PETG-CF`, `PLA-CF`, `PEBA`, `TPE`, `PAHT-CF`, `PA6-CF`, `PA6-GF`, `ASA-CF` | Diğer değerler kabul edilir ancak RFID protokolüyle eşlenmez |
 | `SUB_TYPE` | `string` | `Basic`, `Matte`, `SnapSpeed`, `Silk`, `Support`, `HF`, `95A`, `95A HF` | Diğer değerler kabul edilir ancak RFID protokolüyle eşlenmez |
 | `RGB_1` | `int` | Tamsayı RGB değeri | |
 | `RGB_2` | `int` | Tamsayı RGB değeri | Okumada `COLOR_NUMS` >= 2 gerekir |

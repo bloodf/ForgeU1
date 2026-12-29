@@ -18,7 +18,7 @@ title: "תמיכה ב־RFID חיצוני"
 | שדה | סוג | ערכים מתקבלים או תבנית | הערות |
 |---|---|---|---|
 | `VENDOR` | `string` | כל מחרוזת | |
-| `MAIN_TYPE` | `string` | `PLA`,‏ `PETG`,‏ `ABS`,‏ `TPU`,‏ `PVA` | ערכים אחרים מתקבלים אך אינם ממופים לפרוטוקול RFID |
+| `MAIN_TYPE` | `string` | `PLA`,‏ `PETG`,‏ `ABS`,‏ `TPU`,‏ `PVA`,‏ `ASA`,‏ `PA`,‏ `PA-CF`,‏ `PA-GF`,‏ `PC`,‏ `PETG-CF`,‏ `PLA-CF`,‏ `PEBA`,‏ `TPE`,‏ `PAHT-CF`,‏ `PA6-CF`,‏ `PA6-GF`,‏ `ASA-CF` | ערכים אחרים מתקבלים אך אינם ממופים לפרוטוקול RFID |
 | `SUB_TYPE` | `string` | `Basic`,‏ `Matte`,‏ `SnapSpeed`,‏ `Silk`,‏ `Support`,‏ `HF`,‏ `95A`,‏ `95A HF` | ערכים אחרים מתקבלים אך אינם ממופים לפרוטוקול RFID |
 | `RGB_1` | `int` | ערך RGB כמספר שלם | |
 | `RGB_2` | `int` | ערך RGB כמספר שלם | בקריאה נדרש ‏`COLOR_NUMS` >= 2 |
