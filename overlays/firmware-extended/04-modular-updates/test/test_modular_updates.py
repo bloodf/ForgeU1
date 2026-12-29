@@ -527,11 +527,30 @@ class ExtendedModuleTests(unittest.TestCase):
         )
         self.assertFalse((self.ext_dir / "active").exists())
 
+    def test_multiple_notices_and_tab_bullets(self):
+        body = "## Notice\nFirst\n## Features\n-\tChange\n## Notice\nSecond\n> -\tThird\n-\tFourth"
+        self.assertEqual(em.extract_release_notes(body), ["First", "Second", "Third", "Fourth", "Change"])
+
+    def test_notice_precedes_legacy_changes(self):
+        for heading in ("New Features and Key Changes", "Changes Since Last Release"):
+            body = f"## {heading}\n- Change\n## Notice\n- Warning\n## Features\n- Ignored"
+            self.assertEqual(em.extract_release_notes(body), ["Warning", "Change"])
+
     def test_extract_release_notes_reads_categorized_semver_sections(self):
         body = "\n".join([
             "## Notice",
             "",
-            "> ForgeU1 v1.0.0",
+            "> **Fork notice**: ForgeU1 `v1.1.0`",
+            "",
+            "> **Warning**: Use at your own risk.",
+            ">",
+            "> Reproduce problems on stock firmware.",
+            "",
+            "**This release has not been tested on a physical Snapmaker U1.**",
+            "See the hardware checklist.",
+            "",
+            "- Install the matching Base.",
+            "- Split modular updates",
             "",
             "## Features",
             "",
@@ -560,6 +579,11 @@ class ExtendedModuleTests(unittest.TestCase):
         self.assertEqual(
             em.extract_release_notes(body),
             [
+                "**Fork notice**: ForgeU1 `v1.1.0`",
+                "**Warning**: Use at your own risk.",
+                "Reproduce problems on stock firmware.",
+                "**This release has not been tested on a physical Snapmaker U1.** See the hardware checklist.",
+                "Install the matching Base.",
                 "Split modular updates",
                 "Fix Moonraker ready race",
                 "Require HTTPS for mirror downloads",

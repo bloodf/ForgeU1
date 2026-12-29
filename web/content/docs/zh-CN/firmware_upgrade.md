@@ -28,6 +28,10 @@ fork_upgrade: auto   # or: stable, testing, rolling, none
 1. **检查固件升级**读取 `/etc/FIRMWARE_SOURCE_URL`、`/etc/BUILD_PROFILE`（`extended`、`extended-afc` 或 `extended-multiace`）和 `/etc/FULLVERSION`，匹配当前配置的 `U1_<profile>_*_upgrade.bin` 资源，验证下载 URL 是否符合允许的 `bloodf/ForgeU1` 前缀（或设备配置的 GitHub 仓库前缀），从发行说明的 `## Checksums` 表中解析字节大小和 SHA256 摘要，将发行版本与 `/etc/FULLVERSION` 比较，并在有可用更新时写入 `/run/fork-upgrade/pending.json`（位于模式为 `0700` 的目录中）。
 2. 存在 `/run/fork-upgrade/pending.json` 时显示**安装固件升级**，验证 `github.com` 上的 `pending.json` 与 `/etc/BUILD_PROFILE` 及允许的仓库 `releases/download/` 前缀匹配，仅通过 HTTPS 下载匹配的 `.bin` 资源，依据已检查的发行元数据验证精确字节大小和 SHA256 摘要（不匹配时移除临时文件并中止），然后运行 `/home/lava/bin/systemUpgrade.sh upgrade all /userdata/firmware_upgrade.bin`。
 
+Firmware Config 和触摸屏更新 API 会在版本变更列表之前列出 `## Notice` 中的段落和项目符号列表。安装基础镜像或模块化层之前，请先阅读这些警告。
+
+在保留旧版 **安装固件升级** 操作的固件中，打印机会在运行 `curl` 前检查已保存的下载地址。打印机只接受通过 HTTPS 下载且来自 `/etc/FIRMWARE_SOURCE_URL` 所指定 GitHub 仓库的发布文件。如果该配置文件不存在，默认使用 `bloodf/ForgeU1`。
+
 `firmware-upgrade-install` 和 `fork-firmware-upgrade-install` 均设置 `block_while_printing: true`，使 Firmware Config 在打印活动时拒绝启动升级。
 
 实现参见 [`overlays/firmware-extended/40-feature-upgrade-firmware`](https://github.com/bloodf/ForgeU1/tree/develop/overlays/firmware-extended/40-feature-upgrade-firmware)。

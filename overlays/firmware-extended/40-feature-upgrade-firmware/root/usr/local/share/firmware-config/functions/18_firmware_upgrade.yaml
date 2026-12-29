@@ -157,6 +157,7 @@ quick_actions:
             import hashlib
             import json
             import os
+            import runpy
             import subprocess
             import sys
 
@@ -186,8 +187,15 @@ quick_actions:
                 if not bin_url or not expected_sha256 or not expected_size:
                     print('ERROR: Pending firmware upgrade is incomplete. Run "Check for Firmware Upgrade" again.')
                     return 1
-                if not str(bin_url).startswith("https://"):
-                    print("ERROR: The firmware download URL is not https://.")
+                updater = runpy.run_path("/usr/local/bin/fork-firmware-upgrade.py")
+                try:
+                    source = updater["read_text_file"]("/etc/FIRMWARE_SOURCE_URL", "https://github.com/bloodf/ForgeU1")
+                    owner, repo = updater["parse_github_repo_url"](source)
+                except (OSError, ValueError, updater["UpgradeError"]):
+                    print("ERROR: Invalid firmware source repository.")
+                    return 1
+                if not isinstance(bin_url, str) or not updater["is_allowed_download_url"](bin_url, owner, repo):
+                    print("ERROR: The firmware download URL is outside the configured GitHub repository.")
                     return 1
                 tmp_file = BIN_FILE + ".tmp"
 

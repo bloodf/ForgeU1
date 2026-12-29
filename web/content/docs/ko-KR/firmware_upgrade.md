@@ -28,6 +28,10 @@ fork_upgrade: auto   # or: stable, testing, rolling, none
 1. **펌웨어 업그레이드 확인**은 `/etc/FIRMWARE_SOURCE_URL`, `/etc/BUILD_PROFILE`(`extended`, `extended-afc` 또는 `extended-multiace`), `/etc/FULLVERSION`을 읽고 현재 프로필과 일치하는 `U1_<profile>_*_upgrade.bin` 파일을 찾습니다. 다운로드 URL이 허용된 `bloodf/ForgeU1` 접두사 또는 기기에 설정된 GitHub 저장소 접두사와 일치하는지 확인하고 릴리스 노트의 `## Checksums` 표에서 바이트 크기와 SHA256 다이제스트를 읽습니다. 릴리스 버전을 `/etc/FULLVERSION`과 비교하며 업데이트가 있으면 `/run/fork-upgrade/pending.json`을 권한 모드 `0700`인 디렉터리에 기록합니다.
 2. **펌웨어 업그레이드 설치**는 `/run/fork-upgrade/pending.json`이 있으면 표시됩니다. `pending.json`가 `/etc/BUILD_PROFILE` 및 `github.com`의 허용된 저장소 `releases/download/` 접두사와 일치하는지 검증하고, 일치하는 `.bin` 파일을 HTTPS로만 다운로드합니다. 정확한 바이트 크기와 SHA256 다이제스트를 확인한 릴리스 메타데이터와 대조하며 불일치하면 임시 파일을 제거하고 중단합니다. 검증에 성공하면 `/home/lava/bin/systemUpgrade.sh upgrade all /userdata/firmware_upgrade.bin`을 실행합니다.
 
+펌웨어 설정과 터치스크린 업데이트 API는 릴리스 변경 사항 앞에 `## Notice` 섹션의 문단과 글머리 기호 목록을 표시합니다. 기본 이미지나 모듈형 레이어를 설치하기 전에 이 경고를 확인하세요.
+
+기존 **펌웨어 업그레이드 설치** 작업이 있는 빌드에서는 프린터가 `curl` 명령을 실행하기 전에 저장된 다운로드 URL을 확인합니다. `/etc/FIRMWARE_SOURCE_URL` 파일에 지정된 GitHub 저장소의 릴리스 파일만 HTTPS를 통해 받습니다. 이 파일이 없으면 기본 저장소로 `bloodf/ForgeU1`를 사용합니다.
+
 `firmware-upgrade-install`과 `fork-firmware-upgrade-install` 모두 `block_while_printing: true`을 설정하므로 진행 중인 출력이 있으면 펌웨어 설정에서 업그레이드 시작을 거부합니다.
 
 구현은 [`overlays/firmware-extended/40-feature-upgrade-firmware`](https://github.com/bloodf/ForgeU1/tree/develop/overlays/firmware-extended/40-feature-upgrade-firmware)을 참조하세요.

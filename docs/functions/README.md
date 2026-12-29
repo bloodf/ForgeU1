@@ -151,13 +151,12 @@ table — one row per built asset, keyed by its exact filename:
 ```
 
 `extractChecksums()` in `_lib/github-releases.js` reads a row back out of
-`release.body` at request time. `release_notes.en-GB`, by contrast, is
-scraped straight from the *live* `## New Features and Key Changes` section
-of `release.body` on every request, via `extractSection()` — so unlike the
-static `upgrade_desc.json` release asset this replaced, hand-editing release
-notes in the GitHub UI after publishing (normal for `stable`/`testing`,
-which start out as a draft with `- TBD` placeholder notes) is reflected
-immediately, with nothing needing to re-run or re-sync anything.
+`release.body` at request time.
+`extractReleaseNotes()` reads `release_notes.en-GB` from the same release body.
+It puts paragraphs and bullets from `## Notice` first, then lists bullets from
+`## Features`, `## Bug Fixes`, `## Security & Reliability` and `## Improvements`.
+For older releases, `## New Features and Key Changes` or `## Changes Since Last Release`
+takes precedence over those four sections. Each item appears once.
 
 ## Caching & config
 

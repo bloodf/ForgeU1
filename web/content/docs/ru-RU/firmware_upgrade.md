@@ -28,6 +28,10 @@ fork_upgrade: auto   # or: stable, testing, rolling, none
 1. Действие **Проверить обновления прошивки** читает `/etc/FIRMWARE_SOURCE_URL`, `/etc/BUILD_PROFILE` (`extended`, `extended-afc` или `extended-multiace`) и `/etc/FULLVERSION`, находит файл `U1_<profile>_*_upgrade.bin` для текущего профиля, убеждается, что URL скачивания начинается с разрешённого префикса `bloodf/ForgeU1` или префикса настроенного на устройстве репозитория GitHub, извлекает размер в байтах и сумму SHA256 из таблицы `## Checksums` в примечаниях к выпуску, сравнивает версию выпуска с `/etc/FULLVERSION` и записывает `/run/fork-upgrade/pending.json` в папку с правами `0700`, если доступно обновление.
 2. Действие **Установить обновление прошивки** появляется при наличии `/run/fork-upgrade/pending.json`. Оно проверяет, что `pending.json` соответствует `/etc/BUILD_PROFILE` и разрешённому префиксу репозитория `releases/download/` на `github.com`, скачивает найденный файл `.bin` только по HTTPS и сверяет точный размер в байтах и сумму SHA256 с проверенными данными выпуска. При любом несовпадении удаляет временный файл и прерывает операцию. После успешной проверки запускает `/home/lava/bin/systemUpgrade.sh upgrade all /userdata/firmware_upgrade.bin`.
 
+В настройках прошивки и в API обновления сенсорного экрана абзацы и пункты списка из раздела `## Notice` идут перед списком изменений выпуска. Прочитайте эти предупреждения перед установкой базового образа или модульного слоя.
+
+В сборках с прежним действием **Установить обновление прошивки** принтер проверяет сохранённый URL загрузки перед запуском `curl`. Он принимает только файлы выпусков, доступные по HTTPS в репозитории GitHub, указанном в `/etc/FIRMWARE_SOURCE_URL`. Если файл настроек отсутствует, принтер использует `bloodf/ForgeU1`.
+
 И `firmware-upgrade-install`, и `fork-firmware-upgrade-install` задают `block_while_printing: true`, поэтому настройки прошивки не запускают обновление во время печати.
 
 Реализация приведена в [`overlays/firmware-extended/40-feature-upgrade-firmware`](https://github.com/bloodf/ForgeU1/tree/develop/overlays/firmware-extended/40-feature-upgrade-firmware).

@@ -28,6 +28,10 @@ fork_upgrade: auto   # or: stable, testing, rolling, none
 1. **檢查韌體升級**會讀取 `/etc/FIRMWARE_SOURCE_URL`、`/etc/BUILD_PROFILE`（`extended`、`extended-afc` 或 `extended-multiace`）和 `/etc/FULLVERSION`，比對目前設定檔的 `U1_<profile>_*_upgrade.bin` 資產，驗證下載 URL 符合允許的 `bloodf/ForgeU1` 前綴（或裝置設定的 GitHub 儲存庫前綴），從版本資訊的 `## Checksums` 表格解析位元組大小及 SHA256 摘要，將發行版本與 `/etc/FULLVERSION` 比較，並在有可用更新時寫入 `/run/fork-upgrade/pending.json`（位於模式為 `0700` 的目錄）。
 2. 出現 `/run/fork-upgrade/pending.json` 時會顯示**安裝韌體升級**；此操作會驗證 `pending.json` 符合 `/etc/BUILD_PROFILE` 及 `github.com` 上允許的儲存庫 `releases/download/` 前綴，僅透過 HTTPS 下載相符的 `.bin` 資產，依已檢查的發行版中繼資料驗證確切位元組大小及 SHA256 摘要（任何不符都會移除暫存檔並中止），然後執行 `/home/lava/bin/systemUpgrade.sh upgrade all /userdata/firmware_upgrade.bin`。
 
+韌體設定和觸控螢幕更新 API 會在版本變更清單之前列出 `## Notice` 中的段落和項目符號清單。安裝基礎映像檔或模組化層之前，請先閱讀這些警告。
+
+在保留舊版 **安裝韌體升級** 操作的韌體中，印表機會在執行 `curl` 前檢查已儲存的下載網址。印表機只接受透過 HTTPS 下載且來自 `/etc/FIRMWARE_SOURCE_URL` 所指定 GitHub 儲存庫的發行檔案。如果該設定檔不存在，預設使用 `bloodf/ForgeU1`。
+
 `firmware-upgrade-install` 和 `fork-firmware-upgrade-install` 均設定 `block_while_printing: true`，使韌體設定在列印進行中拒絕開始升級。
 
 實作方式請參閱 [`overlays/firmware-extended/40-feature-upgrade-firmware`](https://github.com/bloodf/ForgeU1/tree/develop/overlays/firmware-extended/40-feature-upgrade-firmware)。

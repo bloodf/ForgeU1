@@ -15,7 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 
 SOURCE_URL_PATH = "/etc/FIRMWARE_SOURCE_URL"
@@ -158,7 +158,14 @@ def allowed_download_prefixes(owner: str, repo: str) -> tuple:
 
 
 def is_allowed_download_url(url: str, owner: str, repo: str) -> bool:
-    return any(url.startswith(prefix) for prefix in allowed_download_prefixes(owner, repo))
+    for prefix in allowed_download_prefixes(owner, repo):
+        if url.startswith(prefix):
+            # Keep the tag and asset inside the repository even after URL normalization.
+            parts = unquote(url[len(prefix):]).split("/")
+            return len(parts) == 2 and all(
+                part not in (".", "..") and re.fullmatch(r"[\w.+-]+", part) for part in parts
+            )
+    return False
 
 
 def build_release_api_url(source_url: str, channel: str) -> str:
@@ -276,49 +283,41 @@ def extract_release_version(release: dict, asset_name: str, profile: str) -> str
 
 
 def extract_release_notes(body: str) -> list:
-    lines = [line.strip() for line in (body or "").splitlines()]
-    preferred_headings = (
-        "## new features and key changes",
-        "## changes since last release",
-    )
-    for target in preferred_headings:
-        start = next(
-            (i for i, line in enumerate(lines) if line.lower() == target),
-            -1,
-        )
-        if start != -1:
-            items = []
-            for line in lines[start + 1:]:
-                if line.startswith("## "):
-                    break
-                if line.startswith("- "):
-                    items.append(line[2:].strip())
-            if items:
-                return items
-
-    categorized = ("## features", "## bug fixes", "## security & reliability", "## improvements")
-    categorized_items = []
-    current = None
-    for line in lines:
+    notice = []
+    legacy = {"## new features and key changes": [], "## changes since last release": []}
+    categorized = []
+    fallback = []
+    heading = ""
+    continuing = False
+    for raw in (body or "").splitlines():
+        line = raw.strip()
         if line.startswith("## "):
             heading = line.lower()
-            current = heading if heading in categorized else None
-            continue
-        if current and line.startswith("- "):
-            categorized_items.append(line[2:].strip())
-    if categorized_items:
-        return categorized_items
+            continuing = False
+        elif heading == "## notice":
+            line = re.sub(r"^>\s*", "", line)
+            if not line:
+                continuing = False
+                continue
+            if re.match(r"^-\s+", line):
+                notice.append(line[2:].strip())
+            elif continuing:
+                notice[-1] += " " + line
+            else:
+                notice.append(line)
+            continuing = True
+        elif re.match(r"^-\s+", line):
+            item = line[2:].strip()
+            if heading in legacy:
+                legacy[heading].append(item)
+            elif heading in ("## features", "## bug fixes", "## security & reliability", "## improvements"):
+                categorized.append(item)
+            elif heading != "## checksums":
+                fallback.append(item)
 
+    changes = legacy["## new features and key changes"] or legacy["## changes since last release"] or categorized
     # Fallback: collect top-level bullets outside the checksums section.
-    items = []
-    in_checksums = False
-    for line in lines:
-        if line.lower().startswith("## "):
-            in_checksums = line.lower() == "## checksums"
-            continue
-        if not in_checksums and line.startswith("- "):
-            items.append(line[2:].strip())
-    return items
+    return list(dict.fromkeys(notice + (changes or fallback)))
 
 
 def curl_fetch_json(url: str):

@@ -342,30 +342,37 @@ def extract_release_version(release: dict, asset_name: str, prefix: str, suffix:
 
 
 def extract_release_notes(body: str) -> list:
-    lines = [line.strip() for line in (body or "").splitlines()]
-    for target in ("## new features and key changes", "## changes since last release"):
-        start = next((i for i, line in enumerate(lines) if line.lower() == target), -1)
-        if start != -1:
-            items = []
-            for line in lines[start + 1:]:
-                if line.startswith("## "):
-                    break
-                if line.startswith("- "):
-                    items.append(line[2:].strip())
-            if items:
-                return items
-
-    categorized = ("## features", "## bug fixes", "## security & reliability", "## improvements")
-    items = []
-    current = None
-    for line in lines:
+    notice = []
+    legacy = {"## new features and key changes": [], "## changes since last release": []}
+    categorized = []
+    heading = ""
+    continuing = False
+    for raw in (body or "").splitlines():
+        line = raw.strip()
         if line.startswith("## "):
             heading = line.lower()
-            current = heading if heading in categorized else None
-            continue
-        if current and line.startswith("- "):
-            items.append(line[2:].strip())
-    return items
+            continuing = False
+        elif heading == "## notice":
+            line = re.sub(r"^>\s*", "", line)
+            if not line:
+                continuing = False
+                continue
+            if re.match(r"^-\s+", line):
+                notice.append(line[2:].strip())
+            elif continuing:
+                notice[-1] += " " + line
+            else:
+                notice.append(line)
+            continuing = True
+        elif re.match(r"^-\s+", line):
+            item = line[2:].strip()
+            if heading in legacy:
+                legacy[heading].append(item)
+            elif heading in ("## features", "## bug fixes", "## security & reliability", "## improvements"):
+                categorized.append(item)
+
+    changes = legacy["## new features and key changes"] or legacy["## changes since last release"] or categorized
+    return list(dict.fromkeys(notice + changes))
 
 
 def curl_fetch_json(url: str):

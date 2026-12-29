@@ -225,14 +225,16 @@ export async function findReleaseAsset(channel, prefix, suffix, env) {
 function sectionLines(body, heading) {
   const lines = (body || "").split(/\r?\n/).map((line) => line.trim());
   const target = `## ${heading}`.toLowerCase();
-  const startIndex = lines.findIndex((line) => line.toLowerCase() === target);
-  if (startIndex === -1) return [];
-
   const items = [];
-  for (let i = startIndex + 1; i < lines.length; i++) {
-    const line = lines[i];
-    if (/^##\s/.test(line)) break;
-    items.push(line);
+  let active = false;
+  for (const line of lines) {
+    if (/^##\s/.test(line)) {
+      if (active && target !== "## notice") break;
+      active = line.toLowerCase() === target;
+      if (active && items.length) items.push("");
+    } else if (active) {
+      items.push(line);
+    }
   }
   return items;
 }
@@ -241,22 +243,33 @@ function sectionLines(body, heading) {
 // body, stopping at the next `##` heading.
 export function extractSection(body, heading) {
   const items = [];
-  for (const line of sectionLines(body, heading)) {
+  const notice = heading.toLowerCase() === "notice";
+  let continuing = false;
+  for (const raw of sectionLines(body, heading)) {
+    const line = notice ? raw.replace(/^>\s*/, "") : raw;
     const bullet = line.match(/^-\s+(.*)$/);
     if (bullet) items.push(bullet[1].trim());
+    else if (notice && line) {
+      if (continuing) items[items.length - 1] += " " + line;
+      else items.push(line);
+    }
+    continuing = Boolean(line);
   }
   return items;
 }
 
 export function extractReleaseNotes(body) {
-  const legacy = extractSection(body, "New Features and Key Changes");
-  if (legacy.length > 0) return legacy;
+  const notice = extractSection(body, "Notice");
+  for (const heading of ["New Features and Key Changes", "Changes Since Last Release"]) {
+    const legacy = extractSection(body, heading);
+    if (legacy.length) return [...new Set([...notice, ...legacy])];
+  }
 
-  const combined = [];
+  const combined = [...notice];
   for (const heading of ["Features", "Bug Fixes", "Security & Reliability", "Improvements"]) {
     combined.push(...extractSection(body, heading));
   }
-  return combined;
+  return [...new Set(combined)];
 }
 
 // Reads back the `md5`/`sha256`/`size` row `.github/scripts/append_checksums.js`

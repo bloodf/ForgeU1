@@ -28,6 +28,10 @@ fork_upgrade: auto   # or: stable, testing, rolling, none
 1. **בדיקה אם יש שדרוג קושחה** קוראת את `/etc/FIRMWARE_SOURCE_URL`, ‏`/etc/BUILD_PROFILE` ‏(`extended`, ‏`extended-afc` או `extended-multiace`) ואת `/etc/FULLVERSION`, מאתרת את קובץ `U1_<profile>_*_upgrade.bin` של הפרופיל הנוכחי, מוודאת שכתובת ההורדה תואמת לקידומת המותרת `bloodf/ForgeU1` (או לקידומת מאגר GitHub שהוגדרה במכשיר), מחלצת את הגודל בבתים ואת ערך SHA256 מטבלת `## Checksums` בהערות הגרסה, משווה את גרסת השחרור ל־`/etc/FULLVERSION` וכותבת את `/run/fork-upgrade/pending.json` (בתיקייה עם הרשאות `0700`) כאשר יש עדכון זמין.
 2. **התקנת שדרוג קושחה** מופיעה כאשר `/run/fork-upgrade/pending.json` קיים, מוודאת ש־`pending.json` תואם ל־`/etc/BUILD_PROFILE` ולקידומת המאגר המותרת `releases/download/` ב־`github.com`, מורידה את קובץ `.bin` התואם דרך HTTPS בלבד, מאמתת את הגודל המדויק בבתים ואת ערך SHA256 מול המטא־נתונים שנבדקו עבור הגרסה (מוחקת את הקובץ הזמני ומפסיקה את הפעולה בכל מקרה של אי־התאמה) ומריצה את `/home/lava/bin/systemUpgrade.sh upgrade all /userdata/firmware_upgrade.bin`.
 
+הגדרות הקושחה וממשק ה־API לעדכון של מסך המגע מציגים את הפסקאות ואת פריטי הרשימה שבסעיף `## Notice` לפני רשימת השינויים בגרסה. יש לקרוא את האזהרות האלה לפני התקנת תמונת בסיס או שכבה מודולרית.
+
+בגרסאות שעדיין כוללות את הפעולה הישנה **התקנת שדרוג קושחה**, המדפסת בודקת את כתובת ההורדה שנשמרה לפני הפעלת `curl`. היא מקבלת רק קובצי גרסה הזמינים דרך HTTPS במאגר GitHub שמצוין בקובץ `/etc/FIRMWARE_SOURCE_URL`. אם הקובץ חסר, מאגר ברירת המחדל הוא `bloodf/ForgeU1`.
+
 גם `firmware-upgrade-install` וגם `fork-firmware-upgrade-install` מגדירים את `block_while_printing: true` כדי שממשק הגדרות הקושחה ידחה התחלת שדרוג בזמן הדפסה פעילה.
 
 למימוש ראו [`overlays/firmware-extended/40-feature-upgrade-firmware`](https://github.com/bloodf/ForgeU1/tree/develop/overlays/firmware-extended/40-feature-upgrade-firmware).

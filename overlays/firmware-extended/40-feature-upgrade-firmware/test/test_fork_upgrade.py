@@ -5,6 +5,7 @@
 
 """Isolated unit tests for fork-firmware-upgrade.py."""
 
+import contextlib
 import hashlib
 import importlib.util
 import io
@@ -15,6 +16,7 @@ import re
 import tempfile
 import textwrap
 import unittest
+from unittest import mock
 
 
 OVERLAY_DIR = pathlib.Path(__file__).resolve().parents[1]
@@ -456,11 +458,30 @@ class ForkUpgradeTests(unittest.TestCase):
             self.assertEqual(pathlib.Path(bin_path).read_bytes(), good_bytes)
             self.assertFalse(os.path.exists(pending_path))
 
+    def test_multiple_notices_and_tab_bullets(self):
+        body = "## Notice\nFirst\n## Features\n-\tChange\n## Notice\nSecond\n> -\tThird\n-\tFourth"
+        self.assertEqual(fu.extract_release_notes(body), ["First", "Second", "Third", "Fourth", "Change"])
+
+    def test_notice_precedes_legacy_changes(self):
+        for heading in ("New Features and Key Changes", "Changes Since Last Release"):
+            body = f"## {heading}\n- Change\n## Notice\n- Warning\n## Features\n- Ignored"
+            self.assertEqual(fu.extract_release_notes(body), ["Warning", "Change"])
+
     def test_extract_release_notes_reads_categorized_semver_sections(self) -> None:
         body = "\n".join([
             "## Notice",
             "",
-            "> ForgeU1 v1.0.0",
+            "> **Fork notice**: ForgeU1 `v1.1.0`",
+            "",
+            "> **Warning**: Use at your own risk.",
+            ">",
+            "> Reproduce problems on stock firmware.",
+            "",
+            "**This release has not been tested on a physical Snapmaker U1.**",
+            "See the hardware checklist.",
+            "",
+            "- Install the matching Base.",
+            "- Split modular updates",
             "",
             "## Features",
             "",
@@ -489,6 +510,11 @@ class ForkUpgradeTests(unittest.TestCase):
         self.assertEqual(
             fu.extract_release_notes(body),
             [
+                "**Fork notice**: ForgeU1 `v1.1.0`",
+                "**Warning**: Use at your own risk.",
+                "Reproduce problems on stock firmware.",
+                "**This release has not been tested on a physical Snapmaker U1.** See the hardware checklist.",
+                "Install the matching Base.",
                 "Split modular updates",
                 "Fix Moonraker ready race",
                 "Require HTTPS for mirror downloads",
@@ -689,6 +715,55 @@ class ForkUpgradeTests(unittest.TestCase):
             )
             self.assertEqual(rc_ok, 0)
             self.assertEqual(mod_log.read_text(encoding="utf-8").strip(), "reset")
+
+    def test_legacy_install_checks_staged_url_before_curl(self):
+        yaml_text = (OVERLAY_DIR / "root/usr/local/share/firmware-config/functions/18_firmware_upgrade.yaml").read_text()
+        action = yaml_text.split("      firmware-upgrade-install:", 1)[1]
+        code = textwrap.dedent(action.split("          - |\n", 1)[1].split("            sys.exit(main())", 1)[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            source = root / "FIRMWARE_SOURCE_URL"
+            code = code.replace("/usr/local/bin/fork-firmware-upgrade.py", str(SCRIPT_PATH))
+            code = code.replace("/etc/FIRMWARE_SOURCE_URL", str(source))
+            inline = {}
+            exec(code, inline)
+            latest = root / ".firmware-upgrade-latest.json"
+            desc = root / ".firmware-upgrade-latest-desc.json"
+            inline.update(LATEST_JSON=str(latest), DESC_JSON=str(desc), BIN_FILE=str(root / "upgrade.bin"))
+            desc.write_text(json.dumps({"size": 1, "sha256": "a" * 64}))
+            forge = "https://github.com/bloodf/ForgeU1"
+            custom = "https://github.com/example/firmware"
+            asset = "/releases/download/v1.1.0/U1_extended_1.1.0_upgrade.bin"
+            for repo, url, allowed in (
+                (None, forge + asset, True),
+                (forge, forge + asset, True),
+                ("https://github.com/bloodf/SnapmakerU1-Extended-Firmware", forge + asset, True),
+                (custom, custom + asset, True),
+                (custom, forge + asset, False),
+                ("https://example.com/bloodf/ForgeU1", forge + asset, False),
+                (forge, forge + "-other" + asset, False),
+                (forge, "https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware" + asset, False),
+                (forge, "https://example.com/bloodf/ForgeU1" + asset, False),
+                (forge, "http://github.com/bloodf/ForgeU1" + asset, False),
+                (forge, forge + "/archive/firmware.bin", False),
+                (forge, forge + "/releases/download/../../other/asset.bin", False),
+                (forge, forge + "/releases/download/%2e%2e/asset.bin", False),
+            ):
+                with self.subTest(repo=repo, url=url):
+                    if repo is None:
+                        source.unlink(missing_ok=True)
+                    else:
+                        source.write_text(repo + "\n")
+                    latest.write_text(json.dumps({"data": {"url": url}}))
+                    with mock.patch("subprocess.run") as curl, contextlib.redirect_stdout(io.StringIO()):
+                        curl.return_value.returncode = 1  # Stop at the download boundary.
+                        self.assertEqual(inline["main"](), 1)
+                    if allowed:
+                        curl.assert_called_once()
+                        command = curl.call_args[0][0]
+                        self.assertEqual((command[0], command[-1]), ("curl", url))
+                    else:
+                        curl.assert_not_called()
 
     def test_version_order(self) -> None:
         # The quick action of `18_firmware_upgrade.yaml` has its own copy of the parser.

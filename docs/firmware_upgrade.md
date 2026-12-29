@@ -28,6 +28,10 @@ This updater runs from Firmware Config (`fork-firmware-upgrade.py`) using `/usr/
 1. **Check for Firmware Upgrade** reads `/etc/FIRMWARE_SOURCE_URL`, `/etc/BUILD_PROFILE` (`extended`, `extended-afc`, or `extended-multiace`), and `/etc/FULLVERSION`, matches the `U1_<profile>_*_upgrade.bin` asset for the current profile, verifies the download URL matches the allowed `bloodf/ForgeU1` prefix (or the device's configured GitHub repository prefix), parses its byte size and SHA256 digest from the `## Checksums` table in the release notes, compares the release version against `/etc/FULLVERSION`, and writes `/run/fork-upgrade/pending.json` (in a mode `0700` directory) when an update is available.
 2. **Install Firmware Upgrade** appears when `/run/fork-upgrade/pending.json` is present, verifies `pending.json` matches `/etc/BUILD_PROFILE` and the allowed repository `releases/download/` prefix on `github.com`, downloads the matched `.bin` asset over HTTPS only, verifies the exact byte size and SHA256 digest against the checked release metadata (removing the temporary file and aborting on any mismatch), and runs `/home/lava/bin/systemUpgrade.sh upgrade all /userdata/firmware_upgrade.bin`.
 
+Firmware Config and the touchscreen update API list paragraphs and bullets from `## Notice` before the release changes. Check these warnings before installing a base image or modular layer.
+
+On builds with the legacy **Install Firmware Upgrade** action, the printer checks the staged download URL before running `curl`. It accepts only HTTPS release assets from the GitHub repository in `/etc/FIRMWARE_SOURCE_URL`. If the file is missing, the repository defaults to `bloodf/ForgeU1`.
+
 Both `firmware-upgrade-install` and `fork-firmware-upgrade-install` set `block_while_printing: true` so Firmware Config refuses to start an upgrade while a print is active.
 
 See [`overlays/firmware-extended/40-feature-upgrade-firmware`](https://github.com/bloodf/ForgeU1/tree/develop/overlays/firmware-extended/40-feature-upgrade-firmware) for the implementation.

@@ -28,6 +28,10 @@ fork_upgrade: auto   # or: stable, testing, rolling, none
 1. **ファームウェアの更新を確認** は `/etc/FIRMWARE_SOURCE_URL`、`/etc/BUILD_PROFILE`（`extended`、`extended-afc`、`extended-multiace` のいずれか）、`/etc/FULLVERSION` を読み、現在のプロファイルに合う `U1_<profile>_*_upgrade.bin` アセットを探します。ダウンロード URL が許可された `bloodf/ForgeU1` プレフィックス（または機器で設定した GitHub リポジトリのプレフィックス）と一致することを検証し、リリースノートの `## Checksums` テーブルからバイト単位のサイズと SHA256 ダイジェストを読み取ります。リリースバージョンを `/etc/FULLVERSION` と比較し、更新があればモード `0700` のディレクトリに `/run/fork-upgrade/pending.json` を書き込みます。
 2. **ファームウェアの更新をインストール** は `/run/fork-upgrade/pending.json` がある場合に表示されます。`pending.json` が `/etc/BUILD_PROFILE` と一致し、`github.com` の許可済みリポジトリの `releases/download/` プレフィックスに沿っていることを検証します。該当する `.bin` アセットを HTTPS でのみダウンロードし、正確なバイト数と SHA256 ダイジェストを確認済みリリースのメタデータと照合します。一致しない項目があれば一時ファイルを削除して中止します。検証後に `/home/lava/bin/systemUpgrade.sh upgrade all /userdata/firmware_upgrade.bin` を実行します。
 
+Firmware Config とタッチスクリーンの更新 API は、リリースの変更点の前に `## Notice` の段落と箇条書きを表示します。ベースイメージやモジュール層をインストールする前に、これらの警告を確認してください。
+
+従来の **ファームウェアの更新をインストール** があるビルドでは、プリンターは `curl` を実行する前に保存済みのダウンロード URL を確認します。`/etc/FIRMWARE_SOURCE_URL` で指定した GitHub リポジトリのリリースファイルのみを HTTPS 経由で受け付けます。設定ファイルがない場合は `bloodf/ForgeU1` を使用します。
+
 `firmware-upgrade-install` と `fork-firmware-upgrade-install` はどちらも `block_while_printing: true` を設定するため、造形中は Firmware Config が更新の開始を拒否します。
 
 実装は [`overlays/firmware-extended/40-feature-upgrade-firmware`](https://github.com/bloodf/ForgeU1/tree/develop/overlays/firmware-extended/40-feature-upgrade-firmware) を参照してください。
