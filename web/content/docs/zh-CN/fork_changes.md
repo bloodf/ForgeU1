@@ -17,7 +17,10 @@ title: "分支更改"
 - **Cloudflare Pages 保护**：[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) 限定为 `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`，因此分支推送不会运行上游文档部署。
 - **上游同步模型**：通过 `git merge upstream/develop` 集成上游更改，在上游提交之上保留分支标识文件和移植的 PR 分支。
 
-**`v1.1.0` 之后 `develop` 分支的改动** (`5f0b8790..4e3e330d`)
+**`v1.1.0` 之后 `develop` 分支的改动** (`5f0b8790..d5e5ae29`)
+
+- `48-feature-https` 将 `acme.sh` 更新至 `3.1.8`，将 `dnspython` 更新至 `2.9.2`。`forgeu1-https` 请求 `ec-384` 密钥，并在 `--issue` 时使用 `acme.sh` 的分阶段密钥轮换，使定时续期无需 `--force` 即可迁移现有的 `ec-256` 证书。
+- `01-system-utils` 基于 OpenSSL 3 从源码构建 `rsync` `3.2.9`（3.2 LTS），在保持协议 31 的同时包含 `3.2.8` 和 `3.2.9` 的安全与数据保护修复。
 
 - `octoeverywhered` 在守护进程内读取 Moonraker API 密钥。密钥不会出现在启动时的 JSON 参数、环境变量、启动日志或 `syslog` 中。若 `octoeverywhere.conf` 不存在，服务会以 `0600` 权限创建该文件。服务拒绝符号链接，写入配套服务配置失败时会中止启动。如果此前使用 OctoEverywhere 时启用了 Moonraker 身份验证，请在更新后更换 Moonraker API 密钥。
 - `15_settings_security.yaml` 通过标准输入（`--data-binary @-`）将 Moonraker 的 `admin` 账户新密码传给 `curl`，不再使用命令行参数。`extended-config.py` 使用 `O_NOFOLLOW` 打开锁文件，出错时关闭文件描述符。`S49extended-config` 在复制默认配置前移除失效的符号链接，确保在通过 USB 恢复 SSH 访问之前还原 `extended2.cfg`。

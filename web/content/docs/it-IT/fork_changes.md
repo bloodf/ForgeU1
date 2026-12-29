@@ -17,7 +17,10 @@ title: "Modifiche del fork"
 - **Protezione Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) è limitato a `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` affinché i push del fork non eseguano le distribuzioni della documentazione upstream.
 - **Modello di sincronizzazione upstream**: le modifiche upstream vengono integrate tramite `git merge upstream/develop`, mantenendo i file di identità del fork e i branch delle PR mantenute sopra i commit upstream.
 
-**Modifiche in `develop` dopo `v1.1.0`** (`5f0b8790..4e3e330d`)
+**Modifiche in `develop` dopo `v1.1.0`** (`5f0b8790..d5e5ae29`)
+
+- `48-feature-https` aggiorna `acme.sh` alla `3.1.8` e `dnspython` alla `2.9.2`. `forgeu1-https` richiede chiavi `ec-384` e usa la rotazione progressiva delle chiavi di `acme.sh` durante `--issue`, così i rinnovi pianificati migrano i certificati `ec-256` esistenti senza `--force`.
+- `01-system-utils` compila `rsync` `3.2.9` (3.2 LTS) dal codice sorgente con OpenSSL 3, includendo le correzioni di sicurezza e integrità dei dati di `3.2.8` e `3.2.9` mantenendo il protocollo 31.
 
 - `octoeverywhered` legge la chiave API di Moonraker nel processo del servizio. La chiave non compare negli argomenti JSON di avvio, nell’ambiente, nei registri di avvio o in `syslog`. Il servizio crea `octoeverywhere.conf` con permessi `0600` se manca, rifiuta i collegamenti simbolici e interrompe l’avvio se non riesce a salvare la configurazione del servizio ausiliario. Se usavi OctoEverywhere con l’autenticazione di Moonraker attiva, rigenera la chiave API di Moonraker dopo l’aggiornamento.
 - `15_settings_security.yaml` passa la nuova password dell’utente `admin` di Moonraker a `curl` tramite l’ingresso standard (`--data-binary @-`) anziché dalla riga di comando. `extended-config.py` apre i file di blocco con `O_NOFOLLOW` e chiude il descrittore in caso di errore. `S49extended-config` elimina i collegamenti simbolici interrotti prima di copiare i file predefiniti, ripristinando così `extended2.cfg` prima del recupero dell’accesso SSH tramite USB.

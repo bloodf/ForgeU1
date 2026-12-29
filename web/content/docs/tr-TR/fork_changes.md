@@ -17,7 +17,10 @@ title: "Çatallamadaki değişiklikler"
 - **Cloudflare Pages koruması**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) yalnızca `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` için çalışır. Böylece çatallamaya yapılan gönderimler kaynak projenin belge dağıtımını tetiklemez.
 - **Kaynak projeyle eşitleme modeli**: Kaynaktaki değişiklikler `git merge upstream/develop` aracılığıyla alınır. Çatallamanın kimlik dosyaları ve taşınan PR dalları kaynak commit'lerin üzerinde kalır.
 
-**`v1.1.0` sonrasında `develop` dalındaki değişiklikler** (`5f0b8790..4e3e330d`)
+**`v1.1.0` sonrasında `develop` dalındaki değişiklikler** (`5f0b8790..d5e5ae29`)
+
+- `48-feature-https`, `acme.sh` sürümünü `3.1.8`'e ve `dnspython` sürümünü `2.9.2`'ye günceller. `forgeu1-https`, `ec-384` anahtarları ister ve `--issue` sırasında `acme.sh`'nin aşamalı anahtar değişimini kullanarak zamanlanmış yenilemelerin mevcut `ec-256` sertifikalarını `--force` olmadan geçirmesini sağlar.
+- `01-system-utils`, `rsync` `3.2.9`'u (3.2 LTS) OpenSSL 3'e karşı kaynaktan derler; protokol 31'i koruyarak `3.2.8` ve `3.2.9` güvenlik ve veri güvenliği düzeltmelerini içerir.
 
 - `octoeverywhered`, Moonraker API anahtarını kendi sürecinde okur. Anahtar başlangıçtaki JSON bağımsız değişkenlerine, ortam değişkenlerine, başlangıç günlüklerine veya `syslog` kaydına girmez. Hizmet eksik `octoeverywhere.conf` dosyasını `0600` izinleriyle oluşturur, sembolik bağları reddeder ve yardımcı hizmetin ayarlarını yazamazsa başlatmayı durdurur. OctoEverywhere’i Moonraker kimlik doğrulaması açıkken kullandıysanız güncellemeden sonra Moonraker API anahtarınızı yenileyin.
 - `15_settings_security.yaml`, Moonraker’daki `admin` hesabının yeni parolasını `curl` aracına komut satırı yerine standart girdiden (`--data-binary @-`) iletir. `extended-config.py` kilit dosyalarını `O_NOFOLLOW` ile açar ve hata durumunda dosya tanıtıcısını kapatır. `S49extended-config` varsayılan dosyaları kopyalamadan önce bozuk sembolik bağları kaldırır. Böylece USB üzerinden SSH erişimini kurtarma işlemi başlamadan `extended2.cfg` geri yüklenir.

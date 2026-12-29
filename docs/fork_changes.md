@@ -17,7 +17,10 @@ title: Fork Changes
 - **Cloudflare Pages guard**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) is restricted to `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` so fork pushes do not run upstream docs deployments.
 - **Upstream sync model**: Upstream changes are integrated via `git merge upstream/develop`, keeping fork identity files and carried PR branches layered on top of upstream commits.
 
-**Changes on `develop` after `v1.1.0`** (`5f0b8790..4e3e330d`)
+**Changes on `develop` after `v1.1.0`** (`5f0b8790..d5e5ae29`)
+
+- `48-feature-https` updates `acme.sh` to `3.1.8` and `dnspython` to `2.9.2`. `forgeu1-https` requests `ec-384` keys and uses `acme.sh`’s staged key rotation during `--issue` so scheduled renewals migrate existing `ec-256` certificates without `--force`.
+- `01-system-utils` builds `rsync` `3.2.9` (3.2 LTS) from source against OpenSSL 3, picking up the `3.2.8` and `3.2.9` security and data-safety fixes while keeping protocol 31.
 
 - `octoeverywhered` reads the Moonraker API key in the daemon, keeping it out of startup JSON arguments, the environment, startup logs and `syslog`. It creates a missing `octoeverywhere.conf` with mode `0600`, rejects symlinks and stops startup if it cannot write the companion settings. If you ran OctoEverywhere with Moonraker authentication enabled, rotate your Moonraker API key after updating.
 - `15_settings_security.yaml` sends the new Moonraker `admin` password to `curl` over standard input (`--data-binary @-`) instead of the command line. `extended-config.py` opens lock files with `O_NOFOLLOW` and closes the descriptor on error. `S49extended-config` removes broken symlinks before copying defaults, restoring `extended2.cfg` before USB SSH recovery.

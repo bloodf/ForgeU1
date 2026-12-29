@@ -17,7 +17,10 @@ title: "Modifications du fork"
 - **Protection Cloudflare Pages** : [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) est limité à `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` pour éviter que les pushes du fork ne lancent les déploiements de documentation amont.
 - **Synchronisation avec l’amont** : les changements amont sont intégrés par `git merge upstream/develop`, les fichiers d’identité du fork et les branches de PR reprises restant superposés aux commits amont.
 
-**Modifications sur `develop` après `v1.1.0`** (`5f0b8790..4e3e330d`)
+**Modifications sur `develop` après `v1.1.0`** (`5f0b8790..d5e5ae29`)
+
+- `48-feature-https` met à jour `acme.sh` vers `3.1.8` et `dnspython` vers `2.9.2`. `forgeu1-https` demande des clés `ec-384` et utilise la rotation progressive des clés d’`acme.sh` lors de `--issue` afin que les renouvellements planifiés migrent les certificats `ec-256` existants sans `--force`.
+- `01-system-utils` compile `rsync` `3.2.9` (3.2 LTS) depuis les sources avec OpenSSL 3, intégrant les correctifs de sécurité et de sûreté des données de `3.2.8` et `3.2.9` tout en conservant le protocole 31.
 
 - `octoeverywhered` lit la clé d’API de Moonraker dans le service lui-même. Elle ne figure donc ni dans les arguments JSON de démarrage, ni dans l’environnement, ni dans les journaux de démarrage ou `syslog`. Le service crée `octoeverywhere.conf` en mode `0600` si le fichier manque, refuse les liens symboliques et interrompt le démarrage si l’écriture de la configuration du service auxiliaire échoue. Si vous utilisiez OctoEverywhere avec l’authentification Moonraker activée, renouvelez la clé d’API de Moonraker après la mise à jour.
 - `15_settings_security.yaml` transmet le nouveau mot de passe du compte `admin` de Moonraker à `curl` via l’entrée standard (`--data-binary @-`) au lieu de la ligne de commande. `extended-config.py` ouvre les fichiers de verrouillage avec `O_NOFOLLOW` et ferme le descripteur en cas d’erreur. `S49extended-config` supprime les liens symboliques cassés avant de copier les fichiers par défaut, ce qui rétablit `extended2.cfg` avant la récupération de l’accès SSH par USB.

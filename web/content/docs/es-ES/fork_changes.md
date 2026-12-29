@@ -17,7 +17,10 @@ title: "Cambios de la bifurcación"
 - **Protección de Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) está limitado a `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` para que los envíos de la bifurcación no ejecuten los despliegues de documentación del proyecto original.
 - **Modelo de sincronización con el proyecto original**: Los cambios originales se integran mediante `git merge upstream/develop`, manteniendo los archivos de identidad de la bifurcación y las ramas de solicitudes incorporadas sobre los commits originales.
 
-**Cambios en `develop` después de `v1.1.0`** (`5f0b8790..4e3e330d`)
+**Cambios en `develop` después de `v1.1.0`** (`5f0b8790..d5e5ae29`)
+
+- `48-feature-https` actualiza `acme.sh` a `3.1.8` y `dnspython` a `2.9.2`. `forgeu1-https` solicita claves `ec-384` y usa la rotación gradual de claves de `acme.sh` durante `--issue` para que las renovaciones programadas migren los certificados `ec-256` existentes sin `--force`.
+- `01-system-utils` compila `rsync` `3.2.9` (3.2 LTS) desde el código fuente contra OpenSSL 3, incorporando las correcciones de seguridad e integridad de datos de `3.2.8` y `3.2.9` sin cambiar el protocolo 31.
 
 - `octoeverywhered` lee la clave de API de Moonraker en el propio servicio. Así no aparece en los argumentos JSON de inicio, el entorno, los registros de inicio ni `syslog`. Si falta `octoeverywhere.conf`, lo crea con permisos `0600`. Rechaza enlaces simbólicos y cancela el inicio si no puede guardar la configuración del servicio auxiliar. Si usaste OctoEverywhere con la autenticación de Moonraker activada, renueva la clave de API de Moonraker tras actualizar.
 - `15_settings_security.yaml` pasa la nueva contraseña de `admin` de Moonraker a `curl` por la entrada estándar (`--data-binary @-`) en lugar de la línea de órdenes. `extended-config.py` abre los archivos de bloqueo con `O_NOFOLLOW` y cierra el descriptor si hay un error. `S49extended-config` elimina los enlaces simbólicos rotos antes de copiar los archivos predeterminados y restaura así `extended2.cfg` antes de la recuperación de SSH por USB.

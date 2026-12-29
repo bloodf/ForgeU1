@@ -17,7 +17,10 @@ O [ForgeU1](https://github.com/bloodf/ForgeU1) é um fork `GPL-3.0-or-later` de 
 - **Proteção Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) está limitado a `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` para que os envios do fork não executem publicações da documentação upstream.
 - **Modelo de sincronização upstream**: As alterações upstream são integradas através de `git merge upstream/develop`, mantendo os ficheiros de identidade do fork e os ramos de PR transportados em camadas sobre os commits upstream.
 
-**Alterações em `develop` após `v1.1.0`** (`5f0b8790..4e3e330d`)
+**Alterações em `develop` após `v1.1.0`** (`5f0b8790..d5e5ae29`)
+
+- `48-feature-https` atualiza o `acme.sh` para `3.1.8` e o `dnspython` para `2.9.2`. O `forgeu1-https` pede chaves `ec-384` e utiliza a rotação faseada de chaves do `acme.sh` durante `--issue` para que as renovações agendadas migrem os certificados `ec-256` existentes sem `--force`.
+- `01-system-utils` compila o `rsync` `3.2.9` (3.2 LTS) a partir do código-fonte com OpenSSL 3, incluindo as correções de segurança e integridade de dados de `3.2.8` e `3.2.9` enquanto mantém o protocolo 31.
 
 - `octoeverywhered` lê a chave da API do Moonraker no próprio serviço. A chave não aparece nos argumentos JSON de arranque, nas variáveis de ambiente, nos registos de arranque nem no `syslog`. O serviço cria `octoeverywhere.conf` com permissões `0600` se o ficheiro não existir, recusa ligações simbólicas e interrompe o arranque se não conseguir gravar a configuração do serviço auxiliar. Se utilizava o OctoEverywhere com a autenticação do Moonraker ativa, renove a chave da API do Moonraker após a atualização.
 - `15_settings_security.yaml` envia a nova palavra-passe da conta `admin` do Moonraker ao `curl` pela entrada padrão (`--data-binary @-`) em vez da linha de comandos. `extended-config.py` abre os ficheiros de bloqueio com `O_NOFOLLOW` e fecha o descritor em caso de erro. `S49extended-config` remove as ligações simbólicas inválidas antes de copiar os ficheiros predefinidos e repõe assim `extended2.cfg` antes da recuperação do acesso SSH por USB.

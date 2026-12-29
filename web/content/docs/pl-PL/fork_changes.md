@@ -17,7 +17,10 @@ title: "Zmiany w forku"
 - **Ograniczenie wdrożeń Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) działa wyłącznie w `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`, więc wypchnięcie zmian do forka nie uruchamia wdrażania dokumentacji projektu źródłowego.
 - **Synchronizacja z projektem źródłowym**: Zmiany z projektu źródłowego trafiają do forka przez `git merge upstream/develop`. Pliki określające tożsamość forka i gałęzie przeniesionych pull requestów pozostają na wierzchu commitów źródłowych.
 
-**Zmiany w gałęzi `develop` po `v1.1.0`** (`5f0b8790..4e3e330d`)
+**Zmiany w gałęzi `develop` po `v1.1.0`** (`5f0b8790..d5e5ae29`)
+
+- `48-feature-https` aktualizuje `acme.sh` do `3.1.8` i `dnspython` do `2.9.2`. `forgeu1-https` żąda kluczy `ec-384` i korzysta z etapowej rotacji kluczy `acme.sh` podczas `--issue`, dzięki czemu zaplanowane odnowienia migrują istniejące certyfikaty `ec-256` bez `--force`.
+- `01-system-utils` buduje `rsync` `3.2.9` (3.2 LTS) ze źródeł z OpenSSL 3, obejmując poprawki bezpieczeństwa i ochrony danych z wersji `3.2.8` oraz `3.2.9` przy zachowaniu protokołu 31.
 
 - `octoeverywhered` odczytuje klucz API Moonrakera we własnym procesie. Klucz nie trafia do argumentów startowych JSON, środowiska, dzienników uruchamiania ani do `syslog`. Usługa tworzy brakujący plik `octoeverywhere.conf` z uprawnieniami `0600`, odrzuca dowiązania symboliczne i przerywa uruchamianie, jeśli zapis konfiguracji usługi pomocniczej się nie powiedzie. Jeśli OctoEverywhere działał z włączonym uwierzytelnianiem Moonrakera, po aktualizacji wygeneruj nowy klucz API Moonrakera.
 - `15_settings_security.yaml` przekazuje nowe hasło konta `admin` w Moonrakerze do `curl` przez standardowe wejście (`--data-binary @-`) zamiast w wierszu poleceń. `extended-config.py` otwiera pliki blokad z flagą `O_NOFOLLOW` i zamyka deskryptor w razie błędu. `S49extended-config` usuwa zerwane dowiązania symboliczne przed skopiowaniem domyślnych plików, dzięki czemu przywraca `extended2.cfg` przed odzyskiwaniem dostępu SSH przez USB.

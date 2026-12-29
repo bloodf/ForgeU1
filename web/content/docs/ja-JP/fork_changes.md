@@ -17,7 +17,10 @@ title: "フォークでの変更"
 - **Cloudflare Pages の実行制限**：[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) は `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` に限定されるため、フォークへのプッシュで上流のドキュメントがデプロイされることはありません。
 - **上流との同期方式**：`git merge upstream/develop` で上流の変更を取り込みます。フォークの識別情報を持つファイルと取り込み済みの PR ブランチは、上流のコミットの上に重ねます。
 
-**`v1.1.0` 以降の `develop` の変更点** (`5f0b8790..4e3e330d`)
+**`v1.1.0` 以降の `develop` の変更点** (`5f0b8790..d5e5ae29`)
+
+- `48-feature-https` で `acme.sh` を `3.1.8` に、`dnspython` を `2.9.2` に更新しました。`forgeu1-https` は `ec-384` 鍵を要求し、`--issue` 時に `acme.sh` の段階的な鍵更新を使うため、定期更新で既存の `ec-256` 証明書を `--force` なしで移行できます。
+- `01-system-utils` で OpenSSL 3 に対して `rsync` `3.2.9`（3.2 LTS）をソースからビルドし、プロトコル 31 を維持したまま `3.2.8` と `3.2.9` のセキュリティおよびデータ保全の修正を取り込みました。
 
 - `octoeverywhered` はデーモンのプロセス内で Moonraker の API キーを読み取ります。キーは起動時の JSON 引数、環境変数、起動ログ、`syslog` に残りません。`octoeverywhere.conf` がなければモード `0600` で作成し、シンボリックリンクは拒否します。連携サービスの設定を書き込めない場合は起動を中止します。Moonraker の認証を有効にして OctoEverywhere を使っていた場合は、更新後に Moonraker の API キーを再発行してください。
 - `15_settings_security.yaml` は Moonraker の `admin` の新しいパスワードを、コマンドラインではなく標準入力（`--data-binary @-`）で `curl` に渡します。`extended-config.py` は `O_NOFOLLOW` でロックファイルを開き、エラー時にファイル記述子を閉じます。`S49extended-config` は既定のファイルをコピーする前にリンク切れのシンボリックリンクを削除し、USB 経由の SSH 復旧が始まる前に `extended2.cfg` を復元します。

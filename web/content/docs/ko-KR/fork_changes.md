@@ -17,7 +17,10 @@ title: "포크의 변경 사항"
 - **Cloudflare Pages 배포 제한**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml)은 `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`에서만 실행되므로 포크에 푸시해도 업스트림 문서 배포가 실행되지 않습니다.
 - **업스트림 동기화 방식**: `git merge upstream/develop`을 통해 업스트림 변경을 통합하고 포크 전용 파일과 가져온 PR 브랜치를 업스트림 커밋 위에 유지합니다.
 
-**`v1.1.0` 이후 `develop` 브랜치의 변경 사항** (`5f0b8790..4e3e330d`)
+**`v1.1.0` 이후 `develop` 브랜치의 변경 사항** (`5f0b8790..d5e5ae29`)
+
+- `48-feature-https`에서 `acme.sh`를 `3.1.8`로, `dnspython`을 `2.9.2`로 업데이트했습니다. `forgeu1-https`는 `ec-384` 키를 요청하고 `--issue` 시 `acme.sh`의 단계적 키 교체를 사용해, 예약 갱신이 `--force` 없이 기존 `ec-256` 인증서를 전환하도록 합니다.
+- `01-system-utils`에서 OpenSSL 3에 맞춰 `rsync` `3.2.9`(3.2 LTS)를 소스에서 빌드하며, 프로토콜 31을 유지한 채 `3.2.8`과 `3.2.9`의 보안 및 데이터 보호 수정을 포함합니다.
 
 - `octoeverywhered`는 데몬 프로세스 안에서 Moonraker API 키를 읽습니다. 키는 시작 시 전달하는 JSON 인수, 환경 변수, 시작 로그 또는 `syslog`에 남지 않습니다. `octoeverywhere.conf` 파일이 없으면 권한을 `0600`으로 설정해 생성하고 심볼릭 링크는 거부합니다. 연동 서비스 설정을 저장하지 못하면 시작을 중단합니다. Moonraker 인증을 켜고 OctoEverywhere를 사용했다면 업데이트 후 Moonraker API 키를 새로 발급하세요.
 - `15_settings_security.yaml` 파일은 Moonraker `admin` 계정의 새 비밀번호를 명령줄 대신 표준 입력(`--data-binary @-`)으로 `curl`에 전달합니다. `extended-config.py` 스크립트는 `O_NOFOLLOW` 플래그로 잠금 파일을 열고 오류가 발생하면 파일 설명자를 닫습니다. `S49extended-config` 스크립트는 기본 파일을 복사하기 전에 끊어진 심볼릭 링크를 삭제해 USB를 통한 SSH 복구가 시작되기 전에 `extended2.cfg` 파일을 복원합니다.
