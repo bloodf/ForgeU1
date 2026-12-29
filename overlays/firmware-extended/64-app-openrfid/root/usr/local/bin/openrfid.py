@@ -51,16 +51,17 @@ class SafeRotatingFileHandler(logging.handlers.TimedRotatingFileHandler):
                 fd = os.open(Path(self.baseFilename).name, flags, 0o644, dir_fd=directory_fd)
             except IsADirectoryError as error:
                 raise OSError(f"log path is not a regular file: {self.baseFilename}") from error
-            raw = None
+            stream = None
             try:
                 if not stat.S_ISREG(os.fstat(fd).st_mode):
                     raise OSError(f"log path is not a regular file: {self.baseFilename}")
-                raw = io.FileIO(fd, self.mode, closefd=True)
+                stream = io.FileIO(fd, self.mode, closefd=True)
                 fd = -1
-                return io.TextIOWrapper(io.BufferedWriter(raw), encoding=self.encoding)
+                stream = io.BufferedWriter(stream)
+                return io.TextIOWrapper(stream, encoding=self.encoding)
             except BaseException:
-                if raw is not None:
-                    raw.close()
+                if stream is not None:
+                    stream.close()
                 elif fd >= 0:
                     os.close(fd)
                 raise
