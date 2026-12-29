@@ -21,7 +21,7 @@ title: "监控"
 
 ### Klipper 指标导出器 {#klipper-metrics-exporter}
 
-通过 HTTP 端点向 [OpenMetrics/Prometheus](https://github.com/prometheus/OpenMetrics) 系统公开 [Klipper 指标](https://github.com/scross01/prometheus-klipper-exporter)。附带的 `prometheus-klipper-exporter`（`v0.18.0`）包含用于 Snapmaker U1 上盖指标的可选 `snapmaker_purifier` 模块（`purifier` Klipper 对象）。
+通过 HTTP 端点向 [OpenMetrics/Prometheus](https://github.com/prometheus/OpenMetrics) 系统公开 [Klipper 指标](https://github.com/scross01/prometheus-klipper-exporter)。附带的 `prometheus-klipper-exporter`（`v0.19.0`）包含用于 Snapmaker U1 上盖指标的可选 `snapmaker_purifier` 模块（`purifier` Klipper 对象）。
 
 默认禁用。
 

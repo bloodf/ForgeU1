@@ -21,7 +21,7 @@ API Moonraker также позволяет настроить собствен�
 
 ### Экспорт метрик Klipper {#klipper-metrics-exporter}
 
-Передаёт [метрики Klipper](https://github.com/scross01/prometheus-klipper-exporter) через точку HTTP для систем [OpenMetrics/Prometheus](https://github.com/prometheus/OpenMetrics). Входящий в комплект `prometheus-klipper-exporter` (`v0.18.0`) включает необязательный модуль `snapmaker_purifier` для метрик верхней крышки Snapmaker U1 (объект Klipper `purifier`).
+Передаёт [метрики Klipper](https://github.com/scross01/prometheus-klipper-exporter) через точку HTTP для систем [OpenMetrics/Prometheus](https://github.com/prometheus/OpenMetrics). Входящий в комплект `prometheus-klipper-exporter` (`v0.19.0`) включает необязательный модуль `snapmaker_purifier` для метрик верхней крышки Snapmaker U1 (объект Klipper `purifier`).
 
 По умолчанию выключено.
 

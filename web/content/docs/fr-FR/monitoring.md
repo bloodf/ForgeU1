@@ -21,7 +21,7 @@ Vous pouvez créer une collecte de métriques personnalisée avec l’API Moonra
 
 ### Exportateur de métriques Klipper {#klipper-metrics-exporter}
 
-Expose les [métriques Klipper](https://github.com/scross01/prometheus-klipper-exporter) via un point de terminaison HTTP pour les systèmes [OpenMetrics/Prometheus](https://github.com/prometheus/OpenMetrics). Le `prometheus-klipper-exporter` inclus (`v0.18.0`) comprend le module facultatif `snapmaker_purifier` pour les métriques du couvercle supérieur Snapmaker U1 (objet Klipper `purifier`).
+Expose les [métriques Klipper](https://github.com/scross01/prometheus-klipper-exporter) via un point de terminaison HTTP pour les systèmes [OpenMetrics/Prometheus](https://github.com/prometheus/OpenMetrics). Le `prometheus-klipper-exporter` inclus (`v0.19.0`) comprend le module facultatif `snapmaker_purifier` pour les métriques du couvercle supérieur Snapmaker U1 (objet Klipper `purifier`).
 
 Désactivé par défaut.
 

@@ -21,7 +21,7 @@ title: "ניטור"
 
 ### מייצא מדדים של Klipper {#klipper-metrics-exporter}
 
-חושף [מדדי Klipper](https://github.com/scross01/prometheus-klipper-exporter) דרך נקודת קצה ב־HTTP למערכות [OpenMetrics/Prometheus](https://github.com/prometheus/OpenMetrics). הרכיב `prometheus-klipper-exporter` הכלול (`v0.18.0`) כולל את המודול האופציונלי `snapmaker_purifier` למדדי המכסה העליון של Snapmaker U1 (אובייקט Klipper ‏`purifier`).
+חושף [מדדי Klipper](https://github.com/scross01/prometheus-klipper-exporter) דרך נקודת קצה ב־HTTP למערכות [OpenMetrics/Prometheus](https://github.com/prometheus/OpenMetrics). הרכיב `prometheus-klipper-exporter` הכלול (`v0.19.0`) כולל את המודול האופציונלי `snapmaker_purifier` למדדי המכסה העליון של Snapmaker U1 (אובייקט Klipper ‏`purifier`).
 
 מושבת כברירת מחדל.
 

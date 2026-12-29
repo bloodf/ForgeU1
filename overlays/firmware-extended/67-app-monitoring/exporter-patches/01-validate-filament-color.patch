@@ -1,0 +1,27 @@
+--- a/collector/snapmaker_filament_feed.go
++++ b/collector/snapmaker_filament_feed.go
+@@ -12,6 +12,7 @@
+ // while extruding.
+ 
+ import (
++	"encoding/hex"
+ 	"encoding/json"
+ 	"net/url"
+ 	"strconv"
+@@ -166,9 +167,13 @@
+ 		if i < len(cfg.FilamentSubType) && cfg.FilamentSubType[i] != snapmakerFilamentUnset {
+ 			subType = cfg.FilamentSubType[i]
+ 		}
+-		if i < len(cfg.FilamentColorRGBA) && len(cfg.FilamentColorRGBA[i]) >= 6 {
+-			// RRGGBBAA; the alpha channel is dropped
+-			color = strings.ToUpper(cfg.FilamentColorRGBA[i][:6])
++		if i < len(cfg.FilamentColorRGBA) {
++			rgba := cfg.FilamentColorRGBA[i]
++			if len(rgba) == 6 || len(rgba) == 8 {
++				if _, err := hex.DecodeString(rgba); err == nil {
++					color = strings.ToUpper(rgba[:6])
++				}
++			}
+ 		}
+ 		ch <- prometheus.MustNewConstMetric(infoDesc, prometheus.GaugeValue, 1, channel, vendor, material, subType, color)
+ 		if i < len(cfg.FilamentOfficial) && cfg.FilamentOfficial[i] != nil {

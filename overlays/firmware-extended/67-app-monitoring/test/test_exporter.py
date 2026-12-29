@@ -61,11 +61,14 @@ def probe(url, objects, *modules):
 def check(url):
     module = "snapmaker_filament_feed"
     feed = "klipper_snapmaker_filament_feed_filament_detected"
-    single = {"extruder": {"temperature": 26}, "toolhead": {"extruder": "extruder"}}
+    primary = {"temperature": 26, "target": 210, "power": 0.5, "pressure_advance": 0.03, "smooth_time": 0.04}
+    single = {"extruder": primary, "toolhead": {"extruder": "extruder"}}
     metrics, queries = probe(url, single, "printer_objects", module)
     assert len(queries) == 1 and "extruder1" not in queries[0]
-    assert metrics["klipper_extruder_temperature"] == 26
-    assert metrics['klipper_extruders_temperature{extruder="extruder"}'] == 26
+    for field, value in primary.items():
+        assert metrics[f"klipper_extruder_{field}"] == value
+        assert metrics[f'klipper_extruders_{field}{{extruder="extruder"}}'] == value
+    assert metrics['klipper_toolhead_active_extruder_info{extruder="extruder"}'] == 1
     assert not any(module in name for name in metrics)
 
     objects = {
@@ -77,8 +80,9 @@ def check(url):
         "filament_feed right": {"extruder2": {"filament_detected": False},
                                 "extruder3": {"filament_detected": True},
                                 "extruder4": {"filament_detected": True}},
-        "print_task_config": {"filament_type": ["NONE", "NONE", "PLA"],
-                              "filament_color_rgba": ["", "", "ffffff80"]},
+        "print_task_config": {"filament_type": ["NONE", "PETG", "PLA", "ABS", "TPU"],
+                              "filament_official": [False, True, None, False],
+                              "filament_color_rgba": ["", "zzzzzz80", "ffffff80", "1234567", "00ffaa"]},
     }
     metrics, queries = probe(url, objects, "printer_objects", module)
     assert len(queries) == 2 and "extruder_stepper extra" not in queries[0]
@@ -90,16 +94,37 @@ def check(url):
     assert metrics['klipper_toolhead_active_extruder_info{extruder="extruder3"}'] == 1
     assert metrics['klipper_extruders_power{extruder="extruder3"}'] == 0
     assert metrics['klipper_extruders_pressure_advance{extruder="extruder3"}'] == 0.02
-    assert 'klipper_extruders_power{extruder="extruder2"}' not in metrics
-    assert sum(k.startswith(feed) for k in metrics) == 4
-    for channel, value in enumerate((1, 1, 0, 1)):
+    assert metrics['klipper_extruders_power{extruder="extruder2"}'] == 0
+    assert sum(k.startswith(feed) for k in metrics) == 5
+    for channel, value in enumerate((1, 1, 0, 1, 1)):
         side = "left" if channel < 2 else "right"
         assert metrics[f'{feed}{{channel="{channel}",feed="{side}"}}'] == value
-    assert any(k.startswith("klipper_snapmaker_filament_feed_filament_info")
-               and 'channel="2",color="FFFFFF",material="PLA"' in k for k in metrics)
+    info = "klipper_snapmaker_filament_feed_filament_info"
+    assert metrics[f'{info}{{channel="1",color="",material="PETG",sub_type="",vendor=""}}'] == 1
+    assert metrics[f'{info}{{channel="2",color="FFFFFF",material="PLA",sub_type="",vendor=""}}'] == 1
+    assert metrics[f'{info}{{channel="3",color="",material="ABS",sub_type="",vendor=""}}'] == 1
+    assert metrics[f'{info}{{channel="4",color="00FFAA",material="TPU",sub_type="",vendor=""}}'] == 1
+    official = "klipper_snapmaker_filament_feed_filament_official"
+    assert {k: v for k, v in metrics.items() if k.startswith(official)} == {
+        f'{official}{{channel="1"}}': 1,
+        f'{official}{{channel="3"}}': 0,
+    }
 
     metrics, queries = probe(url, objects, "printer_objects")
     assert not any(module in name for name in metrics) and len(queries) == 1
+
+    incomplete = {
+        **objects, "extruder": {"target": 210}, "extruder1": {"temperature": None},
+        "extruder2": {"temperature": 0},
+    }
+    metrics, _ = probe(url, incomplete, "printer_objects")
+    assert not any(k.startswith("klipper_extruder_") for k in metrics)
+    for name in ("extruder", "extruder1"):
+        assert not any(k.startswith("klipper_extruders_") and f'extruder="{name}"' in k for k in metrics)
+    assert metrics['klipper_extruders_temperature{extruder="extruder2"}'] == 0
+    assert metrics['klipper_extruders_temperature{extruder="extruder3"}'] == 220
+    assert metrics['klipper_toolhead_active_extruder_info{extruder="extruder3"}'] == 1
+
     partial = {"filament_feed left": {"extruder0": {"module_exist": True}}}
     metrics, _ = probe(url, partial, module)
     assert not any(k.startswith(feed) for k in metrics)

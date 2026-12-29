@@ -21,7 +21,7 @@ Mit der Moonraker-API kannst du eigene Messwerte erfassen.
 
 ### Exporter für Klipper-Messwerte {#klipper-metrics-exporter}
 
-Stellt [Klipper-Messwerte](https://github.com/scross01/prometheus-klipper-exporter) über einen HTTP-Endpunkt für [OpenMetrics/Prometheus](https://github.com/prometheus/OpenMetrics) bereit. Das mitgelieferte `prometheus-klipper-exporter` (`v0.18.0`) enthält das optionale Modul `snapmaker_purifier` für Messwerte zur oberen Abdeckung des Snapmaker U1 (Klipper-Objekt `purifier`).
+Stellt [Klipper-Messwerte](https://github.com/scross01/prometheus-klipper-exporter) über einen HTTP-Endpunkt für [OpenMetrics/Prometheus](https://github.com/prometheus/OpenMetrics) bereit. Das mitgelieferte `prometheus-klipper-exporter` (`v0.19.0`) enthält das optionale Modul `snapmaker_purifier` für Messwerte zur oberen Abdeckung des Snapmaker U1 (Klipper-Objekt `purifier`).
 
 Standardmäßig deaktiviert.
 

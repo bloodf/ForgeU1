@@ -21,7 +21,7 @@ Moonraker API로 원하는 지표를 수집할 수 있습니다.
 
 ### Klipper 지표 내보내기 {#klipper-metrics-exporter}
 
-[OpenMetrics/Prometheus](https://github.com/prometheus/OpenMetrics) 시스템에서 쓸 수 있도록 HTTP 엔드포인트를 통해 [Klipper 지표](https://github.com/scross01/prometheus-klipper-exporter)를 제공합니다. 함께 제공되는 `prometheus-klipper-exporter`(`v0.18.0`)에는 Snapmaker U1 상단 커버 지표(Klipper 객체 `purifier`)에 필요한 선택적 `snapmaker_purifier` 모듈이 포함되어 있습니다.
+[OpenMetrics/Prometheus](https://github.com/prometheus/OpenMetrics) 시스템에서 쓸 수 있도록 HTTP 엔드포인트를 통해 [Klipper 지표](https://github.com/scross01/prometheus-klipper-exporter)를 제공합니다. 함께 제공되는 `prometheus-klipper-exporter`(`v0.19.0`)에는 Snapmaker U1 상단 커버 지표(Klipper 객체 `purifier`)에 필요한 선택적 `snapmaker_purifier` 모듈이 포함되어 있습니다.
 
 기본적으로 비활성화되어 있습니다.
 

@@ -21,7 +21,7 @@ Puede crear una recopilación de métricas personalizada con la API de Moonraker
 
 ### Exportador de métricas de Klipper {#klipper-metrics-exporter}
 
-Expone [métricas de Klipper](https://github.com/scross01/prometheus-klipper-exporter) mediante un punto de acceso HTTP para sistemas [OpenMetrics/Prometheus](https://github.com/prometheus/OpenMetrics). El `prometheus-klipper-exporter` incluido (`v0.18.0`) contiene el módulo opcional `snapmaker_purifier` para las métricas de la cubierta superior de Snapmaker U1 (objeto Klipper `purifier`).
+Expone [métricas de Klipper](https://github.com/scross01/prometheus-klipper-exporter) mediante un punto de acceso HTTP para sistemas [OpenMetrics/Prometheus](https://github.com/prometheus/OpenMetrics). El `prometheus-klipper-exporter` incluido (`v0.19.0`) contiene el módulo opcional `snapmaker_purifier` para las métricas de la cubierta superior de Snapmaker U1 (objeto Klipper `purifier`).
 
 Desactivado de forma predeterminada.
 

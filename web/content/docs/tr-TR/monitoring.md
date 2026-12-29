@@ -21,7 +21,7 @@ Moonraker API üzerinden kendi ölçüm toplama düzeninizi kurabilirsiniz.
 
 ### Klipper ölçümleri dışa aktarıcısı {#klipper-metrics-exporter}
 
-[Klipper ölçümlerini](https://github.com/scross01/prometheus-klipper-exporter) [OpenMetrics/Prometheus](https://github.com/prometheus/OpenMetrics) sistemleri için bir HTTP uç noktası üzerinden sunar. Paketteki `prometheus-klipper-exporter` (`v0.18.0`), Snapmaker U1 üst kapak ölçümleri için isteğe bağlı `snapmaker_purifier` modülünü içerir (Klipper nesnesi `purifier`).
+[Klipper ölçümlerini](https://github.com/scross01/prometheus-klipper-exporter) [OpenMetrics/Prometheus](https://github.com/prometheus/OpenMetrics) sistemleri için bir HTTP uç noktası üzerinden sunar. Paketteki `prometheus-klipper-exporter` (`v0.19.0`), Snapmaker U1 üst kapak ölçümleri için isteğe bağlı `snapmaker_purifier` modülünü içerir (Klipper nesnesi `purifier`).
 
 Varsayılan olarak devre dışıdır.
 

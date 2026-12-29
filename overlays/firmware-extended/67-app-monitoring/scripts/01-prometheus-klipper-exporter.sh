@@ -11,7 +11,7 @@ fi
 set -eo pipefail
 
 GIT_URL=https://github.com/scross01/prometheus-klipper-exporter.git
-GIT_SHA=61658f12f56f0d40ac689853122a042f7b9081dd
+GIT_SHA=4ed58e69dd51b5e6c4c9c8ddc4dab495f55d43df
 
 SOURCE_DIR="$CACHE_DIR/prometheus-klipper-exporter"
 TARGET_DIR="$BUILD_DIR/prometheus-klipper-exporter"
@@ -20,8 +20,7 @@ PATCH_DIR="$(dirname "$0")/../exporter-patches"
 cache_git.sh "$SOURCE_DIR" "$GIT_URL" "$GIT_SHA"
 mkdir "$TARGET_DIR"
 git -C "$SOURCE_DIR" archive "$GIT_SHA" | tar -xf - -C "$TARGET_DIR"
-patch -F 0 --no-backup-if-mismatch -d "$TARGET_DIR" -p1 < "$PATCH_DIR/01-u1-collectors.patch"
-install -m 644 "$PATCH_DIR/snapmaker_filament_feed.go" "$TARGET_DIR/collector/"
+patch -F 0 --no-backup-if-mismatch -d "$TARGET_DIR" -p1 < "$PATCH_DIR/01-validate-filament-color.patch"
 install -Dm644 "$TARGET_DIR/LICENSE" "$1/usr/local/share/licenses/prometheus-klipper-exporter/LICENSE"
 
 echo ">> Compiling prometheus-klipper-exporter..."

@@ -21,7 +21,7 @@ Moonraker API を使って独自に指標を収集できます。
 
 ### Klipper メトリクスエクスポーター {#klipper-metrics-exporter}
 
-[Klipper の指標](https://github.com/scross01/prometheus-klipper-exporter)を HTTP エンドポイントで公開し、[OpenMetrics/Prometheus](https://github.com/prometheus/OpenMetrics) 対応システムから取得できるようにします。同梱の `prometheus-klipper-exporter`（`v0.18.0`）には、Snapmaker U1 の上部カバーの指標（Klipper オブジェクト `purifier`）を扱うオプションの `snapmaker_purifier` モジュールが含まれます。
+[Klipper の指標](https://github.com/scross01/prometheus-klipper-exporter)を HTTP エンドポイントで公開し、[OpenMetrics/Prometheus](https://github.com/prometheus/OpenMetrics) 対応システムから取得できるようにします。同梱の `prometheus-klipper-exporter`（`v0.19.0`）には、Snapmaker U1 の上部カバーの指標（Klipper オブジェクト `purifier`）を扱うオプションの `snapmaker_purifier` モジュールが含まれます。
 
 既定では無効です。
 
