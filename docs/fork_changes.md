@@ -17,8 +17,15 @@ title: Fork Changes
 - **Cloudflare Pages guard**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) is restricted to `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` so fork pushes do not run upstream docs deployments.
 - **Upstream sync model**: Upstream changes are integrated via `git merge upstream/develop`, keeping fork identity files and carried PR branches layered on top of upstream commits.
 
-**Changes on `develop` after `v1.1.0`** (`5f0b8790..7827850d`)
+**Changes on `develop` after `v1.1.0`** (`5f0b8790..a841d8fd`)
 
+- `67-app-monitoring` updates `prometheus-klipper-exporter` to `v0.19.0`, which carries the U1 collectors upstream, and keeps ForgeU1’s filament color hex validation. It exports an extruder’s other readings when `temperature` is missing or `null`, omits missing fields and keeps reported zeroes.
+- `60-app-camera` drops excess V4L2 frames before encoding, so internal camera streams hold the requested frame rate.
+- The remote screen, OpenRFID, cloud, VPN and Prometheus exporter init scripts report `FAIL` when the daemon cannot be launched, and `extended-pkg` reports a failure when it cannot remove a package.
+- `30-feature-ssh` stores `authorized_keys_root` and `dropbear_ed25519_host_key` in root-only `/oem/dropbear/` (`0700`), outside `lava`-owned `/oem/printer_data/`. It migrates existing files once and repoints legacy `/root/.ssh/authorized_keys` symlinks. `authorized_keys_lava` stays in `/oem/printer_data/dropbear/`. Key stores that are not regular files, such as FIFOs or directories, are refused so `S50dropbear` cannot hang at boot. [SSH Access](ssh_access.md) explains how to regenerate a migrated host key.
+- Service hooks that run as root (`60-app-camera`, `38-feature-spoollink`, `46-feature-u1-apis` and `69-app-helixscreen`) check for symlinks along `printer_data` paths and write config files atomically through temporary files, avoiding symlink clobbering and recursive `chown` escapes.
+- The legacy `18_firmware_upgrade.yaml` stores pending upgrade state in root-only `/run/firmware-upgrade` (`0700`) instead of `/tmp`. `export-extended-config` builds backups with Python `tarfile`, omitting cross-owner hard links and symlinks that point outside `extended/` and `/usr/local/share/`.
+- Pull request CI runs `test_init_launch.py`, `test_dropbear_keys.py` (also against the stock `S50dropbear`), `test_camera_hooks.py`, `test_fps_pacer.py`, `test_moonraker_hook.py`, `test_config_backup.py` and the `#941` Moonraker subdirectory thumbnail suites (`test_metadata_thumbnails_941.py` and `test_metadata_thumbnails_941_slic3rpe.py`).
 - `64-app-openrfid` carries `OpenRFID#28`, the bed temperature fix from `OpenRFID#32` and the multicolor hardening from `OpenRFID#37`: OpenTag3D falls back to `min_bed_temp` or `max_bed_temp` when `bed_temp` is unset, TigerTag reports its tag bed temperature instead of `0`, and OpenSpool ignores non-list `additional_color_hexes` values while hashing all decoded colors into `unique_id`.
 - Pull request CI runs `spool_history_test.py`, `test_openrfid_wrapper.py`, `test_helixscreen_wifi_hook.py` and `test_multiace_config_sanitizer.sh`, and skips the standalone wrapper test in the installed OpenRFID package loop.
 - `48-feature-https` updates `acme.sh` to `3.1.8` and `dnspython` to `2.9.2`. `forgeu1-https` requests `ec-384` keys and uses `acme.sh`’s staged key rotation during `--issue` so scheduled renewals migrate existing `ec-256` certificates without `--force`.
@@ -81,7 +88,7 @@ These upstream pull requests are integrated into fork `develop`. All Klipper, `f
 | `#750` | `fix(moonraker): strip unescaped quotes in slicer metadata` | Moonraker patch only, without the Klipper `toolchange_guard.cfg` change. |
 | `#960` | `12-patch-moonraker: fix .thumbs paths for G-code in subdirectories (#941)` | Also refreshes the `extended-afc` thumbnail patch. |
 | `#971` | `12-patch-moonraker: fix .thumbs paths for UFP thumbnails in subdirectories (sibling of #941)` | `03-metadata-thumbnail-subdir-path-cura.patch` |
-| `#937` | `Add pubkey_only SSH mode and persistent SSH keys` | Keys are stored in `/oem/printer_data/dropbear/`, outside the Moonraker config root. See [SSH Access](ssh_access.md). |
+| `#937` | `Add pubkey_only SSH mode and persistent SSH keys` | `root` keys and the host key are stored in `/oem/dropbear/` (migrated from `/oem/printer_data/dropbear/`); `lava` keys stay in `/oem/printer_data/dropbear/`. See [SSH Access](ssh_access.md). |
 | `#891` | `Start lmd with the stock camera on an unknown [camera] internal value` | Rebased onto the `libv4l2-imposter.so` context. |
 | `#896` | `fix(gui): redirect DRM connector status blanking to backlight bl_power` | `14-patch-gui-screen` (`libgui-screen-fix.so`), which also disables DRM connector polling. |
 | `#933` | `Add Fluidd camera mods: zoom and status overlay` | See [Camera Support](camera_support.md). |

@@ -17,8 +17,15 @@ title: "フォークでの変更"
 - **Cloudflare Pages の実行制限**：[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) は `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` に限定されるため、フォークへのプッシュで上流のドキュメントがデプロイされることはありません。
 - **上流との同期方式**：`git merge upstream/develop` で上流の変更を取り込みます。フォークの識別情報を持つファイルと取り込み済みの PR ブランチは、上流のコミットの上に重ねます。
 
-**`v1.1.0` 以降の `develop` の変更点** (`5f0b8790..7827850d`)
+**`v1.1.0` 以降の `develop` の変更点** (`5f0b8790..a841d8fd`)
 
+- `67-app-monitoring` は `prometheus-klipper-exporter` を `v0.19.0` に更新しました。このバージョンには U1 のコレクターがアップストリームで含まれています。ForgeU1 のフィラメント色の 16 進数検証は維持します。`temperature` が欠落または `null` でもエクストルーダーのその他の値を出力し、欠落したフィールドは省略して、報告されたゼロは保持します。
+- `60-app-camera` はエンコード前に余分な V4L2 フレームを破棄するため、内蔵カメラのストリームは要求したフレームレートを保ちます。
+- リモート画面、OpenRFID、クラウド、VPN、Prometheus エクスポーターの init スクリプトは、デーモンを起動できない場合に `FAIL` を報告します。`extended-pkg` はパッケージを削除できない場合に失敗を報告します。
+- `30-feature-ssh` は `authorized_keys_root` と `dropbear_ed25519_host_key` を、`lava` が所有する `/oem/printer_data/` の外にある root 専用の `/oem/dropbear/`（`0700`）に保存します。既存のファイルは一度だけ移行し、古い `/root/.ssh/authorized_keys` のシンボリックリンクは張り替えます。`authorized_keys_lava` は `/oem/printer_data/dropbear/` に残ります。起動時に `S50dropbear` が停止しないように、FIFO やディレクトリなど通常ファイルではない鍵ストアは拒否します。移行したホスト鍵の再生成方法は [SSH アクセス](ssh_access.md)で説明しています。
+- root で実行されるサービスフック（`60-app-camera`、`38-feature-spoollink`、`46-feature-u1-apis`、`69-app-helixscreen`）は、`printer_data` 配下のパスにシンボリックリンクがないか確認し、設定ファイルを一時ファイル経由でアトミックに書き込みます。これにより、シンボリックリンク経由の上書きと、再帰的な `chown` が範囲外に及ぶことを防ぎます。
+- 従来の `18_firmware_upgrade.yaml` は、保留中のアップグレード状態を `/tmp` ではなく root 専用の `/run/firmware-upgrade`（`0700`）に保存します。`export-extended-config` は Python の `tarfile` でバックアップを作成し、所有者をまたぐハードリンクと、`extended/` と `/usr/local/share/` の外を指すシンボリックリンクを除外します。
+- PR の CI は `test_init_launch.py`、`test_dropbear_keys.py`（純正の `S50dropbear` に対しても実行）、`test_camera_hooks.py`、`test_fps_pacer.py`、`test_moonraker_hook.py`、`test_config_backup.py`、およびサブディレクトリの Moonraker サムネイルを検証する `#941` のテストスイート（`test_metadata_thumbnails_941.py` と `test_metadata_thumbnails_941_slic3rpe.py`）を実行します。
 - `64-app-openrfid` に `OpenRFID#28`、`OpenRFID#32` のベッド温度の修正、`OpenRFID#37` の複数色の処理の修正を取り込みました。OpenTag3D は `bed_temp` が未設定の場合、`min_bed_temp` または `max_bed_temp` を使います。TigerTag は `0` ではなくタグに記録されたベッド温度を返します。OpenSpool はリスト以外の `additional_color_hexes` の値を無視し、デコードされたすべての色を `unique_id` のハッシュ計算に含めます。
 - PR の CI は `spool_history_test.py`、`test_openrfid_wrapper.py`、`test_helixscreen_wifi_hook.py`、`test_multiace_config_sanitizer.sh` を実行します。インストール済みの OpenRFID パッケージを検証するループでは、ラッパー単体のテストをスキップします。
 - `48-feature-https` で `acme.sh` を `3.1.8` に、`dnspython` を `2.9.2` に更新しました。`forgeu1-https` は `ec-384` 鍵を要求し、`--issue` 時に `acme.sh` の段階的な鍵更新を使うため、定期更新で既存の `ec-256` 証明書を `--force` なしで移行できます。
@@ -81,7 +88,7 @@ title: "フォークでの変更"
 | `#750` | `fix(moonraker): strip unescaped quotes in slicer metadata` | Moonraker のパッチのみ。Klipper の `toolchange_guard.cfg` の変更は含みません。 |
 | `#960` | `12-patch-moonraker: fix .thumbs paths for G-code in subdirectories (#941)` | `extended-afc` のサムネイルパッチも更新します。 |
 | `#971` | `12-patch-moonraker: fix .thumbs paths for UFP thumbnails in subdirectories (sibling of #941)` | `03-metadata-thumbnail-subdir-path-cura.patch` |
-| `#937` | `Add pubkey_only SSH mode and persistent SSH keys` | 鍵は Moonraker の設定ルート外にある `/oem/printer_data/dropbear/` に保存されます。[SSH アクセス](ssh_access.md)を参照してください。 |
+| `#937` | `Add pubkey_only SSH mode and persistent SSH keys` | `root` の鍵とホスト鍵は `/oem/dropbear/` に保存されます（`/oem/printer_data/dropbear/` から移行）。`lava` の鍵は `/oem/printer_data/dropbear/` に残ります。[SSH アクセス](ssh_access.md)を参照してください。 |
 | `#891` | `Start lmd with the stock camera on an unknown [camera] internal value` | `libv4l2-imposter.so` に合わせてリベースしました。 |
 | `#896` | `fix(gui): redirect DRM connector status blanking to backlight bl_power` | `14-patch-gui-screen`（`libgui-screen-fix.so`）。DRM コネクターのポーリングも無効にします。 |
 | `#933` | `Add Fluidd camera mods: zoom and status overlay` | [カメラのサポート](camera_support.md)を参照してください。 |

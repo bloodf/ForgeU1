@@ -17,8 +17,15 @@ title: "포크의 변경 사항"
 - **Cloudflare Pages 배포 제한**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml)은 `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`에서만 실행되므로 포크에 푸시해도 업스트림 문서 배포가 실행되지 않습니다.
 - **업스트림 동기화 방식**: `git merge upstream/develop`을 통해 업스트림 변경을 통합하고 포크 전용 파일과 가져온 PR 브랜치를 업스트림 커밋 위에 유지합니다.
 
-**`v1.1.0` 이후 `develop` 브랜치의 변경 사항** (`5f0b8790..7827850d`)
+**`v1.1.0` 이후 `develop` 브랜치의 변경 사항** (`5f0b8790..a841d8fd`)
 
+- `67-app-monitoring`에서 `prometheus-klipper-exporter`를 U1 수집기가 업스트림에 포함된 `v0.19.0`으로 업데이트하고, ForgeU1의 필라멘트 색상 16진수 검증은 유지합니다. `temperature`가 없거나 `null`이어도 익스트루더의 다른 값을 내보내며, 없는 필드는 생략하고 보고된 0은 유지합니다.
+- `60-app-camera`는 인코딩 전에 초과 V4L2 프레임을 버려, 내장 카메라 스트림이 요청한 프레임 속도를 유지합니다.
+- 원격 화면, OpenRFID, 클라우드, VPN, Prometheus 익스포터의 init 스크립트는 데몬을 실행할 수 없으면 `FAIL`을 보고하고, `extended-pkg`는 패키지를 제거할 수 없으면 실패를 보고합니다.
+- `30-feature-ssh`는 `authorized_keys_root`와 `dropbear_ed25519_host_key`를 `lava` 소유인 `/oem/printer_data/` 바깥의 root 전용 `/oem/dropbear/`(`0700`)에 저장합니다. 기존 파일은 한 번만 이전하고, 예전 `/root/.ssh/authorized_keys` 심볼릭 링크는 새 경로를 가리키도록 바꿉니다. `authorized_keys_lava`는 `/oem/printer_data/dropbear/`에 그대로 둡니다. 부팅 중 `S50dropbear`가 멈추지 않도록 FIFO나 디렉터리처럼 일반 파일이 아닌 키 저장소는 거부합니다. 이전한 호스트 키를 다시 생성하는 방법은 [SSH 접속](ssh_access.md)에 설명되어 있습니다.
+- root로 실행되는 서비스 훅(`60-app-camera`, `38-feature-spoollink`, `46-feature-u1-apis`, `69-app-helixscreen`)은 `printer_data` 경로에 심볼릭 링크가 있는지 확인하고 임시 파일을 통해 설정 파일을 원자적으로 기록해, 심볼릭 링크를 통한 덮어쓰기와 재귀 `chown`이 범위를 벗어나는 것을 막습니다.
+- 기존 `18_firmware_upgrade.yaml`은 대기 중인 업그레이드 상태를 `/tmp` 대신 root 전용 `/run/firmware-upgrade`(`0700`)에 저장합니다. `export-extended-config`는 Python `tarfile`로 백업을 만들며, 소유자가 다른 하드 링크와 `extended/` 및 `/usr/local/share/` 바깥을 가리키는 심볼릭 링크는 제외합니다.
+- PR CI는 `test_init_launch.py`, `test_dropbear_keys.py`(순정 `S50dropbear` 대상 실행 포함), `test_camera_hooks.py`, `test_fps_pacer.py`, `test_moonraker_hook.py`, `test_config_backup.py`, 그리고 하위 디렉터리의 Moonraker 섬네일을 검사하는 `#941` 테스트 모음(`test_metadata_thumbnails_941.py`, `test_metadata_thumbnails_941_slic3rpe.py`)을 실행합니다.
 - `64-app-openrfid`에 `OpenRFID#28`, `OpenRFID#32`의 베드 온도 수정, `OpenRFID#37`의 다중 색상 처리 개선을 반영했습니다. OpenTag3D는 `bed_temp`가 설정되지 않으면 `min_bed_temp` 또는 `max_bed_temp`를 사용합니다. TigerTag는 `0` 대신 태그에 기록된 베드 온도를 반환합니다. OpenSpool은 목록이 아닌 `additional_color_hexes` 값을 무시하고 디코딩된 모든 색상을 `unique_id`의 해시 계산에 포함합니다.
 - PR CI는 `spool_history_test.py`, `test_openrfid_wrapper.py`, `test_helixscreen_wifi_hook.py`, `test_multiace_config_sanitizer.sh`를 실행합니다. 설치된 OpenRFID 패키지를 검사하는 루프에서는 독립 실행형 래퍼 테스트를 건너뜁니다.
 - `48-feature-https`에서 `acme.sh`를 `3.1.8`로, `dnspython`을 `2.9.2`로 업데이트했습니다. `forgeu1-https`는 `ec-384` 키를 요청하고 `--issue` 시 `acme.sh`의 단계적 키 교체를 사용해, 예약 갱신이 `--force` 없이 기존 `ec-256` 인증서를 전환하도록 합니다.
@@ -81,7 +88,7 @@ title: "포크의 변경 사항"
 | `#750` | `fix(moonraker): strip unescaped quotes in slicer metadata` | Moonraker 패치만 포함합니다. Klipper의 `toolchange_guard.cfg` 변경은 제외합니다. |
 | `#960` | `12-patch-moonraker: fix .thumbs paths for G-code in subdirectories (#941)` | `extended-afc` 썸네일 패치도 갱신합니다. |
 | `#971` | `12-patch-moonraker: fix .thumbs paths for UFP thumbnails in subdirectories (sibling of #941)` | `03-metadata-thumbnail-subdir-path-cura.patch` |
-| `#937` | `Add pubkey_only SSH mode and persistent SSH keys` | 키는 Moonraker 설정 루트 외부의 `/oem/printer_data/dropbear/`에 저장합니다. [SSH 접속](ssh_access.md)을 참고하세요. |
+| `#937` | `Add pubkey_only SSH mode and persistent SSH keys` | `root` 키와 호스트 키는 `/oem/dropbear/`에 저장합니다(`/oem/printer_data/dropbear/`에서 이전). `lava` 키는 `/oem/printer_data/dropbear/`에 그대로 둡니다. [SSH 접속](ssh_access.md)을 참고하세요. |
 | `#891` | `Start lmd with the stock camera on an unknown [camera] internal value` | `libv4l2-imposter.so`의 코드에 맞춰 리베이스했습니다. |
 | `#896` | `fix(gui): redirect DRM connector status blanking to backlight bl_power` | `14-patch-gui-screen`(`libgui-screen-fix.so`)를 적용하며 DRM 커넥터 폴링도 비활성화합니다. |
 | `#933` | `Add Fluidd camera mods: zoom and status overlay` | [카메라 지원](camera_support.md)을 참고하세요. |

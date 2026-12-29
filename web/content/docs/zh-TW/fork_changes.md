@@ -17,8 +17,15 @@ title: "分支變更"
 - **Cloudflare Pages 防護**：[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) 限制為 `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`，因此分支推送不會執行上游文件部署。
 - **上游同步模式**：上游變更透過 `git merge upstream/develop` 整合，分支識別檔及移植的 PR 分支保留在上游提交之上。
 
-**`v1.1.0` 之後 `develop` 分支的變更** (`5f0b8790..7827850d`)
+**`v1.1.0` 之後 `develop` 分支的變更** (`5f0b8790..a841d8fd`)
 
+- `67-app-monitoring` 將 `prometheus-klipper-exporter` 更新至 `v0.19.0`（上游已包含 U1 收集器），並保留 ForgeU1 的線材顏色十六進位驗證。即使 `temperature` 缺少或為 `null`，仍會匯出擠出機的其他讀數；缺少的欄位會省略，回報的零值會保留。
+- `60-app-camera` 在編碼前捨棄多餘的 V4L2 影格，讓內建攝影機的串流維持要求的影格率。
+- 遠端螢幕、OpenRFID、雲端、VPN 和 Prometheus 匯出器的 init 指令稿在常駐程式無法啟動時回報 `FAIL`；`extended-pkg` 在無法移除套件時回報失敗。
+- `30-feature-ssh` 將 `authorized_keys_root` 和 `dropbear_ed25519_host_key` 儲存在僅 root 可存取的 `/oem/dropbear/`（`0700`），位於 `lava` 擁有的 `/oem/printer_data/` 之外。現有檔案只遷移一次，舊的 `/root/.ssh/authorized_keys` 符號連結會改指向新路徑。`authorized_keys_lava` 仍在 `/oem/printer_data/dropbear/`。非一般檔案的金鑰儲存（例如 FIFO 或目錄）會被拒絕，避免 `S50dropbear` 在開機時卡住。[SSH 存取](ssh_access.md)說明如何重新產生已遷移的主機金鑰。
+- 以 root 執行的服務掛鉤（`60-app-camera`、`38-feature-spoollink`、`46-feature-u1-apis` 和 `69-app-helixscreen`）會檢查 `printer_data` 路徑上的符號連結，並透過暫存檔以不可分割方式寫入設定檔，避免經由符號連結覆寫檔案以及遞迴 `chown` 越界。
+- 舊版 `18_firmware_upgrade.yaml` 將待處理的升級狀態儲存在僅 root 可存取的 `/run/firmware-upgrade`（`0700`），而非 `/tmp`。`export-extended-config` 使用 Python `tarfile` 建立備份，略過跨擁有者的硬連結，以及指向 `extended/` 和 `/usr/local/share/` 之外的符號連結。
+- 拉取請求的 CI 會執行 `test_init_launch.py`、`test_dropbear_keys.py`（包括針對原廠 `S50dropbear` 的測試）、`test_camera_hooks.py`、`test_fps_pacer.py`、`test_moonraker_hook.py`、`test_config_backup.py`，以及 `#941` 的 Moonraker 子目錄縮圖測試套件（`test_metadata_thumbnails_941.py` 和 `test_metadata_thumbnails_941_slic3rpe.py`）。
 - `64-app-openrfid` 納入 `OpenRFID#28`、`OpenRFID#32` 的熱床溫度修正，以及 `OpenRFID#37` 的多色處理改進。未設定 `bed_temp` 時，OpenTag3D 使用 `min_bed_temp` 或 `max_bed_temp`。TigerTag 回報標籤上記錄的熱床溫度，而非 `0`。OpenSpool 忽略非清單類型的 `additional_color_hexes` 值，並將所有解碼的顏色納入 `unique_id` 的雜湊計算。
 - 拉取請求的 CI 會執行 `spool_history_test.py`、`test_openrfid_wrapper.py`、`test_helixscreen_wifi_hook.py` 和 `test_multiace_config_sanitizer.sh`。測試已安裝的 OpenRFID 套件時，迴圈會略過獨立的包裝程式測試。
 - `48-feature-https` 將 `acme.sh` 更新至 `3.1.8`，並將 `dnspython` 更新至 `2.9.2`。`forgeu1-https` 請求 `ec-384` 金鑰，並在 `--issue` 時使用 `acme.sh` 的分階段金鑰輪換，讓排程續約不需 `--force` 即可遷移現有的 `ec-256` 憑證。
@@ -81,7 +88,7 @@ title: "分支變更"
 | `#750` | `fix(moonraker): strip unescaped quotes in slicer metadata` | 僅 Moonraker 補丁，不包含 Klipper `toolchange_guard.cfg` 變更。 |
 | `#960` | `12-patch-moonraker: fix .thumbs paths for G-code in subdirectories (#941)` | 也更新 `extended-afc` 縮圖補丁。 |
 | `#971` | `12-patch-moonraker: fix .thumbs paths for UFP thumbnails in subdirectories (sibling of #941)` | `03-metadata-thumbnail-subdir-path-cura.patch` |
-| `#937` | `Add pubkey_only SSH mode and persistent SSH keys` | 金鑰儲存在 Moonraker 設定根目錄之外的 `/oem/printer_data/dropbear/`。請參閱 [SSH 存取](ssh_access.md)。 |
+| `#937` | `Add pubkey_only SSH mode and persistent SSH keys` | `root` 的金鑰和主機金鑰儲存在 `/oem/dropbear/`（從 `/oem/printer_data/dropbear/` 遷移）；`lava` 的金鑰仍在 `/oem/printer_data/dropbear/`。請參閱 [SSH 存取](ssh_access.md)。 |
 | `#891` | `Start lmd with the stock camera on an unknown [camera] internal value` | 重新套用至 `libv4l2-imposter.so` 的上下文。 |
 | `#896` | `fix(gui): redirect DRM connector status blanking to backlight bl_power` | `14-patch-gui-screen`（`libgui-screen-fix.so`），也會停用 DRM 連接器輪詢。 |
 | `#933` | `Add Fluidd camera mods: zoom and status overlay` | 請參閱[相機支援](camera_support.md)。 |

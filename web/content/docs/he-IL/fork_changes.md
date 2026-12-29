@@ -17,8 +17,15 @@ title: "שינויים במזלג"
 - **הגבלת Cloudflare Pages**: ‏[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) מוגבל ל־`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` כך שדחיפה למזלג לא תפרוס את התיעוד של מאגר המקור.
 - **שיטת הסנכרון עם מאגר המקור**: שינויים ממאגר המקור משולבים דרך `git merge upstream/develop`. קובצי זהות המזלג והענפים של בקשות המיזוג שמשולבות בו נשארים מעל לקומיטים ממאגר המקור.
 
-**שינויים בענף `develop` אחרי `v1.1.0`** (`5f0b8790..7827850d`)
+**שינויים בענף `develop` אחרי `v1.1.0`** (`5f0b8790..a841d8fd`)
 
+- `67-app-monitoring` מעדכן את `prometheus-klipper-exporter` לגרסה `v0.19.0`, שכוללת במעלה הזרם את אוספי הנתונים של U1, ושומר את אימות ה־hex של צבע הפילמנט מ־ForgeU1. שאר הקריאות של אקסטרודר מיוצאות גם כש־`temperature` חסר או `null`, שדות חסרים מושמטים ואפסים שדווחו נשמרים.
+- `60-app-camera` משליך פריימים עודפים של V4L2 לפני הקידוד, כך שזרמי המצלמה הפנימית שומרים על קצב הפריימים המבוקש.
+- סקריפטי ה־init של המסך המרוחק, OpenRFID, הענן, ה־VPN ומייצא Prometheus מדווחים `FAIL` כשאי אפשר להפעיל את הדמון, ו־`extended-pkg` מדווח על כשל כשהוא לא מצליח להסיר חבילה.
+- `30-feature-ssh` שומר את `authorized_keys_root` ואת `dropbear_ed25519_host_key` ב־`/oem/dropbear/`‏ (`0700`), שנגיש ל־root בלבד, מחוץ ל־`/oem/printer_data/` שבבעלות `lava`. קבצים קיימים מועברים פעם אחת, וקישורים סימבוליים ישנים ב־`/root/.ssh/authorized_keys` מופנים מחדש. `authorized_keys_lava` נשאר ב־`/oem/printer_data/dropbear/`. מאגרי מפתחות שאינם קבצים רגילים, כגון FIFO או תיקיות, נדחים כדי ש־`S50dropbear` לא ייתקע באתחול. [גישת SSH](ssh_access.md) מסביר איך ליצור מחדש מפתח מארח שהועבר.
+- Hooks של שירותים שרצים כ־root‏ (`60-app-camera`,‏ `38-feature-spoollink`,‏ `46-feature-u1-apis` ו־`69-app-helixscreen`) בודקים אם יש קישורים סימבוליים בנתיבי `printer_data` וכותבים קובצי הגדרות באופן אטומי דרך קבצים זמניים, וכך מונעים דריסה דרך קישור סימבולי ויציאה של `chown` רקורסיבי מהתיקייה.
+- `18_firmware_upgrade.yaml` הישן שומר את מצב השדרוג הממתין ב־`/run/firmware-upgrade`‏ (`0700`), שנגיש ל־root בלבד, במקום ב־`/tmp`. ‏`export-extended-config` יוצר גיבויים בעזרת `tarfile` של Python ומשמיט קישורים קשיחים בין בעלים שונים וקישורים סימבוליים שמפנים אל מחוץ ל־`extended/` ול־`/usr/local/share/`.
+- ה־CI של בקשות המיזוג מריץ את `test_init_launch.py`,‏ `test_dropbear_keys.py` (גם מול `S50dropbear` המקורי),‏ `test_camera_hooks.py`,‏ `test_fps_pacer.py`,‏ `test_moonraker_hook.py`,‏ `test_config_backup.py` ואת חבילות הבדיקה `#941` לתמונות ממוזערות של Moonraker בתת־תיקיות (`test_metadata_thumbnails_941.py` ו־`test_metadata_thumbnails_941_slic3rpe.py`).
 - `64-app-openrfid` משלב את `OpenRFID#28`, את תיקון טמפרטורת משטח ההדפסה מ־`OpenRFID#32` ואת השיפור בטיפול בכמה צבעים מ־`OpenRFID#37`. כש־`bed_temp` לא מוגדר, OpenTag3D משתמש ב־`min_bed_temp` או ב־`max_bed_temp`. TigerTag מדווח על טמפרטורת משטח ההדפסה מהתג במקום `0`. OpenSpool מתעלם מערכי `additional_color_hexes` שאינם רשימות וכולל את כל הצבעים המפוענחים בחישוב הגיבוב של `unique_id`.
 - ה־CI של בקשות המיזוג מריץ את `spool_history_test.py`,‏ `test_openrfid_wrapper.py`,‏ `test_helixscreen_wifi_hook.py` ואת `test_multiace_config_sanitizer.sh`. לולאת הבדיקות של חבילת OpenRFID המותקנת מדלגת על הבדיקה העצמאית של העטיפה.
 - `48-feature-https` מעדכן את `acme.sh` לגרסה `3.1.8` ואת `dnspython` לגרסה `2.9.2`. `forgeu1-https` מבקש מפתחות `ec-384` ומשתמש בהחלפת המפתחות המדורגת של `acme.sh` במהלך `--issue`, כך שתחזוקת החידושים המתוזמנת מעבירה אישורי `ec-256` קיימים ללא `--force`.
@@ -81,7 +88,7 @@ title: "שינויים במזלג"
 | `#750` | `fix(moonraker): strip unescaped quotes in slicer metadata` | טלאי Moonraker בלבד, ללא השינוי `toolchange_guard.cfg` ב־Klipper. |
 | `#960` | `12-patch-moonraker: fix .thumbs paths for G-code in subdirectories (#941)` | מעדכן גם את טלאי התמונות הממוזערות `extended-afc`. |
 | `#971` | `12-patch-moonraker: fix .thumbs paths for UFP thumbnails in subdirectories (sibling of #941)` | `03-metadata-thumbnail-subdir-path-cura.patch` |
-| `#937` | `Add pubkey_only SSH mode and persistent SSH keys` | המפתחות נשמרים ב־`/oem/printer_data/dropbear/`, מחוץ לשורש ההגדרות של Moonraker. ראו [גישת SSH](ssh_access.md). |
+| `#937` | `Add pubkey_only SSH mode and persistent SSH keys` | מפתחות `root` ומפתח המארח נשמרים ב־`/oem/dropbear/` (הועברו מ־`/oem/printer_data/dropbear/`). מפתחות `lava` נשארים ב־`/oem/printer_data/dropbear/`. ראו [גישת SSH](ssh_access.md). |
 | `#891` | `Start lmd with the stock camera on an unknown [camera] internal value` | הותאם מחדש להקשר של `libv4l2-imposter.so`. |
 | `#896` | `fix(gui): redirect DRM connector status blanking to backlight bl_power` | `14-patch-gui-screen` (`libgui-screen-fix.so`), שגם משבית בדיקות תקופתיות של מחברי DRM. |
 | `#933` | `Add Fluidd camera mods: zoom and status overlay` | ראו [תמיכה במצלמות](camera_support.md). |
