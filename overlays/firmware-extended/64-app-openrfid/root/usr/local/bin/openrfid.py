@@ -84,7 +84,9 @@ class SafeRotatingFileHandler(logging.handlers.TimedRotatingFileHandler):
                     raise OSError(f"log path is not a regular file: {name}")
             os.replace(source_name, dest_name, src_dir_fd=directory_fd, dst_dir_fd=directory_fd)
 
-            prefix = source_name + "."
+        # Reopen after replace so overlayfs sees the newly renamed backup.
+        prefix = source_name + "."
+        with self._log_directory() as directory_fd:
             with os.scandir(directory_fd) as entries:
                 backups = sorted(
                     entry.name for entry in entries
