@@ -137,6 +137,8 @@ Exportadores:
 | `not_present_exporter` | `tag_not_present` | `{"channel": N}` | Nenhuma etiqueta lida; encerra a detecção e mantém o cartão que o slot já contém |
 | `success_exporter` | `tag_read` | `{"channel": N, "info": {...}}` | Atualização completa com os dados de filamento da etiqueta |
 
+No modo de leitura por solicitação, um UID vazio conta como uma tentativa sem detectar a etiqueta. Quando as tentativas se esgotam, o OpenRFID emite `TAG_NOT_PRESENT`.
+
 `success_exporter` envia `MULTI_MODE` `1` quando o processador informa `color_mode` `gradient`, e `0` caso contrário. O patch `05-openspool-gradient-color-mode.patch` adiciona `color_mode` e a leitura de `color_type` e `additional_color_hexes` ao processador OpenSpool do OpenRFID. Os demais processadores informam `0`.
 
 ## Entrada do formato OpenSpool U1 Extended {#openspool-u1-extended-format-input}

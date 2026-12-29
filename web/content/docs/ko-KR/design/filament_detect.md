@@ -137,6 +137,8 @@ OpenRFID는 Moonraker를 통해 `filament_detect/set`을 호출합니다. `exten
 | `not_present_exporter` | `tag_not_present` | `{"channel": N}` | 태그를 읽지 못했습니다. 감지를 마치고 슬롯에 이미 있는 카드를 유지합니다. |
 | `success_exporter` | `tag_read` | `{"channel": N, "info": {...}}` | 태그의 필라멘트 데이터로 전체 업데이트합니다. |
 
+요청에 따라 읽는 모드에서는 UID가 비어 있어도 태그를 찾지 못한 경우와 마찬가지로 시도 횟수가 한 번 차감됩니다. 남은 횟수가 없으면 OpenRFID가 `TAG_NOT_PRESENT` 이벤트를 보냅니다.
+
 프로세서가 `color_mode` `gradient`를 보고하면 `success_exporter`이 `MULTI_MODE` `1`을 보내고, 그 외에는 `0`을 보냅니다. 패치 `05-openspool-gradient-color-mode.patch`은 OpenRFID의 OpenSpool 프로세서에 `color_mode`과 `color_type` 및 `additional_color_hexes`을 읽는 기능을 추가합니다. 다른 프로세서는 `0`을 보고합니다.
 
 ## OpenSpool U1 확장 형식 입력 {#openspool-u1-extended-format-input}

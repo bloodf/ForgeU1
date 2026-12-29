@@ -137,6 +137,8 @@ OpenRFID 透過 Moonraker 呼叫 `filament_detect/set`。`extended2.cfg` 中的 
 | `not_present_exporter` | `tag_not_present` | `{"channel": N}` | 未讀取到標籤；結束偵測並保留槽位原有卡片 |
 | `success_exporter` | `tag_read` | `{"channel": N, "info": {...}}` | 以標籤線材資料完整更新 |
 
+在依請求讀取的模式下，UID 為空與未偵測到標籤一樣，都會消耗一次讀取機會。次數用盡時，OpenRFID 會發出 `TAG_NOT_PRESENT` 事件。
+
 處理器回報 `color_mode` `gradient` 時，`success_exporter` 傳送 `MULTI_MODE` `1`，否則傳送 `0`。補丁 `05-openspool-gradient-color-mode.patch` 為 OpenRFID 的 OpenSpool 處理器新增 `color_mode` 及讀取 `color_type` 和 `additional_color_hexes`。其他處理器回報 `0`。
 
 ## OpenSpool U1 Extended Format 輸入 {#openspool-u1-extended-format-input}

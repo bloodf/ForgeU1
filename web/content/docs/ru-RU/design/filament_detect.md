@@ -137,6 +137,8 @@ OpenRFID вызывает `filament_detect/set` через Moonraker. Спосо
 | `not_present_exporter` | `tag_not_present` | `{"channel": N}` | Метка не прочитана. Определение завершается, ранее записанная в слот карточка сохраняется |
 | `success_exporter` | `tag_read` | `{"channel": N, "info": {...}}` | Полное обновление данными филамента с метки |
 
+В режиме чтения по запросу пустой UID засчитывается как попытка без обнаружения метки. Когда попытки заканчиваются, OpenRFID отправляет событие `TAG_NOT_PRESENT`.
+
 `success_exporter` отправляет `MULTI_MODE` `1`, если обработчик сообщает `color_mode` `gradient`, и `0` в остальных случаях. Патч `05-openspool-gradient-color-mode.patch` добавляет `color_mode` и чтение `color_type` и `additional_color_hexes` в обработчик OpenSpool в OpenRFID. Остальные обработчики сообщают `0`.
 
 ## Входные данные в расширенном формате OpenSpool U1 {#openspool-u1-extended-format-input}

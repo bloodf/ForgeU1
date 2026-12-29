@@ -137,6 +137,8 @@ Dışa aktarıcılar:
 | `not_present_exporter` | `tag_not_present` | `{"channel": N}` | Etiket okunmadı. Algılama sonlandırılır ve yuvadaki mevcut kart korunur |
 | `success_exporter` | `tag_read` | `{"channel": N, "info": {...}}` | Etiketin filament verileriyle tam güncelleme |
 
+İstek üzerine okuma modunda boş bir UID, etiketin algılanmadığı bir deneme sayılır. Deneme hakkı kalmadığında OpenRFID `TAG_NOT_PRESENT` olayını gönderir.
+
 İşleyici `color_mode` `gradient` bildirirse `success_exporter`, `MULTI_MODE` `1` gönderir. Diğer durumlarda `0` gönderir. `05-openspool-gradient-color-mode.patch` yaması, OpenRFID'nin OpenSpool işleyicisine `color_mode` ile `color_type` ve `additional_color_hexes` okuma desteğini ekler. Diğer işleyiciler `0` bildirir.
 
 ## OpenSpool U1 Extended Format girdisi {#openspool-u1-extended-format-input}

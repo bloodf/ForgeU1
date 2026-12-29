@@ -138,6 +138,8 @@ openrfid_transport`、または[ファームウェア設定](../firmware_config.
 | `not_present_exporter` | `tag_not_present` | `{"channel": N}` | タグを読み取れません。検出を終了し、スロットに登録済みのカードを保持します。 |
 | `success_exporter` | `tag_read` | `{"channel": N, "info": {...}}` | タグのフィラメントデータで完全更新します。 |
 
+要求に応じて読み取るモードでは、UID が空の場合もタグが見つからなかった場合と同じく、試行回数を 1 回消費します。残りの試行回数が 0 になると、OpenRFID は `TAG_NOT_PRESENT` を送信します。
+
 プロセッサーが `color_mode` `gradient` を報告すると、`success_exporter` は `MULTI_MODE` `1` を送信します。それ以外は `0` を送信します。パッチ `05-openspool-gradient-color-mode.patch` は OpenRFID の OpenSpool プロセッサーに `color_mode` と、`color_type` および `additional_color_hexes` の読み取りを追加します。ほかのプロセッサーは `0` を報告します。
 
 ## OpenSpool U1 拡張形式の入力 {#openspool-u1-extended-format-input}

@@ -152,6 +152,8 @@ Exporters:
 | `not_present_exporter` | `tag_not_present` | `{"channel": N}` | No tag read; ends the detection, and keeps the card the slot already holds |
 | `success_exporter` | `tag_read` | `{"channel": N, "info": {...}}` | Full update with the filament data of the tag |
 
+In request-driven mode, an empty UID counts as a failed attempt to find a tag. OpenRFID emits `TAG_NOT_PRESENT` when no attempts remain.
+
 `success_exporter` sends `MULTI_MODE` `1` when the processor reports
 `color_mode` `gradient`, and `0` otherwise. Patch `05-openspool-gradient-color-mode.patch`
 adds `color_mode` and the reading of `color_type` and `additional_color_hexes` to

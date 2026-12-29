@@ -1,0 +1,62 @@
+An incomplete scan can report a tag without a UID (OpenRFID #47).
+Use the no-tag retry budget before reporting that no tag was found.
+Keep requests received during a scan as well as during export (patch 07).
+Keep requests received during a scan as well as during export (patch 07).
+
+--- rootfs.original/usr/local/share/openrfid/runtime.py
++++ rootfs/usr/local/share/openrfid/runtime.py
+@@ -14,2 +14,3 @@
+ from typing import cast
++from threading import Lock
+ import time
+@@ -43,1 +44,2 @@
++        self.read_lock = Lock()
+         self.read_retries_left = [0] * len(self.rfid_readers)
+@@ -55,2 +57,3 @@
+-        self.read_retries_left[slot] = self.config.read_retries
++        with self.read_lock:
++            self.read_retries_left[slot] = self.config.read_retries
+         logging.info(f"Received request to read tag on slot {slot} with {self.config.read_retries} retries")
+@@ -60,3 +63,7 @@
+             for i, reader in enumerate(self.rfid_readers):
+-                if not self.config.auto_read_mode and self.read_retries_left[i] <= 0:
++                # Claim this request before scanning so a new one keeps its full budget.
++                with self.read_lock:
++                    retries = self.read_retries_left[i]
++                    self.read_retries_left[i] = 0
++                if not self.config.auto_read_mode and retries <= 0:
+                     continue
+@@ -64,2 +71,2 @@
+-                logging.debug(f"Processing reader {reader.name}, retries left: {self.read_retries_left[i]}")
++                logging.debug(f"Processing reader {reader.name}, retries left: {retries}")
+                 try:
+@@ -71,6 +78,5 @@
+-                if retry and self.read_retries_left[i] <= 1:
+-                    retry = False # Don't allow retry if this is the last retry left
+-
+-                if retry:
+-                    self.read_retries_left[i] -= 1
++                if retry and retries > 1:
++                    with self.read_lock:
++                        if not self.read_retries_left[i]:
++                            self.read_retries_left[i] = retries - 1
+                     logging.info(f"No tag detected on reader {reader.name}, will retry, retries left: {self.read_retries_left[i]}")
+@@ -80,5 +86,2 @@
+                     logging.info(f"Successfully read tag with UID {scan_result.uid.hex().upper()} on reader {reader.name}")
+-                    # Clear the request before notifying: exporters can be slow (webhook), and a
+-                    # start_reading_tag() for this slot arriving meanwhile must not be wiped out
+-                    self.read_retries_left[i] = 0
+                     self._notify_exporters(scan_result, filament, reader, ExporterEvent.TAG_READ)
+@@ -86,3 +89,2 @@
+                     logging.info(f"Detected tag with UID {scan_result.uid.hex().upper()} on reader {reader.name} but failed to read data")
+-                    self.read_retries_left[i] = 0
+                     self._notify_exporters(scan_result, None, reader, ExporterEvent.TAG_PARSE_ERROR)
+@@ -93,3 +95,2 @@
+                     logging.info(f"No tag detected on reader {reader.name}")
+-                    self.read_retries_left[i] = 0
+                     self._notify_exporters(None, None, reader, ExporterEvent.TAG_NOT_PRESENT)
+@@ -102,3 +103,3 @@
+         reader.end_session()
+-        if scan_result is None:
++        if scan_result is None or not scan_result.uid:
+             logging.debug("No tag detected")

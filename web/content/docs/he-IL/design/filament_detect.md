@@ -137,6 +137,8 @@ OpenRFID קורא ל־`filament_detect/set` דרך Moonraker. ‏`[components] o
 | `not_present_exporter` | `tag_not_present` | `{"channel": N}` | לא נקרא תג. מסיים את הזיהוי ומשאיר את הכרטיס שכבר נמצא בחריץ |
 | `success_exporter` | `tag_read` | `{"channel": N, "info": {...}}` | עדכון מלא בנתוני הפילמנט של התג |
 
+במצב קריאה לפי בקשה, UID ריק נחשב לניסיון שבו לא זוהתה תגית. כשלא נותרו ניסיונות, OpenRFID שולח את האירוע `TAG_NOT_PRESENT`.
+
 `success_exporter` שולח את `MULTI_MODE`‏ `1` כאשר המעבד מדווח על `color_mode`‏ `gradient`, ואת `0` במקרים האחרים. הטלאי `05-openspool-gradient-color-mode.patch` מוסיף את `color_mode` ואת הקריאה של `color_type` ו־`additional_color_hexes` למעבד OpenSpool של OpenRFID. המעבדים האחרים מדווחים על `0`.
 
 ## קלט בתבנית OpenSpool U1 Extended {#openspool-u1-extended-format-input}

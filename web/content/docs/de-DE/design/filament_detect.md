@@ -137,6 +137,8 @@ Exporter:
 | `not_present_exporter` | `tag_not_present` | `{"channel": N}` | Kein Tag gelesen. Beendet die Erkennung und behält den bereits für den Schacht gespeicherten Tag bei |
 | `success_exporter` | `tag_read` | `{"channel": N, "info": {...}}` | Vollständige Aktualisierung mit den Filamentdaten des Tags |
 
+Beim Lesen auf Anfrage zählt eine leere UID als Versuch ohne erkannten Tag. Sind alle Versuche aufgebraucht, meldet OpenRFID `TAG_NOT_PRESENT`.
+
 `success_exporter` sendet `MULTI_MODE` `1`, wenn der Prozessor `color_mode` `gradient` meldet, sonst `0`. Patch `05-openspool-gradient-color-mode.patch` ergänzt `color_mode` und das Lesen von `color_type` und `additional_color_hexes` im OpenSpool-Prozessor von OpenRFID. Die anderen Prozessoren melden `0`.
 
 ## Eingabe im OpenSpool U1 Extended Format {#openspool-u1-extended-format-input}
