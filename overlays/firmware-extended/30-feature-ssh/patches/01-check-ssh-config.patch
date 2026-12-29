@@ -1,11 +1,51 @@
 --- a/etc/init.d/S50dropbear
 +++ b/etc/init.d/S50dropbear
-@@ -14,8 +14,19 @@ log()
+@@ -16,8 +16,59 @@
  	echo "$1"
  }
-
+ 
 +EXTENDED_CFG="/home/lava/printer_data/config/extended/extended2.cfg"
 +SSH_ENABLED=$(/usr/local/bin/extended-config.py get "$EXTENDED_CFG" remote_access ssh false)
++
++# S48setup-lava-env gives /oem/printer_data to lava on every boot, so files that
++# grant root access or identify the host are kept outside it.
++ROOT_KEY_DIR="/oem/dropbear"
++LAVA_KEY_DIR="/oem/printer_data/dropbear"
++
++prepare_key_dir() {
++	if [ -L "$2" ]; then
++		log "Refusing to use $2: it is a symlink"
++		return 1
++	fi
++	mkdir -p "$2" && chown -h "$1:$1" "$2" && chmod 700 "$2" && return 0
++	log "Failed to prepare directory $2"
++	return 1
++}
++
++# Returns non-zero only when the migration should be retried on the next start.
++migrate_root_file() {
++	src="$LAVA_KEY_DIR/$1"
++	dst="$ROOT_KEY_DIR/$1"
++	tmp="$dst.legacy"
++	if [ -s "$dst" ] || [ -L "$dst" ]; then
++		return 0
++	fi
++	if [ -L "$LAVA_KEY_DIR" ] || [ -L "$src" ]; then
++		log "Refusing to migrate $src: symlink in path"
++		return 0
++	fi
++	if [ -f "$src" ]; then
++		log "Migrating $src to $dst"
++		mv -f "$src" "$tmp" || { log "Failed to migrate $src"; return 1; }
++	fi
++	# lava cannot swap the file once it is in ROOT_KEY_DIR, so check it again here.
++	# Copy it to a new inode: lava may still hold a hard link or an open descriptor.
++	if [ -f "$tmp" ] && [ ! -L "$tmp" ]; then
++		cat "$tmp" > "$dst.new" && chown -h root:root "$dst.new" && chmod 600 "$dst.new" && mv -f "$dst.new" "$dst" && sync || { log "Failed to migrate $src"; return 1; }
++	fi
++	rm -f "$tmp" || log "Failed to remove $tmp"
++	return 0
++}
 +
  start() {
 +	if [ "$SSH_ENABLED" != "true" ] && [ "$SSH_ENABLED" != "pubkey_only" ]; then
@@ -17,42 +57,67 @@
 +	if [ "$SSH_ENABLED" = "pubkey_only" ]; then
 +		DROPBEAR_ARGS="$DROPBEAR_ARGS -s"
 +	fi
-
+ 
  	# If /etc/dropbear is a symlink to /var/run/dropbear, and
  	#   - the filesystem is RO (i.e. we can not rm the symlink),
-@@ -34,6 +45,45 @@
+@@ -36,6 +87,71 @@
  		fi
  	fi
-
-+	DROPBEAR_ED25519_KEY="/oem/printer_data/dropbear/dropbear_ed25519_host_key"
-+	OLD_ED25519_KEY="/etc/dropbear/dropbear_ed25519_host_key"
-+	mkdir -p "$(dirname "$DROPBEAR_ED25519_KEY")"
-+	# An existing key in /oem is kept; a stale /etc copy is left in place in that case.
-+	if [ -f "$OLD_ED25519_KEY" ] && [ ! -e "$DROPBEAR_ED25519_KEY" ] && [ ! -L "$DROPBEAR_ED25519_KEY" ]; then
-+		log "Migrating ed25519 host key to $DROPBEAR_ED25519_KEY"
-+		mv "$OLD_ED25519_KEY" "$DROPBEAR_ED25519_KEY" || log "Failed to migrate ed25519 host key"
+ 
++	umask 077
++	# Drop the old link even if ROOT_KEY_DIR is unusable: lava can write to its target.
++	# The loop below links it to the new file.
++	if [ "$(readlink /root/.ssh/authorized_keys)" = "$LAVA_KEY_DIR/authorized_keys_root" ]; then
++		log "Removing link from /root/.ssh/authorized_keys to $LAVA_KEY_DIR"
++		rm -f /root/.ssh/authorized_keys
 +	fi
-+	if [ ! -e "$DROPBEAR_ED25519_KEY" ] && [ ! -L "$DROPBEAR_ED25519_KEY" ]; then
-+		umask 077
-+		log "Generating ed25519 host key at $DROPBEAR_ED25519_KEY"
-+		dropbearkey -t ed25519 -f "$DROPBEAR_ED25519_KEY" >/dev/null || log "Failed to generate ed25519 host key"
++
++	if prepare_key_dir root "$ROOT_KEY_DIR"; then
++		# The marker stops lava from planting a file for a later migration.
++		if [ ! -e "$ROOT_KEY_DIR/.migrated" ]; then
++			migrated=1
++			migrate_root_file dropbear_ed25519_host_key || migrated=0
++			migrate_root_file authorized_keys_root || migrated=0
++			[ "$migrated" = 0 ] || : > "$ROOT_KEY_DIR/.migrated"
++		fi
++
++		DROPBEAR_ED25519_KEY="$ROOT_KEY_DIR/dropbear_ed25519_host_key"
++		OLD_ED25519_KEY="/etc/dropbear/dropbear_ed25519_host_key"
++		# An existing key in /oem is kept; a stale /etc copy is left in place in that case.
++		if [ -f "$OLD_ED25519_KEY" ] && [ ! -L "$OLD_ED25519_KEY" ] && [ ! -e "$DROPBEAR_ED25519_KEY" ] && [ ! -L "$DROPBEAR_ED25519_KEY" ]; then
++			log "Migrating ed25519 host key to $DROPBEAR_ED25519_KEY"
++			mv "$OLD_ED25519_KEY" "$DROPBEAR_ED25519_KEY" || log "Failed to migrate ed25519 host key"
++		fi
++		if [ ! -e "$DROPBEAR_ED25519_KEY" ] && [ ! -L "$DROPBEAR_ED25519_KEY" ]; then
++			log "Generating ed25519 host key at $DROPBEAR_ED25519_KEY"
++			dropbearkey -t ed25519 -f "$DROPBEAR_ED25519_KEY" >/dev/null || log "Failed to generate ed25519 host key"
++		fi
++		if [ -L "$DROPBEAR_ED25519_KEY" ]; then
++			log "Refusing to use $DROPBEAR_ED25519_KEY: it is a symlink"
++		elif [ -f "$DROPBEAR_ED25519_KEY" ]; then
++			chown -h root:root "$DROPBEAR_ED25519_KEY" && chmod 600 "$DROPBEAR_ED25519_KEY" || log "Failed to set permissions on $DROPBEAR_ED25519_KEY"
++			DROPBEAR_ARGS="$DROPBEAR_ARGS -r $DROPBEAR_ED25519_KEY"
++		fi
 +	fi
-+	if [ -L "$DROPBEAR_ED25519_KEY" ]; then
-+		log "Refusing to use $DROPBEAR_ED25519_KEY: it is a symlink"
-+	elif [ -f "$DROPBEAR_ED25519_KEY" ]; then
-+		chown root:root "$DROPBEAR_ED25519_KEY" && chmod 600 "$DROPBEAR_ED25519_KEY" || log "Failed to set permissions on $DROPBEAR_ED25519_KEY"
-+		DROPBEAR_ARGS="$DROPBEAR_ARGS -r $DROPBEAR_ED25519_KEY"
-+	fi
-+	for entry in root:/root lava:/home/lava; do
-+		user=${entry%%:*}
-+		home=${entry#*:}
++
++	for user in root lava; do
++		case "$user" in
++			root) home="/root"; dir="$ROOT_KEY_DIR" ;;
++			lava) home="/home/lava"; dir="$LAVA_KEY_DIR" ;;
++		esac
 +		ak="$home/.ssh/authorized_keys"
-+		store="/oem/printer_data/dropbear/authorized_keys_$user"
++		store="$dir/authorized_keys_$user"
 +		if [ -e "$ak" ] || [ -L "$ak" ]; then
 +			continue
 +		fi
++		prepare_key_dir "$user" "$dir" || continue
 +		if [ -L "$store" ]; then
 +			log "Refusing to use $store: it is a symlink"
++			continue
++		fi
++		# Opening a FIFO here would block the boot.
++		if [ -e "$store" ] && [ ! -f "$store" ]; then
++			log "Refusing to use $store: it is not a regular file"
 +			continue
 +		fi
 +		if [ -L "$home/.ssh" ]; then
@@ -60,9 +125,10 @@
 +			continue
 +		fi
 +		log "Setting up persistent $ak -> $store"
-+		mkdir -p "$home/.ssh" && touch "$store" && chown -h "$user" "$home/.ssh" "$store" && chmod 700 "$home/.ssh" "$store" && ln -s "$store" "$ak" && chown -h "$user" "$ak" || log "Failed to set up $ak"
++		# With set -C the shell creates the file without following a symlink.
++		mkdir -p "$home/.ssh" && { [ -f "$store" ] || (set -C; : > "$store"); } && chown -h "$user:$user" "$home/.ssh" "$store" && chmod 700 "$home/.ssh" && chmod 600 "$store" && ln -s "$store" "$ak" && chown -h "$user:$user" "$ak" || log "Failed to set up $ak"
 +	done
 +
  	log "Starting dropbear sshd: "
  	umask 077
-
+ 
