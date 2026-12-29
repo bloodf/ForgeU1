@@ -1,0 +1,51 @@
+--- a/collector/printer_object.go
++++ b/collector/printer_object.go
+@@ -99,5 +99,5 @@ type PrinterObjectExtruder struct {
+-	Temperature     float64 `json:"temperature" mapstructure:"temperature"`
+-	Target          float64 `json:"target" mapstructure:"target"`
+-	Power           float64 `json:"power" mapstructure:"power"`
+-	PressureAdvance float64 `json:"pressure_advance" mapstructure:"pressure_advance"`
+-	SmoothTime      float64 `json:"smooth_time" mapstructure:"smooth_time"`
++	Temperature     *float64 `json:"temperature" mapstructure:"temperature"`
++	Target          *float64 `json:"target" mapstructure:"target"`
++	Power           *float64 `json:"power" mapstructure:"power"`
++	PressureAdvance *float64 `json:"pressure_advance" mapstructure:"pressure_advance"`
++	SmoothTime      *float64 `json:"smooth_time" mapstructure:"smooth_time"`
+@@ -351,5 +350,0 @@ func (f *PrinterObjectStatus) UnmarshalJSON(bs []byte) (err error) {
+-				fields, ok := v.(map[string]any)
+-				if !ok || fields["temperature"] == nil {
+-					log.Warnf("Skipping %s without a temperature reading", k)
+-					continue
+-				}
+@@ -357 +352 @@ func (f *PrinterObjectStatus) UnmarshalJSON(bs []byte) (err error) {
+-				if err := mapstructure.Decode(fields, &value); err != nil {
++				if err := mapstructure.Decode(v, &value); err != nil {
+@@ -782,8 +776,0 @@ func (c Collector) collectPrinterObjects(ch chan<- prometheus.Metric) {
+-	if primary, ok := result.Result.Status.Extruders["extruder"]; ok {
+-		c.emitGauge(ch, "klipper_extruder_temperature", "Klipper extruder temperature.", primary.Temperature)
+-		c.emitGauge(ch, "klipper_extruder_target", "Klipper extruder target.", primary.Target)
+-		c.emitGauge(ch, "klipper_extruder_power", "Klipper extruder power.", primary.Power)
+-		c.emitGauge(ch, "klipper_extruder_pressure_advance", "Klipper extruder pressure advance.", primary.PressureAdvance)
+-		c.emitGauge(ch, "klipper_extruder_smooth_time", "Klipper extruder smooth time.", primary.SmoothTime)
+-	}
+-
+@@ -799,5 +786,14 @@ func (c Collector) collectPrinterObjects(ch chan<- prometheus.Metric) {
+-		ch <- prometheus.MustNewConstMetric(extrudersTemperature, prometheus.GaugeValue, e.Temperature, extruderName)
+-		ch <- prometheus.MustNewConstMetric(extrudersTarget, prometheus.GaugeValue, e.Target, extruderName)
+-		ch <- prometheus.MustNewConstMetric(extrudersPower, prometheus.GaugeValue, e.Power, extruderName)
+-		ch <- prometheus.MustNewConstMetric(extrudersPressureAdvance, prometheus.GaugeValue, e.PressureAdvance, extruderName)
+-		ch <- prometheus.MustNewConstMetric(extrudersSmoothTime, prometheus.GaugeValue, e.SmoothTime, extruderName)
++		emit := func(desc *prometheus.Desc, field, help string, value *float64) {
++			if value == nil {
++				return
++			}
++			if name == "extruder" {
++				c.emitGauge(ch, "klipper_extruder_"+field, help, *value)
++			}
++			ch <- prometheus.MustNewConstMetric(desc, prometheus.GaugeValue, *value, extruderName)
++		}
++		emit(extrudersTemperature, "temperature", "Klipper extruder temperature.", e.Temperature)
++		emit(extrudersTarget, "target", "Klipper extruder target.", e.Target)
++		emit(extrudersPower, "power", "Klipper extruder power.", e.Power)
++		emit(extrudersPressureAdvance, "pressure_advance", "Klipper extruder pressure advance.", e.PressureAdvance)
++		emit(extrudersSmoothTime, "smooth_time", "Klipper extruder smooth time.", e.SmoothTime)

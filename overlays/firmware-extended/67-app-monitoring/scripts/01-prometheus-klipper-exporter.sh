@@ -21,6 +21,7 @@ cache_git.sh "$SOURCE_DIR" "$GIT_URL" "$GIT_SHA"
 mkdir "$TARGET_DIR"
 git -C "$SOURCE_DIR" archive "$GIT_SHA" | tar -xf - -C "$TARGET_DIR"
 patch -F 0 --no-backup-if-mismatch -d "$TARGET_DIR" -p1 < "$PATCH_DIR/01-validate-filament-color.patch"
+patch -F 0 --no-backup-if-mismatch -d "$TARGET_DIR" -p1 < "$PATCH_DIR/02-omit-missing-extruder-readings.patch"
 install -Dm644 "$TARGET_DIR/LICENSE" "$1/usr/local/share/licenses/prometheus-klipper-exporter/LICENSE"
 
 echo ">> Compiling prometheus-klipper-exporter..."

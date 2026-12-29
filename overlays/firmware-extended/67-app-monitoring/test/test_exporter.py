@@ -94,7 +94,9 @@ def check(url):
     assert metrics['klipper_toolhead_active_extruder_info{extruder="extruder3"}'] == 1
     assert metrics['klipper_extruders_power{extruder="extruder3"}'] == 0
     assert metrics['klipper_extruders_pressure_advance{extruder="extruder3"}'] == 0.02
-    assert metrics['klipper_extruders_power{extruder="extruder2"}'] == 0
+    assert 'klipper_extruders_power{extruder="extruder2"}' not in metrics
+    for field in ("target", "pressure_advance", "smooth_time"):
+        assert f'klipper_extruders_{field}{{extruder="extruder2"}}' not in metrics
     assert sum(k.startswith(feed) for k in metrics) == 5
     for channel, value in enumerate((1, 1, 0, 1, 1)):
         side = "left" if channel < 2 else "right"
@@ -113,17 +115,33 @@ def check(url):
     metrics, queries = probe(url, objects, "printer_objects")
     assert not any(module in name for name in metrics) and len(queries) == 1
 
+    metrics, _ = probe(url, {"extruder": {"temperature": 0, "power": None}}, "printer_objects")
+    assert metrics["klipper_extruder_temperature"] == 0
+    assert "klipper_extruder_power" not in metrics
+    assert 'klipper_extruders_power{extruder="extruder"}' not in metrics
+
+    empty = dict.fromkeys(primary)
     incomplete = {
-        **objects, "extruder": {"target": 210}, "extruder1": {"temperature": None},
-        "extruder2": {"temperature": 0},
+        **objects, "extruder": {"target": 210}, "extruder1": {"temperature": None, "target": 0},
+        "extruder2": {"temperature": 0}, "extruder3": {}, "extruder4": empty,
     }
     metrics, _ = probe(url, incomplete, "printer_objects")
-    assert not any(k.startswith("klipper_extruder_") for k in metrics)
-    for name in ("extruder", "extruder1"):
-        assert not any(k.startswith("klipper_extruders_") and f'extruder="{name}"' in k for k in metrics)
-    assert metrics['klipper_extruders_temperature{extruder="extruder2"}'] == 0
-    assert metrics['klipper_extruders_temperature{extruder="extruder3"}'] == 220
+    assert {k: v for k, v in metrics.items() if k.startswith(("klipper_extruder_", "klipper_extruders_"))} == {
+        "klipper_extruder_target": 210,
+        'klipper_extruders_target{extruder="extruder"}': 210,
+        'klipper_extruders_target{extruder="extruder1"}': 0,
+        'klipper_extruders_temperature{extruder="extruder2"}': 0,
+    }
     assert metrics['klipper_toolhead_active_extruder_info{extruder="extruder3"}'] == 1
+
+    for field in primary:
+        metrics, _ = probe(url, {"extruder": {**empty, field: 0}}, "printer_objects")
+        assert {k: v for k, v in metrics.items() if k.startswith(("klipper_extruder_", "klipper_extruders_"))} == {
+            f"klipper_extruder_{field}": 0, f'klipper_extruders_{field}{{extruder="extruder"}}': 0,
+        }
+    for reading in ({}, empty):
+        metrics, _ = probe(url, {"extruder": reading}, "printer_objects")
+        assert not any(k.startswith(("klipper_extruder_", "klipper_extruders_")) for k in metrics)
 
     partial = {"filament_feed left": {"extruder0": {"module_exist": True}}}
     metrics, _ = probe(url, partial, module)
