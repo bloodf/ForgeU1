@@ -81,10 +81,18 @@ if [ "$1" = start ]; then
 		# whole tree on every start. S61moonraker starts before S90lmd, so
 		# a tree that is already bad may still fail the scan on this boot;
 		# the next Moonraker start finds it repaired.
-		mkdir -p "$HELIX_CFG_DIR/themes"
-		chown -R lava:lava "$HELIX_CFG_DIR"
-		find "$HELIX_CFG_DIR" -type d -exec chmod 755 {} \;
-		find "$HELIX_CFG_DIR" -type f -exec chmod 644 {} \;
+		# `lava` owns the parent directories, so a symlink there could make
+		# this change the owner of a tree elsewhere.
+		if [ -L /oem ] || [ -L /oem/printer_data ] ||
+		   [ -L /oem/printer_data/config ] ||
+		   [ -L /oem/printer_data/config/extended ] || [ -L "$HELIX_CFG_DIR" ]; then
+			logger -p user.warning -t "lmd[$$]" -- "HelixScreen: refusing symlink in path to $HELIX_CFG_DIR; skipping permission repair"
+		else
+			mkdir -p "$HELIX_CFG_DIR/themes"
+			chown -hR lava:lava "$HELIX_CFG_DIR"
+			find "$HELIX_CFG_DIR" -type d -exec chmod 755 {} \;
+			find "$HELIX_CFG_DIR" -type f -exec chmod 644 {} \;
+		fi
 
 		# HelixScreen never writes to `/dev/fb0`, so mirror its frames there for `fb-http`.
 		export HELIX_REMOTE_SCREEN_FB0=/dev/fb0

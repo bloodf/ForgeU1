@@ -5,6 +5,54 @@
 # so /webcam2/ is reliably registered in Moonraker /server/webcams/list.
 # Sourced by S61moonraker: never call exit and unset temporary variables.
 if [ "${1:-}" = "start" ]; then
+    # `lava` owns these directories, so a symlink in them could point root at any
+    # file. True if the path, its directory or a printer_data parent is a symlink.
+    _u1_usb_linked() {
+        [ -L "$1" ] && return 0
+        set -- "${1%/*}"
+        while [ ! -L "$1" ]; do
+            case "$1" in
+                */printer_data|*/config|*/extended|*/moonraker|*/klipper|*/snapmaker) set -- "${1%/*}" ;;
+                *) return 1 ;;
+            esac
+        done
+        return 0
+    }
+    # Replace file $1 with stdin through a temporary file in the same directory.
+    # The body is a subshell, so `tmp` does not leak.
+    _u1_usb_write() (
+        if _u1_usb_linked "$1" || [ -d "$1" ]; then
+            logger -s -p user.warning -t "moonraker[$$]" -- "Refusing to write $1: symlink in path or not a file"
+            return 1
+        fi
+        tmp=""
+        mkdir -p "${1%/*}" && tmp=$(mktemp "${1%/*}/.tmp.XXXXXX") &&
+            cat > "$tmp" && chmod 644 "$tmp" &&
+            { chown -h lava:lava "$tmp" 2>/dev/null || true; } &&
+            mv -f "$tmp" "$1" && return 0
+        [ -z "$tmp" ] || rm -f "$tmp"
+        logger -s -p user.warning -t "moonraker[$$]" -- "Failed to write $1"
+        return 1
+    )
+    # Keep one copy of an unmanaged config. Fails if the copy is needed but cannot
+    # be made, so the caller does not overwrite the only version.
+    _u1_usb_backup() (
+        if [ ! -f "$1" ] || _u1_usb_linked "$1" || grep -q '^# Managed by ' "$1"; then
+            return 0
+        fi
+        if [ -L "$1.bak" ]; then
+            logger -s -p user.warning -t "moonraker[$$]" -- "Refusing to replace $1: $1.bak is a symlink"
+            return 1
+        fi
+        [ ! -e "$1.bak" ] || return 0
+        tmp=$(mktemp "${1%/*}/.tmp.XXXXXX") &&
+            cp -p "$1" "$tmp" && chmod 644 "$tmp" &&
+            { chown -h lava:lava "$tmp" 2>/dev/null || true; } &&
+            mv -n "$tmp" "$1.bak" && [ ! -e "$tmp" ] && return 0
+        [ -z "$tmp" ] || rm -f "$tmp"
+        logger -s -p user.warning -t "moonraker[$$]" -- "Failed to back up $1"
+        return 1
+    )
     _u1_usb_ext_cfg="${U1_EXTENDED_CFG:-/oem/printer_data/config/extended/extended2.cfg}"
     _u1_usb_mr_cfg="${U1_USB_CAMERA_CFG:-/oem/printer_data/config/extended/moonraker/03_usb_camera.cfg}"
     _u1_usb_helper="${U1_EXTENDED_CONFIG_BIN:-/usr/local/bin/extended-config.py}"
@@ -28,18 +76,14 @@ if [ "${1:-}" = "start" ]; then
         else
             _u1_usb_mode="webrtc"
         fi
-        if [ -w "$_u1_usb_ext_cfg" ] && { [ -x "$_u1_usb_helper" ] || [ -f "$_u1_usb_helper" ]; }; then
+        if [ -w "$_u1_usb_ext_cfg" ] && ! _u1_usb_linked "$_u1_usb_ext_cfg" && { [ -x "$_u1_usb_helper" ] || [ -f "$_u1_usb_helper" ]; }; then
             "$_u1_usb_helper" add "$_u1_usb_ext_cfg" camera usb_stream_mode "$_u1_usb_mode" >/dev/null 2>&1 || true
         fi
     fi
-    mkdir -p "$(dirname "$_u1_usb_mr_cfg")"
     if [ "$_u1_usb_driver" = "paxx12" ]; then
-        if [ -f "$_u1_usb_mr_cfg" ] && ! grep -q '^# Managed by ' "$_u1_usb_mr_cfg" && [ ! -e "${_u1_usb_mr_cfg}.bak" ]; then
-            cp -p "$_u1_usb_mr_cfg" "${_u1_usb_mr_cfg}.bak" 2>/dev/null || true
-        fi
-        case "$_u1_usb_mode" in
+        _u1_usb_backup "$_u1_usb_mr_cfg" && case "$_u1_usb_mode" in
             h264)
-                cat > "$_u1_usb_mr_cfg" <<'EOF'
+                _u1_usb_write "$_u1_usb_mr_cfg" <<'EOF'
 # Managed by /etc/hooks/moonraker.d/15-usb-camera.sh
 [webcam usb]
 enabled: true
@@ -51,7 +95,7 @@ target_fps: 15
 EOF
                 ;;
             mjpeg)
-                cat > "$_u1_usb_mr_cfg" <<'EOF'
+                _u1_usb_write "$_u1_usb_mr_cfg" <<'EOF'
 # Managed by /etc/hooks/moonraker.d/15-usb-camera.sh
 [webcam usb]
 enabled: true
@@ -63,7 +107,7 @@ target_fps_idle: 1
 EOF
                 ;;
             *)
-                cat > "$_u1_usb_mr_cfg" <<'EOF'
+                _u1_usb_write "$_u1_usb_mr_cfg" <<'EOF'
 # Managed by /etc/hooks/moonraker.d/15-usb-camera.sh
 [webcam usb]
 enabled: true
@@ -75,14 +119,11 @@ EOF
                 ;;
         esac
     else
-        if [ -f "$_u1_usb_mr_cfg" ] && ! grep -q '^# Managed by ' "$_u1_usb_mr_cfg" && [ ! -e "${_u1_usb_mr_cfg}.bak" ]; then
-            cp -p "$_u1_usb_mr_cfg" "${_u1_usb_mr_cfg}.bak" 2>/dev/null || true
-        fi
-        cat > "$_u1_usb_mr_cfg" <<'EOF'
+        _u1_usb_backup "$_u1_usb_mr_cfg" && _u1_usb_write "$_u1_usb_mr_cfg" <<'EOF'
 # Managed by /etc/hooks/moonraker.d/15-usb-camera.sh
 # USB camera is disabled ([camera] usb: none).
 EOF
     fi
-    chown lava:lava "$_u1_usb_mr_cfg" 2>/dev/null || true
     unset _u1_usb_ext_cfg _u1_usb_mr_cfg _u1_usb_helper _u1_usb_driver _u1_usb_mode
+    unset -f _u1_usb_linked _u1_usb_write _u1_usb_backup
 fi

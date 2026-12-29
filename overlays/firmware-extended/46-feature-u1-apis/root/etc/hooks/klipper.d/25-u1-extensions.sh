@@ -4,9 +4,37 @@
 # Enable Wave 7 Klipper extras and read-only diagnostic macros.
 # Sourced by S60klipper: never call exit and unset temporary variables.
 if [ "${1:-}" = "start" ]; then
+    # `lava` owns these directories, so a symlink in them could point root at any
+    # file. True if the path, its directory or a printer_data parent is a symlink.
+    _u1_ext_linked() {
+        [ -L "$1" ] && return 0
+        set -- "${1%/*}"
+        while [ ! -L "$1" ]; do
+            case "$1" in
+                */printer_data|*/config|*/extended|*/moonraker|*/klipper|*/snapmaker) set -- "${1%/*}" ;;
+                *) return 1 ;;
+            esac
+        done
+        return 0
+    }
+    # Replace file $1 with stdin through a temporary file in the same directory.
+    # The body is a subshell, so `tmp` does not leak.
+    _u1_ext_write() (
+        if _u1_ext_linked "$1" || [ -d "$1" ]; then
+            logger -s -p user.warning -t "klipper[$$]" -- "Refusing to write $1: symlink in path or not a file"
+            return 1
+        fi
+        tmp=""
+        mkdir -p "${1%/*}" && tmp=$(mktemp "${1%/*}/.tmp.XXXXXX") &&
+            cat > "$tmp" && chmod 644 "$tmp" &&
+            { chown -h lava:lava "$tmp" 2>/dev/null || true; } &&
+            mv -f "$tmp" "$1" && return 0
+        [ -z "$tmp" ] || rm -f "$tmp"
+        logger -s -p user.warning -t "klipper[$$]" -- "Failed to write $1"
+        return 1
+    )
     _u1_ext_cfg="${U1_EXTENSIONS_KLIPPER_CFG:-/oem/printer_data/config/extended/klipper/25_u1_extensions.cfg}"
-    mkdir -p "$(dirname "$_u1_ext_cfg")"
-    cat > "$_u1_ext_cfg" <<'EOF'
+    _u1_ext_write "$_u1_ext_cfg" <<'EOF'
 # Managed by /etc/hooks/klipper.d/25-u1-extensions.sh
 [u1_chamber_soak]
 [u1_pause_at_layer]
@@ -19,6 +47,6 @@ gcode:
     {% set ps = printer.phase_stepping_calibrate|default({}) %}
     RESPOND TYPE=echo MSG="Phase Stepping: state={ps.state|default('unknown')} auto_enable={ps.auto_enable|default(false)} valid={ps.calibration_valid|default(false)} error={ps.error|default('')}"
 EOF
-    chown lava:lava "$_u1_ext_cfg" 2>/dev/null || true
     unset _u1_ext_cfg
+    unset -f _u1_ext_linked _u1_ext_write
 fi

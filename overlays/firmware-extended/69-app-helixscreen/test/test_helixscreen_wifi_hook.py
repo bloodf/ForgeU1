@@ -81,7 +81,7 @@ class HelixScreenWifiHookTest(unittest.TestCase):
         self.assertFalse(any(call.startswith(("wpa_supplicant ", "killall ")) for call in calls), calls)
         config_dir = self.directory / "oem/printer_data/config/extended/helixscreen"
         self.assertEqual([call for call in calls if call.startswith("chown ")],
-                         [f"chown -R lava:lava {config_dir}"])
+                         [f"chown -hR lava:lava {config_dir}"])
         self.assertEqual(self.wifi.readlink(), target)
         self.assertEqual(target.read_text(), "other config\n")
         self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o644)
@@ -105,6 +105,27 @@ class HelixScreenWifiHookTest(unittest.TestCase):
         self.assertFalse(any(call.startswith(("wpa_supplicant ", "killall ")) for call in calls), calls)
         self.assertEqual(target.read_text(), "other config\n")
         self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o644)
+
+    def test_refuses_symlink_in_config_path(self):
+        config_dir = self.directory / "oem/printer_data/config/extended/helixscreen"
+        for link in (config_dir, config_dir.parent, config_dir.parent.parent):
+            with self.subTest(link=link.name):
+                target = self.directory / f"other-{link.name}"
+                tree = target / config_dir.relative_to(link)
+                tree.mkdir(parents=True)
+                tree.chmod(0o700)
+                link.parent.mkdir(parents=True, exist_ok=True)
+                link.symlink_to(target)
+
+                calls = self.run_hook()
+
+                self.assertTrue(any("skipping permission repair" in call for call in calls), calls)
+                self.assertFalse(any(call.startswith("chown -hR") for call in calls), calls)
+                self.assertEqual(stat.S_IMODE(tree.stat().st_mode), 0o700)
+                self.assertEqual(list(tree.iterdir()), [])
+                link.unlink()
+                if link.parent != self.directory / "oem/printer_data":
+                    link.parent.rmdir()
 
     def assert_permission_failure_skips_restart(self, command):
         self.stub(command, f'printf "%s\\n" "{command} $*"; exit 1')

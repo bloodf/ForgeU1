@@ -131,10 +131,76 @@ class HooksTest(unittest.TestCase):
                     check=True,
                 )
                 self.assertTrue(defect_json.is_file())
-                self.assertEqual(
-                    log_file.read_text(encoding="utf-8").splitlines(),
-                    [f"lava:lava {defect_json.parent}", f"lava:lava {defect_json}"],
-                )
+                directory, file = log_file.read_text(encoding="utf-8").splitlines()
+                self.assertEqual(directory, f"-h lava:lava {defect_json.parent}")
+                self.assertTrue(file.startswith(f"-h lava:lava {defect_json.parent}/.tmp."), file)
+
+    def test_hooks_refuse_symlinks_and_leak_nothing(self):
+        hooks = (
+            ("klipper.d/25-u1-extensions.sh", "U1_EXTENSIONS_KLIPPER_CFG", "extended/klipper"),
+            ("moonraker.d/20-u1-apis.sh", "U1_APIS_MOONRAKER_CFG", "extended/moonraker"),
+            ("moonraker.d/25-ai-detection-guard.sh", "U1_DEFECT_JSON", "snapmaker"),
+            ("lmd.d/25-ai-detection-guard.sh", "U1_DEFECT_JSON", "snapmaker"),
+        )
+        script = '''
+            set -- start
+            . "$HOOK"
+            set | grep -E "^(_u1_|tmp=)"
+            for name in _u1_ext _u1_api _u1_ai; do
+                type "${name}_linked" "${name}_write" 2>/dev/null | grep function
+            done
+            echo sourced
+        '''
+        for hook, variable, directory in hooks:
+            for case in ("none", "target", "dangling", "directory", "parent"):
+                with self.subTest(hook=hook, case=case), tempfile.TemporaryDirectory() as name:
+                    tmp = pathlib.Path(name)
+                    target = tmp / "printer_data/config" / directory / "target"
+                    victim = tmp / "victim"
+                    chown_log = tmp / "chown.log"
+                    chown_log.touch()
+                    (tmp / "bin").mkdir()
+                    for command, body in (("chown", f'printf "%s\\n" "$*" >> "{chown_log}"'),
+                                          ("logger", 'printf "%s\\n" "$*" >&2')):
+                        stub = tmp / "bin" / command
+                        stub.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+                        stub.chmod(0o755)
+                    link = {"directory": target.parent, "parent": tmp / "printer_data/config"}.get(case, target)
+                    link.parent.mkdir(parents=True)
+                    if case == "target":
+                        victim.write_text("root only\n", encoding="utf-8")
+                        victim.chmod(0o600)
+                    elif case in ("directory", "parent"):
+                        victim.mkdir()
+                    if case != "none":
+                        link.symlink_to(victim)
+                    env = {k: v for k, v in os.environ.items() if k != "tmp"}
+                    env.update({
+                        "PATH": f"{tmp}/bin:{os.environ.get('PATH', '')}",
+                        "HOOK": str(HOOKS / hook),
+                        "U1_EXTENDED_CONFIG_BIN": str(tmp / "missing"),
+                        "U1_REMOTE_SCREEN_VIEW_ONLY_FLAG": str(tmp / "view-only"),
+                        variable: str(target),
+                    })
+                    result = subprocess.run(["sh", "-c", script], env=env, capture_output=True, text=True, check=True)
+                    self.assertEqual(result.stdout, "sourced\n")
+                    self.assertEqual(list(tmp.rglob(".tmp.*")), [])
+                    if case == "none":
+                        self.assertNotIn("Refusing", result.stderr)
+                        self.assertEqual(target.stat().st_mode & 0o777, 0o644)
+                        continue
+                    self.assertTrue(link.is_symlink())
+                    self.assertEqual(chown_log.read_text(encoding="utf-8"), "")
+                    if case == "target":
+                        # The AI hooks leave any existing file alone, so they do not warn.
+                        self.assertEqual(victim.read_text(encoding="utf-8"), "root only\n")
+                        self.assertEqual(victim.stat().st_mode & 0o777, 0o600)
+                    else:
+                        self.assertIn("Refusing to write", result.stderr)
+                        if case == "dangling":
+                            self.assertFalse(victim.exists())
+                        else:
+                            self.assertEqual(list(victim.iterdir()), [])
 
 
 if __name__ == "__main__":
