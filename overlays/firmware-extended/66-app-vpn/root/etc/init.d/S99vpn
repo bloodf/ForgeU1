@@ -40,7 +40,10 @@ start_tailscale() {
             -p "$TAILSCALE_PIDFILE" \
             -x "$TAILSCALE_DAEMON" -- \
             --state="$TAILSCALE_STATE_DIR/tailscaled.state"
-    fi
+    fi || {
+        echo "FAIL"
+        return 1
+    }
 
     echo "OK"
 

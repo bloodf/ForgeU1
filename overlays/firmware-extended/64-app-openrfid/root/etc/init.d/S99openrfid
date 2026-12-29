@@ -82,7 +82,10 @@ start() {
     shift
 
     printf "Starting OpenRFID: "
-    start-stop-daemon -S -b -m -p "$PIDFILE" -x "$DAEMON" -- "$@"
+    if ! start-stop-daemon -S -b -m -p "$PIDFILE" -x "$DAEMON" -- "$@"; then
+        echo "FAIL"
+        return 1
+    fi
     echo "OK"
 }
 

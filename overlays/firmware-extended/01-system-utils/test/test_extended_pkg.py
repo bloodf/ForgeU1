@@ -213,6 +213,15 @@ class ExtendedPkgTests(unittest.TestCase):
         self.assertFalse(os.path.exists(self.state_dir))
         self.assertFalse(os.path.exists(self.app_dir))
 
+    def test_failed_clean_does_not_report_removal(self):
+        self._define("1.0", "one")
+        self._write_exec(os.path.join(self.bin_dir, "rm"), "#!/bin/sh\nexit 1\n")
+
+        result = self._run("clean")
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("Removed.", result.stdout + result.stderr)
+        self.assertIn("Failed to remove Demo installation.", result.stderr)
+
     def test_valid_override_updates_version_and_installs(self):
         self._define("1.0", "one")
         self.assertEqual(self._run("upgrade").returncode, 0)

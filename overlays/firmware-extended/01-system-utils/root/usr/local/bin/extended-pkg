@@ -276,7 +276,10 @@ needs_upgrade() {
 clean() {
     echo "Removing $PKG_LABEL installation..."
     # shellcheck disable=SC2086
-    rm -rf "$PKG_APP_DIR" $PKG_LEGACY_DIR $PKG_CLEAN_PATHS
+    if ! rm -rf "$PKG_APP_DIR" $PKG_LEGACY_DIR $PKG_CLEAN_PATHS; then
+        echo "Failed to remove $PKG_LABEL installation." >&2
+        return 1
+    fi
     echo "Removed."
 }
 

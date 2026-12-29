@@ -50,7 +50,10 @@ start() {
         start-stop-daemon -S -b -m -p "$PIDFILE" -x /usr/bin/python3 -- \
             "$DAEMON" --bind "$BIND" --port "$PORT" --fb "$FB_DEVICE" \
             --touch "$TOUCH_DEVICE" --html-dir "$HTML_DIR"
-    fi
+    fi || {
+        echo "FAIL"
+        return 1
+    }
     echo "OK"
 }
 

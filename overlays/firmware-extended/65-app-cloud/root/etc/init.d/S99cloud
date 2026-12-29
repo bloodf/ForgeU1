@@ -35,7 +35,10 @@ start_octoeverywhere() {
         start-stop-daemon -S -b -m \
             -p "$OCTOEVERYWHERE_PIDFILE" \
             -x "$OCTOEVERYWHERE_DAEMON"
-    fi
+    fi || {
+        echo "FAIL"
+        return 1
+    }
 
     echo "OK"
 }

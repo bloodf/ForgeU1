@@ -32,7 +32,10 @@ start() {
             "$DAEMON" -web.listen-address "$EXPORTER_ADDRESS"
     else
         start-stop-daemon -S -m -q -b -c lava -p "$PIDFILE" -x "$DAEMON" -- -web.listen-address "$EXPORTER_ADDRESS"
-    fi
+    fi || {
+        echo "FAIL"
+        return 1
+    }
     echo "OK"
 }
 
