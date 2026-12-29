@@ -17,6 +17,20 @@ title: "Modifiche del fork"
 - **Protezione Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) è limitato a `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` affinché i push del fork non eseguano le distribuzioni della documentazione upstream.
 - **Modello di sincronizzazione upstream**: le modifiche upstream vengono integrate tramite `git merge upstream/develop`, mantenendo i file di identità del fork e i branch delle PR mantenute sopra i commit upstream.
 
+**Modifiche in `develop` dopo `v1.1.0`** (`5f0b8790..80fd0fca`)
+
+- `OpenRFID#47` OpenRFID ripete la lettura se l’UID è vuoto, entro il limite consueto. Le richieste ricevute durante la scansione conservano tutti i tentativi.
+- `#725` SpoolLink registra i millimetri consumati per bobina nella cronologia dei lavori di Moonraker (`spool_usage`). Moonraker usa la strategia `basic` per il monitoraggio di questo campo della cronologia.
+- `#1031` La diagnostica SSH tramite USB attende in sottofondo fino a 90 secondi il messaggio identificativo di Dropbear e un indirizzo IPv4 con ambito globale su `eth0` o `wlan0` (tramite DHCP o statico).
+- `#1023` `#981` Firmware Config valuta `if_config` nel proprio processo e usa al massimo due thread per le letture.
+- `stream-webrtc` include `"iceServers": []` nelle offerte affinché Fluidd `v1.39.0` inoltri i candidati ICE ricevuti in seguito.
+- `#553` `#1029` Le guide descrivono tutti e cinque i pacchetti autonomi, incluso Syncthing `v2.2.0`. Spiegano come la U1 registra video a intervalli con la videocamera interna e come `fix_timelapse` può recuperare i fotogrammi esistenti.
+- Tutti i client di aggiornamento conservano ogni sezione `## Notice`. Il vecchio client OTA verifica l’URL di origine del firmware prima di scaricarlo.
+- Il pacchetto autonomo di OctoEverywhere passa da `5.4.1` a `5.5.2`.
+- `OpenRFID#36` OpenRFID legge il secondo e il terzo colore delle etichette TigerTag.
+- `OpenRFID#42` OpenRFID riconosce tutti i 18 tipi di materiale originali di Snapmaker, inclusi `PEBA` e `TPE`.
+- `#1034` I test di SpoolLink impongono una ricerca rigorosa dei componenti e verificano che una nuova scansione della scheda ricarichi la bobina senza il componente `spoolman` di Moonraker.
+
 ## ForgeU1 1.1.0 {#forgeu1-110}
 
 - ForgeU1 integra le modifiche di `upstream/develop` fino a `cf0fc0d8`. Mantiene HelixScreen `1.1.6` e il proprio assistente al posto di `#1026`.
@@ -95,26 +109,26 @@ Risolto in `wave-4`: SpoolLink ora supporta i valori sentinella `-` e `none` nel
 
 | Sezione | Chiave / ID | Controllo | Predefinito |
 |---|---|---|---|
-| Web | `protect_active_print` | Protect Active Prints (`true` / `false`) | `true` |
-| Web | `config_restore` | Extended Config Restore (`true` / `false`) | `true` |
-| Recovery (azione) | `export-extended-config` | Export Extended Config Backup (`tar -czhf`) | — |
-| Camera | `camera-internal-stream-mode` | Internal Camera Stream Mode (`webrtc` / `h264` / `mjpeg`) | `webrtc` |
-| Camera (collegamenti) | `internal-camera-controls`, `usb-camera-controls` | `/webcam/control`, `/webcam2/control` | — |
-| Services (azione) | `restart-cameras` | Restart Camera Streams | — |
-| Integrations | `fork-firmware-upgrade` | Fork Firmware Updates (GitHub) (`none` / `stable` / `rolling`) | `none` |
-| Upgrades (azioni) | `fork-firmware-upgrade-check`, `fork-firmware-upgrade-install` | Controlla e installa aggiornamento GitHub | — |
-| Integrations | `spoolman_mirror_location` | Mirror Spoolman Location (ora visibile, `PRINTER_NAME` facoltativo) | `disabled` |
-| Integrations | `spoolman_duplicate_uid_guard` | Duplicate-UID Guard (`#694`) | `true` |
-| Integrations | `spoolman_extended_colors` | Extended Color Metadata (`#818`) | `true` |
-| Integrations | `spoolman_drop_logging` | Spool-ID Drop Diagnostics (`#1003`) | `false` |
-| Snapmaker Components | `openrfid_transport` | OpenRFID Moonraker Transport (`socket` / `http`) | `socket` |
-| Print Preferences | `pbo_safe_pause` | Print-by-Object Safe Pause (`enabled_2mm` / `enabled_5mm` / `disabled`) | `enabled_2mm` |
-| Tweaks | `klipper_hooks` | Klipper Lifecycle Hooks (`enabled` / `disabled`) | `enabled` |
-| Tweaks | `wlan_powersave_disable` | Disable Wi-Fi Power Save (`true` / `false`) | `true` |
-| Monitoring & Debugging | `service_supervisor` | Service Auto-Restart Supervisor (`true` / `false`) | `true` |
-| Monitoring & Debugging | `memory_status` | Extended Memory Status Panel (`true` / `false`) | `true` |
-| Status | `memory` | Pannello Memory & Cgroups (`ext/*`, `oom_kill`, `memory.peak`) | — |
-| Troubleshooting (azione) | `collect-extended-diag` | Collect Extended Diagnostics (archivio con dati sensibili oscurati) | — |
+| Web | `protect_active_print` | Proteggi le stampe in corso (`true` / `false`) | `true` |
+| Web | `config_restore` | Ripristina la configurazione estesa (`true` / `false`) | `true` |
+| Ripristino (azione) | `export-extended-config` | Esporta il backup della configurazione estesa (`tar -czhf`) | — |
+| Videocamera | `camera-internal-stream-mode` | Modalità di trasmissione della videocamera interna (`webrtc` / `h264` / `mjpeg`) | `webrtc` |
+| Videocamera (collegamenti) | `internal-camera-controls`, `usb-camera-controls` | `/webcam/control`, `/webcam2/control` | — |
+| Servizi (azione) | `restart-cameras` | Riavvia i flussi video delle videocamere | — |
+| Integrazioni | `fork-firmware-upgrade` | Aggiornamenti del firmware del fork (GitHub) (`none` / `stable` / `rolling`) | `none` |
+| Aggiornamenti (azioni) | `fork-firmware-upgrade-check`, `fork-firmware-upgrade-install` | Controlla e installa aggiornamento GitHub | — |
+| Integrazioni | `spoolman_mirror_location` | Replica la posizione di Spoolman (ora visibile, `PRINTER_NAME` facoltativo) | `disabled` |
+| Integrazioni | `spoolman_duplicate_uid_guard` | Protezione dagli UID duplicati (`#694`) | `true` |
+| Integrazioni | `spoolman_extended_colors` | Metadati estesi del colore (`#818`) | `true` |
+| Integrazioni | `spoolman_drop_logging` | Diagnostica della perdita dell’ID della bobina (`#1003`) | `false` |
+| Componenti Snapmaker | `openrfid_transport` | Trasporto tra OpenRFID e Moonraker (`socket` / `http`) | `socket` |
+| Preferenze di stampa | `pbo_safe_pause` | Pausa sicura nella stampa per oggetto (`enabled_2mm` / `enabled_5mm` / `disabled`) | `enabled_2mm` |
+| Regolazioni | `klipper_hooks` | Hook del ciclo di vita di Klipper (`enabled` / `disabled`) | `enabled` |
+| Regolazioni | `wlan_powersave_disable` | Disattiva il risparmio energetico del Wi-Fi (`true` / `false`) | `true` |
+| Monitoraggio e debug | `service_supervisor` | Supervisore del riavvio automatico dei servizi (`true` / `false`) | `true` |
+| Monitoraggio e debug | `memory_status` | Pannello esteso dello stato della memoria (`true` / `false`) | `true` |
+| Stato | `memory` | Pannello memoria e cgroup (`ext/*`, `oom_kill`, `memory.peak`) | — |
+| Risoluzione dei problemi (azione) | `collect-extended-diag` | Raccogli dati diagnostici estesi (archivio con dati sensibili oscurati) | — |
 
 ## Contratti Wave 7 `u1control`, indipendenza dello schermo IA e API modulari {#wave-7-u1control-contracts-ai-screen-independence-and-modular-apis}
 
@@ -173,27 +187,27 @@ Altri problemi risolti: `#981` (memoria esaurita in Firmware Config: pool di let
 
 | Sezione | Chiave / ID | Controllo | Predefinito |
 |---|---|---|---|
-| Web | `host_power_actions` | Host Reboot and Shutdown from Fluidd (`true` / `false`) | `true` |
-| Remote Access | `protect_cameras` | Protect Camera Streams (`true` / `false`) | `false` |
-| Remote Access | `vpn_login_server` | Optional Tailscale Control Server URL (`LOGIN_SERVER`) | — |
-| Network | `hostname_mode` / `hostname` | Hostname (`stock` / `auto` / `override`) | `stock` |
-| Network | `mdns_hostname_alias` | mDNS Hostname Alias (`true` / `false`) | `true` |
-| Filament Detection | `rfid_tag_writer` | RFID Tag Writer (`true` / `false`) | `false` |
-| Filament Detection | `rfid_clear_stale` | Clear Spool Without Tag (`true` / `false`) | `false` |
-| Snapmaker Components | `gui_language` | Touchscreen Language (`stock` / `pl-PL` / `it-IT` / `pt-PT`) | `stock` |
-| Integrations | `skip_current_mcu_flash` | Skip Up-to-Date MCU Flash (`true` / `false`) | `false` |
-| Integrations | `spoolman_cache_reconcile` | Spoolman Card Cache Cleanup (`true` / `false`) | `true` |
-| Integrations | `spoolman_keep_tag_subtype` | Keep Tag Subtype (`true` / `false`) | `true` |
-| Integrations | `spoolman_fluidd_assign` | Assign Spool Selected in Fluidd (`true` / `false`) | `false` |
-| Integrations | `panda_wait_cooldown` | Panda Breath Cool-Down Wait (`enabled` / `disabled`) | `enabled` |
-| Print Preferences | `smart_flow_calibration` | Smart Flow Calibration (`disabled` / `enabled`) | `disabled` |
-| Print Preferences | `exhaust_manual_lock` | Exhaust Fan Manual Lock (`disabled` / `enabled`) | `disabled` |
-| Print Preferences | `exhaust_min_speed` | Exhaust Fan Minimum Speed (`0` / `10` / `20` / `30`) | `0` |
-| Tweaks | `host_temperature_sensor` | Mainboard Temperature Sensor (`disabled` / `enabled`) | `disabled` |
-| Tweaks | `z_accel` | Z Acceleration (`stock` / `300` / `200` / `100`) | `stock` |
-| Tweaks | `idle_timeout` | Idle Timeout (`stock` / `600` / `1200` / `1800` / `3600`) | `stock` |
-| Tweaks | `gcode_arcs` | Arc Resolution (`stock` / `fine`) | `stock` |
-| Tweaks | `shaper_graphs` | Input Shaper Graphs (`disabled` / `enabled`) | `disabled` |
+| Web | `host_power_actions` | Riavvia e spegni il sistema da Fluidd (`true` / `false`) | `true` |
+| Accesso remoto | `protect_cameras` | Proteggi i flussi video delle videocamere (`true` / `false`) | `false` |
+| Accesso remoto | `vpn_login_server` | URL facoltativo del server di controllo di Tailscale (`LOGIN_SERVER`) | — |
+| Rete | `hostname_mode` / `hostname` | Nome host (`stock` / `auto` / `override`) | `stock` |
+| Rete | `mdns_hostname_alias` | Alias mDNS del nome host (`true` / `false`) | `true` |
+| Rilevamento del filamento | `rfid_tag_writer` | Scrittore di tag RFID (`true` / `false`) | `false` |
+| Rilevamento del filamento | `rfid_clear_stale` | Cancella la bobina senza tag (`true` / `false`) | `false` |
+| Componenti Snapmaker | `gui_language` | Lingua del touchscreen (`stock` / `pl-PL` / `it-IT` / `pt-PT`) | `stock` |
+| Integrazioni | `skip_current_mcu_flash` | Salta la scrittura se il firmware della MCU è aggiornato (`true` / `false`) | `false` |
+| Integrazioni | `spoolman_cache_reconcile` | Pulizia della cache delle schede di Spoolman (`true` / `false`) | `true` |
+| Integrazioni | `spoolman_keep_tag_subtype` | Mantieni il sottotipo del tag (`true` / `false`) | `true` |
+| Integrazioni | `spoolman_fluidd_assign` | Assegna la bobina selezionata in Fluidd (`true` / `false`) | `false` |
+| Integrazioni | `panda_wait_cooldown` | Attendi il raffreddamento di Panda Breath (`enabled` / `disabled`) | `enabled` |
+| Preferenze di stampa | `smart_flow_calibration` | Calibrazione intelligente del flusso (`disabled` / `enabled`) | `disabled` |
+| Preferenze di stampa | `exhaust_manual_lock` | Blocco manuale della ventola di estrazione (`disabled` / `enabled`) | `disabled` |
+| Preferenze di stampa | `exhaust_min_speed` | Velocità minima della ventola di estrazione (`0` / `10` / `20` / `30`) | `0` |
+| Regolazioni | `host_temperature_sensor` | Sensore di temperatura della scheda madre (`disabled` / `enabled`) | `disabled` |
+| Regolazioni | `z_accel` | Accelerazione dell’asse Z (`stock` / `300` / `200` / `100`) | `stock` |
+| Regolazioni | `idle_timeout` | Tempo massimo di inattività (`stock` / `600` / `1200` / `1800` / `3600`) | `stock` |
+| Regolazioni | `gcode_arcs` | Risoluzione degli archi (`stock` / `fine`) | `stock` |
+| Regolazioni | `shaper_graphs` | Grafici di Input Shaper (`disabled` / `enabled`) | `disabled` |
 
 ### Rifiniture Wave 6.1 e verifica dell'originale `2.2.0.262` {#wave-61-polish-and-stock-220262-verification}
 

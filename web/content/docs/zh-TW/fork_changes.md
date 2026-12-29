@@ -17,6 +17,20 @@ title: "分支變更"
 - **Cloudflare Pages 防護**：[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) 限制為 `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`，因此分支推送不會執行上游文件部署。
 - **上游同步模式**：上游變更透過 `git merge upstream/develop` 整合，分支識別檔及移植的 PR 分支保留在上游提交之上。
 
+**`v1.1.0` 之後 `develop` 分支的變更** (`5f0b8790..80fd0fca`)
+
+- `OpenRFID#47` 當 UID 為空時，OpenRFID 會在原有次數限制內重試。掃描期間收到的新請求保留全部嘗試次數。
+- `#725` SpoolLink 會在 Moonraker 工作記錄中依料盤記錄耗材用量（`spool_usage`），單位為毫米。Moonraker 使用 `basic` 策略追蹤此歷史欄位。
+- `#1031` 透過 USB 進行 SSH 診斷時，系統會在背景等候 Dropbear 的識別訊息和 `eth0` 或 `wlan0` 上範圍為全域的 IPv4 位址（DHCP 指派或靜態設定），最多等候 90 秒。
+- `#1023` `#981` Firmware Config 在自身程序中判斷 `if_config` 條件，最多使用兩個執行緒進行讀取。
+- `stream-webrtc` 在連線提議中加入 `"iceServers": []`，讓 Fluidd `v1.39.0` 能轉送稍後收到的 ICE 候選項目。
+- `#553` `#1029` 指南介紹包含 Syncthing `v2.2.0` 在內的全部五個獨立套件，也說明 U1 如何使用內建攝影機錄製縮時影片，以及如何用 `fix_timelapse` 復原現有的影格。
+- 所有更新用戶端都會保留每個 `## Notice` 章節。舊版 OTA 用戶端會在下載前核對韌體來源網址。
+- OctoEverywhere 獨立套件從 `5.4.1` 升級至 `5.5.2`。
+- `OpenRFID#36` OpenRFID 可讀取 TigerTag 標籤上的第二種和第三種顏色。
+- `OpenRFID#42` OpenRFID 可辨識 Snapmaker 原廠的全部 18 種材料主類型，包括 `PEBA` 和 `TPE`。
+- `#1034` SpoolLink 測試嚴格查找元件，並驗證在沒有 Moonraker 的 `spoolman` 元件時，重新掃描卡片仍能重新載入料盤。
+
 ## ForgeU1 1.1.0 {#forgeu1-110}
 
 - ForgeU1 已同步 `upstream/develop` 至 `cf0fc0d8`。保留 HelixScreen `1.1.6`，並使用自有助理取代 `#1026`。
@@ -95,26 +109,26 @@ title: "分支變更"
 
 | 區段 | 鍵 / ID | 控制項 | 預設值 |
 |---|---|---|---|
-| Web | `protect_active_print` | Protect Active Prints（`true` / `false`） | `true` |
-| Web | `config_restore` | Extended Config Restore（`true` / `false`） | `true` |
-| Recovery（動作） | `export-extended-config` | Export Extended Config Backup（`tar -czhf`） | — |
-| Camera | `camera-internal-stream-mode` | Internal Camera Stream Mode（`webrtc` / `h264` / `mjpeg`） | `webrtc` |
-| Camera（連結） | `internal-camera-controls`、`usb-camera-controls` | `/webcam/control`、`/webcam2/control` | — |
-| Services（動作） | `restart-cameras` | Restart Camera Streams | — |
-| Integrations | `fork-firmware-upgrade` | Fork Firmware Updates (GitHub)（`none` / `stable` / `rolling`） | `none` |
-| Upgrades（動作） | `fork-firmware-upgrade-check`、`fork-firmware-upgrade-install` | 檢查並安裝 GitHub 發行版更新 | — |
-| Integrations | `spoolman_mirror_location` | Mirror Spoolman Location（現已顯示，選用 `PRINTER_NAME`） | `disabled` |
-| Integrations | `spoolman_duplicate_uid_guard` | Duplicate-UID Guard（`#694`） | `true` |
-| Integrations | `spoolman_extended_colors` | Extended Color Metadata（`#818`） | `true` |
-| Integrations | `spoolman_drop_logging` | Spool-ID Drop Diagnostics（`#1003`） | `false` |
-| Snapmaker Components | `openrfid_transport` | OpenRFID Moonraker Transport（`socket` / `http`） | `socket` |
-| Print Preferences | `pbo_safe_pause` | Print-by-Object Safe Pause（`enabled_2mm` / `enabled_5mm` / `disabled`） | `enabled_2mm` |
-| Tweaks | `klipper_hooks` | Klipper Lifecycle Hooks（`enabled` / `disabled`） | `enabled` |
-| Tweaks | `wlan_powersave_disable` | Disable Wi-Fi Power Save（`true` / `false`） | `true` |
-| Monitoring & Debugging | `service_supervisor` | Service Auto-Restart Supervisor（`true` / `false`） | `true` |
-| Monitoring & Debugging | `memory_status` | Extended Memory Status Panel（`true` / `false`） | `true` |
-| Status | `memory` | Memory & Cgroups 面板（`ext/*`、`oom_kill`、`memory.peak`） | — |
-| Troubleshooting（動作） | `collect-extended-diag` | Collect Extended Diagnostics（已遮蓋敏感資料的 tarball） | — |
+| Web | `protect_active_print` | 保護進行中的列印（`true` / `false`） | `true` |
+| Web | `config_restore` | 還原擴充設定（`true` / `false`） | `true` |
+| 復原（動作） | `export-extended-config` | 匯出擴充設定備份（`tar -czhf`） | — |
+| 攝影機 | `camera-internal-stream-mode` | 內建攝影機串流模式（`webrtc` / `h264` / `mjpeg`） | `webrtc` |
+| 攝影機（連結） | `internal-camera-controls`、`usb-camera-controls` | `/webcam/control`、`/webcam2/control` | — |
+| 服務（動作） | `restart-cameras` | 重新啟動攝影機串流 | — |
+| 整合 | `fork-firmware-upgrade` | 分支韌體更新（GitHub）（`none` / `stable` / `rolling`） | `none` |
+| 升級（動作） | `fork-firmware-upgrade-check`、`fork-firmware-upgrade-install` | 檢查並安裝 GitHub 發行版更新 | — |
+| 整合 | `spoolman_mirror_location` | 同步 Spoolman 位置（現已顯示，選用 `PRINTER_NAME`） | `disabled` |
+| 整合 | `spoolman_duplicate_uid_guard` | 防止 UID 重複（`#694`） | `true` |
+| 整合 | `spoolman_extended_colors` | 擴充色彩中繼資料（`#818`） | `true` |
+| 整合 | `spoolman_drop_logging` | 料盤 ID 遺失診斷（`#1003`） | `false` |
+| Snapmaker 元件 | `openrfid_transport` | OpenRFID 與 Moonraker 的傳輸方式（`socket` / `http`） | `socket` |
+| 列印偏好設定 | `pbo_safe_pause` | 逐物件列印安全暫停（`enabled_2mm` / `enabled_5mm` / `disabled`） | `enabled_2mm` |
+| 微調 | `klipper_hooks` | Klipper 生命週期掛鉤（`enabled` / `disabled`） | `enabled` |
+| 微調 | `wlan_powersave_disable` | 停用 Wi-Fi 省電模式（`true` / `false`） | `true` |
+| 監控與除錯 | `service_supervisor` | 服務自動重啟監控（`true` / `false`） | `true` |
+| 監控與除錯 | `memory_status` | 擴充記憶體狀態面板（`true` / `false`） | `true` |
+| 狀態 | `memory` | 記憶體與 cgroups 面板（`ext/*`、`oom_kill`、`memory.peak`） | — |
+| 疑難排解（動作） | `collect-extended-diag` | 收集擴充診斷資料（已遮蓋敏感資料的 tarball） | — |
 
 ## Wave 7 `u1control` 合約、AI 螢幕獨立性及模組化 API {#wave-7-u1control-contracts-ai-screen-independence-and-modular-apis}
 
@@ -173,27 +187,27 @@ Filament Manager 靜態頁面沒有 nginx `auth_request`，因為載入頁面時
 
 | 區段 | 鍵 / ID | 控制項 | 預設值 |
 |---|---|---|---|
-| Web | `host_power_actions` | Host Reboot and Shutdown from Fluidd（`true` / `false`） | `true` |
-| Remote Access | `protect_cameras` | Protect Camera Streams（`true` / `false`） | `false` |
-| Remote Access | `vpn_login_server` | Optional Tailscale Control Server URL（`LOGIN_SERVER`） | — |
-| Network | `hostname_mode` / `hostname` | Hostname（`stock` / `auto` / `override`） | `stock` |
-| Network | `mdns_hostname_alias` | mDNS Hostname Alias（`true` / `false`） | `true` |
-| Filament Detection | `rfid_tag_writer` | RFID Tag Writer（`true` / `false`） | `false` |
-| Filament Detection | `rfid_clear_stale` | Clear Spool Without Tag（`true` / `false`） | `false` |
-| Snapmaker Components | `gui_language` | Touchscreen Language（`stock` / `pl-PL` / `it-IT` / `pt-PT`） | `stock` |
-| Integrations | `skip_current_mcu_flash` | Skip Up-to-Date MCU Flash（`true` / `false`） | `false` |
-| Integrations | `spoolman_cache_reconcile` | Spoolman Card Cache Cleanup（`true` / `false`） | `true` |
-| Integrations | `spoolman_keep_tag_subtype` | Keep Tag Subtype（`true` / `false`） | `true` |
-| Integrations | `spoolman_fluidd_assign` | Assign Spool Selected in Fluidd（`true` / `false`） | `false` |
-| Integrations | `panda_wait_cooldown` | Panda Breath Cool-Down Wait（`enabled` / `disabled`） | `enabled` |
-| Print Preferences | `smart_flow_calibration` | Smart Flow Calibration（`disabled` / `enabled`） | `disabled` |
-| Print Preferences | `exhaust_manual_lock` | Exhaust Fan Manual Lock（`disabled` / `enabled`） | `disabled` |
-| Print Preferences | `exhaust_min_speed` | Exhaust Fan Minimum Speed（`0` / `10` / `20` / `30`） | `0` |
-| Tweaks | `host_temperature_sensor` | Mainboard Temperature Sensor（`disabled` / `enabled`） | `disabled` |
-| Tweaks | `z_accel` | Z Acceleration（`stock` / `300` / `200` / `100`） | `stock` |
-| Tweaks | `idle_timeout` | Idle Timeout（`stock` / `600` / `1200` / `1800` / `3600`） | `stock` |
-| Tweaks | `gcode_arcs` | Arc Resolution（`stock` / `fine`） | `stock` |
-| Tweaks | `shaper_graphs` | Input Shaper Graphs（`disabled` / `enabled`） | `disabled` |
+| Web | `host_power_actions` | 透過 Fluidd 重新啟動或關閉主機（`true` / `false`） | `true` |
+| 遠端存取 | `protect_cameras` | 保護攝影機串流（`true` / `false`） | `false` |
+| 遠端存取 | `vpn_login_server` | Tailscale 控制伺服器網址（選填）（`LOGIN_SERVER`） | — |
+| 網路 | `hostname_mode` / `hostname` | 主機名稱（`stock` / `auto` / `override`） | `stock` |
+| 網路 | `mdns_hostname_alias` | mDNS 主機名稱別名（`true` / `false`） | `true` |
+| 耗材偵測 | `rfid_tag_writer` | RFID 標籤寫入器（`true` / `false`） | `false` |
+| 耗材偵測 | `rfid_clear_stale` | 清除無標籤的料盤（`true` / `false`） | `false` |
+| Snapmaker 元件 | `gui_language` | 觸控螢幕語言（`stock` / `pl-PL` / `it-IT` / `pt-PT`） | `stock` |
+| 整合 | `skip_current_mcu_flash` | 略過韌體已是最新版的 MCU 燒錄（`true` / `false`） | `false` |
+| 整合 | `spoolman_cache_reconcile` | 清除 Spoolman 卡片快取（`true` / `false`） | `true` |
+| 整合 | `spoolman_keep_tag_subtype` | 保留標籤子類型（`true` / `false`） | `true` |
+| 整合 | `spoolman_fluidd_assign` | 指派在 Fluidd 中選取的料盤（`true` / `false`） | `false` |
+| 整合 | `panda_wait_cooldown` | 等待 Panda Breath 冷卻（`enabled` / `disabled`） | `enabled` |
+| 列印偏好設定 | `smart_flow_calibration` | 智慧流量校正（`disabled` / `enabled`） | `disabled` |
+| 列印偏好設定 | `exhaust_manual_lock` | 手動鎖定排風扇（`disabled` / `enabled`） | `disabled` |
+| 列印偏好設定 | `exhaust_min_speed` | 排風扇最低轉速（`0` / `10` / `20` / `30`） | `0` |
+| 微調 | `host_temperature_sensor` | 主機板溫度感測器（`disabled` / `enabled`） | `disabled` |
+| 微調 | `z_accel` | Z 軸加速度（`stock` / `300` / `200` / `100`） | `stock` |
+| 微調 | `idle_timeout` | 閒置逾時（`stock` / `600` / `1200` / `1800` / `3600`） | `stock` |
+| 微調 | `gcode_arcs` | 圓弧解析度（`stock` / `fine`） | `stock` |
+| 微調 | `shaper_graphs` | 輸入整形圖表（`disabled` / `enabled`） | `disabled` |
 
 ### Wave 6.1 修整與原廠 `2.2.0.262` 驗證 {#wave-61-polish-and-stock-220262-verification}
 

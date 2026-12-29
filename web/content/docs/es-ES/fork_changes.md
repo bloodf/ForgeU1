@@ -17,6 +17,20 @@ title: "Cambios de la bifurcación"
 - **Protección de Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) está limitado a `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` para que los envíos de la bifurcación no ejecuten los despliegues de documentación del proyecto original.
 - **Modelo de sincronización con el proyecto original**: Los cambios originales se integran mediante `git merge upstream/develop`, manteniendo los archivos de identidad de la bifurcación y las ramas de solicitudes incorporadas sobre los commits originales.
 
+**Cambios en `develop` después de `v1.1.0`** (`5f0b8790..80fd0fca`)
+
+- `OpenRFID#47` OpenRFID repite la lectura si el UID está vacío, hasta el límite habitual. Las solicitudes recibidas durante la lectura conservan todos sus intentos.
+- `#725` SpoolLink registra los milímetros consumidos por bobina en el historial de trabajos de Moonraker (`spool_usage`). Moonraker usa la estrategia `basic` para el seguimiento de este campo del historial.
+- `#1031` El diagnóstico de SSH por USB espera en segundo plano hasta 90 segundos a que Dropbear envíe su mensaje de identificación y `eth0` o `wlan0` tenga una dirección IPv4 de alcance global (por DHCP o estática).
+- `#1023` `#981` Firmware Config evalúa `if_config` en su propio proceso y usa como máximo dos hilos de lectura.
+- `stream-webrtc` incluye `"iceServers": []` en las ofertas para que Fluidd `v1.39.0` reenvíe los candidatos ICE que llegan más tarde.
+- `#553` `#1029` Las guías cubren los cinco paquetes independientes, incluido Syncthing `v2.2.0`. Explican cómo la U1 graba vídeos a intervalos con la cámara interna y cómo `fix_timelapse` puede recuperar fotogramas existentes.
+- Todos los clientes de actualización conservan todas las secciones `## Notice`. El cliente OTA antiguo comprueba la URL de origen del firmware antes de descargarlo.
+- El paquete independiente de OctoEverywhere pasa de `5.4.1` a `5.5.2`.
+- `OpenRFID#36` OpenRFID lee el segundo y el tercer color de las etiquetas TigerTag.
+- `OpenRFID#42` OpenRFID reconoce los 18 tipos de material de serie de Snapmaker, incluidos `PEBA` y `TPE`.
+- `#1034` Las pruebas de SpoolLink exigen una búsqueda estricta de componentes y comprueban que volver a leer la tarjeta recarga la bobina sin el componente `spoolman` de Moonraker.
+
 ## ForgeU1 1.1.0 {#forgeu1-110}
 
 - ForgeU1 incorpora los cambios de `upstream/develop` hasta `cf0fc0d8`. Conserva HelixScreen `1.1.6` y su propio asistente en lugar de `#1026`.

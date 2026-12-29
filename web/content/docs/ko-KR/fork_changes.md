@@ -17,6 +17,20 @@ title: "포크의 변경 사항"
 - **Cloudflare Pages 배포 제한**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml)은 `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`에서만 실행되므로 포크에 푸시해도 업스트림 문서 배포가 실행되지 않습니다.
 - **업스트림 동기화 방식**: `git merge upstream/develop`을 통해 업스트림 변경을 통합하고 포크 전용 파일과 가져온 PR 브랜치를 업스트림 커밋 위에 유지합니다.
 
+**`v1.1.0` 이후 `develop` 브랜치의 변경 사항** (`5f0b8790..80fd0fca`)
+
+- `OpenRFID#47` OpenRFID는 UID가 비어 있으면 기존 한도까지 읽기를 재시도합니다. 스캔 중에 들어온 요청은 시도 횟수가 차감되지 않습니다.
+- `#725` SpoolLink는 스풀별 사용량을 밀리미터 단위로 Moonraker 작업 기록(`spool_usage`)에 저장합니다. Moonraker는 이 작업 기록 필드에 `basic` 추적 전략을 사용합니다.
+- `#1031` USB를 통한 SSH 진단은 백그라운드에서 Dropbear 식별 메시지와 `eth0` 또는 `wlan0`의 전역 범위 IPv4 주소(DHCP 또는 고정)를 최대 90초 동안 기다립니다.
+- `#1023` `#981` Firmware Config는 자체 프로세스에서 `if_config`를 평가하고 읽기 스레드를 최대 2개로 제한합니다.
+- `stream-webrtc`는 Fluidd `v1.39.0`이 나중에 도착한 ICE 후보를 전달할 수 있도록 제안에 `"iceServers": []`를 포함합니다.
+- `#553` `#1029` 안내서는 Syncthing `v2.2.0`을 포함한 독립 패키지 5개를 모두 다룹니다. U1이 내장 카메라로 타임랩스를 촬영하는 방식과 `fix_timelapse`로 남아 있는 프레임을 복구하는 방법도 설명합니다.
+- 모든 업데이트 클라이언트가 각 `## Notice` 섹션을 유지합니다. 구형 OTA 클라이언트는 다운로드 전에 펌웨어 출처 URL을 확인합니다.
+- OctoEverywhere 독립 패키지를 `5.4.1`에서 `5.5.2`로 업데이트했습니다.
+- `OpenRFID#36` OpenRFID는 TigerTag 태그에서 두 번째와 세 번째 색상을 읽습니다.
+- `OpenRFID#42` OpenRFID는 `PEBA`와 `TPE`를 포함한 Snapmaker 표준 소재 18종을 모두 인식합니다.
+- `#1034` SpoolLink 테스트는 구성 요소를 엄격하게 조회하고 Moonraker의 `spoolman` 구성 요소가 없어도 카드를 다시 스캔하면 스풀이 다시 로드되는지 확인합니다.
+
 ## ForgeU1 1.1.0 {#forgeu1-110}
 
 - ForgeU1은 `upstream/develop`의 `cf0fc0d8`까지 변경 사항을 반영했습니다. HelixScreen `1.1.6`을 유지하고 `#1026` 대신 자체 도우미를 사용합니다.

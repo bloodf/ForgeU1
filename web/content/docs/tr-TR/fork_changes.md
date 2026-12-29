@@ -17,6 +17,20 @@ title: "Çatallamadaki değişiklikler"
 - **Cloudflare Pages koruması**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) yalnızca `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` için çalışır. Böylece çatallamaya yapılan gönderimler kaynak projenin belge dağıtımını tetiklemez.
 - **Kaynak projeyle eşitleme modeli**: Kaynaktaki değişiklikler `git merge upstream/develop` aracılığıyla alınır. Çatallamanın kimlik dosyaları ve taşınan PR dalları kaynak commit'lerin üzerinde kalır.
 
+**`v1.1.0` sonrasında `develop` dalındaki değişiklikler** (`5f0b8790..80fd0fca`)
+
+- `OpenRFID#47` OpenRFID, UID boşsa mevcut deneme sınırına kadar okumayı tekrarlar. Tarama sırasında gelen istekler tüm deneme haklarını korur.
+- `#725` SpoolLink, makara başına tüketimi milimetre cinsinden Moonraker iş geçmişine (`spool_usage`) kaydeder. Moonraker bu geçmiş alanı için `basic` izleme stratejisini kullanır.
+- `#1031` USB üzerinden SSH tanılaması, Dropbear tanıtım iletisini ve `eth0` veya `wlan0` üzerinde genel kapsamlı bir IPv4 adresini (DHCP ile atanmış veya statik) arka planda en fazla 90 saniye bekler.
+- `#1023` `#981` Firmware Config, `if_config` koşulunu kendi sürecinde değerlendirir ve okumalar için en fazla iki iş parçacığı kullanır.
+- `stream-webrtc`, Fluidd `v1.39.0` sonradan gelen ICE adaylarını iletebilsin diye tekliflere `"iceServers": []` ekler.
+- `#553` `#1029` Kılavuzlar, Syncthing `v2.2.0` dahil beş bağımsız paketi kapsar. U1’in dahili kamerayla nasıl aralıklı çekim yaptığını ve `fix_timelapse` ile mevcut karelerin nasıl kurtarılabileceğini açıklar.
+- Tüm güncelleme istemcileri her `## Notice` bölümünü korur. Eski OTA istemcisi, indirmeden önce ürün yazılımının kaynak URL’sini doğrular.
+- Bağımsız OctoEverywhere paketi `5.4.1` sürümünden `5.5.2` sürümüne yükseltildi.
+- `OpenRFID#36` OpenRFID, TigerTag etiketlerindeki ikinci ve üçüncü renkleri okur.
+- `OpenRFID#42` OpenRFID, `PEBA` ve `TPE` dahil 18 standart Snapmaker malzeme türünün tamamını tanır.
+- `#1034` SpoolLink testleri, bileşen aramasında katı kurallar uygular ve Moonraker’ın `spoolman` bileşeni olmadan kart tekrar tarandığında makaranın yeniden yüklendiğini doğrular.
+
 ## ForgeU1 1.1.0 {#forgeu1-110}
 
 - ForgeU1, `upstream/develop` dalındaki `cf0fc0d8` dahil tüm değişiklikleri aşağıdaki istisnalarla birleştirdi. HelixScreen `1.1.6` korundu ve `#1026` yerine ForgeU1’in kendi asistanı kullanılıyor.

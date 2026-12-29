@@ -17,6 +17,20 @@ title: Fork Changes
 - **Cloudflare Pages guard**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) is restricted to `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` so fork pushes do not run upstream docs deployments.
 - **Upstream sync model**: Upstream changes are integrated via `git merge upstream/develop`, keeping fork identity files and carried PR branches layered on top of upstream commits.
 
+**Changes on `develop` after `v1.1.0`** (`5f0b8790..80fd0fca`)
+
+- `OpenRFID#47` OpenRFID retries empty UID reads within the existing limit. Requests received during a scan keep all their attempts.
+- `#725` SpoolLink records millimetres per spool in the `spool_usage` job history field using Moonraker’s `basic` field tracker strategy.
+- `#1031` USB SSH diagnostics wait in the background for up to 90 seconds for the Dropbear banner and a global-scope IPv4 address on `eth0` or `wlan0` (DHCP or static).
+- `#1023` `#981` Firmware Config evaluates `if_config` in-process and limits concurrent reads to two workers.
+- `stream-webrtc` includes `"iceServers": []` in offers so Fluidd `v1.39.0` forwards late ICE candidates.
+- `#553` `#1029` The guides cover all five standalone packages, including Syncthing `v2.2.0`. They explain how the U1 records timelapses with the internal camera and how `fix_timelapse` can recover existing frames.
+- All update clients preserve every `## Notice` section. The legacy OTA updater checks the firmware source URL before downloading.
+- The standalone OctoEverywhere package moves from `5.4.1` to `5.5.2`.
+- `OpenRFID#36` OpenRFID reads the second and third colors on TigerTag tags.
+- `OpenRFID#42` OpenRFID recognizes all 18 standard Snapmaker material types, including `PEBA` and `TPE`.
+- `#1034` SpoolLink tests enforce strict component lookup and verify that rescanning a card reloads the spool without Moonraker’s `spoolman` component.
+
 ## ForgeU1 1.1.0
 
 - ForgeU1 includes changes through `upstream/develop` at `cf0fc0d8`. It keeps HelixScreen `1.1.6` and its own assistant in place of `#1026`.

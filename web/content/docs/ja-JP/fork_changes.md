@@ -17,6 +17,20 @@ title: "フォークでの変更"
 - **Cloudflare Pages の実行制限**：[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) は `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` に限定されるため、フォークへのプッシュで上流のドキュメントがデプロイされることはありません。
 - **上流との同期方式**：`git merge upstream/develop` で上流の変更を取り込みます。フォークの識別情報を持つファイルと取り込み済みの PR ブランチは、上流のコミットの上に重ねます。
 
+**`v1.1.0` 以降の `develop` の変更点** (`5f0b8790..80fd0fca`)
+
+- `OpenRFID#47` OpenRFID は UID が空の場合、従来の上限まで読み取りを再試行します。スキャン中に届いた要求には、規定の試行回数がすべて残ります。
+- `#725` SpoolLink はスプールごとの使用量をミリメートル単位で Moonraker のジョブ履歴（`spool_usage`）に記録します。Moonraker はこの履歴フィールドの追跡に `basic` 戦略を使用します。
+- `#1031` USB 経由の SSH 診断は、Dropbear の識別メッセージと `eth0` または `wlan0` に設定されるグローバルスコープの IPv4 アドレス（DHCP または静的設定）をバックグラウンドで最大 90 秒待ちます。
+- `#1023` `#981` Firmware Config は同一プロセス内で `if_config` を評価し、読み取り用のスレッドを最大 2 本に制限します。
+- `stream-webrtc` はオファーに `"iceServers": []` を含め、Fluidd `v1.39.0` が後から届く ICE 候補を転送できるようにします。
+- `#553` `#1029` ガイドでは Syncthing `v2.2.0` を含む全 5 種類の単体パッケージを扱います。U1 の内蔵カメラによるタイムラプス撮影と、`fix_timelapse` で残っているフレームを復旧する方法も説明します。
+- すべての更新クライアントが各 `## Notice` セクションを保持します。旧 OTA クライアントはダウンロード前にファームウェアの取得元 URL を確認します。
+- OctoEverywhere の単体パッケージを `5.4.1` から `5.5.2` に更新しました。
+- `OpenRFID#36` OpenRFID は TigerTag のタグから 2 色目と 3 色目を読み取ります。
+- `OpenRFID#42` OpenRFID は `PEBA` と `TPE` を含む Snapmaker 標準の全 18 種類の材料を認識します。
+- `#1034` SpoolLink のテストではコンポーネントを厳密に検索し、Moonraker の `spoolman` がなくてもカードの再スキャンでスプールを再読み込みできることを確認します。
+
 ## ForgeU1 1.1.0 {#forgeu1-110}
 
 - ForgeU1 は `upstream/develop` の `cf0fc0d8` までの変更を取り込みました。HelixScreen は `1.1.6` を維持し、`#1026` の代わりに独自のアシスタントを使用します。

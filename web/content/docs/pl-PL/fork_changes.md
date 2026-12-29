@@ -17,6 +17,20 @@ title: "Zmiany w forku"
 - **Ograniczenie wdrożeń Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) działa wyłącznie w `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`, więc wypchnięcie zmian do forka nie uruchamia wdrażania dokumentacji projektu źródłowego.
 - **Synchronizacja z projektem źródłowym**: Zmiany z projektu źródłowego trafiają do forka przez `git merge upstream/develop`. Pliki określające tożsamość forka i gałęzie przeniesionych pull requestów pozostają na wierzchu commitów źródłowych.
 
+**Zmiany w gałęzi `develop` po `v1.1.0`** (`5f0b8790..80fd0fca`)
+
+- `OpenRFID#47` OpenRFID ponawia odczyt pustego UID do dotychczasowego limitu. Żądania odebrane podczas skanowania zachowują pełną liczbę prób.
+- `#725` SpoolLink zapisuje zużycie w milimetrach dla każdej szpuli w historii zadań Moonraker (`spool_usage`). Moonraker stosuje strategię `basic` do śledzenia tego pola historii.
+- `#1031` Diagnostyka SSH przez USB czeka w tle do 90 sekund na komunikat identyfikacyjny Dropbear i adres IPv4 o zasięgu globalnym na interfejsie `eth0` lub `wlan0` (z DHCP lub statyczny).
+- `#1023` `#981` Firmware Config sprawdza `if_config` we własnym procesie i używa najwyżej dwóch wątków do odczytu.
+- `stream-webrtc` dodaje `"iceServers": []` do ofert, aby Fluidd `v1.39.0` przekazywał kandydatów ICE otrzymanych później.
+- `#553` `#1029` Poradniki opisują wszystkie pięć samodzielnych pakietów, w tym Syncthing `v2.2.0`. Wyjaśniają, jak U1 nagrywa filmy poklatkowe wbudowaną kamerą i jak `fix_timelapse` może odzyskać istniejące klatki.
+- Wszystkie programy aktualizujące zachowują każdą sekcję `## Notice`. Starszy klient OTA sprawdza źródłowy adres URL oprogramowania przed pobraniem.
+- Wersja samodzielnego pakietu OctoEverywhere zmienia się z `5.4.1` na `5.5.2`.
+- `OpenRFID#36` OpenRFID odczytuje drugi i trzeci kolor z etykiet TigerTag.
+- `OpenRFID#42` OpenRFID rozpoznaje wszystkie 18 fabrycznych typów materiałów Snapmaker, w tym `PEBA` i `TPE`.
+- `#1034` Testy SpoolLink wymagają ścisłego wyszukiwania komponentów i sprawdzają, czy ponowny odczyt karty przywraca szpulę bez komponentu `spoolman` w Moonraker.
+
 ## ForgeU1 1.1.0 {#forgeu1-110}
 
 - ForgeU1 zawiera zmiany z `upstream/develop` do rewizji `cf0fc0d8` włącznie. Zachowuje HelixScreen `1.1.6` i własnego asystenta zamiast `#1026`.

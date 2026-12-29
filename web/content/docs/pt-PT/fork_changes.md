@@ -17,6 +17,20 @@ O [ForgeU1](https://github.com/bloodf/ForgeU1) é um fork `GPL-3.0-or-later` de 
 - **Proteção Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) está limitado a `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` para que os envios do fork não executem publicações da documentação upstream.
 - **Modelo de sincronização upstream**: As alterações upstream são integradas através de `git merge upstream/develop`, mantendo os ficheiros de identidade do fork e os ramos de PR transportados em camadas sobre os commits upstream.
 
+**Alterações em `develop` após `v1.1.0`** (`5f0b8790..80fd0fca`)
+
+- `OpenRFID#47` O OpenRFID repete a leitura quando o UID está vazio, até ao limite habitual. Os pedidos recebidos durante a leitura mantêm todas as tentativas.
+- `#725` O SpoolLink regista o consumo em milímetros por bobina no histórico de trabalhos do Moonraker (`spool_usage`). O Moonraker usa a estratégia `basic` para acompanhar este campo do histórico.
+- `#1031` O diagnóstico de SSH via USB aguarda em segundo plano até 90 segundos a identificação do Dropbear e um endereço IPv4 de âmbito global em `eth0` ou `wlan0` (por DHCP ou estático).
+- `#1023` `#981` O Firmware Config avalia `if_config` no próprio processo e usa no máximo duas linhas de execução para leituras.
+- O `stream-webrtc` inclui `"iceServers": []` nas ofertas para que o Fluidd `v1.39.0` encaminhe os candidatos ICE que chegam mais tarde.
+- `#553` `#1029` Os guias cobrem os cinco pacotes independentes, incluindo o Syncthing `v2.2.0`. Explicam como a U1 grava vídeos a intervalos com a câmara interna e como o `fix_timelapse` pode recuperar fotogramas existentes.
+- Todos os clientes de atualização preservam todas as secções `## Notice`. O cliente OTA antigo verifica o URL de origem do firmware antes de o transferir.
+- O pacote independente do OctoEverywhere passa de `5.4.1` para `5.5.2`.
+- `OpenRFID#36` O OpenRFID lê a segunda e a terceira cor das etiquetas TigerTag.
+- `OpenRFID#42` O OpenRFID reconhece os 18 tipos de material originais da Snapmaker, incluindo `PEBA` e `TPE`.
+- `#1034` Os testes do SpoolLink exigem uma pesquisa estrita de componentes e verificam se uma nova leitura do cartão recarrega a bobina sem o componente `spoolman` do Moonraker.
+
 ## ForgeU1 1.1.0 {#forgeu1-110}
 
 - O ForgeU1 integra as alterações de `upstream/develop` até `cf0fc0d8`. Mantém o HelixScreen `1.1.6` e o assistente próprio em vez de `#1026`.
