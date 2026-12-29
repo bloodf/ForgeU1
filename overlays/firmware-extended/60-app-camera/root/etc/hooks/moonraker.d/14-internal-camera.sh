@@ -19,7 +19,15 @@ if [ "${1:-}" = "start" ]; then
         done
         return 0
     }
-    # Replace file $1 with stdin through a temporary file in the same directory.
+    # Print a new temporary file in a root-only directory on the same filesystem,
+    # so `lava` cannot swap it for a symlink.
+    _u1_int_mktemp() (
+        stage="${U1_HOOK_TMP_DIR:-/oem/.hook-tmp}"
+        { [ -d "$stage" ] || mkdir -m 700 "$stage"; } &&
+            [ ! -L "$stage" ] && [ -O "$stage" ] && chmod 700 "$stage" &&
+            mktemp "$stage/.tmp.XXXXXX"
+    )
+    # Replace file $1 with stdin.
     # The body is a subshell, so `tmp` does not leak.
     _u1_int_write() (
         if _u1_int_linked "$1" || [ -d "$1" ]; then
@@ -27,7 +35,7 @@ if [ "${1:-}" = "start" ]; then
             return 1
         fi
         tmp=""
-        mkdir -p "${1%/*}" && tmp=$(mktemp "${1%/*}/.tmp.XXXXXX") &&
+        mkdir -p "${1%/*}" && tmp=$(_u1_int_mktemp) &&
             cat > "$tmp" && chmod 644 "$tmp" &&
             { chown -h lava:lava "$tmp" 2>/dev/null || true; } &&
             mv -f "$tmp" "$1" && return 0
@@ -46,11 +54,13 @@ if [ "${1:-}" = "start" ]; then
             return 1
         fi
         [ ! -e "$1.bak" ] || return 0
-        tmp=$(mktemp "${1%/*}/.tmp.XXXXXX") &&
-            cp -p "$1" "$tmp" && chmod 644 "$tmp" &&
+        # The hard link pins the file, so `cp` cannot follow a symlink swapped in later.
+        tmp=$(_u1_int_mktemp) &&
+            ln -P "$1" "$tmp.src" && [ -f "$tmp.src" ] && [ ! -L "$tmp.src" ] &&
+            cp -p "$tmp.src" "$tmp" && rm -f "$tmp.src" && chmod 644 "$tmp" &&
             { chown -h lava:lava "$tmp" 2>/dev/null || true; } &&
             mv -n "$tmp" "$1.bak" && [ ! -e "$tmp" ] && return 0
-        [ -z "$tmp" ] || rm -f "$tmp"
+        [ -z "$tmp" ] || rm -f "$tmp" "$tmp.src"
         logger -s -p user.warning -t "moonraker[$$]" -- "Failed to back up $1"
         return 1
     )
@@ -127,5 +137,5 @@ EOF
 EOF
     fi
     unset _u1_int_ext_cfg _u1_int_mr_cfg _u1_int_helper _u1_int_driver _u1_int_mode
-    unset -f _u1_int_linked _u1_int_write _u1_int_backup
+    unset -f _u1_int_linked _u1_int_mktemp _u1_int_write _u1_int_backup
 fi

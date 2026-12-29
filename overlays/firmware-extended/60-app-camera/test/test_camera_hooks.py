@@ -33,6 +33,7 @@ class CameraHooksTest(unittest.TestCase):
                 self.extended = self.tmp / "printer_data/config/extended"
                 self.target = self.extended / "moonraker/camera.cfg"
                 self.backup = Path(f"{self.target}.bak")
+                self.staging = self.tmp / "staging"
                 self.target.parent.mkdir(parents=True)
                 self.config = self.extended / "extended2.cfg"
                 self.victim = self.tmp / "victim"
@@ -60,7 +61,7 @@ class CameraHooksTest(unittest.TestCase):
             . "$HOOK"
             after=$(set | grep -E "^(_u1_|tmp=)")
             [ "$before" = "$after" ] || echo "leaked: $after"
-            for name in linked write backup; do
+            for name in linked mktemp write backup; do
                 for prefix in _u1_int _u1_usb; do
                     if type "${prefix}_$name" >/dev/null 2>&1; then echo "leaked: ${prefix}_$name"; fi
                 done
@@ -73,6 +74,7 @@ class CameraHooksTest(unittest.TestCase):
             "HOOK": str(HOOKS / self.hook),
             "U1_EXTENDED_CFG": str(self.config),
             "U1_EXTENDED_CONFIG_BIN": str(EXTENDED_CONFIG),
+            "U1_HOOK_TMP_DIR": str(self.staging),
             self.variable: str(self.target),
         })
         self.assertEqual(result.stdout, "sourced\n")
@@ -92,8 +94,9 @@ class CameraHooksTest(unittest.TestCase):
                 self.assertEqual(text.count("[webcam "), 1)
                 self.assertEqual(stat.S_IMODE(self.target.stat().st_mode), 0o644)
             self.assertFalse(self.backup.exists())
+            self.assertEqual(stat.S_IMODE(self.staging.stat().st_mode), 0o700)
             for line in self.chown_log.read_text().splitlines():
-                self.assertTrue(line.startswith(f"-h lava:lava {self.target.parent}/.tmp."), line)
+                self.assertTrue(line.startswith(f"-h lava:lava {self.staging}/.tmp."), line)
 
     def test_disabled(self):
         for _ in self.each_camera():
@@ -123,6 +126,8 @@ class CameraHooksTest(unittest.TestCase):
                 self.run_hook(driver=driver)
                 self.assertEqual(self.backup.read_text(), UNMANAGED)
                 self.assertEqual(stat.S_IMODE(self.backup.stat().st_mode), 0o644)
+                for line in self.chown_log.read_text().splitlines():
+                    self.assertTrue(line.startswith(f"-h lava:lava {self.staging}/.tmp."), line)
                 self.assertIn("# Managed by ", self.target.read_text())
                 self.target.write_text("[webcam other]\n")
                 self.run_hook(driver=driver)
@@ -163,6 +168,30 @@ class CameraHooksTest(unittest.TestCase):
                 self.assertEqual(self.target.read_text(), UNMANAGED)
                 self.assertFalse(self.backup.exists())
                 self.assertFalse(self.chown_log.exists())
+
+    def test_refuses_symlinked_staging_directory(self):
+        for old, warning in (("# Managed by test\n", "Failed to write"), (UNMANAGED, "Failed to back up")):
+            for _ in self.each_camera():
+                real = self.tmp / "real"
+                real.mkdir(mode=0o755)
+                self.staging.symlink_to(real)
+                self.target.write_text(old)
+                self.assertIn(warning, self.run_hook())
+                self.assertEqual(self.target.read_text(), old)
+                self.assertEqual(stat.S_IMODE(real.stat().st_mode), 0o755)
+                self.assertEqual(list(real.iterdir()), [])
+                self.assertFalse(self.backup.exists())
+                self.assertFalse(self.chown_log.exists())
+
+    def test_backup_does_not_copy_a_swapped_in_symlink(self):
+        for _ in self.each_camera():
+            self.target.write_text(UNMANAGED)
+            # Swap the config for a symlink after the hook has checked it.
+            self.stub("ln", f'rm -f "{self.target}"; /bin/ln -s "{self.victim}" "{self.target}"; exec /bin/ln "$@"')
+            self.assertIn("Failed to back up", self.run_hook())
+            self.assertFalse(self.backup.exists())
+            self.assertFalse(self.chown_log.exists())
+            self.assert_victim_untouched()
 
     def test_failed_write_keeps_config_and_removes_temporary_file(self):
         for command in ("mktemp", "chmod", "mv"):

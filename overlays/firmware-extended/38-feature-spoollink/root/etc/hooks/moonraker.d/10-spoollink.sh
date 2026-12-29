@@ -25,15 +25,19 @@ if [ "$1" = start ]; then
         done
         return 0
     }
-    # Replace file $1 with stdin through a temporary file in the same directory.
-    # The body is a subshell, so `tmp` does not leak.
+    # Replace file $1 with stdin. The temporary file stays in a root-only directory
+    # on the same filesystem, so `lava` cannot swap it for a symlink.
+    # The body is a subshell, so its variables do not leak.
     _spoollink_write() (
         if _spoollink_linked "$1" || [ -d "$1" ]; then
             logger -s -p user.warning -t "moonraker[$$]" -- "Refusing to write $1: symlink in path or not a file"
             return 1
         fi
+        stage="${U1_HOOK_TMP_DIR:-/oem/.hook-tmp}"
         tmp=""
-        mkdir -p "${1%/*}" && tmp=$(mktemp "${1%/*}/.tmp.XXXXXX") &&
+        { [ -d "$stage" ] || mkdir -m 700 "$stage"; } &&
+            [ ! -L "$stage" ] && [ -O "$stage" ] && chmod 700 "$stage" &&
+            mkdir -p "${1%/*}" && tmp=$(mktemp "$stage/.tmp.XXXXXX") &&
             cat > "$tmp" && chmod 644 "$tmp" &&
             { chown -h lava:lava "$tmp" 2>/dev/null || true; } &&
             mv -f "$tmp" "$1" && return 0

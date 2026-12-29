@@ -27,6 +27,7 @@ class MoonrakerHookTest(unittest.TestCase):
         self.extended.mkdir(parents=True)
         self.target = self.extended / "moonraker/spoollink.cfg"
         self.cache = self.extended / "spoollink"
+        self.staging = self.tmp / "staging"
         self.chown_log = self.tmp / "chown.log"
         self.chown_log.touch()
         (self.tmp / "bin").mkdir()
@@ -59,6 +60,7 @@ class MoonrakerHookTest(unittest.TestCase):
             "U1_EXTENDED_CONFIG_BIN": str(EXTENDED_CONFIG),
             "U1_SPOOLLINK_MOONRAKER_CFG": str(self.target),
             "U1_SPOOLLINK_CACHE_DIR": str(self.cache),
+            "U1_HOOK_TMP_DIR": str(self.staging),
         })
         self.assertEqual(result.stdout, "sourced\n")
         self.assertEqual(list(self.tmp.rglob(".tmp.*")), [])
@@ -73,7 +75,8 @@ class MoonrakerHookTest(unittest.TestCase):
         self.assertEqual(stat.S_IMODE(self.target.stat().st_mode), 0o644)
         cache_chown, target_chown = self.chown_log.read_text().splitlines()
         self.assertEqual(cache_chown, f"-h lava:lava {self.cache}")
-        self.assertTrue(target_chown.startswith(f"-h lava:lava {self.target.parent}/.tmp."))
+        self.assertTrue(target_chown.startswith(f"-h lava:lava {self.staging}/.tmp."))
+        self.assertEqual(stat.S_IMODE(self.staging.stat().st_mode), 0o700)
         self.assertEqual(self.run_hook(host=""), "")
         self.assertFalse(self.target.exists())
 
@@ -87,6 +90,16 @@ class MoonrakerHookTest(unittest.TestCase):
         self.assertTrue(self.target.is_symlink())
         self.assertEqual(victim.read_text(), "root only\n")
         self.assertEqual(stat.S_IMODE(victim.stat().st_mode), 0o600)
+        self.assertEqual(self.chown_log.read_text().splitlines(), [f"-h lava:lava {self.cache}"])
+
+    def test_refuses_symlinked_staging_directory(self):
+        victim = self.tmp / "victim"
+        victim.mkdir(mode=0o755)
+        self.staging.symlink_to(victim)
+        self.assertIn("Failed to write", self.run_hook())
+        self.assertFalse(self.target.exists())
+        self.assertEqual(stat.S_IMODE(victim.stat().st_mode), 0o755)
+        self.assertEqual(list(victim.iterdir()), [])
         self.assertEqual(self.chown_log.read_text().splitlines(), [f"-h lava:lava {self.cache}"])
 
     def test_refuses_symlinked_cache_dir(self):

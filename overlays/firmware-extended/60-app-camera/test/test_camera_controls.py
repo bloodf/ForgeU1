@@ -204,6 +204,7 @@ class CameraControlsTest(unittest.TestCase):
                 **os.environ,
                 "U1_EXTENDED_CFG": ext_cfg,
                 "U1_USB_CAMERA_CFG": mr_cfg,
+                "U1_HOOK_TMP_DIR": os.path.join(tmp, "staging"),
                 "U1_EXTENDED_CONFIG_BIN": str(ext_cfg_py),
             }
             # Legacy migration: old [webcam usb_h264] / [webcam usb_mjpeg] collapses to
@@ -280,6 +281,7 @@ class CameraControlsTest(unittest.TestCase):
                 **os.environ,
                 "U1_EXTENDED_CFG": ext_cfg,
                 "U1_INTERNAL_CAMERA_CFG": mr_cfg,
+                "U1_HOOK_TMP_DIR": os.path.join(tmp, "staging"),
                 "U1_EXTENDED_CONFIG_BIN": str(ext_cfg_py),
             }
             # Legacy migration: old [webcam h264] + [webcam case] collapses to single [webcam case]

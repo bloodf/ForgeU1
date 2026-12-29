@@ -44,6 +44,7 @@ class HooksTest(unittest.TestCase):
                 "U1_EXTENDED_CFG": ext_cfg,
                 "U1_DEFECT_JSON": defect_json,
                 "U1_REMOTE_SCREEN_VIEW_ONLY_FLAG": vo_flag,
+                "U1_HOOK_TMP_DIR": os.path.join(tmp, "staging"),
                 "U1_EXTENDED_CONFIG_BIN": str(ext_cfg_py),
             }
             subprocess.run(["sh", "-c", f'set -- start; . "{HOOKS}/moonraker.d/20-u1-apis.sh"'], env=env, check=True)
@@ -91,6 +92,7 @@ class HooksTest(unittest.TestCase):
                 "PATH": f"{bin_dir}:{os.environ.get('PATH', '')}",
                 "U1_EXTENDED_CFG": ext_cfg,
                 "U1_DEFECT_JSON": defect_json,
+                "U1_HOOK_TMP_DIR": os.path.join(tmp, "staging"),
                 "U1_EXTENDED_CONFIG_BIN": str(ext_cfg_py),
             }
             subprocess.run(
@@ -123,6 +125,7 @@ class HooksTest(unittest.TestCase):
                     **os.environ,
                     "PATH": f"{bin_dir}:{os.environ.get('PATH', '')}",
                     "U1_DEFECT_JSON": str(defect_json),
+                    "U1_HOOK_TMP_DIR": os.path.join(tmp, "staging"),
                     "U1_EXTENDED_CONFIG_BIN": str(pathlib.Path(tmp, "missing")),
                 }
                 subprocess.run(
@@ -133,7 +136,7 @@ class HooksTest(unittest.TestCase):
                 self.assertTrue(defect_json.is_file())
                 directory, file = log_file.read_text(encoding="utf-8").splitlines()
                 self.assertEqual(directory, f"-h lava:lava {defect_json.parent}")
-                self.assertTrue(file.startswith(f"-h lava:lava {defect_json.parent}/.tmp."), file)
+                self.assertTrue(file.startswith(f"-h lava:lava {tmp}/staging/.tmp."), file)
 
     def test_hooks_refuse_symlinks_and_leak_nothing(self):
         hooks = (
@@ -152,11 +155,12 @@ class HooksTest(unittest.TestCase):
             echo sourced
         '''
         for hook, variable, directory in hooks:
-            for case in ("none", "target", "dangling", "directory", "parent"):
+            for case in ("none", "target", "dangling", "directory", "parent", "staging"):
                 with self.subTest(hook=hook, case=case), tempfile.TemporaryDirectory() as name:
                     tmp = pathlib.Path(name)
                     target = tmp / "printer_data/config" / directory / "target"
                     victim = tmp / "victim"
+                    staging = tmp / "staging"
                     chown_log = tmp / "chown.log"
                     chown_log.touch()
                     (tmp / "bin").mkdir()
@@ -165,13 +169,14 @@ class HooksTest(unittest.TestCase):
                         stub = tmp / "bin" / command
                         stub.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
                         stub.chmod(0o755)
-                    link = {"directory": target.parent, "parent": tmp / "printer_data/config"}.get(case, target)
-                    link.parent.mkdir(parents=True)
+                    link = {"directory": target.parent, "parent": tmp / "printer_data/config",
+                            "staging": staging}.get(case, target)
+                    link.parent.mkdir(parents=True, exist_ok=True)
                     if case == "target":
                         victim.write_text("root only\n", encoding="utf-8")
                         victim.chmod(0o600)
-                    elif case in ("directory", "parent"):
-                        victim.mkdir()
+                    elif case in ("directory", "parent", "staging"):
+                        victim.mkdir(mode=0o755)
                     if case != "none":
                         link.symlink_to(victim)
                     env = {k: v for k, v in os.environ.items() if k != "tmp"}
@@ -180,6 +185,7 @@ class HooksTest(unittest.TestCase):
                         "HOOK": str(HOOKS / hook),
                         "U1_EXTENDED_CONFIG_BIN": str(tmp / "missing"),
                         "U1_REMOTE_SCREEN_VIEW_ONLY_FLAG": str(tmp / "view-only"),
+                        "U1_HOOK_TMP_DIR": str(staging),
                         variable: str(target),
                     })
                     result = subprocess.run(["sh", "-c", script], env=env, capture_output=True, text=True, check=True)
@@ -188,6 +194,9 @@ class HooksTest(unittest.TestCase):
                     if case == "none":
                         self.assertNotIn("Refusing", result.stderr)
                         self.assertEqual(target.stat().st_mode & 0o777, 0o644)
+                        self.assertEqual(staging.stat().st_mode & 0o777, 0o700)
+                        file = chown_log.read_text(encoding="utf-8").splitlines()[-1]
+                        self.assertTrue(file.startswith(f"-h lava:lava {staging}/.tmp."), file)
                         continue
                     self.assertTrue(link.is_symlink())
                     self.assertEqual(chown_log.read_text(encoding="utf-8"), "")
@@ -195,6 +204,11 @@ class HooksTest(unittest.TestCase):
                         # The AI hooks leave any existing file alone, so they do not warn.
                         self.assertEqual(victim.read_text(encoding="utf-8"), "root only\n")
                         self.assertEqual(victim.stat().st_mode & 0o777, 0o600)
+                    elif case == "staging":
+                        self.assertIn("Failed to write", result.stderr)
+                        self.assertFalse(target.exists())
+                        self.assertEqual(victim.stat().st_mode & 0o777, 0o755)
+                        self.assertEqual(list(victim.iterdir()), [])
                     else:
                         self.assertIn("Refusing to write", result.stderr)
                         if case == "dangling":
