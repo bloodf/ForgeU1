@@ -20,6 +20,7 @@ O [ForgeU1](https://github.com/bloodf/ForgeU1) é um fork `GPL-3.0-or-later` de 
 ## ForgeU1 develop {#forgeu1-develop}
 
 - Em `64-app-openrfid`, o OpenRFID reconhece o código de material Creality `01004` como Hyper Stardust PLA. Indica `0` na temperatura e no tempo de secagem porque o perfil não especifica dados de secagem.
+- O HelixScreen foi atualizado de `1.1.6` para `1.1.7`. A nova versão inclui correções upstream nos ecrãs de input shaper e parafusos da mesa da U1 e impede mover a cabeça a partir do ecrã de movimento durante uma impressão. Se o HelixScreen já estiver instalado, execute **Atualizar o HelixScreen** no Firmware Config depois de atualizar o firmware. Não testado numa U1 física.
 
 ## ForgeU1 1.3.0 {#forgeu1-130}
 

@@ -20,6 +20,7 @@ title: "Çatallamadaki değişiklikler"
 ## ForgeU1 develop {#forgeu1-develop}
 
 - `64-app-openrfid` içinde OpenRFID, Creality `01004` malzeme kodunu Hyper Stardust PLA olarak tanır. Profil kurutma verisi belirtmediği için hem kurutma sıcaklığını hem de kurutma süresini `0` olarak bildirir.
+- HelixScreen `1.1.6` sürümünden `1.1.7` sürümüne güncellendi. Yeni sürüm, U1 input shaper ve tabla vidası ekranları için kaynak proje düzeltmelerini içerir ve baskı sırasında hareket ekranından kafanın hareket ettirilmesini engeller. HelixScreen zaten yüklüyse, donanım yazılımını güncelledikten sonra Firmware Config içinde **HelixScreen'i güncelle** eylemini çalıştırın. Fiziksel bir U1 üzerinde test edilmedi.
 
 ## ForgeU1 1.3.0 {#forgeu1-130}
 

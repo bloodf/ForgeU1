@@ -20,6 +20,7 @@ title: "分支更改"
 ## ForgeU1 develop {#forgeu1-develop}
 
 - 在 `64-app-openrfid` 中，OpenRFID 将 Creality 材料代码 `01004` 识别为 Hyper Stardust PLA。由于该配置文件未指定烘干数据，它将烘干温度和烘干时间都报告为 `0`。
+- HelixScreen 从 `1.1.6` 更新到 `1.1.7`。新版本包含针对 U1 输入整形和热床螺丝界面的上游修复，并阻止在打印过程中从运动界面移动打印头。如果已安装 HelixScreen，请在更新固件后于 Firmware Config 中执行**升级 HelixScreen**。尚未在 U1 真机上测试。
 
 ## ForgeU1 1.3.0 {#forgeu1-130}
 

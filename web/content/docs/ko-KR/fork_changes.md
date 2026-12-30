@@ -20,6 +20,7 @@ title: "포크의 변경 사항"
 ## ForgeU1 develop {#forgeu1-develop}
 
 - `64-app-openrfid`에서 OpenRFID가 Creality 재료 코드 `01004`를 Hyper Stardust PLA로 인식합니다. 프로필에 건조 데이터가 지정되어 있지 않으므로 건조 온도와 건조 시간을 모두 `0`으로 보고합니다.
+- HelixScreen을 `1.1.6`에서 `1.1.7`로 업데이트했습니다. 새 버전에는 U1의 입력 셰이퍼 화면과 베드 나사 화면에 대한 업스트림 수정이 포함되며, 출력 중에는 이동 화면에서 헤드를 움직일 수 없습니다. HelixScreen이 이미 설치되어 있으면 펌웨어를 업데이트한 후 Firmware Config에서 **HelixScreen 업그레이드**를 실행하세요. 실제 U1에서는 테스트하지 않았습니다.
 
 ## ForgeU1 1.3.0 {#forgeu1-130}
 
