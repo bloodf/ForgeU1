@@ -17,8 +17,11 @@ title: "שינויים במזלג"
 - **הגבלת Cloudflare Pages**: ‏[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) מוגבל ל־`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` כך שדחיפה למזלג לא תפרוס את התיעוד של מאגר המקור.
 - **שיטת הסנכרון עם מאגר המקור**: שינויים ממאגר המקור משולבים דרך `git merge upstream/develop`. קובצי זהות המזלג והענפים של בקשות המיזוג שמשולבות בו נשארים מעל לקומיטים ממאגר המקור.
 
-**שינויים בענף `develop` אחרי `v1.1.0`** (`5f0b8790..a841d8fd`)
+**שינויים בענף `develop` אחרי `v1.1.0`** (`5f0b8790..aa423d7d`)
 
+- `64-app-openrfid` כולל את `OpenRFID#40` (מבנה OpenTag3D 2.004, כך שתגיות 2.004 כבר לא רושמות אזהרה על גרסה חדשה יותר) ואת `OpenRFID#31` (עדכון למסד הנתונים של TigerTag שמוסיף 17 חומרים ו־20 מותגים).
+- ה־hooks של השירותים שרצים כ־root (`38-feature-spoollink`, `46-feature-u1-apis`, `60-app-camera`) ושמירת ה־Wi-Fi (`49-feature-wifi-persistence`) מכינים קבצים זמניים ב־`/oem/.hook-tmp` (`0700`), שנגיש רק ל־root ונמצא מחוץ לתיקיות בבעלות `lava`. ה־hooks של המצלמה מקבעים תצורה קיימת באמצעות קישור קשיח לפני העתקת גיבויי `.bak`.
+- `S49extended-config` ו־`S49modular-layer` מסנכרנים את קובצי ברירת המחדל באמצעות `sync-extended-config`, ומדלגים על נתיבים שבהם `printer_data`, `config`, `extended` או תת־תיקייה הם קישור סמלי, והשחזור (recovery) מדלג על כל רשומת `extended.backup.N` קיימת, כולל קישורים סמליים. שחזור התצורה ב־`firmware-config.py` מכין את הקבצים ב־`/oem/.firmware-config-restore` (`0700`), שנגיש רק ל־root, משתמש ב־`lchown` ומסרב לקישורים סמליים ביעדי ההכנה או ההחלפה. בהרצה כ־root, `extended-config.py` מסרב לקובצי תצורה שהם קישורים סמליים וקורא ל־`fchown` רק על קובצי נעילה שהוא יוצר באופן בלעדי. הוא גם דוחה קבצים לא רגילים, כגון FIFO, בעת קריאה או נעילה. ה־CI של pull requests מריץ את `test_extended_config_sync.py`.
 - `67-app-monitoring` מעדכן את `prometheus-klipper-exporter` לגרסה `v0.19.0`, שכוללת במעלה הזרם את אוספי הנתונים של U1, ושומר את אימות ה־hex של צבע הפילמנט מ־ForgeU1. שאר הקריאות של אקסטרודר מיוצאות גם כש־`temperature` חסר או `null`, שדות חסרים מושמטים ואפסים שדווחו נשמרים.
 - `60-app-camera` משליך פריימים עודפים של V4L2 לפני הקידוד, כך שזרמי המצלמה הפנימית שומרים על קצב הפריימים המבוקש.
 - סקריפטי ה־init של המסך המרוחק, OpenRFID, הענן, ה־VPN ומייצא Prometheus מדווחים `FAIL` כשאי אפשר להפעיל את הדמון, ו־`extended-pkg` מדווח על כשל כשהוא לא מצליח להסיר חבילה.

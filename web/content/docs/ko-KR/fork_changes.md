@@ -17,8 +17,11 @@ title: "포크의 변경 사항"
 - **Cloudflare Pages 배포 제한**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml)은 `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`에서만 실행되므로 포크에 푸시해도 업스트림 문서 배포가 실행되지 않습니다.
 - **업스트림 동기화 방식**: `git merge upstream/develop`을 통해 업스트림 변경을 통합하고 포크 전용 파일과 가져온 PR 브랜치를 업스트림 커밋 위에 유지합니다.
 
-**`v1.1.0` 이후 `develop` 브랜치의 변경 사항** (`5f0b8790..a841d8fd`)
+**`v1.1.0` 이후 `develop` 브랜치의 변경 사항** (`5f0b8790..aa423d7d`)
 
+- `64-app-openrfid`에는 `OpenRFID#40`(OpenTag3D 2.004 레이아웃으로, 2.004 태그에서 더 새로운 버전 경고가 더 이상 기록되지 않음)과 `OpenRFID#31`(재료 17개와 브랜드 20개를 추가하는 TigerTag 데이터베이스 업데이트)이 포함됩니다.
+- root로 실행되는 서비스 훅(`38-feature-spoollink`, `46-feature-u1-apis`, `60-app-camera`)과 Wi-Fi 설정 유지(`49-feature-wifi-persistence`)는 `lava` 소유 디렉터리 밖의 root 전용 `/oem/.hook-tmp` (`0700`)에서 임시 파일을 준비합니다. 카메라 훅은 `.bak` 백업을 복사하기 전에 기존 설정을 하드 링크로 고정합니다.
+- `S49extended-config`와 `S49modular-layer`는 `sync-extended-config`로 기본 파일을 동기화하며 `printer_data`, `config`, `extended` 또는 하위 폴더가 심볼릭 링크인 경로는 건너뛰고, 복구는 심볼릭 링크를 포함해 기존의 모든 `extended.backup.N` 항목을 건너뜁니다. `firmware-config.py`의 설정 복원은 root 전용 `/oem/.firmware-config-restore` (`0700`)에서 파일을 준비하고 `lchown`을 사용하며, 준비 대상이나 교체 대상의 심볼릭 링크를 거부합니다. root로 실행하면 `extended-config.py`는 심볼릭 링크인 설정 파일을 거부하고, 직접 배타적으로 생성한 잠금 파일에만 `fchown`을 호출합니다. 또한 읽거나 잠글 때 FIFO처럼 일반 파일이 아닌 것은 거부합니다. 풀 리퀘스트 CI는 `test_extended_config_sync.py`를 실행합니다.
 - `67-app-monitoring`에서 `prometheus-klipper-exporter`를 U1 수집기가 업스트림에 포함된 `v0.19.0`으로 업데이트하고, ForgeU1의 필라멘트 색상 16진수 검증은 유지합니다. `temperature`가 없거나 `null`이어도 익스트루더의 다른 값을 내보내며, 없는 필드는 생략하고 보고된 0은 유지합니다.
 - `60-app-camera`는 인코딩 전에 초과 V4L2 프레임을 버려, 내장 카메라 스트림이 요청한 프레임 속도를 유지합니다.
 - 원격 화면, OpenRFID, 클라우드, VPN, Prometheus 익스포터의 init 스크립트는 데몬을 실행할 수 없으면 `FAIL`을 보고하고, `extended-pkg`는 패키지를 제거할 수 없으면 실패를 보고합니다.

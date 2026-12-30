@@ -17,8 +17,11 @@ title: Fork Changes
 - **Cloudflare Pages guard**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) is restricted to `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` so fork pushes do not run upstream docs deployments.
 - **Upstream sync model**: Upstream changes are integrated via `git merge upstream/develop`, keeping fork identity files and carried PR branches layered on top of upstream commits.
 
-**Changes on `develop` after `v1.1.0`** (`5f0b8790..a841d8fd`)
+**Changes on `develop` after `v1.1.0`** (`5f0b8790..aa423d7d`)
 
+- `64-app-openrfid` carries `OpenRFID#40` (the OpenTag3D 2.004 layout, so 2.004 tags no longer log a newer-version warning) and `OpenRFID#31` (a TigerTag database update that adds 17 materials and 20 brands).
+- Root service hooks (`38-feature-spoollink`, `46-feature-u1-apis`, `60-app-camera`) and Wi-Fi persistence (`49-feature-wifi-persistence`) stage temporary files in the root-only `/oem/.hook-tmp` (`0700`), outside `lava`-owned directories. Camera hooks pin an existing config with a hard link before copying `.bak` backups.
+- `S49extended-config` and `S49modular-layer` sync defaults with `sync-extended-config`, skipping symlinked `printer_data`, `config`, `extended` or subfolder paths, and recovery skips any existing `extended.backup.N` entry, including symlinks. Config restore in `firmware-config.py` stages in the root-only `/oem/.firmware-config-restore` (`0700`), uses `lchown`, and refuses symlinks at the staging or swap targets. When run as root, `extended-config.py` refuses symlinked configs and only calls `fchown` on lock files that it exclusively creates. It also rejects non-regular files such as FIFOs when reading or locking. Pull request CI runs `test_extended_config_sync.py`.
 - `67-app-monitoring` updates `prometheus-klipper-exporter` to `v0.19.0`, which carries the U1 collectors upstream, and keeps ForgeU1’s filament color hex validation. It exports an extruder’s other readings when `temperature` is missing or `null`, omits missing fields and keeps reported zeroes.
 - `60-app-camera` drops excess V4L2 frames before encoding, so internal camera streams hold the requested frame rate.
 - The remote screen, OpenRFID, cloud, VPN and Prometheus exporter init scripts report `FAIL` when the daemon cannot be launched, and `extended-pkg` reports a failure when it cannot remove a package.

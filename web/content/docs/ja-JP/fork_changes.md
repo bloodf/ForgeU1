@@ -17,8 +17,11 @@ title: "フォークでの変更"
 - **Cloudflare Pages の実行制限**：[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) は `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` に限定されるため、フォークへのプッシュで上流のドキュメントがデプロイされることはありません。
 - **上流との同期方式**：`git merge upstream/develop` で上流の変更を取り込みます。フォークの識別情報を持つファイルと取り込み済みの PR ブランチは、上流のコミットの上に重ねます。
 
-**`v1.1.0` 以降の `develop` の変更点** (`5f0b8790..a841d8fd`)
+**`v1.1.0` 以降の `develop` の変更点** (`5f0b8790..aa423d7d`)
 
+- `64-app-openrfid` は `OpenRFID#40`（OpenTag3D 2.004 のレイアウトに対応し、2.004 のタグで新しいバージョンの警告が記録されなくなります）と `OpenRFID#31`（17 種類の材料と 20 のブランドを追加する TigerTag データベースの更新）を取り込んでいます。
+- root で実行されるサービスフック（`38-feature-spoollink`, `46-feature-u1-apis`, `60-app-camera`）と Wi-Fi の永続化（`49-feature-wifi-persistence`）は、`lava` が所有するディレクトリの外にある root 専用の `/oem/.hook-tmp` (`0700`) で一時ファイルを準備します。カメラのフックは、`.bak` バックアップをコピーする前に、既存の設定をハードリンクで固定します。
+- `S49extended-config` と `S49modular-layer` は `sync-extended-config` でデフォルトファイルを同期し、`printer_data`, `config`, `extended` またはサブフォルダーがシンボリックリンクになっているパスはスキップします。リカバリーは、シンボリックリンクを含め、既存の `extended.backup.N` エントリをすべてスキップします。`firmware-config.py` の設定の復元は、root 専用の `/oem/.firmware-config-restore` (`0700`) でファイルを準備し、`lchown` を使い、準備先や入れ替え先のシンボリックリンクを拒否します。root で実行した場合、`extended-config.py` はシンボリックリンクの設定ファイルを拒否し、`fchown` は自身が排他的に作成したロックファイルにのみ実行します。また、読み取りやロックの際には、FIFO などの通常ファイルではないものを拒否します。プルリクエストの CI は `test_extended_config_sync.py` を実行します。
 - `67-app-monitoring` は `prometheus-klipper-exporter` を `v0.19.0` に更新しました。このバージョンには U1 のコレクターがアップストリームで含まれています。ForgeU1 のフィラメント色の 16 進数検証は維持します。`temperature` が欠落または `null` でもエクストルーダーのその他の値を出力し、欠落したフィールドは省略して、報告されたゼロは保持します。
 - `60-app-camera` はエンコード前に余分な V4L2 フレームを破棄するため、内蔵カメラのストリームは要求したフレームレートを保ちます。
 - リモート画面、OpenRFID、クラウド、VPN、Prometheus エクスポーターの init スクリプトは、デーモンを起動できない場合に `FAIL` を報告します。`extended-pkg` はパッケージを削除できない場合に失敗を報告します。

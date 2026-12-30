@@ -17,8 +17,11 @@ title: "分支變更"
 - **Cloudflare Pages 防護**：[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) 限制為 `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`，因此分支推送不會執行上游文件部署。
 - **上游同步模式**：上游變更透過 `git merge upstream/develop` 整合，分支識別檔及移植的 PR 分支保留在上游提交之上。
 
-**`v1.1.0` 之後 `develop` 分支的變更** (`5f0b8790..a841d8fd`)
+**`v1.1.0` 之後 `develop` 分支的變更** (`5f0b8790..aa423d7d`)
 
+- `64-app-openrfid` 納入了 `OpenRFID#40`（OpenTag3D 2.004 版面配置，2.004 標籤不再記錄版本過新的警告）和 `OpenRFID#31`（TigerTag 資料庫更新，新增 17 種材料和 20 個品牌）。
+- 以 root 執行的服務 hook（`38-feature-spoollink`, `46-feature-u1-apis`, `60-app-camera`）和 Wi-Fi 持久化（`49-feature-wifi-persistence`）在僅限 root 存取的 `/oem/.hook-tmp` (`0700`) 中準備暫存檔，該目錄位於 `lava` 擁有的目錄之外。攝影機 hook 在複製 `.bak` 備份之前，會先用硬連結固定現有的設定檔。
+- `S49extended-config` 和 `S49modular-layer` 使用 `sync-extended-config` 同步預設檔案，略過 `printer_data`, `config`, `extended` 或子資料夾為符號連結的路徑；復原流程會略過任何已存在的 `extended.backup.N` 項目，包括符號連結。`firmware-config.py` 中的設定還原在僅限 root 存取的 `/oem/.firmware-config-restore` (`0700`) 中準備檔案，使用 `lchown`，並拒絕準備位置或替換目標處的符號連結。以 root 執行時，`extended-config.py` 拒絕本身是符號連結的設定檔，且只對自己獨占建立的鎖定檔呼叫 `fchown`。讀取或鎖定時，它也會拒絕 FIFO 等非一般檔案。Pull request CI 會執行 `test_extended_config_sync.py`。
 - `67-app-monitoring` 將 `prometheus-klipper-exporter` 更新至 `v0.19.0`（上游已包含 U1 收集器），並保留 ForgeU1 的線材顏色十六進位驗證。即使 `temperature` 缺少或為 `null`，仍會匯出擠出機的其他讀數；缺少的欄位會省略，回報的零值會保留。
 - `60-app-camera` 在編碼前捨棄多餘的 V4L2 影格，讓內建攝影機的串流維持要求的影格率。
 - 遠端螢幕、OpenRFID、雲端、VPN 和 Prometheus 匯出器的 init 指令稿在常駐程式無法啟動時回報 `FAIL`；`extended-pkg` 在無法移除套件時回報失敗。
