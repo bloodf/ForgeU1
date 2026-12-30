@@ -17,10 +17,13 @@ title: "Zmiany w forku"
 - **Ograniczenie wdrożeń Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) działa wyłącznie w `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`, więc wypchnięcie zmian do forka nie uruchamia wdrażania dokumentacji projektu źródłowego.
 - **Synchronizacja z projektem źródłowym**: Zmiany z projektu źródłowego trafiają do forka przez `git merge upstream/develop`. Pliki określające tożsamość forka i gałęzie przeniesionych pull requestów pozostają na wierzchu commitów źródłowych.
 
-## ForgeU1 develop {#forgeu1-develop}
+## ForgeU1 1.3.0 {#forgeu1-130}
 
+Aby zaktualizować mechanizm odczytu manifestów w `extended-module`, zainstaluj pełny plik Base `.bin` dla swojego profilu. Tej wersji nie przetestowano jeszcze na fizycznej drukarce U1.
+
+- Eksperymentalny profil `extended-multiace` korzysta teraz z multiACE `2.02`. Firmware Config i instalator ignorują lokalne ustawienia wskazujące starsze wersje, takie jak `2.01.1`. Zaktualizuj pakiet osobno, gdy drukarka jest bezczynna. Drukarka uruchomi się ponownie.
 - W `64-app-openrfid` OpenRFID rozpoznaje teraz o 72 identyfikatory marek TigerTag więcej (łącznie 210), a szablon `vendor` wyświetla odpowiadające im nazwy. Dla tych 72 wcześniej nieznanych marek zmienia się `unique_id`, co ma znaczenie dla własnych eksporterów.
-- Identyfikator materiału TigerTag 10222 (MABS) jest teraz rozpoznawany i zgłaszany jako `ABS`. Pozostałe mapowania materiałów są bez zmian. Temperatury nadal pochodzą z tagu.
+- Identyfikator materiału TigerTag 10222 (MABS) jest teraz rozpoznawany i zgłaszany jako `ABS`. Pozostałe mapowania materiałów są bez zmian. Temperatury nadal pochodzą z tagu. MABS i ABS mają teraz różne wartości `unique_id`.
 - W `64-app-openrfid` `headers` w sekcji `[webhook_exporter]` pliku `openrfid_user.cfg` przyjmuje teraz obiekt JSON z tekstowymi nazwami i wartościami, na przykład `headers = {"X-Source": "OpenRFID"}`. Jeśli nagłówki nie są potrzebne, pomiń tę opcję lub użyj `{}`. Pusta opcja, `null` lub inna nieprawidłowa wartość blokuje tylko ten webhook, a usługa działa dalej. Błędy wysyłania są zapisywane w logu bez adresu URL.
 - W `64-app-openrfid` OpenRFID zachowuje teraz tryb koloru (`MULTI_MODE`) z tagów Snapmaker M1, dzięki czemu gradienty nie są wyświetlane jako kolory segmentowe.
 - W `64-app-openrfid` OpenRFID zgłasza teraz pusty podtyp dla tagów Snapmaker M1 z kodem podtypu 0, tak jak oryginalny firmware, zamiast `Reserved`. `unique_id` się nie zmienia.

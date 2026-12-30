@@ -17,10 +17,13 @@ title: "포크의 변경 사항"
 - **Cloudflare Pages 배포 제한**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml)은 `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`에서만 실행되므로 포크에 푸시해도 업스트림 문서 배포가 실행되지 않습니다.
 - **업스트림 동기화 방식**: `git merge upstream/develop`을 통해 업스트림 변경을 통합하고 포크 전용 파일과 가져온 PR 브랜치를 업스트림 커밋 위에 유지합니다.
 
-## ForgeU1 develop {#forgeu1-develop}
+## ForgeU1 1.3.0 {#forgeu1-130}
 
+`extended-module`의 매니페스트 판독기를 업데이트하려면 프로필에 맞는 전체 Base `.bin` 파일을 설치하세요. 이 버전은 실제 U1에서 아직 테스트하지 않았습니다.
+
+- 실험용 `extended-multiace` 프로필은 이제 multiACE `2.02`를 사용합니다. Firmware Config와 설치 프로그램은 `2.01.1`과 같은 이전 버전을 지정한 로컬 설정을 무시합니다. 프린터가 유휴 상태일 때 패키지를 별도로 업데이트하세요. 프린터가 다시 시작됩니다.
 - `64-app-openrfid`에서는 OpenRFID가 TigerTag 브랜드 ID 72개를 추가로 인식하며(총 210개), `vendor` 템플릿에 해당 이름이 표시됩니다. 이전에 알 수 없었던 이 72개 브랜드는 `unique_id`가 변경되므로 사용자 지정 내보내기 도구에 영향이 있습니다.
-- TigerTag 재료 ID 10222(MABS)도 이제 인식되어 `ABS`로 보고되며, 나머지 재료 매핑은 변경되지 않습니다. 온도는 계속 태그에서 가져옵니다.
+- TigerTag 재료 ID 10222(MABS)도 이제 인식되어 `ABS`로 보고되며, 나머지 재료 매핑은 변경되지 않습니다. 온도는 계속 태그에서 가져옵니다. 이제 MABS와 ABS의 `unique_id` 값이 서로 다릅니다.
 - `64-app-openrfid`에서는 `openrfid_user.cfg`의 `[webhook_exporter]`에 있는 `headers`가 이제 `headers = {"X-Source": "OpenRFID"}`처럼 이름과 값이 텍스트인 JSON 객체를 허용합니다. 헤더가 없으면 이 옵션을 생략하거나 `{}`를 사용하세요. 빈 옵션, `null` 또는 그 밖의 잘못된 값은 해당 webhook 전송만 막으며 서비스는 계속 실행됩니다. 전송 오류는 URL 없이 로그에 기록됩니다.
 - `64-app-openrfid`에서는 OpenRFID가 이제 Snapmaker M1 태그의 색상 모드(`MULTI_MODE`)를 유지하므로, 그라데이션이 분할된 색상으로 표시되지 않습니다.
 - `64-app-openrfid`에서는 OpenRFID가 이제 하위 유형 코드가 0인 Snapmaker M1 태그에 대해 `Reserved` 대신 순정 펌웨어와 같이 빈 하위 유형을 보고합니다. `unique_id`는 바뀌지 않습니다.

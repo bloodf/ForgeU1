@@ -5,6 +5,28 @@ All notable changes to ForgeU1 are documented in this file.
 Releases follow [Semantic Versioning](https://semver.org/): `vMAJOR.MINOR.PATCH` (`v1.0.0`, `v1.0.1`, `v1.1.0`, `v2.0.0`).
 In `vars.mk`, `FIRMWARE_VERSION` identifies the Snapmaker U1 series (`2.2.0`) and `FIRMWARE_FILE` selects the exact build (`2.2.0.262`).
 
+## [1.3.0] - 2026-12-30
+
+### Before updating
+
+- **Install the full Base `.bin` for your current profile to get every fix.** The modular layer updates OpenRFID, Firmware Config and the package installer. Only the Base image updates the manifest reader in `extended-module`.
+- **This release has not been tested on a physical Snapmaker U1.** Follow the [hardware checklist](https://github.com/bloodf/ForgeU1/blob/v1.3.0/docs/fork_changes.md#printer-safety-verification-checklist) before printing.
+- Coming from an earlier version than `v1.2.0`? Read the [SSH key migration and OctoEverywhere security notes](https://github.com/bloodf/ForgeU1/releases/tag/v1.2.0) first.
+
+### Features
+
+- OpenRFID recognizes 72 more TigerTag brands (210 total). Custom exporters should expect a new `unique_id` for tags from those brands. TigerTag MABS (10222) uses the ABS print profile with a distinct spool ID.
+- Configure OpenRFID webhook headers as a JSON object of strings in `[webhook_exporter]`, for example `headers = {"X-Source": "OpenRFID"}`. Omit the option or use `{}` for no headers. Invalid headers disable only the affected webhook. Error logs omit the URL.
+- The experimental `extended-multiace` profile pins [multiACE 2.02](https://github.com/decay71/multiACE/releases/tag/v2.02). It corrects the reported distance after interrupted feeds and calibration, and updates ACE2K encoder readings. The package downloads separately. Existing users can select **Upgrade pinned multiACE package** in Firmware Config while idle. This action reboots the printer.
+
+### Bug Fixes
+
+- Preserve gradients on Snapmaker M1 tags and report an empty subtype for code 0 without changing the spool ID.
+- Confirm saved settings in Firmware Config as soon as the settings reload, even when status checks are slow.
+- Ignore stale multiACE versions in the update manifest, package installer and Firmware Config. An old `2.01.1` override can no longer replace `2.02`.
+
+**Full Changelog**: https://github.com/bloodf/ForgeU1/compare/v1.2.0...v1.3.0
+
 ## [1.2.0] - 2026-12-30
 
 ### Features

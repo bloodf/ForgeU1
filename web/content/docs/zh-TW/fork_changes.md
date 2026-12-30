@@ -17,10 +17,13 @@ title: "分支變更"
 - **Cloudflare Pages 防護**：[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) 限制為 `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`，因此分支推送不會執行上游文件部署。
 - **上游同步模式**：上游變更透過 `git merge upstream/develop` 整合，分支識別檔及移植的 PR 分支保留在上游提交之上。
 
-## ForgeU1 develop {#forgeu1-develop}
+## ForgeU1 1.3.0 {#forgeu1-130}
 
+請安裝符合目前設定檔的完整 Base `.bin` 檔案，以更新 `extended-module` 的資訊清單讀取功能。此版本尚未在 U1 實機上測試。
+
+- 實驗性的 `extended-multiace` 設定檔現使用 multiACE `2.02`。Firmware Config 和安裝程式會忽略指定 `2.01.1` 等舊版的本機設定。請在印表機閒置時另行更新此套件。印表機將重新啟動。
 - 在 `64-app-openrfid` 中，OpenRFID 現在可多辨識 72 個 TigerTag 品牌 ID（共 210 個），`vendor` 範本會顯示對應的名稱。這 72 個先前未知的品牌的 `unique_id` 會改變，使用自訂匯出器時需要留意。
-- TigerTag 材料 ID 10222（MABS）現在可被辨識，並回報為 `ABS`。其他材料對應維持不變。溫度仍取自標籤。
+- TigerTag 材料 ID 10222（MABS）現在可被辨識，並回報為 `ABS`。其他材料對應維持不變。溫度仍取自標籤。MABS 和 ABS 現在使用不同的 `unique_id` 值。
 - 在 `64-app-openrfid` 中，`openrfid_user.cfg` 裡 `[webhook_exporter]` 的 `headers` 現在接受名稱和值皆為文字的 JSON 物件，例如 `headers = {"X-Source": "OpenRFID"}`。不需要標頭時，請省略此選項或使用 `{}`。空白選項、`null` 或其他無效值只會阻止該 webhook 傳送，服務保持執行。傳送錯誤的記錄不包含 URL。
 - 在 `64-app-openrfid` 中，OpenRFID 現在會保留 Snapmaker M1 標籤的顏色模式（`MULTI_MODE`），因此漸層色不會顯示為分段顏色。
 - 在 `64-app-openrfid` 中，對於子類型代碼為 0 的 Snapmaker M1 標籤，OpenRFID 現在會像原廠韌體一樣回報空的子類型，而不是 `Reserved`。`unique_id` 維持不變。

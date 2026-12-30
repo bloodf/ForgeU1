@@ -17,10 +17,13 @@ title: "フォークでの変更"
 - **Cloudflare Pages の実行制限**：[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) は `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` に限定されるため、フォークへのプッシュで上流のドキュメントがデプロイされることはありません。
 - **上流との同期方式**：`git merge upstream/develop` で上流の変更を取り込みます。フォークの識別情報を持つファイルと取り込み済みの PR ブランチは、上流のコミットの上に重ねます。
 
-## ForgeU1 develop {#forgeu1-develop}
+## ForgeU1 1.3.0 {#forgeu1-130}
 
+`extended-module` のマニフェスト読み取り処理を更新するには、プロファイルに合った完全な Base `.bin` をインストールしてください。このバージョンは U1 実機では未検証です。
+
+- 実験用の `extended-multiace` プロファイルでは multiACE `2.02` を使用します。Firmware Config とインストーラーは、`2.01.1` など古いバージョンを指定するローカル設定を無視します。プリンターがアイドル状態のときにパッケージを別途更新してください。プリンターが再起動します。
 - `64-app-openrfid` では、OpenRFID が認識する TigerTag のブランド ID が 72 件増え（合計 210 件）、`vendor` テンプレートに対応する名前が表示されます。これまで不明だったこの 72 ブランドでは `unique_id` が変わるため、独自のエクスポーターを使う場合は注意してください。
-- TigerTag の材料 ID 10222（MABS）も認識され、`ABS` として報告されます。その他の材料の対応付けは変わりません。温度は引き続きタグの値を使います。
+- TigerTag の材料 ID 10222（MABS）も認識され、`ABS` として報告されます。その他の材料の対応付けは変わりません。温度は引き続きタグの値を使います。MABS と ABS の `unique_id` は異なる値になります。
 - `64-app-openrfid` では、`openrfid_user.cfg` の `[webhook_exporter]` にある `headers` で、`headers = {"X-Source": "OpenRFID"}` のように、名前と値が文字列の JSON オブジェクトを指定できるようになりました。ヘッダーが不要な場合は、このオプションを省略するか `{}` を指定します。空のオプション、`null`、その他の無効な値の場合は、その webhook だけが送信されず、サービスは動作を続けます。送信エラーのログに URL は含まれません。
 - `64-app-openrfid` では、OpenRFID が Snapmaker M1 タグのカラーモード（`MULTI_MODE`）を保持するようになり、グラデーションが分割された色として表示されなくなりました。
 - `64-app-openrfid` では、OpenRFID がサブタイプコード 0 の Snapmaker M1 タグについて、`Reserved` ではなく、純正ファームウェアと同じく空のサブタイプを報告するようになりました。`unique_id` は変わりません。

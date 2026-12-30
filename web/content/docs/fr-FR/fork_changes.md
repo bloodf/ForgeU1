@@ -17,10 +17,13 @@ title: "Modifications du fork"
 - **Protection Cloudflare Pages** : [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) est limité à `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` pour éviter que les pushes du fork ne lancent les déploiements de documentation amont.
 - **Synchronisation avec l’amont** : les changements amont sont intégrés par `git merge upstream/develop`, les fichiers d’identité du fork et les branches de PR reprises restant superposés aux commits amont.
 
-## ForgeU1 develop {#forgeu1-develop}
+## ForgeU1 1.3.0 {#forgeu1-130}
 
+Installez le fichier Base `.bin` complet de votre profil pour mettre à jour le lecteur de manifestes de `extended-module`. Cette version n’a pas encore été testée sur une U1 physique.
+
+- Le profil expérimental `extended-multiace` utilise désormais multiACE `2.02`. Firmware Config et le programme d’installation ignorent les versions antérieures imposées localement, comme la `2.01.1`. Mettez le paquet à jour séparément lorsque l’imprimante est au repos. Elle redémarrera.
 - Dans `64-app-openrfid`, OpenRFID reconnaît désormais 72 identifiants de marque TigerTag supplémentaires (210 au total) et le modèle `vendor` affiche les noms correspondants. Le `unique_id` change pour ces 72 marques auparavant inconnues, ce qui concerne les exportateurs personnalisés.
-- L’identifiant de matériau TigerTag 10222 (MABS) est désormais reconnu et signalé comme `ABS`. Les autres correspondances de matériaux ne changent pas. Les températures proviennent toujours du tag.
+- L’identifiant de matériau TigerTag 10222 (MABS) est désormais reconnu et signalé comme `ABS`. Les autres correspondances de matériaux ne changent pas. Les températures proviennent toujours du tag. MABS et ABS ont désormais des valeurs de `unique_id` distinctes.
 - Dans `64-app-openrfid`, `headers` dans `[webhook_exporter]` de `openrfid_user.cfg` accepte désormais un objet JSON dont les noms et les valeurs sont du texte, par exemple `headers = {"X-Source": "OpenRFID"}`. Sans en-têtes, omettez l’option ou utilisez `{}`. Une option vide, `null` ou toute autre valeur invalide bloque uniquement ce webhook et le service reste actif. Les erreurs d’envoi sont journalisées sans l’URL.
 - Dans `64-app-openrfid`, OpenRFID conserve désormais le mode de couleur (`MULTI_MODE`) des étiquettes Snapmaker M1, pour que les dégradés ne soient pas affichés comme des couleurs segmentées.
 - Dans `64-app-openrfid`, OpenRFID indique désormais un sous-type vide pour les étiquettes Snapmaker M1 dont le code de sous-type est 0, comme le firmware d’origine, au lieu de `Reserved`. Le `unique_id` ne change pas.

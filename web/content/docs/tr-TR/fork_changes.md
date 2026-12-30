@@ -17,10 +17,13 @@ title: "Çatallamadaki değişiklikler"
 - **Cloudflare Pages koruması**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) yalnızca `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` için çalışır. Böylece çatallamaya yapılan gönderimler kaynak projenin belge dağıtımını tetiklemez.
 - **Kaynak projeyle eşitleme modeli**: Kaynaktaki değişiklikler `git merge upstream/develop` aracılığıyla alınır. Çatallamanın kimlik dosyaları ve taşınan PR dalları kaynak commit'lerin üzerinde kalır.
 
-## ForgeU1 develop {#forgeu1-develop}
+## ForgeU1 1.3.0 {#forgeu1-130}
 
+`extended-module` içindeki bildirim dosyası okuyucusunu güncellemek için profilinize uygun tam Base `.bin` dosyasını yükleyin. Bu sürüm henüz fiziksel bir U1 üzerinde test edilmedi.
+
+- Deneysel `extended-multiace` profili artık multiACE `2.02` kullanıyor. Firmware Config ve yükleyici, `2.01.1` gibi eski sürümleri belirten yerel ayarları yok sayar. Yazıcı boştayken paketi ayrıca güncelleyin. Yazıcı yeniden başlatılacak.
 - `64-app-openrfid` içinde OpenRFID artık 72 TigerTag marka kimliğini daha tanıyor (toplam 210) ve `vendor` şablonu karşılık gelen adları gösteriyor. Daha önce bilinmeyen bu 72 marka için `unique_id` değişir. Bu, özel dışa aktarıcılar açısından önemlidir.
-- TigerTag malzeme kimliği 10222 (MABS) artık tanınıyor ve `ABS` olarak bildiriliyor. Diğer malzeme eşlemeleri değişmedi. Sıcaklıklar yine etiketten alınıyor.
+- TigerTag malzeme kimliği 10222 (MABS) artık tanınıyor ve `ABS` olarak bildiriliyor. Diğer malzeme eşlemeleri değişmedi. Sıcaklıklar yine etiketten alınıyor. MABS ve ABS için artık farklı `unique_id` değerleri kullanılıyor.
 - `64-app-openrfid` içinde `openrfid_user.cfg` dosyasındaki `[webhook_exporter]` bölümünde `headers` artık `headers = {"X-Source": "OpenRFID"}` gibi, adları ve değerleri metin olan bir JSON nesnesi kabul ediyor. Başlık yoksa seçeneği yazmayın veya `{}` kullanın. Boş seçenek, `null` ya da başka bir geçersiz değer yalnızca o webhook gönderimini engeller, hizmet çalışmaya devam eder. Gönderim hataları URL olmadan günlüğe kaydedilir.
 - `64-app-openrfid` içinde OpenRFID artık Snapmaker M1 etiketlerinin renk modunu (`MULTI_MODE`) koruyor; böylece renk geçişleri bölümlü renkler olarak gösterilmiyor.
 - `64-app-openrfid` içinde OpenRFID artık alt tür kodu 0 olan Snapmaker M1 etiketleri için `Reserved` yerine, stok ürün yazılımı gibi boş bir alt tür bildiriyor. `unique_id` değişmiyor.
