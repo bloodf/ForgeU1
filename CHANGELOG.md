@@ -7,8 +7,6 @@ In `vars.mk`, `FIRMWARE_VERSION` identifies the Snapmaker U1 series (`2.2.0`) an
 
 ## [1.3.0] - 2026-12-30
 
-### Before updating
-
 - **Install the full Base `.bin` for your current profile to get every fix.** The modular layer updates OpenRFID, Firmware Config and the package installer. Only the Base image updates the manifest reader in `extended-module`.
 - **This release has not been tested on a physical Snapmaker U1.** Follow the [hardware checklist](https://github.com/bloodf/ForgeU1/blob/v1.3.0/docs/fork_changes.md#printer-safety-verification-checklist) before printing.
 - Coming from an earlier version than `v1.2.0`? Read the [SSH key migration and OctoEverywhere security notes](https://github.com/bloodf/ForgeU1/releases/tag/v1.2.0) first.
