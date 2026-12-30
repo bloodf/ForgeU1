@@ -70,7 +70,7 @@ title: "‏Anycubic ACE באמצעות multiACE"
 
 ## גרסה מוצמדת והיקף השילוב {#current-pin-and-scope}
 
-‏ForgeU1 מצמידה את גרסת multiACE ‏`2.01.1` מ[גרסת הקדם `v2.01.1`](https://github.com/decay71/multiACE/releases/tag/v2.01.1) (תיקון דחוף מ־`release1.99`), שנבנתה מהקומיט [`ce7017c`](https://github.com/decay71/multiACE/commit/ce7017c39d386ab10eaf2862741d4ef58f736cf5). כתובת החבילה המנוהלת המדויקת וערך SHA256 מוצמדים בהגדרת החבילה. המתקין אינו עוקב אחרי גרסת `latest` משתנה או ענף שלא אומת. הגרסה כוללת את מנהרת Gen 1, את כלי הבדיקות המקדימות לממשק האינטרנט ואת מודולי Klipper הנפרדים (`ace_drivers.py`, ‏`ace_unit.py`, ‏`ace_swap.py` ואחרים) כקובצי חובה בחבילה המנוהלת. ‏ForgeU1 מעגנת כל אחד מהם באמצעות bind mount בתוך עץ `extras` של Klipper.
+‏ForgeU1 משתמשת בגרסה היציבה [`v2.02`](https://github.com/decay71/multiACE/releases/tag/v2.02) של multiACE, שנבנתה מהקומיט [`67403c5`](https://github.com/decay71/multiACE/commit/67403c5f15f45da281c143960d288cbbb3f22480). כתובת החבילה המנוהלת המדויקת וערך SHA256 מוצמדים בהגדרת החבילה. המתקין אינו עוקב אחרי גרסת `latest` משתנה או ענף שלא אומת. הגרסה כוללת את מנהרת Gen 1, את כלי הבדיקות המקדימות לממשק האינטרנט ואת מודולי Klipper הנפרדים (`ace_drivers.py`, ‏`ace_unit.py`, ‏`ace_swap.py` ואחרים) כקובצי חובה בחבילה המנוהלת. ‏ForgeU1 מעגנת כל אחד מהם באמצעות bind mount בתוך עץ `extras` של Klipper.
 
 כל עוד multiACE מופעל, ‏`filament_feed_ace.py` ו־`extruder_ace.py` מחליפים את `filament_feed.py` ואת `extruder.py`, ולכן התיקונים הבאים של ForgeU1 אינם פעילים:
 
@@ -80,7 +80,7 @@ title: "‏Anycubic ACE באמצעות multiACE"
 - `18_filament_feed_phase3_duty_ramp`
 - תקרת `preload_length` הגבוהה יותר מ־`39-feature-filament-feeders`
 
-החבילה המנוהלת `v2.01.1` כוללת את `tools/merge_ace_cfg.py`, ולכן ForgeU1 מפעילה את כלי העזר של הספק בעת רענון החבילה כדי למזג אפשרויות חדשות מהתבנית לתוך `ace.cfg` קיים של המשתמש.
+החבילה המנוהלת `v2.02` כוללת את `tools/merge_ace_cfg.py`, ולכן ForgeU1 מפעילה את כלי העזר של הספק בעת רענון החבילה כדי למזג אפשרויות חדשות מהתבנית לתוך `ace.cfg` קיים של המשתמש.
 
 השילוב הוא טיוטה לבדיקות חומרה. נבדקו מבנה החבילה, אימות סכום הביקורת, תחביר הסקריפטים ובדיקות גבול הניהול בצד הספק. טעינה ופריקה ב־ACE, החלפות כלים, התאוששות והתנהגות בהדפסות ממושכות עדיין דורשות בדיקה במדפסת מחוברת.
 

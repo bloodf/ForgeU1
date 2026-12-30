@@ -912,6 +912,18 @@ class ExtendedModuleTests(unittest.TestCase):
                 )
                 self.assertEqual(override.exists(), written)
 
+    def test_multiace_manifest_compares_two_and_three_part_versions(self):
+        base = (self.pkg_share / "demo").read_text().replace("PKG_VERSION=1.0.0", "PKG_VERSION=2.02")
+        (self.pkg_share / "multiace").write_text(base)
+        override = self.pkg_over / "multiace.override"
+        for version, written in (("2.03", True), ("2.01.1", False), ("2.02.1", True), ("2.01", False)):
+            with self.subTest(version=version):
+                entry = {"version": version, "url": "https://github.com/example/demo/d.zip", "sha256": "a" * 64}
+                em.sync_apps_manifest(
+                    {"schema": 1, "packages": {"multiace": entry}}, str(self.pkg_share), str(self.pkg_over)
+                )
+                self.assertEqual(override.exists(), written)
+
     def test_boot_confirmation_needs_all_three_services(self):
         script = OVERLAY_DIR / "root/etc/init.d/S99modular-confirm"
         bin_dir = self.root / "bin"

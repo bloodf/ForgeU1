@@ -103,7 +103,7 @@ class ExtendedPkgTests(unittest.TestCase):
         with open(os.path.join(self.share_dir, "demo"), "w", encoding="utf-8") as f:
             f.write(text)
 
-    def _run(self, command, fail_download=False):
+    def _run(self, command, fail_download=False, package="demo"):
         env = dict(os.environ)
         env["PATH"] = self.bin_dir + os.pathsep + env["PATH"]
         env["PKG_SHARE_DIR"] = self.share_dir
@@ -112,7 +112,7 @@ class ExtendedPkgTests(unittest.TestCase):
         if fail_download:
             env["FAIL_DOWNLOAD"] = "1"
         return subprocess.run(
-            ["bash", EXTENDED_PKG, "demo", command],
+            ["bash", EXTENDED_PKG, package, command],
             env=env,
             capture_output=True,
             text=True,
@@ -266,6 +266,18 @@ class ExtendedPkgTests(unittest.TestCase):
                 with open(os.path.join(self.override_dir, "demo.override"), "w", encoding="utf-8") as f:
                     f.write(f"PKG_VERSION={override}\n")
                 self.assertEqual(self._run("needs_upgrade").returncode == 0, used)
+
+    def test_multiace_skips_stale_overrides_for_two_part_releases(self):
+        self._define("2.02", "base")
+        os.rename(os.path.join(self.share_dir, "demo"), os.path.join(self.share_dir, "multiace"))
+        os.makedirs(os.path.join(self.app_dir, "app-2.02"))
+        os.symlink("app-2.02", os.path.join(self.app_dir, "latest"))
+        for version, expected in (("2.01.1", 1), ("2.01", 1), ("2.02.1", 0), ("2.03", 0)):
+            with self.subTest(version=version):
+                with open(os.path.join(self.override_dir, "multiace.override"), "w", encoding="utf-8") as f:
+                    f.write(f"PKG_VERSION={version}\n")
+                result = self._run("needs_upgrade", package="multiace")
+                self.assertEqual(result.returncode, expected, result.stderr)
 
     def test_invalid_overrides_are_ignored_without_execution(self):
         self._define("1.0", "one")

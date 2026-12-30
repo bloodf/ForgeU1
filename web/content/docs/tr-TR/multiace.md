@@ -70,7 +70,7 @@ Paket mevcut ama etkinleştirilemiyorsa etkinleştirme kancası işlemi güvenli
 
 ## Sabitlenen Sürüm ve Kapsam {#current-pin-and-scope}
 
-ForgeU1, [`v2.01.1` ön sürümünden](https://github.com/decay71/multiACE/releases/tag/v2.01.1) (`release1.99` için acil düzeltme) multiACE `2.01.1` sürümünü sabitler. Bu paket [`ce7017c`](https://github.com/decay71/multiACE/commit/ce7017c39d386ab10eaf2862741d4ef58f736cf5) kaynak commit'inden derlenmiştir. Yönetilen arşivin tam URL'si ve SHA256 değeri paket tanımında sabitlenir. Yükleyici, hedefi değişebilen bir `latest` sürümünü veya doğrulanmamış bir dalı izlemez. Bu sürüm, 1. nesil tünelini, web ön denetim aracını ve ayrılmış Klipper modüllerini (`ace_drivers.py`, `ace_unit.py`, `ace_swap.py` ve diğerleri) yönetilen paketin zorunlu dosyaları olarak içerir. ForgeU1 bunların her birini Klipper'ın `extras` dizin ağacına bağlar.
+ForgeU1, [`67403c5`](https://github.com/decay71/multiACE/commit/67403c5f15f45da281c143960d288cbbb3f22480) kaynak kodundan derlenen kararlı multiACE [`v2.02`](https://github.com/decay71/multiACE/releases/tag/v2.02) sürümünü kullanır. Yönetilen arşivin tam URL'si ve SHA256 değeri paket tanımında sabitlenir. Yükleyici, hedefi değişebilen bir `latest` sürümünü veya doğrulanmamış bir dalı izlemez. Bu sürüm, 1. nesil tünelini, web ön denetim aracını ve ayrılmış Klipper modüllerini (`ace_drivers.py`, `ace_unit.py`, `ace_swap.py` ve diğerleri) yönetilen paketin zorunlu dosyaları olarak içerir. ForgeU1 bunların her birini Klipper'ın `extras` dizin ağacına bağlar.
 
 multiACE etkinken `filament_feed_ace.py` ve `extruder_ace.py`, `filament_feed.py` ve `extruder.py` yerine kullanılır. Bu nedenle şu ForgeU1 yamaları etkin değildir:
 
@@ -80,7 +80,7 @@ multiACE etkinken `filament_feed_ace.py` ve `extruder_ace.py`, `filament_feed.py
 - `18_filament_feed_phase3_duty_ramp`
 - `39-feature-filament-feeders` kaynaklı daha yüksek `preload_length` üst sınırı
 
-Yönetilen `v2.01.1` arşivi `tools/merge_ace_cfg.py` içerir. ForgeU1 paket yenilenirken sağlayıcının bu aracını çalıştırıp yeni şablon seçeneklerini mevcut kullanıcı `ace.cfg` dosyasına ekler.
+Yönetilen `v2.02` arşivi `tools/merge_ace_cfg.py` içerir. ForgeU1 paket yenilenirken sağlayıcının bu aracını çalıştırıp yeni şablon seçeneklerini mevcut kullanıcı `ace.cfg` dosyasına ekler.
 
 Bu entegrasyon, donanım testi için hazırlanmış bir taslaktır. Paket yapısı, sağlama toplamı doğrulaması, kabuk sözdizimi ve sağlayıcının yönetilen kurulum sınırı testleri denetlendi. ACE yükleme, boşaltma, baskı kafası değiştirme, kurtarma ve uzun baskı davranışı bağlı bir yazıcıda hâlâ sınanmalıdır.
 

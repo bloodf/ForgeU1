@@ -70,7 +70,7 @@ multiACE 遵循 ForgeU1 中其他可选第三方应用的一般模式：在固�
 
 ## 当前固定版本和范围 {#current-pin-and-scope}
 
-ForgeU1 固定来自 [`v2.01.1` 预发布版](https://github.com/decay71/multiACE/releases/tag/v2.01.1)的 multiACE 版本 `2.01.1`（来自 `release1.99` 的热修复），由源代码提交 [`ce7017c`](https://github.com/decay71/multiACE/commit/ce7017c39d386ab10eaf2862741d4ef58f736cf5) 构建。确切的受管理归档 URL 和 SHA256 固定在包定义中；安装程序不会跟随变动的 `latest` 发布版或未经验证的分支。该发布版包含 Gen 1 通道、网页预检助手和拆分的 Klipper 模块（`ace_drivers.py`、`ace_unit.py`、`ace_swap.py` 等），作为受管理包的必需文件。ForgeU1 将它们逐个绑定挂载到 Klipper `extras` 树中。
+ForgeU1 使用由提交 [`67403c5`](https://github.com/decay71/multiACE/commit/67403c5f15f45da281c143960d288cbbb3f22480) 构建的 multiACE 稳定版 [`v2.02`](https://github.com/decay71/multiACE/releases/tag/v2.02)。确切的受管理归档 URL 和 SHA256 固定在包定义中；安装程序不会跟随变动的 `latest` 发布版或未经验证的分支。该发布版包含 Gen 1 通道、网页预检助手和拆分的 Klipper 模块（`ace_drivers.py`、`ace_unit.py`、`ace_swap.py` 等），作为受管理包的必需文件。ForgeU1 将它们逐个绑定挂载到 Klipper `extras` 树中。
 
 启用 multiACE 时，`filament_feed_ace.py` 和 `extruder_ace.py` 会替换 `filament_feed.py` 和 `extruder.py`，因此以下 ForgeU1 补丁不生效：
 
@@ -80,7 +80,7 @@ ForgeU1 固定来自 [`v2.01.1` 预发布版](https://github.com/decay71/multiAC
 - `18_filament_feed_phase3_duty_ramp`
 - `39-feature-filament-feeders` 提供的更高 `preload_length` 上限
 
-`v2.01.1` 受管理归档包含 `tools/merge_ace_cfg.py`，因此 ForgeU1 在刷新包时调用提供程序助手，将新模板选项合并到现有用户 `ace.cfg` 中。
+`v2.02` 受管理归档包含 `tools/merge_ace_cfg.py`，因此 ForgeU1 在刷新包时调用提供程序助手，将新模板选项合并到现有用户 `ace.cfg` 中。
 
 这是用于硬件测试的集成草案。包结构、校验和验证、shell 语法及提供程序侧受管理边界测试已检查；ACE 装载、卸载、换工具、恢复和长时间打印行为仍需在连接的打印机上测试。
 

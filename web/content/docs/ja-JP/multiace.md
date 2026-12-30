@@ -70,7 +70,7 @@ multiACE を有効にすると、ForgeU1 はインストール済みのパッケ
 
 ## 現在の固定バージョンと範囲 {#current-pin-and-scope}
 
-ForgeU1 は [`v2.01.1` プレリリース](https://github.com/decay71/multiACE/releases/tag/v2.01.1)の multiACE バージョン `2.01.1`（`release1.99` の修正版）を固定して使います。これはソースコミット [`ce7017c`](https://github.com/decay71/multiACE/commit/ce7017c39d386ab10eaf2862741d4ef58f736cf5) からビルドされています。管理対象アーカイブの正確な URL と SHA256 をパッケージ定義で固定します。インストーラーは更新され続ける `latest` リリースや、未検証のブランチを参照しません。このリリースには Gen 1 トンネル、Web の事前チェック用ヘルパー、分割された Klipper モジュール（`ace_drivers.py`、`ace_unit.py`、`ace_swap.py` など）が管理対象の必須ファイルとして含まれます。ForgeU1 はそれぞれを Klipper の `extras` ツリーにバインドマウントします。
+ForgeU1 はコミット [`67403c5`](https://github.com/decay71/multiACE/commit/67403c5f15f45da281c143960d288cbbb3f22480) からビルドされた multiACE の安定版 [`v2.02`](https://github.com/decay71/multiACE/releases/tag/v2.02) を使用します。管理対象アーカイブの正確な URL と SHA256 をパッケージ定義で固定します。インストーラーは更新され続ける `latest` リリースや、未検証のブランチを参照しません。このリリースには Gen 1 トンネル、Web の事前チェック用ヘルパー、分割された Klipper モジュール（`ace_drivers.py`、`ace_unit.py`、`ace_swap.py` など）が管理対象の必須ファイルとして含まれます。ForgeU1 はそれぞれを Klipper の `extras` ツリーにバインドマウントします。
 
 multiACE が有効な間は `filament_feed_ace.py` と `extruder_ace.py` が `filament_feed.py` と `extruder.py` に置き換わるため、次の ForgeU1 のパッチは無効です。
 
@@ -80,7 +80,7 @@ multiACE が有効な間は `filament_feed_ace.py` と `extruder_ace.py` が `fi
 - `18_filament_feed_phase3_duty_ramp`
 - `39-feature-filament-feeders` による `preload_length` の上限引き上げ
 
-`v2.01.1` の管理対象アーカイブには `tools/merge_ace_cfg.py` が含まれます。ForgeU1 はパッケージの更新時にプロバイダーのヘルパーを実行し、テンプレートに追加された項目を既存のユーザー設定 `ace.cfg` に取り込みます。
+`v2.02` の管理対象アーカイブには `tools/merge_ace_cfg.py` が含まれます。ForgeU1 はパッケージの更新時にプロバイダーのヘルパーを実行し、テンプレートに追加された項目を既存のユーザー設定 `ace.cfg` に取り込みます。
 
 これは実機テスト用の暫定的な連携です。パッケージ構成、チェックサム検証、シェル構文、プロバイダー側の管理モードとの境界を確認するテストは実施済みです。ACE のロード、アンロード、ツール交換、復旧、長時間の造形時の動作は、接続したプリンターで追加の検証が必要です。
 

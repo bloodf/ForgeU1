@@ -1155,6 +1155,23 @@ class UpdatesAndBespok3dApiTest(ServerTestCase):
         self.assert_refused(400, "Invalid plugin name", "/api/bespok3d/uninstall", b"{}")
         self.assertEqual(replies, [(200, False), (200, False), (400, False)])
 
+    def test_overview_uses_the_installers_effective_multiace_version(self):
+        self.patch("EXTENDED_PKG_BIN", os.path.join(
+            OVERLAY_DIR, "../01-system-utils/root/usr/local/bin/extended-pkg"))
+        with open(os.path.join(self.pkg_dir, "multiace"), "w") as f:
+            f.write("PKG_VERSION=2.02\nPKG_URL=https://example.org/app.tar.gz\nPKG_SHA256=" + "1" * 64 + "\n")
+        app = os.path.join(self.apps_dir, "multiace")
+        os.makedirs(os.path.join(app, "multiace-2.02"))
+        os.symlink("multiace-2.02", os.path.join(app, "latest"))
+        for version, expected in (("2.01.1", "2.02"), ("2.03", "2.03")):
+            with self.subTest(version=version):
+                with open(os.path.join(self.ov_dir, "multiace.override"), "w") as f:
+                    f.write(f"PKG_VERSION={version}\n")
+                apps = self.get("/api/updates/overview")["managed_apps"]
+                info = next(a for a in apps if a["id"] == "multiace")
+                self.assertEqual(info["pinned_version"], expected)
+                self.assertEqual(info["needs_upgrade"], expected != "2.02")
+
     def test_overview_managed_apps_and_bespok3d_routes(self):
         ov = self.get("/api/updates/overview")
         self.assertEqual(ov["firmware"]["base_version"], "2.2.0.262")

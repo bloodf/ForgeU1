@@ -11,7 +11,7 @@
 # it. Only the version, URL, checksum and a couple of paths differ, so those
 # live in `/usr/local/share/extended-pkg/<name>`, which is sourced here.
 #
-# Usage: extended-pkg <name> check|needs_upgrade|download|upgrade|clean
+# Usage: extended-pkg <name> check|needs_upgrade|pinned_version|download|upgrade|clean
 #        extended-pkg <name> exec <binary> [args...]
 #
 # Package definitions may set:
@@ -58,7 +58,7 @@ PKG_CURL="${PKG_CURL:-/usr/local/bin/curl}"
 PKG_LIMITS_HELPER="${PKG_LIMITS_HELPER-/usr/local/sbin/limits-helper.sh}"
 
 usage() {
-    echo "Usage: extended-pkg <name> check|needs_upgrade|download|upgrade|clean"
+    echo "Usage: extended-pkg <name> check|needs_upgrade|pinned_version|download|upgrade|clean"
     echo "       extended-pkg <name> exec <binary> [args...]"
     exit 1
 }
@@ -90,6 +90,10 @@ PKG_LEGACY_DIR=""
 semver_key() {
     local text rest key rank=4
     text=$(printf '%s' "${1#[vV]}" | tr '[:upper:]' '[:lower:]')
+    # multiACE omits the patch number for releases such as 2.02.
+    if [[ "$PKG" == multiace && "$text" =~ ^[0-9]+\.[0-9]+$ ]]; then
+        text+=.0
+    fi
     [[ "$text" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-([a-z0-9._-]+))?(\+[a-z0-9._-]+)?$ ]] || return 1
     key="$((10#${BASH_REMATCH[1]})) $((10#${BASH_REMATCH[2]})) $((10#${BASH_REMATCH[3]}))"
     rest="${BASH_REMATCH[5]}"
@@ -430,6 +434,9 @@ case "$COMMAND" in
         ;;
     needs_upgrade)
         needs_upgrade
+        ;;
+    pinned_version)
+        printf '%s\n' "$PKG_VERSION"
         ;;
     upgrade)
         enter_actions_cgroup

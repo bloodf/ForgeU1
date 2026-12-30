@@ -70,7 +70,7 @@ Jeśli pakiet jest obecny, lecz nie można go aktywować, procedura aktywacji wy
 
 ## Ustalona wersja i zakres {#current-pin-and-scope}
 
-ForgeU1 używa multiACE `2.01.1` z [wydania wstępnego `v2.01.1`](https://github.com/decay71/multiACE/releases/tag/v2.01.1) (poprawka z `release1.99`), zbudowanego z rewizji źródłowej [`ce7017c`](https://github.com/decay71/multiACE/commit/ce7017c39d386ab10eaf2862741d4ef58f736cf5). Dokładny adres URL zarządzanego archiwum i suma SHA256 są zapisane w definicji pakietu. Instalator nie korzysta ze zmiennego wydania `latest` ani niezweryfikowanej gałęzi. Wydanie zawiera tunel dla Gen 1, narzędzie wstępnej kontroli WWW i rozdzielone moduły Klippera (`ace_drivers.py`, `ace_unit.py`, `ace_swap.py` i pozostałe) jako wymagane pliki pakietu zarządzanego. ForgeU1 montuje każdy z nich w drzewie `extras` Klippera.
+ForgeU1 używa stabilnej wersji [`v2.02`](https://github.com/decay71/multiACE/releases/tag/v2.02) multiACE zbudowanej z commitu [`67403c5`](https://github.com/decay71/multiACE/commit/67403c5f15f45da281c143960d288cbbb3f22480). Dokładny adres URL zarządzanego archiwum i suma SHA256 są zapisane w definicji pakietu. Instalator nie korzysta ze zmiennego wydania `latest` ani niezweryfikowanej gałęzi. Wydanie zawiera tunel dla Gen 1, narzędzie wstępnej kontroli WWW i rozdzielone moduły Klippera (`ace_drivers.py`, `ace_unit.py`, `ace_swap.py` i pozostałe) jako wymagane pliki pakietu zarządzanego. ForgeU1 montuje każdy z nich w drzewie `extras` Klippera.
 
 Gdy multiACE jest włączony, `filament_feed_ace.py` i `extruder_ace.py` zastępują `filament_feed.py` i `extruder.py`. Następujące poprawki ForgeU1 są wtedy nieaktywne:
 
@@ -80,7 +80,7 @@ Gdy multiACE jest włączony, `filament_feed_ace.py` i `extruder_ace.py` zastęp
 - `18_filament_feed_phase3_duty_ramp`
 - wyższy limit `preload_length` z `39-feature-filament-feeders`
 
-Zarządzane archiwum `v2.01.1` zawiera `tools/merge_ace_cfg.py`, więc przy odświeżaniu pakietu ForgeU1 wywołuje narzędzie dostawcy, aby scalić nowe opcje szablonu z istniejącym `ace.cfg` użytkownika.
+Zarządzane archiwum `v2.02` zawiera `tools/merge_ace_cfg.py`, więc przy odświeżaniu pakietu ForgeU1 wywołuje narzędzie dostawcy, aby scalić nowe opcje szablonu z istniejącym `ace.cfg` użytkownika.
 
 To wstępna integracja do testów sprzętowych. Sprawdzono strukturę pakietu, weryfikację sumy kontrolnej, składnię powłoki i testy trybu zarządzanego po stronie dostawcy. Ładowanie, rozładowywanie, zmiana głowic, odzyskiwanie po błędzie i długie wydruki nadal wymagają sprawdzenia na podłączonej drukarce.
 

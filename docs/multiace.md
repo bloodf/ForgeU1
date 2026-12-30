@@ -118,10 +118,8 @@ is treated as an error rather than silently replacing another installation.
 
 ## Current pin and scope
 
-ForgeU1 pins multiACE version `2.01.1` from the
-[`v2.01.1` pre-release](https://github.com/decay71/multiACE/releases/tag/v2.01.1)
-(hotfix from `release1.99`), built from source commit
-[`ce7017c`](https://github.com/decay71/multiACE/commit/ce7017c39d386ab10eaf2862741d4ef58f736cf5).
+ForgeU1 pins the stable multiACE release [`v2.02`](https://github.com/decay71/multiACE/releases/tag/v2.02),
+built from commit [`67403c5`](https://github.com/decay71/multiACE/commit/67403c5f15f45da281c143960d288cbbb3f22480).
 The exact managed archive URL and SHA256 are pinned in the package definition;
 the installer does not follow a moving `latest` release or an unverified
 branch. This release includes the Gen 1 tunnel, the web preflight helper and
@@ -138,7 +136,7 @@ While multiACE is enabled, `filament_feed_ace.py` and `extruder_ace.py` replace
 - `18_filament_feed_phase3_duty_ramp`
 - the higher `preload_length` cap from `39-feature-filament-feeders`
 
-The `v2.01.1` managed archive ships `tools/merge_ace_cfg.py`, so ForgeU1 invokes the
+The `v2.02` managed archive ships `tools/merge_ace_cfg.py`, so ForgeU1 invokes the
 provider helper during package refresh to merge new template options into an
 existing user `ace.cfg`.
 

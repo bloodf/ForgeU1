@@ -201,13 +201,19 @@ def _list_managed_apps():
         if not os.path.isfile(manifest):
             continue
         meta = _parse_pkg_metadata(manifest)
+        pinned = meta.get("PKG_VERSION", "")
         override = os.path.join(EXTENDED_PKG_OVERRIDE_DIR, f"{name}.override")
         if os.path.isfile(override) and not os.path.islink(override):
-            ov = _parse_pkg_metadata(override)
-            for key in ("PKG_VERSION", "PKG_URL", "PKG_SHA256", "PKG_STRIP_COMPONENTS"):
-                if key in ov:
-                    meta[key] = ov[key]
-        pinned = meta.get("PKG_VERSION", "")
+            # The installer rejects malformed overrides and older versions.
+            try:
+                result = subprocess.run(
+                    [EXTENDED_PKG_BIN, name, "pinned_version"],
+                    env=dict(os.environ, PKG_SHARE_DIR=EXTENDED_PKG_DIR, PKG_OVERRIDE_DIR=EXTENDED_PKG_OVERRIDE_DIR),
+                    capture_output=True, text=True, check=True, timeout=2,
+                )
+                pinned = result.stdout.strip() or pinned
+            except (OSError, subprocess.SubprocessError) as e:
+                log(f"Cannot resolve pinned version for {name}: {e}")
         prefix = meta.get("PKG_PREFIX") or name
         app_dir = meta.get("PKG_APP_DIR") or os.path.join(EXTENDED_PKG_APPS_DIR, name)
         if EXTENDED_PKG_APPS_DIR != "/oem/apps" and app_dir.startswith("/oem/apps/"):

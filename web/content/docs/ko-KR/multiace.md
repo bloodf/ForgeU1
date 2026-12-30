@@ -70,7 +70,7 @@ multiACE를 켤 때 ForgeU1은 설치된 패키지가 펌웨어에서 검토한 
 
 ## 현재 고정 버전 및 범위 {#current-pin-and-scope}
 
-ForgeU1은 [`v2.01.1` 사전 릴리스](https://github.com/decay71/multiACE/releases/tag/v2.01.1)(`release1.99`의 긴급 수정)의 multiACE 버전 `2.01.1`을 사용합니다. 이 버전은 소스 커밋 [`ce7017c`](https://github.com/decay71/multiACE/commit/ce7017c39d386ab10eaf2862741d4ef58f736cf5)에서 빌드했습니다. 관리형 아카이브의 정확한 URL과 SHA256은 패키지 정의에 고정되어 있습니다. 설치 프로그램은 바뀔 수 있는 `latest` 릴리스나 검증되지 않은 브랜치를 따라가지 않습니다. 이 릴리스에는 1세대 터널, 웹 사전 검사 도구 및 분리된 Klipper 모듈(`ace_drivers.py`, `ace_unit.py`, `ace_swap.py` 등)이 필수 관리형 패키지 파일로 포함됩니다. ForgeU1은 각각을 Klipper의 `extras` 트리에 바인드 마운트합니다.
+ForgeU1은 커밋 [`67403c5`](https://github.com/decay71/multiACE/commit/67403c5f15f45da281c143960d288cbbb3f22480)에서 빌드한 multiACE 안정 버전 [`v2.02`](https://github.com/decay71/multiACE/releases/tag/v2.02)을 사용합니다. 관리형 아카이브의 정확한 URL과 SHA256은 패키지 정의에 고정되어 있습니다. 설치 프로그램은 바뀔 수 있는 `latest` 릴리스나 검증되지 않은 브랜치를 따라가지 않습니다. 이 릴리스에는 1세대 터널, 웹 사전 검사 도구 및 분리된 Klipper 모듈(`ace_drivers.py`, `ace_unit.py`, `ace_swap.py` 등)이 필수 관리형 패키지 파일로 포함됩니다. ForgeU1은 각각을 Klipper의 `extras` 트리에 바인드 마운트합니다.
 
 multiACE를 켜면 `filament_feed_ace.py`과 `extruder_ace.py`가 `filament_feed.py` 및 `extruder.py`를 대체하므로 다음 ForgeU1 패치는 적용되지 않습니다.
 
@@ -80,7 +80,7 @@ multiACE를 켜면 `filament_feed_ace.py`과 `extruder_ace.py`가 `filament_feed
 - `18_filament_feed_phase3_duty_ramp`
 - `39-feature-filament-feeders`의 더 높은 `preload_length` 상한
 
-관리형 아카이브 `v2.01.1`에는 `tools/merge_ace_cfg.py`가 포함되어 있습니다. 패키지를 갱신할 때 ForgeU1은 제공 패키지 도구를 호출해 새 템플릿 옵션을 기존 사용자 `ace.cfg`에 병합합니다.
+관리형 아카이브 `v2.02`에는 `tools/merge_ace_cfg.py`가 포함되어 있습니다. 패키지를 갱신할 때 ForgeU1은 제공 패키지 도구를 호출해 새 템플릿 옵션을 기존 사용자 `ace.cfg`에 병합합니다.
 
 하드웨어 테스트용 초안 통합입니다. 패키지 구조, 체크섬 검증, 셸 구문, 제공 패키지의 관리 경계 테스트를 확인했습니다. ACE 장착, 빼기, 툴 교체, 복구, 장시간 출력 동작은 연결된 프린터에서 추가로 테스트해야 합니다.
 

@@ -70,7 +70,7 @@ Ist ein Paket vorhanden, lässt sich aber nicht aktivieren, bricht die Aktivieru
 
 ## Aktuelle Version und Umfang {#current-pin-and-scope}
 
-ForgeU1 verwendet multiACE `2.01.1` aus der [Vorabversion `v2.01.1`](https://github.com/decay71/multiACE/releases/tag/v2.01.1) (Hotfix von `release1.99`), gebaut aus dem Quellcode-Commit [`ce7017c`](https://github.com/decay71/multiACE/commit/ce7017c39d386ab10eaf2862741d4ef58f736cf5). Die genaue URL des verwalteten Archivs und die SHA256-Prüfsumme sind in der Paketdefinition festgelegt. Das Installationsprogramm folgt keinem veränderlichen `latest`-Release und keinem ungeprüften Branch. Diese Version enthält den Tunnel für Gen 1, das Web-Hilfsprogramm für Vorabprüfungen und die aufgeteilten Klipper-Module (`ace_drivers.py`, `ace_unit.py`, `ace_swap.py` und weitere) als erforderliche Dateien des verwalteten Pakets. ForgeU1 bindet jede davon per Bind-Mount in Klippers `extras`-Verzeichnisbaum ein.
+ForgeU1 verwendet die stabile Version [`v2.02`](https://github.com/decay71/multiACE/releases/tag/v2.02) von multiACE aus Commit [`67403c5`](https://github.com/decay71/multiACE/commit/67403c5f15f45da281c143960d288cbbb3f22480). Die genaue URL des verwalteten Archivs und die SHA256-Prüfsumme sind in der Paketdefinition festgelegt. Das Installationsprogramm folgt keinem veränderlichen `latest`-Release und keinem ungeprüften Branch. Diese Version enthält den Tunnel für Gen 1, das Web-Hilfsprogramm für Vorabprüfungen und die aufgeteilten Klipper-Module (`ace_drivers.py`, `ace_unit.py`, `ace_swap.py` und weitere) als erforderliche Dateien des verwalteten Pakets. ForgeU1 bindet jede davon per Bind-Mount in Klippers `extras`-Verzeichnisbaum ein.
 
 Solange multiACE aktiv ist, ersetzen `filament_feed_ace.py` und `extruder_ace.py` die Dateien `filament_feed.py` und `extruder.py`. Daher sind diese ForgeU1-Patches inaktiv:
 
@@ -80,7 +80,7 @@ Solange multiACE aktiv ist, ersetzen `filament_feed_ace.py` und `extruder_ace.py
 - `18_filament_feed_phase3_duty_ramp`
 - Die höhere Obergrenze für `preload_length` aus `39-feature-filament-feeders`
 
-Das verwaltete Archiv `v2.01.1` enthält `tools/merge_ace_cfg.py`. ForgeU1 ruft dieses Hilfsprogramm bei der Paketaktualisierung auf, um neue Vorlagenoptionen in eine vorhandene Benutzerdatei `ace.cfg` zu übernehmen.
+Das verwaltete Archiv `v2.02` enthält `tools/merge_ace_cfg.py`. ForgeU1 ruft dieses Hilfsprogramm bei der Paketaktualisierung auf, um neue Vorlagenoptionen in eine vorhandene Benutzerdatei `ace.cfg` zu übernehmen.
 
 Dies ist eine vorläufige Integration für Hardwaretests. Paketstruktur, Prüfsummenprüfung, Shell-Syntax und Tests des verwalteten Modus aufseiten von multiACE wurden geprüft. Laden, Entladen, Werkzeugwechsel, Fehlerbehebung und lange Drucke müssen noch an einem angeschlossenen Drucker geprüft werden.
 

@@ -70,7 +70,7 @@ Si un paquet est présent mais ne peut pas être activé, le hook d’activation
 
 ## Version fixée et portée actuelles {#current-pin-and-scope}
 
-ForgeU1 fixe la version multiACE `2.01.1` issue de la [préversion `v2.01.1`](https://github.com/decay71/multiACE/releases/tag/v2.01.1) (correctif de `release1.99`), compilée depuis le commit source [`ce7017c`](https://github.com/decay71/multiACE/commit/ce7017c39d386ab10eaf2862741d4ef58f736cf5). L’URL exacte de l’archive gérée et sa somme SHA256 sont fixées dans la définition du paquet ; l’installateur ne suit pas une version `latest` mouvante ni une branche non vérifiée. Cette version inclut le tunnel Gen 1, l’assistant de précontrôle web et les modules Klipper séparés (`ace_drivers.py`, `ace_unit.py`, `ace_swap.py` et autres) comme fichiers requis du paquet géré. ForgeU1 monte chacun d’eux par bind dans l’arborescence Klipper `extras`.
+ForgeU1 utilise la version stable [`v2.02`](https://github.com/decay71/multiACE/releases/tag/v2.02) de multiACE, compilée à partir du commit [`67403c5`](https://github.com/decay71/multiACE/commit/67403c5f15f45da281c143960d288cbbb3f22480). L’URL exacte de l’archive gérée et sa somme SHA256 sont fixées dans la définition du paquet ; l’installateur ne suit pas une version `latest` mouvante ni une branche non vérifiée. Cette version inclut le tunnel Gen 1, l’assistant de précontrôle web et les modules Klipper séparés (`ace_drivers.py`, `ace_unit.py`, `ace_swap.py` et autres) comme fichiers requis du paquet géré. ForgeU1 monte chacun d’eux par bind dans l’arborescence Klipper `extras`.
 
 Lorsque multiACE est activé, `filament_feed_ace.py` et `extruder_ace.py` remplacent `filament_feed.py` et `extruder.py` : ces correctifs ForgeU1 sont donc inactifs :
 
@@ -80,7 +80,7 @@ Lorsque multiACE est activé, `filament_feed_ace.py` et `extruder_ace.py` rempla
 - `18_filament_feed_phase3_duty_ramp`
 - la limite `preload_length` plus élevée de `39-feature-filament-feeders`
 
-L’archive gérée `v2.01.1` fournit `tools/merge_ace_cfg.py` ; ForgeU1 invoque donc l’assistant du fournisseur lors de l’actualisation du paquet pour fusionner les nouvelles options du modèle dans un `ace.cfg` utilisateur existant.
+L’archive gérée `v2.02` fournit `tools/merge_ace_cfg.py` ; ForgeU1 invoque donc l’assistant du fournisseur lors de l’actualisation du paquet pour fusionner les nouvelles options du modèle dans un `ace.cfg` utilisateur existant.
 
 Cette intégration est un brouillon destiné aux tests matériels. La structure du paquet, la vérification de la somme de contrôle, la syntaxe shell et les tests de la frontière gérée côté fournisseur ont été vérifiés ; le chargement et le déchargement ACE, les changements d’outil, la récupération et le comportement lors d’impressions longues nécessitent encore des tests sur une imprimante connectée.
 

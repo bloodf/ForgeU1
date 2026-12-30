@@ -472,6 +472,13 @@ def _parse_base_pkg(path: str) -> dict:
     }
 
 
+def _app_version(name: str, version: str) -> str:
+    # Match extended-pkg without changing the version in the download URL or override.
+    if name == "multiace" and re.fullmatch(r"[vV]?[0-9]+\.[0-9]+", version):
+        return version + ".0"
+    return version
+
+
 def sync_apps_manifest(
     manifest_data: dict,
     pkg_share_dir: str = PKG_SHARE_DIR,
@@ -512,7 +519,7 @@ def sync_apps_manifest(
             raise ModuleError(f"Manifest entry '{name}' has invalid strip_components '{strip}'.")
 
         override_path = os.path.join(pkg_override_dir, f"{name}.override")
-        cmp_base = _compare_versions(ver, base["version"])
+        cmp_base = _compare_versions(_app_version(name, ver), _app_version(name, base["version"]))
         if ver == base["version"] or (cmp_base is not None and cmp_base < 0):
             if os.path.exists(override_path) or os.path.islink(override_path):
                 _remove_quiet(override_path)
