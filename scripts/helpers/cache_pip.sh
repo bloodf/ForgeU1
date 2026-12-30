@@ -10,6 +10,8 @@ if [[ $# -lt 2 ]]; then
   exit 1
 fi
 
+set -euo pipefail
+
 ROOTFS_DIR="$1"
 shift
 
@@ -25,8 +27,8 @@ while [[ $# -gt 0 ]]; do
   if [[ "$1" == "-r" ]]; then
     shift
     STAGED="/tmp/$(basename "$1").$$"
-    cp "$1" "$ROOTFS_DIR$STAGED"
     STAGED_FILES+=("$ROOTFS_DIR$STAGED")
+    cp "$1" "$ROOTFS_DIR$STAGED"
     PIP_ARGS+=(-r "$STAGED")
     shift
   elif [[ "$1" == --hash=* ]]; then
@@ -50,8 +52,8 @@ done
 HASHED_FILE=
 if [[ ${#HASHED_REQS[@]} -gt 0 ]]; then
   HASHED_FILE="/tmp/hashed-requirements.txt.$$"
-  printf '%s\n' "${HASHED_REQS[@]}" > "$ROOTFS_DIR$HASHED_FILE"
   STAGED_FILES+=("$ROOTFS_DIR$HASHED_FILE")
+  printf '%s\n' "${HASHED_REQS[@]}" > "$ROOTFS_DIR$HASHED_FILE"
 fi
 
 chroot_cmd() {

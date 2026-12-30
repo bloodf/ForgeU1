@@ -40,6 +40,7 @@ jobs:
         for t in \
           scripts/tests/build_guard_test.py \
           scripts/tests/cache_file_test.py \
+          scripts/tests/cache_pip_test.py \
           scripts/tests/generate_changelog_test.py \
           scripts/tests/next_version_test.py \
           scripts/tests/resource_tool_test.py \
