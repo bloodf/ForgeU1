@@ -17,6 +17,10 @@ title: "Cambios de la bifurcación"
 - **Protección de Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) está limitado a `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` para que los envíos de la bifurcación no ejecuten los despliegues de documentación del proyecto original.
 - **Modelo de sincronización con el proyecto original**: Los cambios originales se integran mediante `git merge upstream/develop`, manteniendo los archivos de identidad de la bifurcación y las ramas de solicitudes incorporadas sobre los commits originales.
 
+## ForgeU1 develop {#forgeu1-develop}
+
+- En `64-app-openrfid`, OpenRFID reconoce el código de material `01004` de Creality como Hyper Stardust PLA. Indica `0` tanto en la temperatura como en el tiempo de secado porque el perfil no especifica datos de secado.
+
 ## ForgeU1 1.3.0 {#forgeu1-130}
 
 Instala el archivo Base `.bin` completo de tu perfil para actualizar el lector de manifiestos de `extended-module`. Esta versión aún no se ha probado en una U1 física.

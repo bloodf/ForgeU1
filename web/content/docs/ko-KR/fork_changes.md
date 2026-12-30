@@ -17,6 +17,10 @@ title: "포크의 변경 사항"
 - **Cloudflare Pages 배포 제한**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml)은 `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`에서만 실행되므로 포크에 푸시해도 업스트림 문서 배포가 실행되지 않습니다.
 - **업스트림 동기화 방식**: `git merge upstream/develop`을 통해 업스트림 변경을 통합하고 포크 전용 파일과 가져온 PR 브랜치를 업스트림 커밋 위에 유지합니다.
 
+## ForgeU1 develop {#forgeu1-develop}
+
+- `64-app-openrfid`에서 OpenRFID가 Creality 재료 코드 `01004`를 Hyper Stardust PLA로 인식합니다. 프로필에 건조 데이터가 지정되어 있지 않으므로 건조 온도와 건조 시간을 모두 `0`으로 보고합니다.
+
 ## ForgeU1 1.3.0 {#forgeu1-130}
 
 `extended-module`의 매니페스트 판독기를 업데이트하려면 프로필에 맞는 전체 Base `.bin` 파일을 설치하세요. 이 버전은 실제 U1에서 아직 테스트하지 않았습니다.

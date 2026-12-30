@@ -17,6 +17,10 @@ title: "Alterações do fork"
 - **Proteção do Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) é restrito a `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` para que envios ao fork não executem publicações da documentação upstream.
 - **Modelo de sincronização upstream**: Alterações upstream são integradas por `git merge upstream/develop`, mantendo os arquivos de identidade do fork e branches de PRs incorporados sobre os commits upstream.
 
+## ForgeU1 develop {#forgeu1-develop}
+
+- Em `64-app-openrfid`, o OpenRFID reconhece o código de material Creality `01004` como Hyper Stardust PLA. Ele informa `0` na temperatura e no tempo de secagem porque o perfil não especifica dados de secagem.
+
 ## ForgeU1 1.3.0 {#forgeu1-130}
 
 Instale o arquivo Base `.bin` completo do seu perfil para atualizar o leitor de manifestos do `extended-module`. Esta versão ainda não foi testada em uma U1 física.
