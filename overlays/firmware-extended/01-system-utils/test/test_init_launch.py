@@ -98,3 +98,7 @@ class InitLaunchTests(unittest.TestCase):
                                 self.assertNotIn("OK", output)
                             if name == "S99vpn":
                                 self.assertEqual("Now run 'tailscale up'" in output, status == "0")
+
+
+if __name__ == "__main__":
+    unittest.main()
