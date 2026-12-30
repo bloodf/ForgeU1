@@ -22,6 +22,7 @@ O [ForgeU1](https://github.com/bloodf/ForgeU1) é um fork `GPL-3.0-or-later` de 
 - Em `64-app-openrfid`, o OpenRFID passa a reconhecer mais 72 ID de marcas TigerTag (210 no total) e o modelo `vendor` apresenta os nomes correspondentes. O mapeamento dos materiais não se altera. O `unique_id` muda para essas 72 marcas antes desconhecidas, o que é relevante para exportadores personalizados.
 - Em `64-app-openrfid`, `headers` em `[webhook_exporter]` de `openrfid_user.cfg` passa a aceitar um objeto JSON com nomes e valores de texto, como `headers = {"X-Source": "OpenRFID"}`. Sem cabeçalhos, omita a opção ou use `{}`. Uma opção vazia, `null` ou outro valor inválido impede apenas esse envio, e o serviço continua ativo. Os erros de envio são registados no log sem o URL.
 - Em `64-app-openrfid`, o OpenRFID passa a preservar o modo de cor (`MULTI_MODE`) das etiquetas Snapmaker M1, para que os gradientes não sejam apresentados como cores segmentadas.
+- No Firmware Config, uma definição guardada é confirmada assim que as definições são recarregadas, sem esperar por verificações mais lentas de estado ou de atualizações.
 
 ## ForgeU1 1.2.0 {#forgeu1-120}
 

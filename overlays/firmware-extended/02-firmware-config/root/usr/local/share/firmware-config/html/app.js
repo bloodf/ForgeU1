@@ -1517,12 +1517,13 @@
         }
       });
 
-    await Promise.allSettled([settingsTask, statusTask, linksTask, quickTask, actionsTask, updatesTask]);
-    clearTimeout(timeout);
-    if (ctrl === state.activeRefresh) {
+    // Not awaited: a save confirmation depends on the settings read alone.
+    Promise.allSettled([settingsTask, statusTask, linksTask, quickTask, actionsTask, updatesTask]).then(() => {
+      clearTimeout(timeout);
+      if (ctrl !== state.activeRefresh) return;
       refreshBtn.disabled = false;
       icon.innerHTML = svgIcon('i-refresh', 'icon-sm');
-    }
+    });
     return settingsTask;
   }
 

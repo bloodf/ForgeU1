@@ -50,6 +50,7 @@ jobs:
           overlays/firmware-extended/02-firmware-config/test/test_firmware_config.py \
           overlays/firmware-extended/02-firmware-config/test/test_gui_i18n_upload.py \
           overlays/firmware-extended/02-firmware-config/test/test_web_i18n.py \
+          overlays/firmware-extended/02-firmware-config/test/test_web_save_confirm.py \
           overlays/firmware-extended/03-extended-runtime/test/test_diag.py \
           overlays/firmware-extended/02-firmware-config/test/test_docs_bundle.py \
           overlays/firmware-extended/02-firmware-config/test/test_web_theme.py \
