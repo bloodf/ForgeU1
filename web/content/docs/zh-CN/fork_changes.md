@@ -21,6 +21,7 @@ title: "分支更改"
 
 - 在 `64-app-openrfid` 中，OpenRFID 现在可多识别 72 个 TigerTag 品牌 ID（共 210 个），`vendor` 模板会显示对应的名称。材料映射保持不变。这 72 个此前未知的品牌的 `unique_id` 会改变，使用自定义导出器时需要注意。
 - 在 `64-app-openrfid` 中，`openrfid_user.cfg` 里 `[webhook_exporter]` 的 `headers` 现在接受名称和值均为文本的 JSON 对象，例如 `headers = {"X-Source": "OpenRFID"}`。不需要请求头时，请省略该选项或使用 `{}`。空选项、`null` 或其他无效值只会阻止该 webhook 发送，服务保持运行。发送错误的日志不包含 URL。
+- 在 `64-app-openrfid` 中，OpenRFID 现在会保留 Snapmaker M1 标签的颜色模式（`MULTI_MODE`），因此渐变色不会显示为分段颜色。
 
 ## ForgeU1 1.2.0 {#forgeu1-120}
 

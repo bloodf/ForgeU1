@@ -157,7 +157,9 @@ In request-driven mode, an empty UID counts as a failed attempt to find a tag. O
 `success_exporter` sends `MULTI_MODE` `1` when the processor reports
 `color_mode` `gradient`, and `0` otherwise. Patch `05-openspool-gradient-color-mode.patch`
 adds `color_mode` and the reading of `color_type` and `additional_color_hexes` to
-OpenRFID's OpenSpool processor. The other processors report `0`.
+OpenRFID's OpenSpool processor. Patch `19-snapmaker-color-mode.patch` adds
+`color_mode` to the Snapmaker processor: on Snapmaker M1 tags, a `MULTI_MODE` of `0`
+gives `segment` and any other value gives `gradient`. The other processors report `0`.
 
 ## OpenSpool U1 Extended Format Input
 

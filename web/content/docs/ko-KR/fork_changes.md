@@ -21,6 +21,7 @@ title: "포크의 변경 사항"
 
 - `64-app-openrfid`에서는 OpenRFID가 TigerTag 브랜드 ID 72개를 추가로 인식하며(총 210개), `vendor` 템플릿에 해당 이름이 표시됩니다. 재료 매핑은 변경되지 않습니다. 이전에 알 수 없었던 이 72개 브랜드는 `unique_id`가 변경되므로 사용자 지정 내보내기 도구에 영향이 있습니다.
 - `64-app-openrfid`에서는 `openrfid_user.cfg`의 `[webhook_exporter]`에 있는 `headers`가 이제 `headers = {"X-Source": "OpenRFID"}`처럼 이름과 값이 텍스트인 JSON 객체를 허용합니다. 헤더가 없으면 이 옵션을 생략하거나 `{}`를 사용하세요. 빈 옵션, `null` 또는 그 밖의 잘못된 값은 해당 webhook 전송만 막으며 서비스는 계속 실행됩니다. 전송 오류는 URL 없이 로그에 기록됩니다.
+- `64-app-openrfid`에서는 OpenRFID가 이제 Snapmaker M1 태그의 색상 모드(`MULTI_MODE`)를 유지하므로, 그라데이션이 분할된 색상으로 표시되지 않습니다.
 
 ## ForgeU1 1.2.0 {#forgeu1-120}
 
