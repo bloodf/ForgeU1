@@ -21,6 +21,14 @@ User documentation: the [Push Notifications guide](https://github.com/noon92/pus
 | `root/etc/nginx/fluidd.d/pushraker.conf` | `/notifications/` serves the package's settings page |
 | `root/usr/local/share/firmware-config/functions/62_links_notifications.yaml` | The Push Notifications link |
 
+## Pinned wheel
+
+PyPI's index no longer lists `pushraker` 0.4.9, but its file host still serves
+the wheel. The install script downloads it from that direct URL into the build's
+pip cache, checks its SHA-256 and installs it by path. The dependencies still
+come from the index by name. To change the version, update `PUSHRAKER_VERSION`,
+`PUSHRAKER_SHA256` and the directory part of `PUSHRAKER_URL` together.
+
 ## On the printer
 
 - `extended/moonraker/05_pushraker.cfg` and `extended/klipper/05_pushraker.cfg`:
