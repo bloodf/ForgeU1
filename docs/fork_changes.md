@@ -22,6 +22,7 @@ title: Fork Changes
 - In `64-app-openrfid`, OpenRFID now recognizes 72 more TigerTag brand IDs (210 in total), and the `vendor` template shows the matching names. Material mapping is unchanged. The `unique_id` changes for these 72 previously unknown brands, which matters for custom exporters.
 - In `64-app-openrfid`, `headers` in `[webhook_exporter]` in `openrfid_user.cfg` now accepts a JSON object with text names and values, such as `headers = {"X-Source": "OpenRFID"}`. Without headers, omit the option or use `{}`. An empty option, `null` or any other invalid value stops only that webhook, and the service keeps running. Send errors are logged without the URL.
 - In `64-app-openrfid`, OpenRFID now keeps the color mode (`MULTI_MODE`) of Snapmaker M1 tags, so gradients are not shown as segmented colors.
+- In `64-app-openrfid`, OpenRFID now reports an empty subtype for Snapmaker M1 tags with subtype code 0, as the stock firmware does, instead of `Reserved`. The `unique_id` does not change.
 - In Firmware Config, a saved setting is confirmed as soon as the settings reload, without waiting for slower status or update checks.
 
 ## ForgeU1 1.2.0

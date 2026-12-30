@@ -1,0 +1,15 @@
+Report no modifier for subtype 0 of Snapmaker tags, which U1 firmware
+2.2.0.262 reads as an empty SUB_TYPE. Ported from OpenRFID PR #42 (ed60c9c0).
+unique_id still hashes "Reserved", so known tags keep their ID.
+
+--- rootfs.original/usr/local/share/openrfid/tag/snapmaker/processor.py
++++ rootfs/usr/local/share/openrfid/tag/snapmaker/processor.py
+@@ -135,7 +135,7 @@
+             unique_id=GenericFilament.generate_unique_id("Snapmaker", vendor, manufacturer, main_type, sub_type, argb_color, weight_grams, sku, tray),
+             manufacturer=vendor,
+             type=main_type,
+-            modifiers=[sub_type],
++            modifiers=[sub_type] if sub_type_code != Constants.FILAMENT_PROTO_SUB_TYPE_RESERVED else [],
+             colors=colors,
+             diameter_mm=diameter_mm,
+             weight_grams=weight_grams,

@@ -9,6 +9,8 @@
 # subtype codes 9-19 decode (they were rejected as "Unknown sub type
 # code" before the fix) and that a still-unknown subtype code falls back
 # to the base material ("Basic") instead of rejecting the whole tag.
+# Subtype 0 must reach every exporter as an empty SUB_TYPE, as in stock,
+# without changing the unique ID.
 #
 # Usage:
 #   python3 snapmaker_subtype_test.py <openrfid-tree-root>
@@ -21,11 +23,18 @@
 # The test stubs the RSA signature check (real tag signatures cannot be
 # forged for a test) and the `cryptography` package (not needed once the
 # signature check is stubbed). It exercises material, subtype and color
-# mode decoding in processor.process_tag().
+# mode decoding in processor.process_tag(), then renders the exporter
+# configs with the real exporters. Needs jinja2.
 
+import configparser
+import hashlib
 import logging
+import os
 import sys
 import types
+
+CONFIG_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)),
+                          "../root/usr/local/share/openrfid/extended")
 
 # --- Stub out `cryptography`: only needed for signature verification,
 # --- which this test stubs. The stubs are never called.
@@ -61,7 +70,7 @@ STOCK_MAIN_TYPES = {
 }
 
 STOCK_SUB_TYPES = {
-    0: "Reserved", 1: "Basic", 2: "Matte", 3: "SnapSpeed", 4: "Silk",
+    0: "", 1: "Basic", 2: "Matte", 3: "SnapSpeed", 4: "Silk",
     5: "Support", 6: "HF", 7: "95A", 8: "95A HF", 9: "90A", 10: "85A",
     11: "Wood", 12: "Translucent", 13: "Full Spectrum", 14: "Glow",
     15: "Rainbow", 16: "Marble", 17: "Starlight", 18: "Aero",
@@ -121,11 +130,38 @@ def make_m1_tag(C, main_type_code, sub_type_code):
     return bytes(buf)
 
 
+def exported_info(detect, transport, scan, filament):
+    """The `info` that the exporter of a shipped config sends for a tag."""
+    from exporters.moonraker_socket import MoonrakerSocketExporter
+    from exporters.webhook import WebhookExporter
+
+    config = configparser.ConfigParser(interpolation=None)
+    with open(os.path.join(CONFIG_DIR, f"openrfid_u1_{detect}_{transport}.cfg")) as f:
+        config.read_file(f)
+    (section,) = config.sections()
+    options = {"__name": section, **config[section]}
+    sent = []
+    if transport == "http":
+        def request(json, **_):
+            sent.append(json)
+            return types.SimpleNamespace(raise_for_status=lambda: None)
+        sys.modules["requests"].request = request
+        exporter = WebhookExporter(options)
+    else:
+        async def call(params):
+            sent.append(params)
+        exporter = MoonrakerSocketExporter(options)
+        exporter._call = call
+    exporter.export_data(scan, filament, types.SimpleNamespace(name="r", slot=0))
+    return sent[0]["info"] if sent else {}
+
+
 def main():
     if len(sys.argv) != 2:
         print("Usage: python3 snapmaker_subtype_test.py <openrfid-tree-root>")
         sys.exit(2)
     sys.path.insert(0, sys.argv[1])
+    sys.modules["requests"] = types.ModuleType("requests")  # replaced in exported_info()
 
     from reader.scan_result import ScanResult
     from tag.tag_types import TagType
@@ -188,7 +224,25 @@ def main():
         tag = make_m1_tag(C, C.FILAMENT_PROTO_MAIN_TYPE_PLA, code)
         result = proc.process_tag(scan, tag)
         check(f"subtype {code} decodes",
-              result.modifiers if result is not None else None, [name])
+              result.modifiers if result is not None else None, [name] if name else [])
+        # The ID hashes "Reserved" for subtype 0, so known spools keep their ID.
+        fields = ("Snapmaker", "Snapmaker", "Polymaker", "PLA", name or "Reserved",
+                  0xFFFF0000, 1000, 12345, 0)
+        check(f"subtype {code} keeps its unique ID", result.unique_id if result else None,
+              hashlib.sha256("|".join(map(str, fields)).encode()).hexdigest())
+
+    print("\n=== Exporters send the stock SUB_TYPE ===")
+    for code, name in ((0, ""), (1, "Basic"), (8, "95A HF"), (99, "Basic")):
+        tag = bytearray(make_m1_tag(C, 2, code))
+        tag[C.M1_PROTO_COLOR_NUMS_POS] = 2
+        tag[C.M1_PROTO_RGB_2_POS:C.M1_PROTO_RGB_2_POS + 3] = bytes((0x11, 0x22, 0x33))
+        result = proc.process_tag(scan, bytes(tag))
+        for detect in ("generic", "vendor"):
+            for transport in ("http", "socket"):
+                info = exported_info(detect, transport, scan, result)
+                check(f"{detect} {transport} sends subtype {code} as {name!r}",
+                      [info.get(k) for k in ("VENDOR", "MAIN_TYPE", "SUB_TYPE", "RGB_1", "RGB_2")],
+                      ["Snapmaker", "PETG", name, 0xFF0000, 0x112233])
 
     print("\n=== Issue reproducers: #948 subtype 13, #835 subtypes 11/12 ===")
     result = proc.process_tag(scan, make_m1_tag(C, C.FILAMENT_PROTO_MAIN_TYPE_PLA, 13))

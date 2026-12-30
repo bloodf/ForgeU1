@@ -22,6 +22,7 @@ title: "Çatallamadaki değişiklikler"
 - `64-app-openrfid` içinde OpenRFID artık 72 TigerTag marka kimliğini daha tanıyor (toplam 210) ve `vendor` şablonu karşılık gelen adları gösteriyor. Malzeme eşlemesi değişmedi. Daha önce bilinmeyen bu 72 marka için `unique_id` değişir; bu, özel dışa aktarıcılar açısından önemlidir.
 - `64-app-openrfid` içinde `openrfid_user.cfg` dosyasındaki `[webhook_exporter]` bölümünde `headers` artık `headers = {"X-Source": "OpenRFID"}` gibi, adları ve değerleri metin olan bir JSON nesnesi kabul ediyor. Başlık yoksa seçeneği yazmayın veya `{}` kullanın. Boş seçenek, `null` ya da başka bir geçersiz değer yalnızca o webhook gönderimini engeller, hizmet çalışmaya devam eder. Gönderim hataları URL olmadan günlüğe kaydedilir.
 - `64-app-openrfid` içinde OpenRFID artık Snapmaker M1 etiketlerinin renk modunu (`MULTI_MODE`) koruyor; böylece renk geçişleri bölümlü renkler olarak gösterilmiyor.
+- `64-app-openrfid` içinde OpenRFID artık alt tür kodu 0 olan Snapmaker M1 etiketleri için `Reserved` yerine, stok ürün yazılımı gibi boş bir alt tür bildiriyor. `unique_id` değişmiyor.
 - Firmware Config’te kaydedilen bir ayar, daha yavaş durum veya güncelleme denetimleri beklenmeden, ayarlar yeniden yüklenir yüklenmez onaylanır.
 
 ## ForgeU1 1.2.0 {#forgeu1-120}
