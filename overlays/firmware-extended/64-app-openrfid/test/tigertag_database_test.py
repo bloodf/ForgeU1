@@ -26,10 +26,14 @@ def process(brand_id, material_id):
 
 class TigerTagDatabaseTest(unittest.TestCase):
     def test_brands_and_materials(self):
-        # New IDs from the update, then IDs that existed before it.
+        # New IDs from the updates, then IDs that existed before them.
         for brand_id, brand, material_id, material in (
                 (2049, "Inslogic", 6605, "PA-GF"),
                 (51978, "Inland", 18451, "PA11-CF"),
+                (500, "Hobby Lobby", 38219, "PLA"),
+                (16433, "3DKordo (Everfil)", 38219, "PLA"),
+                (64457, "YXPOLYER", 38219, "PLA"),
+                (1, "Atome3D", 38219, "PLA"),
                 (47930, "eSun", 38219, "PLA"),
                 (47930, "eSun", 56527, "PEI-1010")):
             with self.subTest(brand=brand, material=material):
@@ -37,6 +41,10 @@ class TigerTagDatabaseTest(unittest.TestCase):
                 self.assertEqual((filament.manufacturer, filament.type), (brand, material))
                 self.assertEqual(filament.colors, [0xFF112233, 0xFF445566])
                 self.assertEqual(filament.bed_temp_c, 80)
+
+    def test_unknown_brand_keeps_the_filament(self):
+        filament = process(2, 38219)
+        self.assertEqual((filament.manufacturer, filament.type), ("Unknown(2)", "PLA"))
 
     def test_unsupported_materials_are_rejected(self):
         # PEI-9085, PEI-1010-GF, PEI-9085-GF and PEI-9085-CF resolve to PEI types
