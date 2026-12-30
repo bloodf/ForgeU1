@@ -1,0 +1,14 @@
+Add Creality material code 01004, Hyper Stardust PLA (OpenRFID issue #47).
+The code and temperatures come from filaments_color.json and
+"Hyper Stardust @Creality K2 Plus 0.4 nozzle.json" in
+https://github.com/CrealityOfficial/CrealityPrint/tree/30c4bd91f8834d3a63662c320a17539e511fdd9a/resources/profiles/Creality/filament
+Those files give no drying data, so drying is 0/0 (unknown).
+
+--- rootfs.original/usr/local/share/openrfid/tag/creality/constants.py
++++ rootfs/usr/local/share/openrfid/tag/creality/constants.py
+@@ -12,4 +12,5 @@
+ CREALITY_FILAMENT_CODE_TO_DATA = {
+     "01001": CrealityAdditonalData("PLA", ["Hyper"], 190.0, 240.0, 50.0, 50.0, 8.0),
++    "01004": CrealityAdditonalData("PLA", ["Hyper", "Stardust"], 190.0, 240.0, 50.0, 0.0, 0.0),  # Drying unknown
+     "02001": CrealityAdditonalData("PLA-CF", ["Hyper"], 190.0, 240.0, 50.0, 50.0, 8.0),
+     "06002": CrealityAdditonalData("PETG", ["Hyper"], 220.0, 270.0, 70.0, 60.0, 8.0),
