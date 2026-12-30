@@ -21,11 +21,11 @@ const clearTimeout = id => { timers[id].cleared = true; };
 const nodes = {};
 const node = () => ({ replaceChildren() {}, querySelector: () => node() });
 const $ = id => nodes[id] ??= node();
-let requests, result, rendered;
+let requests, result, rendered, ignoreAbort = false;
 function apiFetch(url, options = {}) {
     if (url.startsWith('api/settings/')) return Promise.resolve({ body: new Response('SUCCESS: ok').body });
     return new Promise((resolve, reject) => {
-        options.signal.addEventListener('abort', () => reject(new Error('aborted')));
+        if (!ignoreAbort) options.signal.addEventListener('abort', () => reject(new Error('aborted')));
         requests.push({ url, ok: data => resolve({ json: async () => data }), fail: () => reject(new Error('failed')) });
     });
 }
@@ -36,11 +36,12 @@ const element = () => ({});
 const svgIcon = () => '';
 const nothing = () => {};
 const showActionModal = nothing, setStages = nothing, appendLog = nothing, flushLog = nothing,
-    findAction = nothing, renderUpdates = nothing, renderSettings = nothing, revealPendingItem = nothing,
+    findAction = nothing, renderUpdates = nothing, revealPendingItem = nothing,
     updateNavCounts = nothing, renderHealthSummary = nothing, renderLastRefresh = nothing,
     renderOverviewIdentity = nothing, renderTelemetry = nothing, rebuildAllActions = nothing,
     renderQuickActions = nothing, renderActions = nothing;
-const renderQuickLinks = () => rendered.push(state.links);
+const renderQuickLinks = () => rendered.push(['links', state.links]);
+const renderSettings = () => rendered.push(['settings', state.settings]);
 const finishActionModal = (message, type) => { result = type; };
 
 async function save(pending, settingsOk = true) {
@@ -49,7 +50,7 @@ async function save(pending, settingsOk = true) {
     await drain();
     assert.strictEqual(requests.length, 6);
     for (const request of requests) {
-        if (request.url === pending) continue;
+        if ([].concat(pending).includes(request.url)) continue;
         if (request.url === 'api/settings' && !settingsOk) request.fail();
         else request.ok({});
     }
@@ -89,18 +90,34 @@ async function save(pending, settingsOk = true) {
     await save('api/status', false);
     assert.strictEqual(result, 'warning');
 
-    await save('api/links');
-    const stale = requests.find(r => r.url === 'api/links');
-    requests = []; rendered = [];
-    refreshAll();
-    stale.ok('stale');
-    await drain();
-    assert.deepStrictEqual(rendered, []);
-    assert.strictEqual($('refresh-btn').disabled, true);
-    for (const request of requests) request.ok('current');
-    await drain();
-    assert.deepStrictEqual(rendered, ['current']);
-    assert.strictEqual($('refresh-btn').disabled, false);
+    // A replaced read can still resolve if its response beat the abort.
+    ignoreAbort = true;
+    for (const staleFirst of [true, false]) {
+        await save(['api/settings', 'api/links']);
+        const stale = requests;
+        state.settings = state.links = 'before';
+        requests = []; rendered = [];
+        refreshAll();
+        const current = requests;
+        const answer = async (reads, data) => {
+            for (const request of reads) request.ok(data); // settled reads ignore this
+            await drain();
+        };
+        if (staleFirst) {
+            await answer(stale, 'stale');
+            assert.strictEqual(result, 'warning');
+            assert.deepStrictEqual([state.settings, state.links, rendered], ['before', 'before', []]);
+            assert.strictEqual($('refresh-btn').disabled, true, 'replaced refresh released the button');
+            await answer(current, 'current');
+        } else {
+            await answer(current, 'current');
+            await answer(stale, 'stale');
+            assert.strictEqual(result, 'warning');
+        }
+        assert.deepStrictEqual([state.settings, state.links], ['current', 'current']);
+        assert.deepStrictEqual(rendered, [['settings', 'current'], ['links', 'current']]);
+        assert.strictEqual($('refresh-btn').disabled, false);
+    }
     process.stdout.write('done');
 })().catch(error => { console.error(error.message); process.exit(1); });
 """
