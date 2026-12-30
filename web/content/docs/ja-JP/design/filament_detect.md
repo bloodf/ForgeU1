@@ -140,7 +140,7 @@ openrfid_transport`、または[ファームウェア設定](../firmware_config.
 
 要求に応じて読み取るモードでは、UID が空の場合もタグが見つからなかった場合と同じく、試行回数を 1 回消費します。残りの試行回数が 0 になると、OpenRFID は `TAG_NOT_PRESENT` を送信します。
 
-プロセッサーが `color_mode` `gradient` を報告すると、`success_exporter` は `MULTI_MODE` `1` を送信します。それ以外は `0` を送信します。パッチ `05-openspool-gradient-color-mode.patch` は OpenRFID の OpenSpool プロセッサーに `color_mode` と、`color_type` および `additional_color_hexes` の読み取りを追加します。ほかのプロセッサーは `0` を報告します。
+プロセッサーが `color_mode` `gradient` を報告すると、`success_exporter` は `MULTI_MODE` `1` を送信します。それ以外は `0` を送信します。パッチ `05-openspool-gradient-color-mode.patch` は OpenRFID の OpenSpool プロセッサーに `color_mode` と、`color_type` および `additional_color_hexes` の読み取りを追加します。パッチ `19-snapmaker-color-mode.patch` は Snapmaker プロセッサーに `color_mode` を追加します。Snapmaker M1 タグの `MULTI_MODE` が `0` の場合は `segment`、それ以外の値の場合は `gradient` になります。ほかのプロセッサーは `0` を報告します。
 
 ## OpenSpool U1 拡張形式の入力 {#openspool-u1-extended-format-input}
 

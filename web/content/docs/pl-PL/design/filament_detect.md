@@ -139,7 +139,7 @@ Eksportery:
 
 W trybie odczytu na żądanie pusty UID liczy się jako próba bez wykrycia znacznika. Po wyczerpaniu prób OpenRFID wysyła zdarzenie `TAG_NOT_PRESENT`.
 
-`success_exporter` wysyła `MULTI_MODE` `1`, gdy procesor zgłasza `color_mode` `gradient`, a w pozostałych przypadkach wysyła `0`. Poprawka `05-openspool-gradient-color-mode.patch` dodaje `color_mode` oraz odczyt `color_type` i `additional_color_hexes` do procesora OpenSpool w OpenRFID. Pozostałe procesory zgłaszają `0`.
+`success_exporter` wysyła `MULTI_MODE` `1`, gdy procesor zgłasza `color_mode` `gradient`, a w pozostałych przypadkach wysyła `0`. Poprawka `05-openspool-gradient-color-mode.patch` dodaje `color_mode` oraz odczyt `color_type` i `additional_color_hexes` do procesora OpenSpool w OpenRFID. Poprawka `19-snapmaker-color-mode.patch` dodaje `color_mode` do procesora Snapmaker: w tagach Snapmaker M1 `MULTI_MODE` równe `0` daje `segment`, a każda inna wartość daje `gradient`. Pozostałe procesory zgłaszają `0`.
 
 ## Dane wejściowe w rozszerzonym formacie OpenSpool U1 {#openspool-u1-extended-format-input}
 

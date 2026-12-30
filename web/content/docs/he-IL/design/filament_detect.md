@@ -139,7 +139,7 @@ OpenRFID קורא ל־`filament_detect/set` דרך Moonraker. ‏`[components] o
 
 במצב קריאה לפי בקשה, UID ריק נחשב לניסיון שבו לא זוהתה תגית. כשלא נותרו ניסיונות, OpenRFID שולח את האירוע `TAG_NOT_PRESENT`.
 
-`success_exporter` שולח את `MULTI_MODE`‏ `1` כאשר המעבד מדווח על `color_mode`‏ `gradient`, ואת `0` במקרים האחרים. הטלאי `05-openspool-gradient-color-mode.patch` מוסיף את `color_mode` ואת הקריאה של `color_type` ו־`additional_color_hexes` למעבד OpenSpool של OpenRFID. המעבדים האחרים מדווחים על `0`.
+`success_exporter` שולח את `MULTI_MODE`‏ `1` כאשר המעבד מדווח על `color_mode`‏ `gradient`, ואת `0` במקרים האחרים. הטלאי `05-openspool-gradient-color-mode.patch` מוסיף את `color_mode` ואת הקריאה של `color_type` ו־`additional_color_hexes` למעבד OpenSpool של OpenRFID. הטלאי `19-snapmaker-color-mode.patch` מוסיף את `color_mode` למעבד Snapmaker: בתגי Snapmaker M1, ערך `0` של `MULTI_MODE` נותן `segment` וכל ערך אחר נותן `gradient`. המעבדים האחרים מדווחים על `0`.
 
 ## קלט בתבנית OpenSpool U1 Extended {#openspool-u1-extended-format-input}
 

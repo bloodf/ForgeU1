@@ -139,7 +139,7 @@ OpenRFID 通过 Moonraker 调用 `filament_detect/set`。`extended2.cfg` 中的 
 
 在按请求读取模式下，UID 为空与未检测到标签一样，都会消耗一次读取机会。次数用尽时，OpenRFID 会发出 `TAG_NOT_PRESENT` 事件。
 
-处理器报告 `color_mode` `gradient` 时，`success_exporter` 发送 `MULTI_MODE` `1`，否则发送 `0`。补丁 `05-openspool-gradient-color-mode.patch` 为 OpenRFID 的 OpenSpool 处理器添加 `color_mode` 以及对 `color_type` 和 `additional_color_hexes` 的读取。其他处理器报告 `0`。
+处理器报告 `color_mode` `gradient` 时，`success_exporter` 发送 `MULTI_MODE` `1`，否则发送 `0`。补丁 `05-openspool-gradient-color-mode.patch` 为 OpenRFID 的 OpenSpool 处理器添加 `color_mode` 以及对 `color_type` 和 `additional_color_hexes` 的读取。补丁 `19-snapmaker-color-mode.patch` 为 Snapmaker 处理器添加 `color_mode`：Snapmaker M1 标签的 `MULTI_MODE` 为 `0` 时得到 `segment`，为其他任何值时得到 `gradient`。其他处理器报告 `0`。
 
 ## OpenSpool U1 扩展格式输入 {#openspool-u1-extended-format-input}
 
