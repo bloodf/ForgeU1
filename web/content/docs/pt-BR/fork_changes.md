@@ -17,6 +17,10 @@ title: "Alterações do fork"
 - **Proteção do Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) é restrito a `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` para que envios ao fork não executem publicações da documentação upstream.
 - **Modelo de sincronização upstream**: Alterações upstream são integradas por `git merge upstream/develop`, mantendo os arquivos de identidade do fork e branches de PRs incorporados sobre os commits upstream.
 
+## ForgeU1 develop {#forgeu1-develop}
+
+- `64-app-openrfid`: O OpenRFID agora reconhece mais 72 IDs de marcas TigerTag (210 ao todo), e o modelo `vendor` exibe os nomes correspondentes. O mapeamento dos materiais não muda.
+
 ## ForgeU1 1.2.0 {#forgeu1-120}
 
 Instale a imagem Base completa (`.bin`) do seu perfil para atualizar o SSH, os scripts de inicialização, os binários da câmera, o exportador do Prometheus, as ferramentas de HTTPS e o `rsync`. Esta versão ainda não foi testada em uma U1 física.

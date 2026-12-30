@@ -17,6 +17,10 @@ O [ForgeU1](https://github.com/bloodf/ForgeU1) é um fork `GPL-3.0-or-later` de 
 - **Proteção Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) está limitado a `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` para que os envios do fork não executem publicações da documentação upstream.
 - **Modelo de sincronização upstream**: As alterações upstream são integradas através de `git merge upstream/develop`, mantendo os ficheiros de identidade do fork e os ramos de PR transportados em camadas sobre os commits upstream.
 
+## ForgeU1 develop {#forgeu1-develop}
+
+- `64-app-openrfid`: O OpenRFID passa a reconhecer mais 72 ID de marcas TigerTag (210 no total) e o modelo `vendor` apresenta os nomes correspondentes. O mapeamento dos materiais não se altera.
+
 ## ForgeU1 1.2.0 {#forgeu1-120}
 
 Instale a imagem Base completa (`.bin`) do seu perfil para atualizar o SSH, os scripts de arranque, os binários da câmara, o exportador do Prometheus, as ferramentas de HTTPS e o `rsync`. Esta versão ainda não foi testada numa U1 física.

@@ -17,6 +17,10 @@ title: "Cambios de la bifurcación"
 - **Protección de Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) está limitado a `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` para que los envíos de la bifurcación no ejecuten los despliegues de documentación del proyecto original.
 - **Modelo de sincronización con el proyecto original**: Los cambios originales se integran mediante `git merge upstream/develop`, manteniendo los archivos de identidad de la bifurcación y las ramas de solicitudes incorporadas sobre los commits originales.
 
+## ForgeU1 develop {#forgeu1-develop}
+
+- `64-app-openrfid`: OpenRFID reconoce ahora 72 ID de marca de TigerTag más (210 en total) y la plantilla `vendor` muestra los nombres correspondientes. La asignación de materiales no cambia.
+
 ## ForgeU1 1.2.0 {#forgeu1-120}
 
 Instala la imagen Base completa (`.bin`) de tu perfil para actualizar SSH, los scripts de arranque, los binarios de la cámara, el exportador de Prometheus, las herramientas HTTPS y `rsync`. Esta versión aún no se ha probado en una U1 física.

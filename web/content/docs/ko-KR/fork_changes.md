@@ -17,6 +17,10 @@ title: "포크의 변경 사항"
 - **Cloudflare Pages 배포 제한**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml)은 `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`에서만 실행되므로 포크에 푸시해도 업스트림 문서 배포가 실행되지 않습니다.
 - **업스트림 동기화 방식**: `git merge upstream/develop`을 통해 업스트림 변경을 통합하고 포크 전용 파일과 가져온 PR 브랜치를 업스트림 커밋 위에 유지합니다.
 
+## ForgeU1 develop {#forgeu1-develop}
+
+- `64-app-openrfid`: OpenRFID가 TigerTag 브랜드 ID 72개를 추가로 인식하며(총 210개), `vendor` 템플릿에 해당 이름이 표시됩니다. 재료 매핑은 변경되지 않습니다.
+
 ## ForgeU1 1.2.0 {#forgeu1-120}
 
 SSH, 부팅 스크립트, 카메라 바이너리, Prometheus 내보내기 도구, HTTPS 도구 및 `rsync`를 업데이트하려면 프로필에 맞는 전체 Base 이미지(`.bin`)를 설치하세요. 이 버전은 아직 실제 U1 프린터에서 테스트하지 않았습니다.

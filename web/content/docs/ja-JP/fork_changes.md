@@ -17,6 +17,10 @@ title: "フォークでの変更"
 - **Cloudflare Pages の実行制限**：[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) は `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` に限定されるため、フォークへのプッシュで上流のドキュメントがデプロイされることはありません。
 - **上流との同期方式**：`git merge upstream/develop` で上流の変更を取り込みます。フォークの識別情報を持つファイルと取り込み済みの PR ブランチは、上流のコミットの上に重ねます。
 
+## ForgeU1 develop {#forgeu1-develop}
+
+- `64-app-openrfid`: OpenRFID が認識する TigerTag のブランド ID が 72 件増え（合計 210 件）、`vendor` テンプレートに対応する名前が表示されます。材料の対応付けは変わりません。
+
 ## ForgeU1 1.2.0 {#forgeu1-120}
 
 SSH、起動スクリプト、カメラのバイナリ、Prometheus エクスポーター、HTTPS ツール、`rsync` を更新するには、プロファイルに合った完全な Base イメージ（`.bin`）をインストールしてください。このバージョンは U1 実機でのテストをまだ行っていません。

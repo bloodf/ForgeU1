@@ -17,6 +17,10 @@ title: "分支變更"
 - **Cloudflare Pages 防護**：[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) 限制為 `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`，因此分支推送不會執行上游文件部署。
 - **上游同步模式**：上游變更透過 `git merge upstream/develop` 整合，分支識別檔及移植的 PR 分支保留在上游提交之上。
 
+## ForgeU1 develop {#forgeu1-develop}
+
+- `64-app-openrfid`: OpenRFID 現在可多辨識 72 個 TigerTag 品牌 ID（共 210 個），`vendor` 範本會顯示對應的名稱。材料對應維持不變。
+
 ## ForgeU1 1.2.0 {#forgeu1-120}
 
 如要更新 SSH、開機指令碼、攝影機二進位檔、Prometheus 匯出器、HTTPS 工具和 `rsync`，請安裝符合設定檔的完整 Base 映像檔（`.bin`）。此版本尚未在 U1 實機上測試。

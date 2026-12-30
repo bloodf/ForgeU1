@@ -17,6 +17,10 @@ title: "Çatallamadaki değişiklikler"
 - **Cloudflare Pages koruması**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) yalnızca `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` için çalışır. Böylece çatallamaya yapılan gönderimler kaynak projenin belge dağıtımını tetiklemez.
 - **Kaynak projeyle eşitleme modeli**: Kaynaktaki değişiklikler `git merge upstream/develop` aracılığıyla alınır. Çatallamanın kimlik dosyaları ve taşınan PR dalları kaynak commit'lerin üzerinde kalır.
 
+## ForgeU1 develop {#forgeu1-develop}
+
+- `64-app-openrfid`: OpenRFID artık 72 TigerTag marka kimliğini daha tanıyor (toplam 210) ve `vendor` şablonu karşılık gelen adları gösteriyor. Malzeme eşlemesi değişmedi.
+
 ## ForgeU1 1.2.0 {#forgeu1-120}
 
 SSH, önyükleme betikleri, kamera ikili dosyaları, Prometheus dışa aktarıcısı, HTTPS araçları ve `rsync` bileşenlerini güncellemek için profilinize uygun tam Base görüntüsünü (`.bin`) yükleyin. Bu sürüm henüz fiziksel bir U1 üzerinde test edilmedi.

@@ -17,6 +17,10 @@ title: "שינויים במזלג"
 - **הגבלת Cloudflare Pages**: ‏[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) מוגבל ל־`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` כך שדחיפה למזלג לא תפרוס את התיעוד של מאגר המקור.
 - **שיטת הסנכרון עם מאגר המקור**: שינויים ממאגר המקור משולבים דרך `git merge upstream/develop`. קובצי זהות המזלג והענפים של בקשות המיזוג שמשולבות בו נשארים מעל לקומיטים ממאגר המקור.
 
+## ForgeU1 develop {#forgeu1-develop}
+
+- `64-app-openrfid`: OpenRFID מזהה כעת 72 מזהי מותגים נוספים של TigerTag (210 בסך הכול), והתבנית `vendor` מציגה את השמות התואמים. מיפוי החומרים לא השתנה.
+
 ## ForgeU1 1.2.0 {#forgeu1-120}
 
 כדי לעדכן את SSH, את סקריפטי האתחול, את הקבצים הבינאריים של המצלמה, את רכיב הייצוא של Prometheus, את כלי HTTPS ואת `rsync`, יש להתקין את קובץ ה־Base המלא (`.bin`) המתאים לפרופיל שלכם. גרסה זו טרם נבדקה על מדפסת U1 פיזית.
