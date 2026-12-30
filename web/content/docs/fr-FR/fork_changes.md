@@ -20,7 +20,7 @@ title: "Modifications du fork"
 ## ForgeU1 develop {#forgeu1-develop}
 
 - `64-app-openrfid`: OpenRFID reconnaît désormais 72 identifiants de marque TigerTag supplémentaires (210 au total) et le modèle `vendor` affiche les noms correspondants. La correspondance des matériaux ne change pas. Le `unique_id` change pour ces 72 marques auparavant inconnues, ce qui concerne les exportateurs personnalisés.
-- `64-app-openrfid`: `headers` dans `[webhook_exporter]` de `openrfid_user.cfg` accepte désormais un objet JSON dont les noms et les valeurs sont du texte. Si les en-têtes sont invalides, le webhook n’est pas envoyé et le service reste actif.
+- `64-app-openrfid`: `headers` dans `[webhook_exporter]` de `openrfid_user.cfg` accepte désormais un objet JSON dont les noms et les valeurs sont du texte. Par exemple : `headers = {"X-Source": "OpenRFID"}`. Sans en-têtes, omettez l’option ou utilisez `{}`. Une option vide, `null` ou toute autre valeur invalide bloque uniquement ce webhook et le service reste actif. Les erreurs d’envoi sont journalisées sans l’URL.
 
 ## ForgeU1 1.2.0 {#forgeu1-120}
 

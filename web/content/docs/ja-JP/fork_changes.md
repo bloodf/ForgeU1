@@ -20,7 +20,7 @@ title: "フォークでの変更"
 ## ForgeU1 develop {#forgeu1-develop}
 
 - `64-app-openrfid`: OpenRFID が認識する TigerTag のブランド ID が 72 件増え（合計 210 件）、`vendor` テンプレートに対応する名前が表示されます。材料の対応付けは変わりません。これまで不明だったこの 72 ブランドでは `unique_id` が変わるため、独自のエクスポーターを使う場合は注意してください。
-- `64-app-openrfid`: `openrfid_user.cfg` の `[webhook_exporter]` にある `headers` で、名前と値が文字列の JSON オブジェクトを指定できるようになりました。ヘッダーが無効な場合、webhook は送信されず、サービスは動作を続けます。
+- `64-app-openrfid`: `openrfid_user.cfg` の `[webhook_exporter]` にある `headers` で、名前と値が文字列の JSON オブジェクトを指定できるようになりました。例: `headers = {"X-Source": "OpenRFID"}`。ヘッダーが不要な場合は、このオプションを省略するか `{}` を指定します。空のオプション、`null`、その他の無効な値の場合は、その webhook だけが送信されず、サービスは動作を続けます。送信エラーのログに URL は含まれません。
 
 ## ForgeU1 1.2.0 {#forgeu1-120}
 
