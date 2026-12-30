@@ -15,6 +15,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 SHEBANG_CHECK = ROOT / "scripts/helpers/check_shebangs.py"
 BUILD_ENVIRONMENT_CHECK = ROOT / "scripts/helpers/check_build_environment.sh"
+PATCH_CHECK = ROOT / "scripts/check_patches.sh"
 
 
 class ShebangGuardTests(unittest.TestCase):
@@ -131,6 +132,42 @@ class BuildEnvironmentTests(unittest.TestCase):
     def test_linux_filesystem_is_allowed(self):
         result = self.run_check("ext4")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+class PatchCheckTests(unittest.TestCase):
+    # The empty context line has no leading space, and the changed lines look
+    # like file headers. Neither may hide the second file.
+    PATCH = (
+        "--- a/first.txt\n+++ b/first.txt\n@@ -1,3 +1,3 @@\n"
+        " one\n\n--- old\n+++ new\n"
+        "--- a/second.txt\n+++ b/second.txt\n@@ -1 +1 @@\n"
+        "-before\n+after\n"
+    )
+
+    def run_check(self, files):
+        with tempfile.TemporaryDirectory(prefix="u1-check-patches-test-") as directory:
+            rootfs = Path(directory) / "rootfs"
+            patches = Path(directory) / "overlay/patches"
+            rootfs.mkdir()
+            patches.mkdir(parents=True)
+            for name, content in files.items():
+                (rootfs / name).write_text(content)
+            (patches / "01-two-files.patch").write_text(self.PATCH)
+            return subprocess.run(
+                ["bash", str(PATCH_CHECK), str(rootfs), str(patches.parent)],
+                capture_output=True, text=True, timeout=10,
+            )
+
+    def test_unprefixed_empty_context_keeps_the_next_file(self):
+        files = {"first.txt": "one\n\n-- old\n", "second.txt": "before\n"}
+        result = self.run_check(files)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("1 passed, 0 skipped, 0 failed", result.stdout)
+
+        del files["second.txt"]
+        result = self.run_check(files)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("missing target: second.txt", result.stderr)
 
 
 if __name__ == "__main__":

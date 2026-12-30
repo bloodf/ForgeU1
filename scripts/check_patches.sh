@@ -60,7 +60,8 @@ extract_patch_targets() {
   }
   old_rem > 0 || new_rem > 0 {
     c = substr($0, 1, 1)
-    if (c == " ") { old_rem--; new_rem-- }
+    # patch also accepts empty context lines without the leading space
+    if (c == " " || $0 ~ /^\r?$/) { old_rem--; new_rem-- }
     else if (c == "-") { old_rem-- }
     else if (c == "+") { new_rem-- }
     next
