@@ -57,7 +57,6 @@ VALID = (
     ("JSON object on several lines", '{\n  "X-Test": "50%",\n  "X-Empty": ""\n  }', {"X-Test": "50%", "X-Empty": ""}),
     ("empty JSON object", "{}", {}),
     ("native dictionary", {"X-Test": "caf\xe9"}, {"X-Test": "caf\xe9"}),
-    ("native null", None, {}),
 )
 INVALID = (
     ("empty", ""),
@@ -75,6 +74,7 @@ INVALID = (
     ("value outside Latin-1", r'{"X-Test": "%s\u20ac"}' % SECRET),
     ("line break in name", r'{"%s\n": "1"}' % SECRET),
     ("empty name", '{"": "%s"}' % SECRET),
+    ("native null", None),
     ("native list", [["X-Test", SECRET]]),
     ("native dictionary with a list", {"X-Test": [SECRET]}),
 )
@@ -120,14 +120,15 @@ def main():
     failures = 0
 
     def notify(headers):
-        """Notifies the exporter under test, then a second one that must always send."""
+        """Notifies the exporter under test and one that must always send, twice."""
         received.clear()
         log.seek(0)
         log.truncate()
         runtime = Runtime()
         runtime.exporters = [make_exporter(url + "/test", headers), make_exporter(url + "/other", ABSENT)]
-        runtime._notify_exporters(None, None, SimpleNamespace(name="reader", slot=2),
-                                  ExporterEvent.TAG_NOT_PRESENT)
+        for _ in range(2):
+            runtime._notify_exporters(None, None, SimpleNamespace(name="reader", slot=2),
+                                      ExporterEvent.TAG_NOT_PRESENT)
         assert all(body == {"channel": 2} for _, _, body in received), received
         return [path for path, _, _ in received]
 
@@ -143,7 +144,7 @@ def main():
     def valid(case):
         headers, expected = case
         paths = notify(headers)
-        assert paths == ["/test", "/other"], (paths, log.getvalue()[-300:])
+        assert paths == ["/test", "/other"] * 2, (paths, log.getvalue()[-300:])
         sent = {name: value for name, value in received[0][1].items() if name.startswith("X-")}
         assert sent == expected, sent
         assert not log.getvalue(), log.getvalue()
@@ -151,8 +152,8 @@ def main():
     def invalid(headers):
         paths = notify(headers)
         output = log.getvalue()
-        assert paths == ["/other"], paths
-        assert "Invalid 'headers'" in output and "Webhook not sent" in output, output[-300:]
+        assert paths == ["/other"] * 2, paths
+        assert "Invalid 'headers'" in output and output.count("\n") == 1, output[-300:]
         assert SECRET not in output and "Traceback" not in output, output[-300:]
 
     for label, headers, expected in VALID:
