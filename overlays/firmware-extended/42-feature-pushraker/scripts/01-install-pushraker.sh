@@ -14,12 +14,17 @@ set -eo pipefail
 # Moonraker component. Pinned; a new firmware brings a new pushraker.
 # pip pulls in its dependencies (Apprise, requests, Pillow) that the image
 # doesn't have yet at this step.
-# The sha256 is PyPI's for the wheel: pip refuses any other file.
+# PyPI's index no longer lists this release, so the wheel comes from its direct
+# PyPI file URL and pip installs it by path.
+# The sha256 is PyPI's for the wheel: cache_file.sh and pip refuse any other file.
 PUSHRAKER_VERSION=0.4.9
 PUSHRAKER_SHA256=6de9ac3194470be55b87fc915c3d9f8e0c2fe387eb28159350e2bbc7f5af8d8e
+PUSHRAKER_WHEEL="pushraker-$PUSHRAKER_VERSION-py3-none-any.whl"
+PUSHRAKER_URL="https://files.pythonhosted.org/packages/37/be/2b42e472f09dfce526e700aa46bdf1b41878c7e88d81b287c17c8b82a202/$PUSHRAKER_WHEEL"
 
 echo ">> Installing pushraker $PUSHRAKER_VERSION via pip3"
-cache_pip.sh "$ROOTFS_DIR" "pushraker==$PUSHRAKER_VERSION" --hash=sha256:$PUSHRAKER_SHA256
+cache_file.sh "$ROOTFS_DIR/cache/pip/$PUSHRAKER_WHEEL" "$PUSHRAKER_URL" "$PUSHRAKER_SHA256"
+cache_pip.sh "$ROOTFS_DIR" "/cache/pip/$PUSHRAKER_WHEEL" --hash=sha256:$PUSHRAKER_SHA256
 
 # The Klipper macros and the settings page come from the package: link them
 # where the extended config and nginx expect them. find_spec locates the
