@@ -19,8 +19,8 @@ title: "Cambios de la bifurcación"
 
 ## ForgeU1 develop {#forgeu1-develop}
 
-- `64-app-openrfid`: OpenRFID reconoce ahora 72 ID de marca de TigerTag más (210 en total) y la plantilla `vendor` muestra los nombres correspondientes. La asignación de materiales no cambia. El `unique_id` cambia para estas 72 marcas antes desconocidas, algo relevante para los exportadores personalizados.
-- `64-app-openrfid`: `headers` en `[webhook_exporter]` de `openrfid_user.cfg` ahora acepta un objeto JSON con nombres y valores de texto. Por ejemplo: `headers = {"X-Source": "OpenRFID"}`. Sin cabeceras, omite la opción o usa `{}`. Una opción vacía, `null` u otro valor no válido impide solo ese envío y el servicio sigue activo. Los errores de envío se registran sin la URL.
+- En `64-app-openrfid`, OpenRFID reconoce ahora 72 ID de marca de TigerTag más (210 en total) y la plantilla `vendor` muestra los nombres correspondientes. La asignación de materiales no cambia. El `unique_id` cambia para estas 72 marcas antes desconocidas, algo relevante para los exportadores personalizados.
+- En `64-app-openrfid`, `headers` en `[webhook_exporter]` de `openrfid_user.cfg` ahora acepta un objeto JSON con nombres y valores de texto, como `headers = {"X-Source": "OpenRFID"}`. Sin cabeceras, omite la opción o usa `{}`. Una opción vacía, `null` u otro valor no válido impide solo ese envío y el servicio sigue activo. Los errores de envío se registran sin la URL.
 
 ## ForgeU1 1.2.0 {#forgeu1-120}
 
