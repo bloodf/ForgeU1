@@ -19,7 +19,8 @@ title: "Çatallamadaki değişiklikler"
 
 ## ForgeU1 develop {#forgeu1-develop}
 
-- `64-app-openrfid`: OpenRFID artık 72 TigerTag marka kimliğini daha tanıyor (toplam 210) ve `vendor` şablonu karşılık gelen adları gösteriyor. Malzeme eşlemesi değişmedi.
+- `64-app-openrfid`: OpenRFID artık 72 TigerTag marka kimliğini daha tanıyor (toplam 210) ve `vendor` şablonu karşılık gelen adları gösteriyor. Malzeme eşlemesi değişmedi. Daha önce bilinmeyen bu 72 marka için `unique_id` değişir; bu, özel dışa aktarıcılar açısından önemlidir.
+- `64-app-openrfid`: `openrfid_user.cfg` içindeki `[webhook_exporter]` bölümünde `headers` artık adları ve değerleri metin olan bir JSON nesnesi kabul ediyor. Başlıklar geçersizse webhook gönderilmez ve hizmet çalışmaya devam eder.
 
 ## ForgeU1 1.2.0 {#forgeu1-120}
 

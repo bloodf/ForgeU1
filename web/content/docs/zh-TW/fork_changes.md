@@ -19,7 +19,8 @@ title: "分支變更"
 
 ## ForgeU1 develop {#forgeu1-develop}
 
-- `64-app-openrfid`: OpenRFID 現在可多辨識 72 個 TigerTag 品牌 ID（共 210 個），`vendor` 範本會顯示對應的名稱。材料對應維持不變。
+- `64-app-openrfid`: OpenRFID 現在可多辨識 72 個 TigerTag 品牌 ID（共 210 個），`vendor` 範本會顯示對應的名稱。材料對應維持不變。這 72 個先前未知的品牌的 `unique_id` 會改變，使用自訂匯出器時需要留意。
+- `64-app-openrfid`: `openrfid_user.cfg` 中 `[webhook_exporter]` 的 `headers` 現在接受名稱和值皆為文字的 JSON 物件。如果標頭無效，webhook 不會傳送，服務保持執行。
 
 ## ForgeU1 1.2.0 {#forgeu1-120}
 

@@ -19,7 +19,8 @@ title: "포크의 변경 사항"
 
 ## ForgeU1 develop {#forgeu1-develop}
 
-- `64-app-openrfid`: OpenRFID가 TigerTag 브랜드 ID 72개를 추가로 인식하며(총 210개), `vendor` 템플릿에 해당 이름이 표시됩니다. 재료 매핑은 변경되지 않습니다.
+- `64-app-openrfid`: OpenRFID가 TigerTag 브랜드 ID 72개를 추가로 인식하며(총 210개), `vendor` 템플릿에 해당 이름이 표시됩니다. 재료 매핑은 변경되지 않습니다. 이전에 알 수 없었던 이 72개 브랜드는 `unique_id`가 변경되므로 사용자 지정 내보내기 도구에 영향이 있습니다.
+- `64-app-openrfid`: `openrfid_user.cfg`의 `[webhook_exporter]`에 있는 `headers`가 이제 이름과 값이 텍스트인 JSON 객체를 허용합니다. 헤더가 잘못되면 webhook은 전송되지 않고 서비스는 계속 실행됩니다.
 
 ## ForgeU1 1.2.0 {#forgeu1-120}
 
