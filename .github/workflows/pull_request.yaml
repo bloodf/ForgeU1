@@ -31,6 +31,8 @@ jobs:
     - name: Run isolated unit tests
       run: |
         set -e
+        # The web save test skips without Node.js, so fail here instead.
+        node --version
         sudo apt-get update
         sudo apt-get install -y python3-yaml python3-jinja2 nginx-light openssl
         PYTHONDONTWRITEBYTECODE=1 python3 -B scripts/helpers/check_shebangs.py overlays/

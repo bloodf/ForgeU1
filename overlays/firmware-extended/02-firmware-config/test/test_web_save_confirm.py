@@ -68,6 +68,24 @@ async function save(pending, settingsOk = true) {
         assert.strictEqual(timers[0].cleared, true);
     }
 
+    await save('api/settings');
+    assert.strictEqual(result, undefined, 'confirmed while settings was pending');
+    assert.strictEqual($('refresh-btn').disabled, true);
+    timers[0].run();
+    await drain();
+    assert.strictEqual(result, 'warning');
+    assert.strictEqual($('refresh-btn').disabled, false);
+
+    await save('api/settings');
+    requests = [];
+    refreshAll(); // replaces the refresh the save is still waiting on
+    await drain();
+    assert.strictEqual(result, 'warning');
+    assert.strictEqual($('refresh-btn').disabled, true, 'replaced refresh released the button');
+    for (const request of requests) request.ok({});
+    await drain();
+    assert.strictEqual($('refresh-btn').disabled, false);
+
     await save('api/status', false);
     assert.strictEqual(result, 'warning');
 
