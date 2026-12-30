@@ -17,7 +17,9 @@ title: "Zmiany w forku"
 - **Ograniczenie wdrożeń Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) działa wyłącznie w `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`, więc wypchnięcie zmian do forka nie uruchamia wdrażania dokumentacji projektu źródłowego.
 - **Synchronizacja z projektem źródłowym**: Zmiany z projektu źródłowego trafiają do forka przez `git merge upstream/develop`. Pliki określające tożsamość forka i gałęzie przeniesionych pull requestów pozostają na wierzchu commitów źródłowych.
 
-**Zmiany w gałęzi `develop` po `v1.1.0`** (`5f0b8790..aa423d7d`)
+## ForgeU1 1.2.0 {#forgeu1-120}
+
+Zainstaluj pełny obraz Base (`.bin`) dla swojego profilu, aby zaktualizować SSH, skrypty rozruchowe, pliki binarne kamery, eksporter Prometheus, narzędzia HTTPS i `rsync`. Tej wersji nie przetestowano jeszcze na fizycznej drukarce U1.
 
 - `64-app-openrfid` zawiera `OpenRFID#40` (układ OpenTag3D 2.004, dzięki czemu tagi 2.004 nie zapisują już ostrzeżenia o nowszej wersji) oraz `OpenRFID#31` (aktualizację bazy danych TigerTag, która dodaje 17 materiałów i 20 marek).
 - Hooki usług uruchamiane jako root (`38-feature-spoollink`, `46-feature-u1-apis`, `60-app-camera`) i trwałość Wi-Fi (`49-feature-wifi-persistence`) przygotowują pliki tymczasowe w dostępnym tylko dla roota katalogu `/oem/.hook-tmp` (`0700`), poza katalogami należącymi do `lava`. Hooki kamery przypinają istniejącą konfigurację twardym dowiązaniem przed skopiowaniem kopii zapasowych `.bak`.
@@ -130,7 +132,7 @@ Rozwiązano w `wave-4`: SpoolLink obsługuje teraz wartości specjalne `-` i `no
 |---|---|---|---|
 | WWW | `protect_active_print` | Ochrona aktywnych wydruków (`true` / `false`) | `true` |
 | WWW | `config_restore` | Przywracanie konfiguracji rozszerzonej (`true` / `false`) | `true` |
-| Odzyskiwanie (operacja) | `export-extended-config` | Eksportuj kopię konfiguracji rozszerzonej (`tar -czhf`) | — |
+| Odzyskiwanie (operacja) | `export-extended-config` | Eksportuj kopię konfiguracji rozszerzonej (`tarfile`) | — |
 | Kamera | `camera-internal-stream-mode` | Tryb strumienia kamery wewnętrznej (`webrtc` / `h264` / `mjpeg`) | `webrtc` |
 | Kamera (odnośniki) | `internal-camera-controls`, `usb-camera-controls` | `/webcam/control`, `/webcam2/control` | — |
 | Usługi (operacja) | `restart-cameras` | Uruchom ponownie strumienie kamery | — |
@@ -267,6 +269,11 @@ Rozwiązano również `#981` (brak pamięci w Konfiguracji oprogramowania układ
 ## Lista kontroli bezpieczeństwa drukarki {#printer-safety-verification-checklist}
 
 Wykonaj te kontrole na drukarce testowej przed codziennym używaniem kompilacji forka.
+
+### Kontrole oczekujące dla wersji 1.2.0 {#pending-120-checks}
+
+- Sprawdź przeniesienie kluczy SSH i logowanie po ponownym uruchomieniu. Przed powrotem do wersji `1.1.0` przygotuj inny sposób logowania, ponieważ ta wersja szuka kluczy w poprzedniej lokalizacji.
+- Zmierz liczbę klatek na sekundę kamery wewnętrznej. Po zapisaniu ustawień Wi-Fi sprawdź, czy tylko `root` ma dostęp do `/oem/.hook-tmp` i czy po ponownym uruchomieniu połączenie Wi-Fi zostaje przywrócone.
 
 ### Kontrole oczekujące dla wersji 1.1.0 {#pending-110-checks}
 

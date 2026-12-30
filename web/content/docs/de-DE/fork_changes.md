@@ -17,7 +17,9 @@ title: "Änderungen im Fork"
 - **Schutz für Cloudflare Pages:** [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) ist auf `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` beschränkt. Pushes auf den Fork lösen daher keine Upstream-Dokumentationsdeployments aus.
 - **Upstream-Abgleich:** Upstream-Änderungen werden über `git merge upstream/develop` übernommen. Dateien zur Fork-Identität und übernommene PR-Branches liegen weiterhin über den Upstream-Commits.
 
-**Änderungen auf `develop` nach `v1.1.0`** (`5f0b8790..aa423d7d`)
+## ForgeU1 1.2.0 {#forgeu1-120}
+
+Installieren Sie die vollständige Base-Datei (`.bin`) für Ihr Profil, um SSH, Startskripte, Kameraprogramme, den Prometheus-Exporter, HTTPS-Tools und `rsync` zu aktualisieren. Diese Version wurde noch nicht auf einem physischen U1 getestet.
 
 - `64-app-openrfid` enthält `OpenRFID#40` (das Layout von OpenTag3D 2.004, sodass 2.004-Tags keine Warnung wegen einer neueren Version mehr protokollieren) und `OpenRFID#31` (ein Update der TigerTag-Datenbank mit 17 neuen Materialien und 20 neuen Marken).
 - Die als root laufenden Dienst-Hooks (`38-feature-spoollink`, `46-feature-u1-apis`, `60-app-camera`) und die WLAN-Persistenz (`49-feature-wifi-persistence`) bereiten temporäre Dateien in `/oem/.hook-tmp` (`0700`) vor, das nur root zugänglich ist und außerhalb der Verzeichnisse von `lava` liegt. Die Kamera-Hooks fixieren eine vorhandene Konfiguration mit einem Hardlink, bevor sie `.bak`-Sicherungen kopieren.
@@ -130,7 +132,7 @@ Behoben in `wave-4`: SpoolLink behandelt `-` und `none` im Spoolman-Feld `varian
 |---|---|---|---|
 | Web | `protect_active_print` | Laufende Drucke schützen (`true` / `false`) | `true` |
 | Web | `config_restore` | Extended-Konfiguration wiederherstellen (`true` / `false`) | `true` |
-| Wiederherstellung (Aktion) | `export-extended-config` | Sicherung der Extended-Konfiguration exportieren (`tar -czhf`) | — |
+| Wiederherstellung (Aktion) | `export-extended-config` | Sicherung der Extended-Konfiguration exportieren (`tarfile`) | — |
 | Kamera | `camera-internal-stream-mode` | Stream-Modus der internen Kamera (`webrtc` / `h264` / `mjpeg`) | `webrtc` |
 | Kamera (Links) | `internal-camera-controls`, `usb-camera-controls` | `/webcam/control`, `/webcam2/control` | — |
 | Dienste (Aktion) | `restart-cameras` | Kamerastreams neu starten | — |
@@ -267,6 +269,11 @@ Weitere Korrekturen: `#981` (Speichermangel in Firmware Config: Pool für Lesevo
 ## Prüfliste zur Druckersicherheit {#printer-safety-verification-checklist}
 
 Führe diese Prüfungen an einem Testdrucker durch, bevor du einen Build dieses Forks im Alltag einsetzt.
+
+### Ausstehende Prüfungen für 1.2.0 {#pending-120-checks}
+
+- Prüfen Sie die Migration der SSH-Schlüssel und die Anmeldung nach einem Neustart. Richten Sie vor der Rückkehr zu `1.1.0` einen anderen Zugang ein, da diese Version die Schlüssel am alten Speicherort sucht.
+- Messen Sie die Bildrate der internen Kamera. Prüfen Sie nach dem Speichern der WLAN-Einstellungen, ob nur `root` auf `/oem/.hook-tmp` zugreifen kann und ob die WLAN-Verbindung nach einem Neustart wiederhergestellt wird.
 
 ### Ausstehende Prüfungen für 1.1.0 {#pending-110-checks}
 

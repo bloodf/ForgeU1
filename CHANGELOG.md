@@ -5,6 +5,33 @@ All notable changes to ForgeU1 are documented in this file.
 Releases follow [Semantic Versioning](https://semver.org/): `vMAJOR.MINOR.PATCH` (`v1.0.0`, `v1.0.1`, `v1.1.0`, `v2.0.0`).
 In `vars.mk`, `FIRMWARE_VERSION` identifies the Snapmaker U1 series (`2.2.0`) and `FIRMWARE_FILE` selects the exact build (`2.2.0.262`).
 
+## [1.2.0] - 2026-12-30
+
+### Features
+
+- **Install the full Base `.bin` for your profile.** A modular update leaves the old SSH service, boot scripts, camera binaries, Prometheus exporter, HTTPS tools and `rsync` in place.
+- **This release has not been tested on a physical Snapmaker U1.** See the [hardware checklist](https://github.com/bloodf/ForgeU1/blob/v1.2.0/docs/fork_changes.md#printer-safety-verification-checklist) before printing.
+- SpoolLink records filament use in millimetres per spool in Moonraker job history under `spool_usage`.
+- OpenRFID reads all 18 standard Snapmaker materials, OpenTag3D 2.004 and up to three TigerTag colors. The TigerTag database adds 17 materials and 20 brands.
+- Update the standalone OctoEverywhere package to `5.5.2` and the Prometheus exporter to `0.19.0`.
+
+### Security & Reliability
+
+- The first time SSH starts, it moves the root login keys and host key to `/oem/dropbear/`. Check that `authorized_keys_root` lists only keys you recognize and [regenerate the migrated host key](https://forgeu1.vercel.app/docs/ssh_access#host-key). The old location allowed access by `lava`.
+- Before reverting to `v1.1.0`, make sure you have another way to access the printer. That version looks for keys in the old location, so root login by key may fail and the SSH host key may change.
+- If you used OctoEverywhere with Moonraker authentication, rotate your Moonraker API key after updating. ForgeU1 now keeps it out of startup arguments and logs.
+- Protect configuration backups, restores, startup hooks, Wi-Fi settings and OpenRFID logs against unexpected file links. Keep pending firmware updates in a root-only directory.
+- Update `rsync` to `3.2.9`, `acme.sh` to `3.1.8` and `dnspython` to `2.9.2`. HTTPS renewals migrate existing ACME keys to `ec-384`.
+
+### Bug Fixes
+
+- Retry empty RFID scans, keep requests received during a scan and correct bed temperatures for OpenTag3D and TigerTag.
+- Limit memory use when loading Firmware Config. Report failed service starts and package removals. Wait for SSH and an IPv4 address before finishing USB diagnostics.
+- Keep the requested internal camera frame rate and fix WebRTC connections in Fluidd. Report available extruder measurements even when temperature is missing, preserving zero values.
+- Show release notices in the update clients and check the firmware source before the legacy updater downloads an image.
+
+**Full Changelog**: https://github.com/bloodf/ForgeU1/compare/v1.1.0...v1.2.0
+
 ## [1.1.0] - 2026-12-28
 
 **This release has not been tested on a physical Snapmaker U1.** See the [hardware checklist](https://github.com/bloodf/ForgeU1/issues/11) before using it for a print.

@@ -17,7 +17,9 @@ title: Fork Changes
 - **Cloudflare Pages guard**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) is restricted to `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` so fork pushes do not run upstream docs deployments.
 - **Upstream sync model**: Upstream changes are integrated via `git merge upstream/develop`, keeping fork identity files and carried PR branches layered on top of upstream commits.
 
-**Changes on `develop` after `v1.1.0`** (`5f0b8790..aa423d7d`)
+## ForgeU1 1.2.0
+
+Install the full Base `.bin` for your profile to update SSH, boot scripts, camera binaries, the Prometheus exporter, HTTPS tools and `rsync`. This version has not been tested on a physical U1.
 
 - `64-app-openrfid` carries `OpenRFID#40` (the OpenTag3D 2.004 layout, so 2.004 tags no longer log a newer-version warning) and `OpenRFID#31` (a TigerTag database update that adds 17 materials and 20 brands).
 - Root service hooks (`38-feature-spoollink`, `46-feature-u1-apis`, `60-app-camera`) and Wi-Fi persistence (`49-feature-wifi-persistence`) stage temporary files in the root-only `/oem/.hook-tmp` (`0700`), outside `lava`-owned directories. Camera hooks pin an existing config with a hard link before copying `.bak` backups.
@@ -130,7 +132,7 @@ Resolved in `wave-4`: SpoolLink now supports sentinel values `-` and `none` in S
 |---|---|---|---|
 | Web | `protect_active_print` | Protect Active Prints (`true` / `false`) | `true` |
 | Web | `config_restore` | Extended Config Restore (`true` / `false`) | `true` |
-| Recovery (Action) | `export-extended-config` | Export Extended Config Backup (`tar -czhf`) | — |
+| Recovery (Action) | `export-extended-config` | Export Extended Config Backup (`tarfile`) | — |
 | Camera | `camera-internal-stream-mode` | Internal Camera Stream Mode (`webrtc` / `h264` / `mjpeg`) | `webrtc` |
 | Camera (Links) | `internal-camera-controls`, `usb-camera-controls` | `/webcam/control`, `/webcam2/control` | — |
 | Services (Action) | `restart-cameras` | Restart Camera Streams | — |
@@ -267,6 +269,11 @@ Also addressed: `#981` (Firmware Config out of memory: read pool, `64M` cgroup l
 ## Printer-safety verification checklist
 
 Complete these checks on a test printer before using a fork build as a daily driver.
+
+### Pending 1.2.0 checks
+
+- Check SSH key migration and login after reboot. Before reverting to `1.1.0`, arrange another way to log in because that version looks for keys in the old location.
+- Measure the internal camera frame rate. After saving Wi-Fi settings, check that only `root` can access `/oem/.hook-tmp` and that Wi-Fi reconnects after reboot.
 
 ### Pending 1.1.0 checks
 

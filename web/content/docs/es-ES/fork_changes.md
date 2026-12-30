@@ -17,7 +17,9 @@ title: "Cambios de la bifurcación"
 - **Protección de Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) está limitado a `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` para que los envíos de la bifurcación no ejecuten los despliegues de documentación del proyecto original.
 - **Modelo de sincronización con el proyecto original**: Los cambios originales se integran mediante `git merge upstream/develop`, manteniendo los archivos de identidad de la bifurcación y las ramas de solicitudes incorporadas sobre los commits originales.
 
-**Cambios en `develop` después de `v1.1.0`** (`5f0b8790..aa423d7d`)
+## ForgeU1 1.2.0 {#forgeu1-120}
+
+Instala la imagen Base completa (`.bin`) de tu perfil para actualizar SSH, los scripts de arranque, los binarios de la cámara, el exportador de Prometheus, las herramientas HTTPS y `rsync`. Esta versión aún no se ha probado en una U1 física.
 
 - `64-app-openrfid` incorpora `OpenRFID#40` (el diseño de OpenTag3D 2.004, por lo que las etiquetas 2.004 ya no registran un aviso de versión más reciente) y `OpenRFID#31` (una actualización de la base de datos de TigerTag que añade 17 materiales y 20 marcas).
 - Los hooks de servicios que se ejecutan como root (`38-feature-spoollink`, `46-feature-u1-apis`, `60-app-camera`) y la persistencia de Wi-Fi (`49-feature-wifi-persistence`) preparan los archivos temporales en `/oem/.hook-tmp` (`0700`), accesible solo para root y fuera de los directorios propiedad de `lava`. Los hooks de cámara fijan una configuración existente con un enlace duro antes de copiar las copias de seguridad `.bak`.
@@ -130,7 +132,7 @@ Resuelto en `wave-4`: SpoolLink admite ahora los valores especiales `-` y `none`
 |---|---|---|---|
 | Web | `protect_active_print` | Proteger impresiones activas (`true` / `false`) | `true` |
 | Web | `config_restore` | Restauración de configuración extendida (`true` / `false`) | `true` |
-| Recuperación (acción) | `export-extended-config` | Exportar copia de configuración extendida (`tar -czhf`) | — |
+| Recuperación (acción) | `export-extended-config` | Exportar copia de configuración extendida (`tarfile`) | — |
 | Cámara | `camera-internal-stream-mode` | Modo de transmisión de cámara interna (`webrtc` / `h264` / `mjpeg`) | `webrtc` |
 | Cámara (enlaces) | `internal-camera-controls`, `usb-camera-controls` | `/webcam/control`, `/webcam2/control` | — |
 | Servicios (acción) | `restart-cameras` | Reiniciar transmisiones de cámara | — |
@@ -267,6 +269,11 @@ También resueltos: `#981` (memoria agotada en Firmware Config: grupo de lectura
 ## Lista de comprobación de seguridad de la impresora {#printer-safety-verification-checklist}
 
 Complete estas comprobaciones en una impresora de prueba antes de usar una compilación de la bifurcación a diario.
+
+### Comprobaciones pendientes de 1.2.0 {#pending-120-checks}
+
+- Comprueba la migración de las claves SSH y el acceso tras reiniciar. Antes de volver a `1.1.0`, prepara otra forma de acceso porque esa versión busca las claves en la ubicación anterior.
+- Mide la frecuencia de fotogramas de la cámara interna. Tras guardar la configuración wifi, comprueba que solo `root` pueda acceder a `/oem/.hook-tmp` y que la red vuelva a conectarse después de reiniciar.
 
 ### Comprobaciones pendientes de 1.1.0 {#pending-110-checks}
 

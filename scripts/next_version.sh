@@ -9,7 +9,7 @@ ROOT_DIR="$(realpath "$(dirname "$0")/..")"
 # shellcheck source=/dev/null
 source "$ROOT_DIR/vars.mk"
 
-DEFAULT_VERSION="${FORGEU1_VERSION:-1.1.0}"
+DEFAULT_VERSION="${FORGEU1_VERSION:-1.2.0}"
 SEMVER_RE='^v([0-9]+)\.([0-9]+)\.([0-9]+)$'
 EXPLICIT_RE='^v?([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)$'
 

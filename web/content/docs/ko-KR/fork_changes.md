@@ -17,7 +17,9 @@ title: "포크의 변경 사항"
 - **Cloudflare Pages 배포 제한**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml)은 `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`에서만 실행되므로 포크에 푸시해도 업스트림 문서 배포가 실행되지 않습니다.
 - **업스트림 동기화 방식**: `git merge upstream/develop`을 통해 업스트림 변경을 통합하고 포크 전용 파일과 가져온 PR 브랜치를 업스트림 커밋 위에 유지합니다.
 
-**`v1.1.0` 이후 `develop` 브랜치의 변경 사항** (`5f0b8790..aa423d7d`)
+## ForgeU1 1.2.0 {#forgeu1-120}
+
+SSH, 부팅 스크립트, 카메라 바이너리, Prometheus 내보내기 도구, HTTPS 도구 및 `rsync`를 업데이트하려면 프로필에 맞는 전체 Base 이미지(`.bin`)를 설치하세요. 이 버전은 아직 실제 U1 프린터에서 테스트하지 않았습니다.
 
 - `64-app-openrfid`에는 `OpenRFID#40`(OpenTag3D 2.004 레이아웃으로, 2.004 태그에서 더 새로운 버전 경고가 더 이상 기록되지 않음)과 `OpenRFID#31`(재료 17개와 브랜드 20개를 추가하는 TigerTag 데이터베이스 업데이트)이 포함됩니다.
 - root로 실행되는 서비스 훅(`38-feature-spoollink`, `46-feature-u1-apis`, `60-app-camera`)과 Wi-Fi 설정 유지(`49-feature-wifi-persistence`)는 `lava` 소유 디렉터리 밖의 root 전용 `/oem/.hook-tmp` (`0700`)에서 임시 파일을 준비합니다. 카메라 훅은 `.bak` 백업을 복사하기 전에 기존 설정을 하드 링크로 고정합니다.
@@ -130,7 +132,7 @@ title: "포크의 변경 사항"
 |---|---|---|---|
 | 웹 | `protect_active_print` | 진행 중인 출력 보호(`true` / `false`) | `true` |
 | 웹 | `config_restore` | 확장 설정 복원(`true` / `false`) | `true` |
-| 복구(작업) | `export-extended-config` | 확장 설정 백업 내보내기(`tar -czhf`) | — |
+| 복구(작업) | `export-extended-config` | 확장 설정 백업 내보내기(`tarfile`) | — |
 | 카메라 | `camera-internal-stream-mode` | 내장 카메라 스트림 모드(`webrtc` / `h264` / `mjpeg`) | `webrtc` |
 | 카메라(링크) | `internal-camera-controls`, `usb-camera-controls` | `/webcam/control`, `/webcam2/control` | — |
 | 서비스(작업) | `restart-cameras` | 카메라 스트림 재시작 | — |
@@ -267,6 +269,11 @@ Snapmaker 업스트림에서 제외한 변경은 `u1-fluidd`(`1.36.2`, ForgeU1�
 ## 프린터 안전 검증 체크리스트 {#printer-safety-verification-checklist}
 
 포크 빌드를 일상적으로 사용하기 전에 테스트용 프린터에서 다음 항목을 확인하세요.
+
+### 1.2.0에서 확인할 항목 {#pending-120-checks}
+
+- SSH 키 이전과 재부팅 후 로그인을 확인하세요. `1.1.0`은 이전 위치에서 키를 찾으므로 해당 버전으로 되돌리기 전에 다른 로그인 방법을 준비하세요.
+- 내부 카메라의 프레임 속도를 측정하세요. Wi-Fi 설정을 저장한 후 `root`만 `/oem/.hook-tmp`에 접근할 수 있는지, 재부팅 후 Wi-Fi에 다시 연결되는지 확인하세요.
 
 ### 1.1.0에서 확인할 항목 {#pending-110-checks}
 

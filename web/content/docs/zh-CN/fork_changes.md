@@ -17,7 +17,9 @@ title: "分支更改"
 - **Cloudflare Pages 保护**：[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) 限定为 `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`，因此分支推送不会运行上游文档部署。
 - **上游同步模型**：通过 `git merge upstream/develop` 集成上游更改，在上游提交之上保留分支标识文件和移植的 PR 分支。
 
-**`v1.1.0` 之后 `develop` 分支的改动** (`5f0b8790..aa423d7d`)
+## ForgeU1 1.2.0 {#forgeu1-120}
+
+要更新 SSH、启动脚本、摄像头二进制文件、Prometheus 导出器、HTTPS 工具和 `rsync`，请安装与配置匹配的完整 Base 镜像（`.bin`）。此版本尚未在 U1 实机上测试。
 
 - `64-app-openrfid` 引入了 `OpenRFID#40`（OpenTag3D 2.004 布局，2.004 标签不再记录版本过新的警告）和 `OpenRFID#31`（TigerTag 数据库更新，新增 17 种材料和 20 个品牌）。
 - 以 root 运行的服务钩子（`38-feature-spoollink`, `46-feature-u1-apis`, `60-app-camera`）和 Wi-Fi 持久化（`49-feature-wifi-persistence`）在仅 root 可访问的 `/oem/.hook-tmp` (`0700`) 中准备临时文件，该目录位于 `lava` 拥有的目录之外。摄像头钩子在复制 `.bak` 备份之前，先用硬链接固定现有配置。
@@ -130,7 +132,7 @@ title: "分支更改"
 |---|---|---|---|
 | Web | `protect_active_print` | 保护活动打印（`true` / `false`） | `true` |
 | Web | `config_restore` | 扩展配置恢复（`true` / `false`） | `true` |
-| 恢复（操作） | `export-extended-config` | 导出扩展配置备份（`tar -czhf`） | — |
+| 恢复（操作） | `export-extended-config` | 导出扩展配置备份（`tarfile`） | — |
 | 摄像头 | `camera-internal-stream-mode` | 内置摄像头串流模式（`webrtc` / `h264` / `mjpeg`） | `webrtc` |
 | 摄像头（链接） | `internal-camera-controls`、`usb-camera-controls` | `/webcam/control`、`/webcam2/control` | — |
 | 服务（操作） | `restart-cameras` | 重启摄像头串流 | — |
@@ -267,6 +269,11 @@ title: "分支更改"
 ## 打印机安全验证清单 {#printer-safety-verification-checklist}
 
 将分支构建用于日常打印前，请在测试打印机上完成这些检查。
+
+### 待完成的 1.2.0 检查 {#pending-120-checks}
+
+- 检查 SSH 密钥迁移和重启后的登录情况。由于 `1.1.0` 会在旧位置查找密钥，回退前请准备其他登录方式。
+- 测量内置摄像头的帧率。保存 Wi-Fi 设置后，确认只有 `root` 能访问 `/oem/.hook-tmp`，并确认重启后 Wi-Fi 能重新连接。
 
 ### 待完成的 1.1.0 检查 {#pending-110-checks}
 

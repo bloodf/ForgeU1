@@ -17,7 +17,9 @@ title: "フォークでの変更"
 - **Cloudflare Pages の実行制限**：[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) は `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` に限定されるため、フォークへのプッシュで上流のドキュメントがデプロイされることはありません。
 - **上流との同期方式**：`git merge upstream/develop` で上流の変更を取り込みます。フォークの識別情報を持つファイルと取り込み済みの PR ブランチは、上流のコミットの上に重ねます。
 
-**`v1.1.0` 以降の `develop` の変更点** (`5f0b8790..aa423d7d`)
+## ForgeU1 1.2.0 {#forgeu1-120}
+
+SSH、起動スクリプト、カメラのバイナリ、Prometheus エクスポーター、HTTPS ツール、`rsync` を更新するには、プロファイルに合った完全な Base イメージ（`.bin`）をインストールしてください。このバージョンは U1 実機でのテストをまだ行っていません。
 
 - `64-app-openrfid` は `OpenRFID#40`（OpenTag3D 2.004 のレイアウトに対応し、2.004 のタグで新しいバージョンの警告が記録されなくなります）と `OpenRFID#31`（17 種類の材料と 20 のブランドを追加する TigerTag データベースの更新）を取り込んでいます。
 - root で実行されるサービスフック（`38-feature-spoollink`, `46-feature-u1-apis`, `60-app-camera`）と Wi-Fi の永続化（`49-feature-wifi-persistence`）は、`lava` が所有するディレクトリの外にある root 専用の `/oem/.hook-tmp` (`0700`) で一時ファイルを準備します。カメラのフックは、`.bak` バックアップをコピーする前に、既存の設定をハードリンクで固定します。
@@ -130,7 +132,7 @@ title: "フォークでの変更"
 |---|---|---|---|
 | ウェブ | `protect_active_print` | 処理中の造形を保護（`true` / `false`） | `true` |
 | ウェブ | `config_restore` | 拡張設定の復元（`true` / `false`） | `true` |
-| 復旧（操作） | `export-extended-config` | 拡張設定のバックアップをエクスポート（`tar -czhf`） | — |
+| 復旧（操作） | `export-extended-config` | 拡張設定のバックアップをエクスポート（`tarfile`） | — |
 | カメラ | `camera-internal-stream-mode` | 内蔵カメラの配信モード（`webrtc` / `h264` / `mjpeg`） | `webrtc` |
 | カメラ（リンク） | `internal-camera-controls`、`usb-camera-controls` | `/webcam/control`、`/webcam2/control` | — |
 | サービス（操作） | `restart-cameras` | カメラ配信を再起動 | — |
@@ -267,6 +269,11 @@ Snapmaker 上流から取り込まなかった変更は、`u1-fluidd`（`1.36.2`
 ## プリンターの安全確認チェックリスト {#printer-safety-verification-checklist}
 
 フォークのビルドを日常的に使い始める前に、テスト用プリンターで以下の確認を行ってください。
+
+### 1.2.0 の未確認項目 {#pending-120-checks}
+
+- SSH 鍵の移行と再起動後のログインを確認してください。`1.1.0` は以前の場所で鍵を探すため、戻す前に別のログイン方法を用意してください。
+- 内蔵カメラのフレームレートを測定してください。Wi-Fi 設定を保存した後、`/oem/.hook-tmp` にアクセスできるのが `root` だけであることと、再起動後に Wi-Fi が再接続されることを確認してください。
 
 ### 1.1.0 の未確認項目 {#pending-110-checks}
 

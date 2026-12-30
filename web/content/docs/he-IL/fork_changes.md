@@ -17,7 +17,9 @@ title: "שינויים במזלג"
 - **הגבלת Cloudflare Pages**: ‏[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) מוגבל ל־`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` כך שדחיפה למזלג לא תפרוס את התיעוד של מאגר המקור.
 - **שיטת הסנכרון עם מאגר המקור**: שינויים ממאגר המקור משולבים דרך `git merge upstream/develop`. קובצי זהות המזלג והענפים של בקשות המיזוג שמשולבות בו נשארים מעל לקומיטים ממאגר המקור.
 
-**שינויים בענף `develop` אחרי `v1.1.0`** (`5f0b8790..aa423d7d`)
+## ForgeU1 1.2.0 {#forgeu1-120}
+
+כדי לעדכן את SSH, את סקריפטי האתחול, את הקבצים הבינאריים של המצלמה, את רכיב הייצוא של Prometheus, את כלי HTTPS ואת `rsync`, יש להתקין את קובץ ה־Base המלא (`.bin`) המתאים לפרופיל שלכם. גרסה זו טרם נבדקה על מדפסת U1 פיזית.
 
 - `64-app-openrfid` כולל את `OpenRFID#40` (מבנה OpenTag3D 2.004, כך שתגיות 2.004 כבר לא רושמות אזהרה על גרסה חדשה יותר) ואת `OpenRFID#31` (עדכון למסד הנתונים של TigerTag שמוסיף 17 חומרים ו־20 מותגים).
 - ה־hooks של השירותים שרצים כ־root (`38-feature-spoollink`, `46-feature-u1-apis`, `60-app-camera`) ושמירת ה־Wi-Fi (`49-feature-wifi-persistence`) מכינים קבצים זמניים ב־`/oem/.hook-tmp` (`0700`), שנגיש רק ל־root ונמצא מחוץ לתיקיות בבעלות `lava`. ה־hooks של המצלמה מקבעים תצורה קיימת באמצעות קישור קשיח לפני העתקת גיבויי `.bak`.
@@ -130,7 +132,7 @@ title: "שינויים במזלג"
 |---|---|---|---|
 | אינטרנט | `protect_active_print` | הגנה על הדפסות פעילות (`true` / `false`) | `true` |
 | אינטרנט | `config_restore` | שחזור מורחב של הגדרות (`true` / `false`) | `true` |
-| שחזור (פעולה) | `export-extended-config` | ייצוא גיבוי הגדרות מורחב (`tar -czhf`) | — |
+| שחזור (פעולה) | `export-extended-config` | ייצוא גיבוי הגדרות מורחב (`tarfile`) | — |
 | מצלמה | `camera-internal-stream-mode` | מצב הזרמה של המצלמה הפנימית (`webrtc` / `h264` / `mjpeg`) | `webrtc` |
 | מצלמה (קישורים) | `internal-camera-controls`,‏ `usb-camera-controls` | `/webcam/control`,‏ `/webcam2/control` | — |
 | שירותים (פעולה) | `restart-cameras` | הפעלה מחדש של שידורי המצלמה | — |
@@ -267,6 +269,11 @@ title: "שינויים במזלג"
 ## רשימת בדיקות בטיחות למדפסת {#printer-safety-verification-checklist}
 
 השלימו את הבדיקות האלה במדפסת בדיקה לפני שימוש שוטף בבנייה של המזלג.
+
+### בדיקות פתוחות לגרסה 1.2.0 {#pending-120-checks}
+
+- יש לבדוק את העברת מפתחות SSH ואת ההתחברות לאחר הפעלה מחדש. לפני חזרה לגרסה `1.1.0` יש להכין דרך התחברות חלופית כי גרסה זו מחפשת את המפתחות במיקום הישן.
+- יש למדוד את קצב הפריימים של המצלמה הפנימית. לאחר שמירת הגדרות ה־Wi-Fi יש לוודא שרק ל־`root` יש גישה אל `/oem/.hook-tmp` ושחיבור ה־Wi-Fi מתחדש לאחר הפעלה מחדש.
 
 ### בדיקות פתוחות לגרסה 1.1.0 {#pending-110-checks}
 

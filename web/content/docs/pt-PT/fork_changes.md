@@ -17,7 +17,9 @@ O [ForgeU1](https://github.com/bloodf/ForgeU1) é um fork `GPL-3.0-or-later` de 
 - **Proteção Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) está limitado a `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` para que os envios do fork não executem publicações da documentação upstream.
 - **Modelo de sincronização upstream**: As alterações upstream são integradas através de `git merge upstream/develop`, mantendo os ficheiros de identidade do fork e os ramos de PR transportados em camadas sobre os commits upstream.
 
-**Alterações em `develop` após `v1.1.0`** (`5f0b8790..aa423d7d`)
+## ForgeU1 1.2.0 {#forgeu1-120}
+
+Instale a imagem Base completa (`.bin`) do seu perfil para atualizar o SSH, os scripts de arranque, os binários da câmara, o exportador do Prometheus, as ferramentas de HTTPS e o `rsync`. Esta versão ainda não foi testada numa U1 física.
 
 - `64-app-openrfid` inclui o `OpenRFID#40` (o formato OpenTag3D 2.004, para que as etiquetas 2.004 deixem de registar um aviso de versão mais recente) e o `OpenRFID#31` (uma atualização da base de dados TigerTag que acrescenta 17 materiais e 20 marcas).
 - Os hooks de serviço executados como root (`38-feature-spoollink`, `46-feature-u1-apis`, `60-app-camera`) e a persistência de Wi-Fi (`49-feature-wifi-persistence`) preparam os ficheiros temporários em `/oem/.hook-tmp` (`0700`), acessível apenas ao root e fora dos diretórios pertencentes ao `lava`. Os hooks de câmara fixam uma configuração existente com um hard link antes de copiar as cópias de segurança `.bak`.
@@ -130,7 +132,7 @@ Resolvido em `wave-4`: o SpoolLink suporta agora os valores especiais `-` e `non
 |---|---|---|---|
 | Web | `protect_active_print` | Proteger impressões ativas (`true` / `false`) | `true` |
 | Web | `config_restore` | Restauro da configuração alargada (`true` / `false`) | `true` |
-| Recuperação (ação) | `export-extended-config` | Exportar cópia da configuração alargada (`tar -czhf`) | — |
+| Recuperação (ação) | `export-extended-config` | Exportar cópia da configuração alargada (`tarfile`) | — |
 | Câmara | `camera-internal-stream-mode` | Modo de transmissão da câmara interna (`webrtc` / `h264` / `mjpeg`) | `webrtc` |
 | Câmara (ligações) | `internal-camera-controls`, `usb-camera-controls` | `/webcam/control`, `/webcam2/control` | — |
 | Serviços (ação) | `restart-cameras` | Reiniciar transmissões de câmara | — |
@@ -267,6 +269,11 @@ Também resolvidos: `#981` (memória esgotada no Firmware Config: pool de leitur
 ## Lista de verificação da segurança da impressora {#printer-safety-verification-checklist}
 
 Complete estas verificações numa impressora de teste antes de usar uma compilação do fork diariamente.
+
+### Verificações 1.2.0 pendentes {#pending-120-checks}
+
+- Verifique a migração das chaves SSH e o acesso após o reinício. Antes de voltar à versão `1.1.0`, prepare outra forma de acesso porque essa versão procura as chaves no local antigo.
+- Meça a taxa de fotogramas da câmara interna. Depois de guardar as definições de Wi-Fi, confirme que apenas `root` pode aceder a `/oem/.hook-tmp` e que a ligação Wi-Fi é restabelecida após o reinício.
 
 ### Verificações 1.1.0 pendentes {#pending-110-checks}
 

@@ -17,7 +17,9 @@ title: "Çatallamadaki değişiklikler"
 - **Cloudflare Pages koruması**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) yalnızca `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` için çalışır. Böylece çatallamaya yapılan gönderimler kaynak projenin belge dağıtımını tetiklemez.
 - **Kaynak projeyle eşitleme modeli**: Kaynaktaki değişiklikler `git merge upstream/develop` aracılığıyla alınır. Çatallamanın kimlik dosyaları ve taşınan PR dalları kaynak commit'lerin üzerinde kalır.
 
-**`v1.1.0` sonrasında `develop` dalındaki değişiklikler** (`5f0b8790..aa423d7d`)
+## ForgeU1 1.2.0 {#forgeu1-120}
+
+SSH, önyükleme betikleri, kamera ikili dosyaları, Prometheus dışa aktarıcısı, HTTPS araçları ve `rsync` bileşenlerini güncellemek için profilinize uygun tam Base görüntüsünü (`.bin`) yükleyin. Bu sürüm henüz fiziksel bir U1 üzerinde test edilmedi.
 
 - `64-app-openrfid`, `OpenRFID#40`'ı (OpenTag3D 2.004 düzeni; böylece 2.004 etiketleri artık daha yeni sürüm uyarısı kaydetmez) ve `OpenRFID#31`'i (17 malzeme ve 20 marka ekleyen bir TigerTag veritabanı güncellemesi) içerir.
 - root olarak çalışan hizmet hook'ları (`38-feature-spoollink`, `46-feature-u1-apis`, `60-app-camera`) ve Wi-Fi kalıcılığı (`49-feature-wifi-persistence`), geçici dosyaları `lava`'ya ait dizinlerin dışındaki, yalnızca root'un erişebildiği `/oem/.hook-tmp` (`0700`) içinde hazırlar. Kamera hook'ları, `.bak` yedeklerini kopyalamadan önce mevcut yapılandırmayı bir sabit bağlantıyla sabitler.
@@ -130,7 +132,7 @@ Bu dallar doğrudan `upstream/develop` (`7a94b56a`) üzerine kuruludur ve `devel
 |---|---|---|---|
 | Web | `protect_active_print` | Etkin baskıları koru (`true` / `false`) | `true` |
 | Web | `config_restore` | Genişletilmiş yapılandırmayı geri yükle (`true` / `false`) | `true` |
-| Kurtarma (işlem) | `export-extended-config` | Genişletilmiş yapılandırma yedeğini dışa aktar (`tar -czhf`) | — |
+| Kurtarma (işlem) | `export-extended-config` | Genişletilmiş yapılandırma yedeğini dışa aktar (`tarfile`) | — |
 | Kamera | `camera-internal-stream-mode` | Dahili kamera yayın modu (`webrtc` / `h264` / `mjpeg`) | `webrtc` |
 | Kamera (bağlantılar) | `internal-camera-controls`, `usb-camera-controls` | `/webcam/control`, `/webcam2/control` | — |
 | Hizmetler (işlem) | `restart-cameras` | Kamera yayınlarını yeniden başlat | — |
@@ -267,6 +269,11 @@ Giderilen diğer sorunlar: `#981` (Aygıt Yazılımı Yapılandırması'nda bell
 ## Yazıcı güvenliği doğrulama listesi {#printer-safety-verification-checklist}
 
 Çatallamanın bir derlemesini günlük kullanımda kullanmadan önce bu kontrolleri bir test yazıcısında tamamlayın.
+
+### 1.2.0 için bekleyen kontroller {#pending-120-checks}
+
+- SSH anahtarlarının taşındığını ve yeniden başlatma sonrasında oturum açabildiğinizi doğrulayın. `1.1.0` anahtarları eski konumda aradığı için bu sürüme dönmeden önce başka bir oturum açma yöntemi hazırlayın.
+- Dahili kameranın kare hızını ölçün. Wi-Fi ayarlarını kaydettikten sonra `/oem/.hook-tmp` dizinine yalnızca `root` kullanıcısının erişebildiğini ve yeniden başlatma sonrasında Wi-Fi bağlantısının tekrar kurulduğunu doğrulayın.
 
 ### 1.1.0 için bekleyen kontroller {#pending-110-checks}
 

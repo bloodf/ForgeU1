@@ -17,7 +17,9 @@ title: "分支變更"
 - **Cloudflare Pages 防護**：[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) 限制為 `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`，因此分支推送不會執行上游文件部署。
 - **上游同步模式**：上游變更透過 `git merge upstream/develop` 整合，分支識別檔及移植的 PR 分支保留在上游提交之上。
 
-**`v1.1.0` 之後 `develop` 分支的變更** (`5f0b8790..aa423d7d`)
+## ForgeU1 1.2.0 {#forgeu1-120}
+
+如要更新 SSH、開機指令碼、攝影機二進位檔、Prometheus 匯出器、HTTPS 工具和 `rsync`，請安裝符合設定檔的完整 Base 映像檔（`.bin`）。此版本尚未在 U1 實機上測試。
 
 - `64-app-openrfid` 納入了 `OpenRFID#40`（OpenTag3D 2.004 版面配置，2.004 標籤不再記錄版本過新的警告）和 `OpenRFID#31`（TigerTag 資料庫更新，新增 17 種材料和 20 個品牌）。
 - 以 root 執行的服務 hook（`38-feature-spoollink`, `46-feature-u1-apis`, `60-app-camera`）和 Wi-Fi 持久化（`49-feature-wifi-persistence`）在僅限 root 存取的 `/oem/.hook-tmp` (`0700`) 中準備暫存檔，該目錄位於 `lava` 擁有的目錄之外。攝影機 hook 在複製 `.bak` 備份之前，會先用硬連結固定現有的設定檔。
@@ -130,7 +132,7 @@ title: "分支變更"
 |---|---|---|---|
 | Web | `protect_active_print` | 保護進行中的列印（`true` / `false`） | `true` |
 | Web | `config_restore` | 還原擴充設定（`true` / `false`） | `true` |
-| 復原（動作） | `export-extended-config` | 匯出擴充設定備份（`tar -czhf`） | — |
+| 復原（動作） | `export-extended-config` | 匯出擴充設定備份（`tarfile`） | — |
 | 攝影機 | `camera-internal-stream-mode` | 內建攝影機串流模式（`webrtc` / `h264` / `mjpeg`） | `webrtc` |
 | 攝影機（連結） | `internal-camera-controls`、`usb-camera-controls` | `/webcam/control`、`/webcam2/control` | — |
 | 服務（動作） | `restart-cameras` | 重新啟動攝影機串流 | — |
@@ -267,6 +269,11 @@ Filament Manager 靜態頁面沒有 nginx `auth_request`，因為載入頁面時
 ## 印表機安全驗證清單 {#printer-safety-verification-checklist}
 
 將分支建置作為日常使用韌體前，請在測試印表機上完成這些檢查。
+
+### 待完成的 1.2.0 檢查 {#pending-120-checks}
+
+- 檢查 SSH 金鑰移轉和重新啟動後的登入情況。由於 `1.1.0` 會在舊位置尋找金鑰，降版前請準備其他登入方式。
+- 測量內建攝影機的影格率。儲存 Wi-Fi 設定後，確認只有 `root` 能存取 `/oem/.hook-tmp`，並確認重新啟動後 Wi-Fi 能重新連線。
 
 ### 待完成的 1.1.0 檢查 {#pending-110-checks}
 

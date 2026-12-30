@@ -17,7 +17,9 @@ title: "Alterações do fork"
 - **Proteção do Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) é restrito a `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` para que envios ao fork não executem publicações da documentação upstream.
 - **Modelo de sincronização upstream**: Alterações upstream são integradas por `git merge upstream/develop`, mantendo os arquivos de identidade do fork e branches de PRs incorporados sobre os commits upstream.
 
-**Mudanças em `develop` após `v1.1.0`** (`5f0b8790..aa423d7d`)
+## ForgeU1 1.2.0 {#forgeu1-120}
+
+Instale a imagem Base completa (`.bin`) do seu perfil para atualizar o SSH, os scripts de inicialização, os binários da câmera, o exportador do Prometheus, as ferramentas de HTTPS e o `rsync`. Esta versão ainda não foi testada em uma U1 física.
 
 - `64-app-openrfid` traz o `OpenRFID#40` (o layout OpenTag3D 2.004, para que etiquetas 2.004 não registrem mais um aviso de versão mais nova) e o `OpenRFID#31` (uma atualização do banco de dados TigerTag que adiciona 17 materiais e 20 marcas).
 - Os hooks de serviço executados como root (`38-feature-spoollink`, `46-feature-u1-apis`, `60-app-camera`) e a persistência de Wi-Fi (`49-feature-wifi-persistence`) preparam arquivos temporários em `/oem/.hook-tmp` (`0700`), acessível somente ao root e fora dos diretórios pertencentes ao `lava`. Os hooks de câmera fixam uma configuração existente com um hard link antes de copiar os backups `.bak`.
@@ -130,7 +132,7 @@ Resolvido em `wave-4`: o SpoolLink agora aceita os valores sentinela `-` e `none
 |---|---|---|---|
 | Web | `protect_active_print` | Proteger impressões em andamento (`true` / `false`) | `true` |
 | Web | `config_restore` | Restaurar configuração estendida (`true` / `false`) | `true` |
-| Recuperação (ação) | `export-extended-config` | Exportar backup da configuração estendida (`tar -czhf`) | — |
+| Recuperação (ação) | `export-extended-config` | Exportar backup da configuração estendida (`tarfile`) | — |
 | Câmera | `camera-internal-stream-mode` | Modo de transmissão da câmera interna (`webrtc` / `h264` / `mjpeg`) | `webrtc` |
 | Câmera (links) | `internal-camera-controls`, `usb-camera-controls` | `/webcam/control`, `/webcam2/control` | — |
 | Serviços (ação) | `restart-cameras` | Reiniciar transmissões das câmeras | — |
@@ -267,6 +269,11 @@ Também tratados: `#981` (memória esgotada no Firmware Config: pool de leitura,
 ## Lista de verificação de segurança da impressora {#printer-safety-verification-checklist}
 
 Conclua estas verificações em uma impressora de teste antes de usar uma compilação do fork diariamente.
+
+### Verificações pendentes da versão 1.2.0 {#pending-120-checks}
+
+- Verifique a migração das chaves SSH e o acesso após reiniciar. Antes de voltar para a `1.1.0`, prepare outra forma de acesso porque essa versão procura as chaves no local antigo.
+- Meça a taxa de quadros da câmera interna. Após salvar as configurações de Wi-Fi, confirme que só `root` consegue acessar `/oem/.hook-tmp` e que o Wi-Fi se reconecta após reiniciar.
 
 ### Verificações pendentes da versão 1.1.0 {#pending-110-checks}
 
