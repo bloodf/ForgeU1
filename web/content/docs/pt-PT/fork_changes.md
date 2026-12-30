@@ -17,6 +17,10 @@ O [ForgeU1](https://github.com/bloodf/ForgeU1) é um fork `GPL-3.0-or-later` de 
 - **Proteção Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) está limitado a `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` para que os envios do fork não executem publicações da documentação upstream.
 - **Modelo de sincronização upstream**: As alterações upstream são integradas através de `git merge upstream/develop`, mantendo os ficheiros de identidade do fork e os ramos de PR transportados em camadas sobre os commits upstream.
 
+## ForgeU1 develop {#forgeu1-develop}
+
+- Em `64-app-openrfid`, o OpenRFID reconhece o código de material Creality `01004` como Hyper Stardust PLA. Indica `0` na temperatura e no tempo de secagem porque o perfil não especifica dados de secagem.
+
 ## ForgeU1 1.3.0 {#forgeu1-130}
 
 Instale o ficheiro Base `.bin` completo do seu perfil para atualizar o leitor de manifestos do `extended-module`. Esta versão ainda não foi testada numa U1 física.

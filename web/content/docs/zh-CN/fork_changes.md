@@ -17,6 +17,10 @@ title: "分支更改"
 - **Cloudflare Pages 保护**：[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) 限定为 `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`，因此分支推送不会运行上游文档部署。
 - **上游同步模型**：通过 `git merge upstream/develop` 集成上游更改，在上游提交之上保留分支标识文件和移植的 PR 分支。
 
+## ForgeU1 develop {#forgeu1-develop}
+
+- 在 `64-app-openrfid` 中，OpenRFID 将 Creality 材料代码 `01004` 识别为 Hyper Stardust PLA。由于该配置文件未指定烘干数据，它将烘干温度和烘干时间都报告为 `0`。
+
 ## ForgeU1 1.3.0 {#forgeu1-130}
 
 请安装与当前配置匹配的完整 Base `.bin` 文件，以更新 `extended-module` 的清单读取功能。此版本尚未在 U1 真机上测试。

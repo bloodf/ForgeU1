@@ -17,6 +17,10 @@ title: "Çatallamadaki değişiklikler"
 - **Cloudflare Pages koruması**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) yalnızca `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` için çalışır. Böylece çatallamaya yapılan gönderimler kaynak projenin belge dağıtımını tetiklemez.
 - **Kaynak projeyle eşitleme modeli**: Kaynaktaki değişiklikler `git merge upstream/develop` aracılığıyla alınır. Çatallamanın kimlik dosyaları ve taşınan PR dalları kaynak commit'lerin üzerinde kalır.
 
+## ForgeU1 develop {#forgeu1-develop}
+
+- `64-app-openrfid` içinde OpenRFID, Creality `01004` malzeme kodunu Hyper Stardust PLA olarak tanır. Profil kurutma verisi belirtmediği için hem kurutma sıcaklığını hem de kurutma süresini `0` olarak bildirir.
+
 ## ForgeU1 1.3.0 {#forgeu1-130}
 
 `extended-module` içindeki bildirim dosyası okuyucusunu güncellemek için profilinize uygun tam Base `.bin` dosyasını yükleyin. Bu sürüm henüz fiziksel bir U1 üzerinde test edilmedi.

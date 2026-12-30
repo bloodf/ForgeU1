@@ -17,6 +17,10 @@ title: "שינויים במזלג"
 - **הגבלת Cloudflare Pages**: ‏[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) מוגבל ל־`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` כך שדחיפה למזלג לא תפרוס את התיעוד של מאגר המקור.
 - **שיטת הסנכרון עם מאגר המקור**: שינויים ממאגר המקור משולבים דרך `git merge upstream/develop`. קובצי זהות המזלג והענפים של בקשות המיזוג שמשולבות בו נשארים מעל לקומיטים ממאגר המקור.
 
+## ForgeU1 develop {#forgeu1-develop}
+
+- ב־`64-app-openrfid`, OpenRFID מזהה את קוד החומר `01004` של Creality כ־Hyper Stardust PLA. הוא מדווח `0` הן בטמפרטורת הייבוש והן בזמן הייבוש, כי הפרופיל אינו מציין נתוני ייבוש.
+
 ## ForgeU1 1.3.0 {#forgeu1-130}
 
 כדי לעדכן את קורא קובצי המניפסט של `extended-module`, יש להתקין את קובץ ה־Base המלא מסוג `.bin` שמתאים לפרופיל שלכם. הגרסה טרם נבדקה במדפסת U1 פיזית.
