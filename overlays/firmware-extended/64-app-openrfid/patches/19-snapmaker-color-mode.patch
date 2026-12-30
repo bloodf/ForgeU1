@@ -1,0 +1,23 @@
+Read the MULTI_MODE byte of Snapmaker tags into color_mode.
+Ported from the Snapmaker part of
+https://github.com/suchmememanyskill/OpenRFID/pull/39 (912f5039), with this
+overlay's "segment" value. The offset matches U1 firmware 2.2.0.262.
+
+--- rootfs.original/usr/local/share/openrfid/tag/snapmaker/constants.py
++++ rootfs/usr/local/share/openrfid/tag/snapmaker/constants.py
+@@ -115,4 +115,6 @@
+ M1_PROTO_ALPHA_POS                              = (1 * 64 + 0 * 16 + 9)
+ M1_PROTO_ALPHA_LEN                              = (1)
++M1_PROTO_MULTI_MODE_POS                         = (1 * 64 + 0 * 16 + 10)
++M1_PROTO_MULTI_MODE_LEN                         = (1)
+ M1_PROTO_RGB_1_POS                              = (1 * 64 + 1 * 16 + 0)
+ M1_PROTO_RGB_1_LEN                              = (3)
+--- rootfs.original/usr/local/share/openrfid/tag/snapmaker/processor.py
++++ rootfs/usr/local/share/openrfid/tag/snapmaker/processor.py
+@@ -146,3 +146,5 @@
+             drying_time_hours=drying_time,
+-            manufacturing_date="2026-01-01" # TODO: Extract actual date
++            manufacturing_date="2026-01-01", # TODO: Extract actual date
++            # 0 = segment, any other value = gradient
++            color_mode="gradient" if data[Constants.M1_PROTO_MULTI_MODE_POS] else "segment"
+         )

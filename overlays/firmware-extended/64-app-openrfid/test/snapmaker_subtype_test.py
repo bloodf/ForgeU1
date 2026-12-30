@@ -20,8 +20,8 @@
 #
 # The test stubs the RSA signature check (real tag signatures cannot be
 # forged for a test) and the `cryptography` package (not needed once the
-# signature check is stubbed). It exercises material and subtype decoding
-# in processor.process_tag().
+# signature check is stubbed). It exercises material, subtype and color
+# mode decoding in processor.process_tag().
 
 import logging
 import sys
@@ -165,6 +165,23 @@ def main():
         other = proc.process_tag(scan, bytes(tag))
         check(f"PEBA subtype {subtype} distinguishes SKUs",
               result and other and result.unique_id != other.unique_id, True)
+
+    print("\n=== MULTI_MODE sets color_mode, whatever the subtype ===")
+    # Byte 74 is M1_PROTO_MULTI_MODE_POS in stock filament_protocol.py. It is
+    # written as a number so a wrong offset in the decoder fails here.
+    # Snapmaker Orca reads 0 as segment and any other value as gradient.
+    unique_ids = set()
+    for subtype, mode, expected in ((1, 0, "segment"), (1, 1, "gradient"),
+                                    (1, 255, "gradient"),
+                                    (19, 0, "segment"), (19, 1, "gradient")):
+        tag = bytearray(make_m1_tag(C, 1, subtype))
+        tag[72:76] = bytes((2, 0x7F, mode, 0xFF if mode == 0 else 0))
+        result = proc.process_tag(scan, bytes(tag))
+        check(f"subtype {subtype} with MULTI_MODE {mode} is {expected}",
+              result.to_dict().get("color_mode") if result else None, expected)
+        if result and subtype == 1:
+            unique_ids.add(result.unique_id)
+    check("MULTI_MODE does not change the unique ID", len(unique_ids), 1)
 
     print("\n=== Subtype codes 0-19 decode to the stock Klipper names ===")
     for code, name in sorted(STOCK_SUB_TYPES.items()):
