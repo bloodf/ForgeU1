@@ -1,0 +1,15 @@
+Keep the existing TigerTag IDs while distinguishing MABS from plain ABS.
+
+--- rootfs.original/usr/local/share/openrfid/tag/tigertag/processor.py
++++ rootfs/usr/local/share/openrfid/tag/tigertag/processor.py
+@@ -112,7 +112,9 @@
++            # MABS uses the ABS print profile but needs its own spool identity.
++            identity_material = material_label if material_id == 10222 else resolved_material_type
+             return GenericFilament(
+                 source_processor=self.name,
+                 unique_id=GenericFilament.generate_unique_id(
+-                    "TigerTag", brand_name, resolved_material_type, argb_color,
++                    "TigerTag", brand_name, identity_material, argb_color,
+                     product_id, timestamp_raw
+                 ),
+                 manufacturer=brand_name,

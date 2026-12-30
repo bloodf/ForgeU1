@@ -46,6 +46,16 @@ class TigerTagDatabaseTest(unittest.TestCase):
                 self.assertEqual((filament.drying_temp_c, filament.drying_time_hours), (65, 6))
                 self.assertEqual(filament.bed_temp_c, 80)
 
+    def test_mabs_does_not_reuse_the_abs_id(self):
+        from filament import GenericFilament
+
+        regular = process(47930, 20562)
+        mabs = process(47930, 10222)
+        self.assertEqual((regular.type, mabs.type), ("ABS", "ABS"))
+        self.assertEqual(regular.unique_id, GenericFilament.generate_unique_id(
+            "TigerTag", "eSun", "ABS", 0xFF112233, 12345, 0))
+        self.assertNotEqual(mabs.unique_id, regular.unique_id)
+
     def test_unknown_brand_keeps_the_filament(self):
         filament = process(2, 38219)
         self.assertEqual((filament.manufacturer, filament.type), ("Unknown(2)", "PLA"))
