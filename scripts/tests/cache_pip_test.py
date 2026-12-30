@@ -66,9 +66,13 @@ class CachePipTests(unittest.TestCase):
         self.assertEqual(self.log("staged"), [f"pkg==1.0 {HASH}"])
 
     def test_verified_install_then_dependencies(self):
-        result = self.run_helper("pkg==1.0", HASH)
+        wheel = "/cache/pip/pkg-1.0-py3-none-any.whl"
+        result = self.run_helper(wheel, HASH)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.pip_steps(), [("install", True), ("install", False)])
+        # The stub logs the staged file once per chroot call.
+        self.assertEqual(self.log("staged"), [f"{wheel} {HASH}"] * 2)
+        self.assertEqual(self.log("pip")[1], f"install --no-index --find-links=/cache/pip {wheel}")
 
     def test_verified_install_retries_after_download(self):
         result = self.run_helper("pkg==1.0", HASH, fail_pip_calls=1)

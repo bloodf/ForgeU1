@@ -81,6 +81,7 @@ test: test-downloads test-build-guards firmware/$(FIRMWARE_FILE) tools
 .PHONY: test-downloads test-build-guards
 test-downloads:
 	PYTHONDONTWRITEBYTECODE=1 python3 scripts/tests/cache_file_test.py
+	PYTHONDONTWRITEBYTECODE=1 python3 scripts/tests/cache_pip_test.py
 
 test-build-guards:
 	PYTHONDONTWRITEBYTECODE=1 python3 scripts/tests/build_guard_test.py
