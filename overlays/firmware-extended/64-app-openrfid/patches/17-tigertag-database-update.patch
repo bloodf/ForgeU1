@@ -1,6 +1,6 @@
 Update the TigerTag brand, material, aspect, type and version databases.
-Ported unchanged from https://github.com/suchmememanyskill/OpenRFID/pull/31
-(ab96642c). The new PEI-9085, PEI-9085-CF, PEI-9085-GF and PEI-1010-GF IDs
+The databases are ported from https://github.com/suchmememanyskill/OpenRFID/pull/31
+(ab96642c), with more brands added as described below. The new PEI-9085, PEI-9085-CF, PEI-9085-GF and PEI-1010-GF IDs
 resolve to types that are not valid materials, so those tags are still rejected.
 
 id_brand.json also has 72 brands added from database/id_brand.json by TigerSystem:
