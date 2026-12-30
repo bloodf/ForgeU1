@@ -19,7 +19,8 @@ title: "Zmiany w forku"
 
 ## ForgeU1 develop {#forgeu1-develop}
 
-- W `64-app-openrfid` OpenRFID rozpoznaje teraz o 72 identyfikatory marek TigerTag więcej (łącznie 210), a szablon `vendor` wyświetla odpowiadające im nazwy. Identyfikator materiału TigerTag 10222 (MABS) jest teraz rozpoznawany i zgłaszany jako `ABS`; pozostałe mapowania materiałów są bez zmian. Temperatury nadal pochodzą z tagu. Dla tych 72 wcześniej nieznanych marek zmienia się `unique_id`, co ma znaczenie dla własnych eksporterów.
+- W `64-app-openrfid` OpenRFID rozpoznaje teraz o 72 identyfikatory marek TigerTag więcej (łącznie 210), a szablon `vendor` wyświetla odpowiadające im nazwy. Dla tych 72 wcześniej nieznanych marek zmienia się `unique_id`, co ma znaczenie dla własnych eksporterów.
+- Identyfikator materiału TigerTag 10222 (MABS) jest teraz rozpoznawany i zgłaszany jako `ABS`. Pozostałe mapowania materiałów są bez zmian. Temperatury nadal pochodzą z tagu.
 - W `64-app-openrfid` `headers` w sekcji `[webhook_exporter]` pliku `openrfid_user.cfg` przyjmuje teraz obiekt JSON z tekstowymi nazwami i wartościami, na przykład `headers = {"X-Source": "OpenRFID"}`. Jeśli nagłówki nie są potrzebne, pomiń tę opcję lub użyj `{}`. Pusta opcja, `null` lub inna nieprawidłowa wartość blokuje tylko ten webhook, a usługa działa dalej. Błędy wysyłania są zapisywane w logu bez adresu URL.
 - W `64-app-openrfid` OpenRFID zachowuje teraz tryb koloru (`MULTI_MODE`) z tagów Snapmaker M1, dzięki czemu gradienty nie są wyświetlane jako kolory segmentowe.
 - W `64-app-openrfid` OpenRFID zgłasza teraz pusty podtyp dla tagów Snapmaker M1 z kodem podtypu 0, tak jak oryginalny firmware, zamiast `Reserved`. `unique_id` się nie zmienia.
