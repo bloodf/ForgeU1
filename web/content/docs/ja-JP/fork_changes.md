@@ -19,7 +19,7 @@ title: "フォークでの変更"
 
 ## ForgeU1 develop {#forgeu1-develop}
 
-- `64-app-openrfid` では、OpenRFID が認識する TigerTag のブランド ID が 72 件増え（合計 210 件）、`vendor` テンプレートに対応する名前が表示されます。材料の対応付けは変わりません。これまで不明だったこの 72 ブランドでは `unique_id` が変わるため、独自のエクスポーターを使う場合は注意してください。
+- `64-app-openrfid` では、OpenRFID が認識する TigerTag のブランド ID が 72 件増え（合計 210 件）、`vendor` テンプレートに対応する名前が表示されます。TigerTag の材料 ID 10222（MABS）も認識され、`ABS` として報告されます。その他の材料の対応付けは変わりません。温度は引き続きタグの値を使います。これまで不明だったこの 72 ブランドでは `unique_id` が変わるため、独自のエクスポーターを使う場合は注意してください。
 - `64-app-openrfid` では、`openrfid_user.cfg` の `[webhook_exporter]` にある `headers` で、`headers = {"X-Source": "OpenRFID"}` のように、名前と値が文字列の JSON オブジェクトを指定できるようになりました。ヘッダーが不要な場合は、このオプションを省略するか `{}` を指定します。空のオプション、`null`、その他の無効な値の場合は、その webhook だけが送信されず、サービスは動作を続けます。送信エラーのログに URL は含まれません。
 - `64-app-openrfid` では、OpenRFID が Snapmaker M1 タグのカラーモード（`MULTI_MODE`）を保持するようになり、グラデーションが分割された色として表示されなくなりました。
 - `64-app-openrfid` では、OpenRFID がサブタイプコード 0 の Snapmaker M1 タグについて、`Reserved` ではなく、純正ファームウェアと同じく空のサブタイプを報告するようになりました。`unique_id` は変わりません。

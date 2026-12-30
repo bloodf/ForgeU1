@@ -15,11 +15,12 @@ def process(brand_id, material_id):
 
     processor = TigerTagProcessor({"__name": "tigertag_tag_processor"})
     scan = ScanResult(TagType.MifareUltralight, bytes(7), bytes(2), bytes(1), bytes(1))
-    # User data starts at byte 16. Bicolor aspect, two colors and a bed range.
+    # User data starts at byte 16. Bicolor aspect, two colors and temperatures
+    # that differ from the ones the database recommends for MABS.
     tag = bytearray(16 + 44)
     struct.pack_into(">IIHBB", tag, 16, 0xBC0FCB97, 12345, material_id, 252, 0)
     struct.pack_into(">HBBBB", tag, 30, brand_id, 0x11, 0x22, 0x33, 255)
-    struct.pack_into(">BB", tag, 46, 80, 100)
+    struct.pack_into(">HHBBBB", tag, 40, 235, 255, 65, 6, 80, 100)
     tag[52:55] = bytes.fromhex("445566")
     return processor.process_tag(scan, bytes(tag))
 
@@ -30,6 +31,7 @@ class TigerTagDatabaseTest(unittest.TestCase):
         for brand_id, brand, material_id, material in (
                 (2049, "Inslogic", 6605, "PA-GF"),
                 (51978, "Inland", 18451, "PA11-CF"),
+                (47930, "eSun", 10222, "ABS"),  # MABS
                 (500, "Hobby Lobby", 38219, "PLA"),
                 (16433, "3DKordo (Everfil)", 38219, "PLA"),
                 (64457, "YXPOLYER", 38219, "PLA"),
@@ -40,6 +42,8 @@ class TigerTagDatabaseTest(unittest.TestCase):
                 filament = process(brand_id, material_id)
                 self.assertEqual((filament.manufacturer, filament.type), (brand, material))
                 self.assertEqual(filament.colors, [0xFF112233, 0xFF445566])
+                self.assertEqual((filament.hotend_min_temp_c, filament.hotend_max_temp_c), (235, 255))
+                self.assertEqual((filament.drying_temp_c, filament.drying_time_hours), (65, 6))
                 self.assertEqual(filament.bed_temp_c, 80)
 
     def test_unknown_brand_keeps_the_filament(self):
