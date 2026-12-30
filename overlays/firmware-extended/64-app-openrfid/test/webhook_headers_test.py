@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
 
-"""Check the headers a webhook sends to a local HTTP server.
+"""Check the headers a webhook sends to a local HTTP server, and what a failed one logs.
 
     webhook_headers_test.py <openrfid-tree-root>
 
@@ -28,6 +28,13 @@ sys.path.insert(0, sys.argv[1])
 os.environ["NO_PROXY"] = os.environ["no_proxy"] = "127.0.0.1"
 
 
+class HTTPError(Exception):
+    """Stands in for requests.HTTPError."""
+    def __init__(self, url, response):
+        super().__init__(f"{response.status_code} Error for url: {url}")
+        self.response = response
+
+
 def send(method, url, json, headers, timeout):
     """Stands in for requests.request."""
     target = urlsplit(url)
@@ -35,8 +42,14 @@ def send(method, url, json, headers, timeout):
     connection.request(method, target.path, dumps(json), headers)
     status = connection.getresponse().status
     connection.close()
-    assert status == 204, status
-    return SimpleNamespace(raise_for_status=lambda: None)
+    response = SimpleNamespace(status_code=status)
+
+    def raise_for_status():
+        if status >= 400:
+            raise HTTPError(url, response)
+
+    response.raise_for_status = raise_for_status
+    return response
 
 
 try:
@@ -86,7 +99,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         received.append((self.path, dict(self.headers), body))
-        self.send_response(204)
+        self.send_response(500 if self.path.startswith("/fail") else 204)
         self.end_headers()
 
     def log_message(self, *args):
@@ -117,15 +130,17 @@ def main():
     server = HTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_port}"
+    with HTTPServer(("127.0.0.1", 0), Handler) as closed:
+        closed_url = f"http://127.0.0.1:{closed.server_port}"
     failures = 0
 
-    def notify(headers):
+    def notify(headers, target=url + "/test"):
         """Notifies the exporter under test and one that must always send, twice."""
         received.clear()
         log.seek(0)
         log.truncate()
         runtime = Runtime()
-        runtime.exporters = [make_exporter(url + "/test", headers), make_exporter(url + "/other", ABSENT)]
+        runtime.exporters = [make_exporter(target, headers), make_exporter(url + "/other", ABSENT)]
         for _ in range(2):
             runtime._notify_exporters(None, None, SimpleNamespace(name="reader", slot=2),
                                       ExporterEvent.TAG_NOT_PRESENT)
@@ -156,10 +171,21 @@ def main():
         assert "Invalid 'headers'" in output and output.count("\n") == 1, output[-300:]
         assert SECRET not in output and "Traceback" not in output, output[-300:]
 
+    def failed(case):
+        target, category, status = case
+        paths = notify(json.dumps({"X-Test": SECRET}), target)
+        output = log.getvalue()
+        assert paths.count("/other") == 2, paths
+        assert output.count("\n") == 2 and "Traceback" not in output, output[-300:]
+        assert category in output and f"HTTP status {status}" in output, output[-300:]
+        assert SECRET not in output and "127.0.0.1" not in output, output[-300:]
+
     for label, headers, expected in VALID:
         check(label, (headers, expected), valid)
     for label, headers in INVALID:
         check(label, headers, invalid)
+    check("HTTP 500", (f"{url}/fail/{SECRET}", "HTTPError", 500), failed)
+    check("refused connection", (f"{closed_url}/{SECRET}", "Connection", None), failed)
     server.shutdown()
     print("FAILED" if failures else "OK")
     return 1 if failures else 0

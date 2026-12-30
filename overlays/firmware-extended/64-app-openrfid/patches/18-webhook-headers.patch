@@ -1,6 +1,8 @@
 Decode webhook `headers` from a .cfg file, where they arrive as a JSON string.
 With invalid headers, log one error without the value and do not send the webhook.
 `requests` quotes a rejected header in its exception, so check them before the call.
+When a webhook fails, log the exception class and HTTP status without the exception
+text or traceback, which can hold the URL.
 Related to https://github.com/suchmememanyskill/OpenRFID/pull/25
 
 --- rootfs.original/usr/local/share/openrfid/exporters/webhook.py
@@ -51,3 +53,11 @@ Related to https://github.com/suchmememanyskill/OpenRFID/pull/25
 +            return  # Already logged when the exporter was created
 +
          context = {
+@@ -60,3 +86,5 @@
+             response.raise_for_status()
+         except Exception as e:
+-            self.logger.exception(f"Failed to export data via webhook: {e}")
+\ No newline at end of file
++            # Do not log the exception text or traceback, they can hold the URL, headers or body
++            status = getattr(getattr(e, "response", None), "status_code", None)
++            self.logger.error(f"Failed to export data via webhook: {type(e).__name__}, HTTP status {status}")
