@@ -33,7 +33,7 @@ by filament and color.
 | Parameter | Description |
 |-----------|-------------|
 | `EXTRUDER` | The toolhead to continue on, `0` to `3` (T1 to T4 on the screen) |
-| `FORCE` | `1` allows a toolhead with another filament type. The new toolhead still gets the old one's temperature |
+| `FORCE` | `1` allows a toolhead with another or unset filament type or sub-type. The new toolhead still gets the old one's temperature |
 
 ## When it refuses
 
@@ -44,5 +44,6 @@ The command changes nothing and reports an error when:
 - the toolhead is the one already printing
 - the toolhead has another nozzle diameter or nozzle type
 - the toolhead has no filament, or its filament is not loaded
-- the filament type differs and `FORCE=1` is not given
+- the filament type or sub-type differs or is not set, and `FORCE=1` is not given
+- it is sent from a G-code file instead of the console
 - the print does not pause, for example inside an excluded object
