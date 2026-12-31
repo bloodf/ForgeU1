@@ -270,6 +270,28 @@ Isıyı koruyan kabin modları sırasında hava temizleyicinin egzoz fanına ist
 
 **Yapılandırma:** **Ayarlar → Baskı Tercihleri → Elle Ayarlanan Egzoz Fanı Hızını Kilitle** ve **Asgari Egzoz Fanı Hızı** altında yapılandırın (varsayılanlar `disabled` ve `0%`). Baskı sırasında değiştirilemez.
 
+## Baskı başlangıcı adımları {#print-start-steps}
+
+OrcaSlicer U1 profilleri, baskının başında stok donanım yazılımının üç komutunu çağırır. Bu komutlar baskının kullandığı takım kafaları üzerinde çalışır. Yazıcı bunları dosyadan okur, bu nedenle baskıyı OrcaSlicer, Fluidd, Mainsail, Snapmaker Orca veya dokunmatik ekrandan başlatmanız fark etmez, komutlar aynı şekilde çalışır.
+
+| Komut | Ne yapar |
+|---|---|
+| `SM_PRINT_CHECK_SWITCH_EXTRUDER` | Her takım kafasını bir kez alır, her biri yaklaşık 5 saniye sürer |
+| `SM_PRINT_AUTO_FEED` | Besleyicide olup takım kafasında olmayan filamenti yükler |
+| `SM_PRINT_PREEXTRUDE_FILAMENT` | Bir takım kafasının ilk kullanımında 20 mm filament temizler, her biri yaklaşık 15 saniye sürer |
+
+OrcaSlicer'ın karma `0.4+0.6 nozzle` profilinde bu komutlar yoktur. Kullanmak için başlangıç ve filament değiştirme G-code'unu 0,4 mm profilinden kopyalayın.
+
+Her komutun **Ayarlar → Baskı Tercihleri** altında varsayılan olarak açık bir ayarı vardır. Baskı sırasında değiştirilemez.
+
+| Ayar | Kapalıyken |
+|---|---|
+| Baskı başında takım kafası kontrolü | Alınamayan bir takım kafası, baskıdaki ilk kullanımında ortaya çıkar |
+| Baskı başında filament yükle | Filament yüklü olmayan bir takım kafasının ilk kullanımında baskı duraklar. Filament bittikten sonra sürdürme yine yeni makarayı yükler |
+| İlk kullanımda temizleme | Her takım kafasının ilk çizgileri ince çıkabilir |
+
+Temizleme kapalıyken nozul, baskıdan önce bunun için baskı sıcaklığına ısınıp tekrar soğumaz; bu işlem yaklaşık bir dakika sürer. İlk `G28 Z` komutundan önce ekstrüzyon yapan bir başlangıç G-code değiştirilmez.
+
 ## Anakart sıcaklık sensörü {#mainboard-temperature-sensor}
 
 Ana işlemcinin sıcaklığını gösterge panelinde göstermek için Klipper'ın `temperature_host` sensörünü kullanan bir `[temperature_sensor Mainboard]` girdisi ekler.
@@ -328,6 +350,7 @@ Bu ince ayarlar `/oem/printer_data/config/extended/` içindeki yapılandırma do
 - `klipper/10_max_speed.cfg` - Azami Hız için hareket sınırları ve baskı kafası değiştirme hızları (iki kademe de bu dosyaya kurulur)
 - `klipper/r3men_bed.cfg` - R3men grafit tabla ısıtıcısı ve Z ekseni ayarları
 - `moonraker/object_processing.cfg` - Moonraker nesne işleme ayarları
+- `klipper/print_start_no_toolhead_check.cfg`, `print_start_no_load.cfg`, `print_start_no_purge.cfg` - kapatılan baskı başlangıcı adımları
 
 Bu dosyalar varsa ana yazıcı yapılandırmasına otomatik olarak dahil edilir. Aygıt Yazılımı Yapılandırması arayüzü, elle yapılan değişikliklerin üzerine yazabilir.
 

@@ -270,6 +270,28 @@ R3men 指定此熱床最高可達 130°C。選用 R3men 設定並非必要，但
 
 **設定：** 在**設定 → 列印偏好設定 → 排氣風扇手動鎖定**及**排氣風扇最低轉速**下設定（預設分別為 `disabled` 和 `0%`）。列印進行中無法變更。
 
+## 列印開始步驟 {#print-start-steps}
+
+OrcaSlicer 的 U1 設定檔會在列印開始時呼叫原廠韌體的三個指令。這些指令作用於本次列印使用的工具頭。印表機從檔案中讀取使用了哪些工具頭，因此無論從 OrcaSlicer、Fluidd、Mainsail、Snapmaker Orca 或觸控螢幕開始列印，指令的效果都相同。
+
+| 指令 | 作用 |
+|---|---|
+| `SM_PRINT_CHECK_SWITCH_EXTRUDER` | 依序拾取每個工具頭一次，每個約 5 秒 |
+| `SM_PRINT_AUTO_FEED` | 將已在進料器中但未到達工具頭的線材進料 |
+| `SM_PRINT_PREEXTRUDE_FILAMENT` | 在工具頭首次使用時沖洗 20 mm 線材，每個約 15 秒 |
+
+OrcaSlicer 的混合 `0.4+0.6 nozzle` 設定檔沒有這些指令。如需使用，請從 0.4 mm 設定檔複製起始 G-code 和換料 G-code。
+
+每個指令在**設定 → 列印偏好設定**下都有對應設定，預設開啟。列印進行中無法變更。
+
+| 設定 | 關閉後 |
+|---|---|
+| 列印開始時檢查工具頭 | 無法拾取的工具頭會在列印中首次使用時才顯現 |
+| 列印開始時進料 | 列印會在首次使用未進料的工具頭時暫停。斷料後繼續列印時仍會裝載新料盤 |
+| 首次使用時沖洗 | 每個工具頭最初的幾條線可能偏細 |
+
+關閉沖洗後，噴嘴在列印前也不會為此加熱到列印溫度再降溫，該過程約需一分鐘。在第一個 `G28 Z` 之前擠出的起始 G-code 不會變更。
+
 ## 主機板溫度感測器 {#mainboard-temperature-sensor}
 
 使用 Klipper 的 `temperature_host` 感測器新增 `[temperature_sensor Mainboard]` 項目，在儀表板顯示主處理器溫度。
@@ -328,6 +350,7 @@ Klipper 重新啟動後，變更立即生效（不需要重新開機）。
 - `klipper/10_max_speed.cfg` - 最高速度移動限制和工具切換速度（兩個等級都安裝至此檔案）
 - `klipper/r3men_bed.cfg` - R3men 石墨熱床加熱器及 Z 軸設定
 - `moonraker/object_processing.cfg` - Moonraker 物件處理設定
+- `klipper/print_start_no_toolhead_check.cfg`, `print_start_no_load.cfg`, `print_start_no_purge.cfg` - 已關閉的列印開始步驟
 
 這些檔案若存在，會由主印表機設定自動包含。手動變更可能被韌體設定介面覆寫。
 

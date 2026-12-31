@@ -270,6 +270,28 @@ Aggiunge controlli facoltativi per bloccare la regolazione manuale e impostare u
 
 **Configurazione:** configura in **Settings → Print Preferences → Exhaust Fan Manual Lock** e **Exhaust Fan Minimum Speed** (`disabled` e `0%` per impostazione predefinita). Bloccato durante una stampa.
 
+## Passaggi all'avvio della stampa {#print-start-steps}
+
+I profili U1 di OrcaSlicer chiamano tre comandi del firmware originale all'avvio di una stampa. Agiscono sulle testine usate dalla stampa. La stampante le legge dal file, quindi i comandi funzionano allo stesso modo se avvii la stampa da OrcaSlicer, Fluidd, Mainsail, Snapmaker Orca o dal touchscreen.
+
+| Comando | Cosa fa |
+|---|---|
+| `SM_PRINT_CHECK_SWITCH_EXTRUDER` | Preleva ogni testina una volta, circa 5 secondi ciascuna |
+| `SM_PRINT_AUTO_FEED` | Carica il filamento che si trova nell'alimentatore ma non nella testina |
+| `SM_PRINT_PREEXTRUDE_FILAMENT` | Spurga 20 mm di filamento al primo uso di una testina, circa 15 secondi ciascuna |
+
+Il profilo misto `0.4+0.6 nozzle` di OrcaSlicer non contiene questi comandi. Per usarli, copia il G-code di avvio e di cambio filamento dal profilo da 0.4 mm.
+
+Ogni comando ha un'impostazione in **Settings → Print Preferences**, attiva per impostazione predefinita. Bloccato durante una stampa.
+
+| Impostazione | Disattivata |
+|---|---|
+| Toolhead Check at Print Start | Una testina che non può essere prelevata emerge al suo primo uso durante la stampa |
+| Load Filament at Print Start | La stampa va in pausa al primo uso di una testina non caricata. La ripresa dopo la fine del filamento carica comunque la nuova bobina |
+| Purge at First Use | Le prime linee di ogni testina possono risultare sottili |
+
+Con lo spurgo disattivato, l'ugello non si riscalda nemmeno alla temperatura di stampa per poi raffreddarsi di nuovo prima della stampa, operazione che richiede circa un minuto. Un G-code di avvio che estrude prima del primo `G28 Z` non viene modificato.
+
 ## Sensore temperatura scheda madre {#mainboard-temperature-sensor}
 
 Aggiunge una voce `[temperature_sensor Mainboard]` usando il sensore `temperature_host` di Klipper per mostrare la temperatura del processore principale nella dashboard.
@@ -328,6 +350,7 @@ Queste modifiche funzionano aggiungendo, aggiornando o rimuovendo file di config
 - `klipper/10_max_speed.cfg` - limiti di movimento e velocità di cambio utensile Max Speed (entrambi i livelli usano questo file)
 - `klipper/r3men_bed.cfg` - impostazioni del riscaldatore e dell'asse Z del piano in grafite R3men
 - `moonraker/object_processing.cfg` - impostazioni di elaborazione degli oggetti Moonraker
+- `klipper/print_start_no_toolhead_check.cfg`, `print_start_no_load.cfg`, `print_start_no_purge.cfg` - passaggi di avvio stampa disattivati
 
 Questi file, se presenti, vengono inclusi automaticamente dalla configurazione principale della stampante. Le modifiche manuali possono essere sovrascritte dall'interfaccia Firmware Configuration.
 
