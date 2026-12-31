@@ -76,7 +76,7 @@ class SwitchPrintExtruder:
         if not force and (new_mat != old_mat or new_mat[0] in ('', 'NONE')):
             # The new toolhead gets the old one's temperature, so another or unknown material needs FORCE=1
             raise self._refuse(gcmd, "SWITCH_PRINT_EXTRUDER: T%d holds %s, T%d %s; FORCE=1 to switch anyway" % (
-                target, ' '.join(new_mat), current, ' '.join(old_mat)))
+                target, '%s %s' % new_mat, current, '%s %s' % old_mat))
 
     def _pause(self, gcmd, print_stats):
         if print_stats.state == 'paused':
