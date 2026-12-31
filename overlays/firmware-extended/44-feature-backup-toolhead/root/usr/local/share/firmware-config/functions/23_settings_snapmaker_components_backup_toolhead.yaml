@@ -8,7 +8,7 @@ settings:
       backup_toolhead:
         label: Backup Toolhead
         description: Continue the print on another toolhead when a spool gets stuck or runs out. Needs Auto-Refill to be on.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/backup_toolhead
+        help_url: https://forgeu1.vercel.app/docs/backup_toolhead
         get_cmd: ["/usr/local/bin/extended-config.py", "get", "/home/lava/printer_data/config/extended/extended2.cfg", "backup_toolhead", "mode", "none"]
         options:
           none:

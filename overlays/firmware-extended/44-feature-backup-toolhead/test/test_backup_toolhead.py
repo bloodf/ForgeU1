@@ -26,6 +26,7 @@ class Printer:
     def __init__(self, colors, vendors=("Snapmaker",) * 4, types=("PLA",) * 4):
         self.lock = threading.RLock()
         self.state, self.tool, self.error = "standby", 3, {}
+        self.switching = False
         self.colors, self.vendors, self.types = list(colors), list(vendors), list(types)
         self.exist, self.sensor = [True] * 4, [True] * 4
 
@@ -41,6 +42,7 @@ class Printer:
             status = {"print_stats": {"state": self.state, "exception": dict(self.error)},
                       "pause_resume": {"is_paused": self.state == "paused"},
                       "machine_state_manager": {"action_code": 0}, "print_task_config": config,
+                      "switch_print_extruder": {"switching": self.switching},
                       "toolhead": {"extruder": "extruder%s" % (self.tool or "")}}
             for t in range(4):
                 status["extruder%s" % (t or "")] = {"nozzle_diameter": 0.4}
@@ -88,8 +90,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class BackupToolheadTest(unittest.TestCase):
-    def start(self, printer, mode="auto", picks=()):
-        """`picks`: what the picker returns, in order."""
+    def start(self, printer, mode="auto", picks=(), saved=None):
+        """`picks`: what the picker returns, in order. `saved`: content of the restore file."""
         self.printer = printer
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
@@ -111,6 +113,9 @@ class BackupToolheadTest(unittest.TestCase):
                     "lines = open(%r).readlines()\nopen(%r, 'w').writelines(lines[1:])\nprint(lines[0])\n"
                     % (self.picks + ".shown", self.picks, self.picks))
         self.restore = os.path.join(self.dir.name, "restore.json")
+        if saved is not None:
+            with open(self.restore, "w") as f:
+                f.write(saved)
         env = dict(os.environ, MOONRAKER_URL="http://127.0.0.1:%d" % server.server_port, BACKUP_TOOLHEAD_POLL="0.05",
                    BACKUP_TOOLHEAD_PICKER=picker, BACKUP_TOOLHEAD_RESTORE=self.restore)
         self.daemon = subprocess.Popen([sys.executable, DAEMON, mode], env=env, stdout=subprocess.DEVNULL)
@@ -204,6 +209,19 @@ class BackupToolheadTest(unittest.TestCase):
         self.start(Printer([YELLOW, WHITE, RED, BLACK]), "screen", [[None, None, None, 0], [None] * 4])
         self.change(state="paused")
         self.check(3, "paused")
+
+    def test_switch_print_extruder_is_not_a_pause_by_the_user(self):
+        self.start(Printer([YELLOW, WHITE, RED, BLACK]), "screen", [[None] * 4, [None, None, 0, None]])
+        self.change(state="paused", switching=True)
+        self.assertEqual(self.picks_left(), 1)
+        self.change(state="printing", switching=False, tool=2)
+        self.change(state="paused")  # a pause by the user is still noticed
+        self.check(0)
+
+    def test_damaged_restore_file_is_removed(self):
+        self.start(Printer([YELLOW, BLACK, RED, BLACK]), saved="")
+        self.stop_spool()
+        self.check(1)
 
     def test_runout_uses_the_remembered_description(self):
         self.start(Printer([YELLOW, WHITE, RED, BLACK]), "screen", [[None, None, None, 1]])

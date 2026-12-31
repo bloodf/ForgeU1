@@ -9,7 +9,7 @@ MODE=$(/usr/local/bin/extended-config.py get "$EXTENDED_CFG" backup_toolhead mod
 NAME="backup-toolhead"
 DAEMON="/usr/local/bin/backup-toolhead.py"
 PIDFILE="/var/run/$NAME.pid"
-LOGFILE="/tmp/$NAME.log"
+LOGFILE="/var/run/$NAME.log"
 
 running() {
     [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null

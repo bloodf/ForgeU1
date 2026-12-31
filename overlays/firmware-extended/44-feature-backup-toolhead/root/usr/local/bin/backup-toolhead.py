@@ -27,7 +27,7 @@ POLL = float(os.environ.get("BACKUP_TOOLHEAD_POLL", "1"))
 
 TOOLS = range(4)
 OBJECTS = ("print_stats", "pause_resume", "machine_state_manager", "toolhead=extruder",
-           "print_task_config", "extruder", "extruder1", "extruder2", "extruder3")
+           "print_task_config", "switch_print_extruder", "extruder", "extruder1", "extruder2", "extruder3")
 SAME_KEYS = ("filament_vendor", "filament_type", "filament_sub_type")
 INFO_KEYS = SAME_KEYS + ("filament_soft", "filament_color_rgba", "filament_color_multi")
 FILAMENT_ERROR = 523
@@ -67,11 +67,14 @@ def idle(status):
 
 
 def pause_done(status):
-    return status["print_stats"]["state"] == "paused" and status["pause_resume"]["is_paused"] and idle(status)
+    # SWITCH_PRINT_EXTRUDER pauses the print too and resumes it on its own
+    return (status["print_stats"]["state"] == "paused" and status["pause_resume"]["is_paused"] and idle(status)
+            and not status.get("switch_print_extruder", {}).get("switching"))
 
 
 def nozzle(status, tool):
-    return status["extruder%s" % (tool or "")].get("nozzle_diameter")
+    extruder = status["extruder%s" % (tool or "")]
+    return extruder.get("nozzle_diameter"), extruder.get("nozzle_volume_type")
 
 
 def described(config, tool):
@@ -139,10 +142,16 @@ def restore():
     """Undo the temporary changes of an earlier switch."""
     if not os.path.exists(RESTORE_FILE):
         return
-    with open(RESTORE_FILE) as f:
-        saved = json.load(f)
-    set_sensor(saved["tool"], 1)
-    for command in saved["commands"]:
+    try:
+        with open(RESTORE_FILE) as f:
+            saved = json.load(f)
+        tool, commands = saved["tool"], saved["commands"]
+    except (ValueError, KeyError, TypeError):  # cut off by a power loss, before anything was changed
+        logging.warning("%s is damaged, removing it", RESTORE_FILE)
+        os.remove(RESTORE_FILE)
+        return
+    set_sensor(tool, 1)
+    for command in commands:
         gcode(command, 60)
     os.remove(RESTORE_FILE)
 
@@ -301,7 +310,10 @@ class BackupToolhead:
             undo = [describe(actual, t, t) for t in [tool] + twins]
         self.switching = True
         try:
-            with open(RESTORE_FILE, "w") as f:
+            if os.path.lexists(RESTORE_FILE):
+                os.remove(RESTORE_FILE)
+            # "x" does not follow a symlink: this runs as root, the folder belongs to `lava`
+            with open(RESTORE_FILE, "x") as f:
                 json.dump({"tool": tool, "commands": undo}, f)
                 f.flush()
                 os.fsync(f.fileno())

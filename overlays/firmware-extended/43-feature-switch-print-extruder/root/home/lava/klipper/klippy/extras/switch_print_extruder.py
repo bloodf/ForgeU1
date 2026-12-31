@@ -25,11 +25,16 @@ class SwitchPrintExtruder:
         self.printer = config.get_printer()
         self.reactor = self.printer.get_reactor()
         self.gcode = self.printer.lookup_object('gcode')
+        self.switching = False
         self.gcode.register_command('SWITCH_PRINT_EXTRUDER', self.cmd_SWITCH_PRINT_EXTRUDER,
                                     desc=self.cmd_SWITCH_PRINT_EXTRUDER_help)
 
     cmd_SWITCH_PRINT_EXTRUDER_help = ("Continue the running print on another toolhead: EXTRUDER=<0-3>, "
                                       "FORCE=1 allows another material")
+
+    def get_status(self, eventtime=None):
+        # `backup-toolhead.py` must not take the pause of this command for one by the user
+        return {'switching': self.switching}
 
     @staticmethod
     def _refuse(gcmd, message):
@@ -94,6 +99,13 @@ class SwitchPrintExtruder:
             self.reactor.pause(now + 0.2)
 
     def cmd_SWITCH_PRINT_EXTRUDER(self, gcmd):
+        self.switching = True
+        try:
+            self._switch(gcmd)
+        finally:
+            self.switching = False
+
+    def _switch(self, gcmd):
         target = gcmd.get_int('EXTRUDER', minval=0, maxval=ptc_module.PHYSICAL_EXTRUDER_NUM - 1)
         force = gcmd.get_int('FORCE', 0) != 0
         ptc = self.printer.lookup_object('print_task_config')
