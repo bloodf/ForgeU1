@@ -121,6 +121,7 @@ Poniższe pull requesty z projektu źródłowego zintegrowano z forkiem `develop
 | `#1043` | `Add a skew correction guide for extended/klipper/` | Zobacz [Korekcja odchylenia osi](skew_correction.md). |
 | `#1052` | `Print start: make the start steps work from any slicer` | `02-extruders-used-from-file.patch`. Te trzy ustawienia są zablokowane podczas druku. Zobacz [Kroki na starcie wydruku](tweaks.md#print-start-steps). |
 | `#1054` | `feat: add SWITCH_PRINT_EXTRUDER to move a running print to another toolhead` | Nowa nakładka `43-feature-switch-print-extruder`. Pominięto commit PR przypinający Pushraker (fork ma już `0.4.10`). Zobacz [Zmiana głowicy w trakcie druku](switch_print_extruder.md). |
+| `#1056` | `Add a backup toolhead for stuck and empty spools` | Nowa nakładka `44-feature-backup-toolhead`, domyślnie wyłączona. Fork ignoruje pauzę wywołaną przez `SWITCH_PRINT_EXTRUDER` i zabezpiecza plik przywracania. Zobacz [Głowica zapasowa](backup_toolhead.md). |
 | `OpenRFID#43` | `Runtime: don't drop a read request that arrives during export` | `07-runtime-keep-read-request-during-export.patch` |
 | `OpenRFID#38` | `OpenSpool: read alpha as decimal number or hex string` | `08-openspool-numeric-alpha.patch` przeniesiono na bazę poprawki gradientu `05`. |
 

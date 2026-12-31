@@ -72,6 +72,7 @@ ForgeU1 הוא מזלג של [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
 - [מזיני פילמנט](filament_feeders.md) – בחירת מערך ההזנה, לרבות טעינה מקדימה ארוכה יותר ל־[BIQU PopStation mini](filament_feeders.md#biqu-popstation-mini) ללא עריכה ידנית של `filament_feed.py` או של `printer.cfg`
 - [מעקף לראש הדפסה תקול](faulty_toolhead.md) – מעקף זמני לתרמיסטור תקול בראש הדפסה אחד כדי להמשיך להשתמש בראשים האחרים
 - [החלפת ראש הדפסה במהלך הדפסה](switch_print_extruder.md) – העברה ידנית של הדפסה פעילה לראש הדפסה אחר באמצעות `SWITCH_PRINT_EXTRUDER`
+- [ראש הדפסה חלופי](backup_toolhead.md) – המשך הדפסה בראש הדפסה אחר כאשר סליל נתקע או נגמר
 - [תמיכה בתגי RFID לפילמנט](design/rfid.md) – תמיכה בתגי NTAG213/215/216 ב[תבנית OpenSpool](design/openspool.md)
 - [זיהוי פילמנט חלופי](design/rfid.md#enabling-openrfid) – שיטות זיהוי חלופיות עם תמיכה מורחבת בסלילים ובתגים של Bambu, ‏Creality, ‏Anycubic ויצרנים אחרים
 - [שילוב Spoolman](spoolman.md) – סנכרון אוטומטי של מטא־נתוני פילמנט ומעקב אחר סלילים דרך Spoolman. הסלילים מזוהים לפי מזהה סליל או לפי UID של כרטיס RFID. אפשר לתייג ולשייך סלילים עם [יישומים נלווים של הקהילה](spoolman.md#apps)

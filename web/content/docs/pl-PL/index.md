@@ -72,6 +72,7 @@ Dołącz do [serwera Snapmaker na Discordzie](https://discord.com/invite/snapmak
 - [Podajniki filamentu](filament_feeders.md) - Wybór układu podajników, w tym dłuższego wstępnego wsuwania filamentu dla [BIQU PopStation mini](filament_feeders.md#biqu-popstation-mini), bez ręcznej edycji `filament_feed.py` ani `printer.cfg`
 - [Ominięcie uszkodzonej głowicy](faulty_toolhead.md) - Tymczasowo pomija jeden uszkodzony termistor głowicy, aby nadal można było używać pozostałych głowic
 - [Zmiana głowicy w trakcie druku](switch_print_extruder.md) - Ręcznie przenieś trwający druk na inną głowicę za pomocą `SWITCH_PRINT_EXTRUDER`
+- [Głowica zapasowa](backup_toolhead.md) - Kontynuuj druk inną głowicą, gdy szpula się zablokuje lub skończy
 - [Obsługa tagów RFID filamentu](design/rfid.md) - Obsługuje NTAG213/215/216 w [formacie OpenSpool](design/openspool.md)
 - [Alternatywne wykrywanie filamentu](design/rfid.md#enabling-openrfid) - Alternatywne metody wykrywania z rozszerzoną obsługą szpul i tagów od Bambu, Creality, Anycubic i innych producentów
 - [Integracja Spoolman](spoolman.md) - Automatyczna synchronizacja danych filamentu i śledzenie szpul przez Spoolman, rozpoznawanie szpul według ID lub UID karty RFID oraz [aplikacje społeczności](spoolman.md#apps) do oznaczania i powiązywania szpul

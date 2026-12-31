@@ -72,6 +72,7 @@ Docker 操作說明請參閱[建置指南](development.md)。供 Vercel 使用�
 - [耗材送料器](filament_feeders.md) - 選擇送料器配置，包括為 [BIQU PopStation mini](filament_feeders.md#biqu-popstation-mini) 延長耗材預載入長度，無需手動編輯 `filament_feed.py` 或 `printer.cfg`
 - [故障工具頭旁路](faulty_toolhead.md) - 暫時旁路一個故障的工具頭熱敏電阻，以便繼續使用其他工具頭
 - [列印中切換工具頭](switch_print_extruder.md) - 使用 `SWITCH_PRINT_EXTRUDER` 手動將進行中的列印轉到另一個工具頭
+- [備用工具頭](backup_toolhead.md) - 料盤卡住或用完時，使用另一個工具頭繼續列印
 - [RFID 耗材標籤支援](design/rfid.md) - 支援 [OpenSpool 格式](design/openspool.md)的 NTAG213/215/216
 - [替代耗材偵測](design/rfid.md#enabling-openrfid) - 替代偵測實作，擴充支援 Bambu、Creality、Anycubic 等品牌的料捲／標籤
 - [Spoolman 整合](spoolman.md) - 透過 Spoolman 自動同步耗材中繼資料並追蹤料捲，依 ID 或 RFID 卡片 UID 辨識料捲，並提供[社群配套應用程式](spoolman.md#apps)以標記及連結料捲

@@ -121,6 +121,7 @@ title: "Изменения в форке"
 | `#1043` | `Add a skew correction guide for extended/klipper/` | См. [Коррекция перекоса](skew_correction.md). |
 | `#1052` | `Print start: make the start steps work from any slicer` | `02-extruders-used-from-file.patch`. Эти три настройки заблокированы во время печати. См. [Этапы в начале печати](tweaks.md#print-start-steps). |
 | `#1054` | `feat: add SWITCH_PRINT_EXTRUDER to move a running print to another toolhead` | Новый оверлей `43-feature-switch-print-extruder`. Коммит PR с фиксацией версии Pushraker не включён (в форке уже есть `0.4.10`). См. [Смена головки во время печати](switch_print_extruder.md). |
+| `#1056` | `Add a backup toolhead for stuck and empty spools` | Новый оверлей `44-feature-backup-toolhead`, по умолчанию отключён. Форк игнорирует паузу команды `SWITCH_PRINT_EXTRUDER` и защищает файл восстановления. См. [Резервная головка](backup_toolhead.md). |
 | `OpenRFID#43` | `Runtime: don't drop a read request that arrives during export` | `07-runtime-keep-read-request-during-export.patch` |
 | `OpenRFID#38` | `OpenSpool: read alpha as decimal number or hex string` | `08-openspool-numeric-alpha.patch`, перебазировано поверх патча градиентов `05`. |
 

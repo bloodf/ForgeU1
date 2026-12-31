@@ -71,9 +71,22 @@ with [HelixScreen](helixscreen.md); there the feature works as in automatic mode
 - A toolhead that stopped is not used again as a backup in the same print
 - The tangle message can stay on the touchscreen while the print goes on
 
+## With `SWITCH_PRINT_EXTRUDER`
+
+[`SWITCH_PRINT_EXTRUDER`](switch_print_extruder.md) moves a print to another
+toolhead from the console. The two can be used together:
+
+- The pause made by the command does not open the question on the touchscreen
+- If the command is sent while a question is open, a tap no longer switches the
+  toolhead once the command has started
+- A backup you picked at the start stays with the old toolhead. If the new one
+  stops, a matching toolhead is used, or you are asked in Touchscreen mode
+- Backup Toolhead only offers the same filament type. To continue with another
+  type, use the command with `FORCE=1`
+
 ## Checking that it works
 
-The log is in `/tmp/backup-toolhead.log`. Over SSH, this treats the printing
+The log is in `/var/run/backup-toolhead.log`. Over SSH, this treats the printing
 toolhead as tangled without touching a spool:
 
 ```bash

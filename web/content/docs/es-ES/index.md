@@ -72,6 +72,7 @@ Consulta la [guía de compilación](development.md) para ver las instrucciones d
 - [Alimentadores de filamento](filament_feeders.md) - Selección de configuración de alimentadores, incluida una precarga de filamento más larga para [BIQU PopStation mini](filament_feeders.md#biqu-popstation-mini) sin editar manualmente `filament_feed.py` ni `printer.cfg`
 - [Omisión de cabezal defectuoso](faulty_toolhead.md) - Omisión temporal del termistor de un cabezal averiado para poder seguir usando los demás
 - [Cambiar de cabezal durante la impresión](switch_print_extruder.md) - Pase manualmente una impresión en curso a otro cabezal con `SWITCH_PRINT_EXTRUDER`
+- [Cabezal de reserva](backup_toolhead.md) - Continúe una impresión con otro cabezal cuando una bobina se atasca o se agota
 - [Compatibilidad con etiquetas RFID de filamento](design/rfid.md) - Compatibilidad con NTAG213/215/216 para el [formato OpenSpool](design/openspool.md)
 - [Detección alternativa de filamento](design/rfid.md#enabling-openrfid) - Implementaciones alternativas de detección con compatibilidad ampliada con bobinas y etiquetas de Bambu, Creality, Anycubic y otros
 - [Integración de Spoolman](spoolman.md) - Sincronización automática de metadatos de filamento y seguimiento de bobinas mediante Spoolman, identificando bobinas por ID o UID de tarjeta RFID, con [aplicaciones asociadas de la comunidad](spoolman.md#apps) para etiquetar y vincular bobinas

@@ -121,6 +121,7 @@ Queste pull request upstream sono integrate nel fork `develop`. Tutte le patch K
 | `#1043` | `Add a skew correction guide for extended/klipper/` | Vedi [Correzione della distorsione](skew_correction.md). |
 | `#1052` | `Print start: make the start steps work from any slicer` | `02-extruders-used-from-file.patch`. Le tre impostazioni sono bloccate durante una stampa. Vedi [Passaggi all'avvio della stampa](tweaks.md#print-start-steps). |
 | `#1054` | `feat: add SWITCH_PRINT_EXTRUDER to move a running print to another toolhead` | Nuovo overlay `43-feature-switch-print-extruder`. Il commit della PR che fissa Pushraker è stato escluso (il fork include già `0.4.10`). Vedi [Cambiare testina durante la stampa](switch_print_extruder.md). |
+| `#1056` | `Add a backup toolhead for stuck and empty spools` | Nuovo overlay `44-feature-backup-toolhead`, disattivato per impostazione predefinita. Il fork ignora la pausa di `SWITCH_PRINT_EXTRUDER` e protegge il file di ripristino. Vedi [Testina di riserva](backup_toolhead.md). |
 | `OpenRFID#43` | `Runtime: don't drop a read request that arrives during export` | `07-runtime-keep-read-request-during-export.patch` |
 | `OpenRFID#38` | `OpenSpool: read alpha as decimal number or hex string` | `08-openspool-numeric-alpha.patch`, ribasato sulla patch del gradiente `05`. |
 

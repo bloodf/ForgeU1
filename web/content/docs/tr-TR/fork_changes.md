@@ -121,6 +121,7 @@ Bu kaynak proje çekme istekleri `develop` çatallamasına alınmıştır. Tüm 
 | `#1043` | `Add a skew correction guide for extended/klipper/` | Bkz. [Eksen çarpıklığı düzeltmesi](skew_correction.md). |
 | `#1052` | `Print start: make the start steps work from any slicer` | `02-extruders-used-from-file.patch`. Üç ayar baskı sırasında değiştirilemez. Bkz. [Baskı başlangıcı adımları](tweaks.md#print-start-steps). |
 | `#1054` | `feat: add SWITCH_PRINT_EXTRUDER to move a running print to another toolhead` | Yeni overlay `43-feature-switch-print-extruder`. PR'ın Pushraker sürümünü sabitleyen commit'i alınmadı (fork zaten `0.4.10` içeriyor). Bkz. [Baskı sırasında baskı kafası değiştirme](switch_print_extruder.md). |
+| `#1056` | `Add a backup toolhead for stuck and empty spools` | Yeni overlay `44-feature-backup-toolhead`, varsayılan olarak devre dışıdır. Fork, `SWITCH_PRINT_EXTRUDER` komutunun duraklatmasını yok sayar ve geri yükleme dosyasını korur. Bkz. [Yedek baskı kafası](backup_toolhead.md). |
 | `OpenRFID#43` | `Runtime: don't drop a read request that arrives during export` | `07-runtime-keep-read-request-during-export.patch` |
 | `OpenRFID#38` | `OpenSpool: read alpha as decimal number or hex string` | `08-openspool-numeric-alpha.patch`, `05` renk geçişi yaması temel alınarak yeniden uygulandı. |
 
