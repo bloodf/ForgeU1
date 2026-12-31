@@ -21,7 +21,7 @@ title: "分支變更"
 
 - 在 `64-app-openrfid` 中，OpenRFID 將 Creality 材料代碼 `01004` 辨識為 Hyper Stardust PLA。由於該設定檔未指定烘乾資料，它將烘乾溫度和烘乾時間都回報為 `0`。
 - HelixScreen 從 `1.1.6` 更新至 `1.1.7`。新版本包含針對 U1 輸入整形和熱床螺絲畫面的上游修正，並阻止在列印過程中從移動畫面移動列印頭。如果已安裝 HelixScreen，請在更新韌體後於 Firmware Config 中執行**升級 HelixScreen**。尚未在 U1 實機上測試。
-- Pushraker `0.4.10` 限制範本的記憶體用量，並修正 G-code 檔案的通知問題。
+- Pushraker `0.4.10` 取代 `0.4.9`，限制通知範本的記憶體用量，並為列印時間、重量或檔名異常的 G-code 檔案照常傳送通知。
 
 ## ForgeU1 1.3.0 {#forgeu1-130}
 
