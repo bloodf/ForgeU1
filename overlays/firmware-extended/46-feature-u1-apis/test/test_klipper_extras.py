@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-# SPDX-PackageHomePage: https://github.com/bloodf/SnapmakerU1-Extended-Firmware
+# SPDX-PackageHomePage: https://github.com/bloodf/ForgeU1
 
 """Isolated tests for Wave 7 Klipper extras (soak, pause-at-layer, quiet mode, toolchange stats)."""
 

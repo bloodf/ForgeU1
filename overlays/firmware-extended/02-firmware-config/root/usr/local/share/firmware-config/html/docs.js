@@ -21,8 +21,6 @@
   const GITHUB_DOC_PREFIXES = [
     '/bloodf/ForgeU1/blob/develop/docs/',
     '/bloodf/ForgeU1/blob/main/docs/',
-    '/bloodf/SnapmakerU1-Extended-Firmware/blob/develop/docs/',
-    '/bloodf/SnapmakerU1-Extended-Firmware/blob/main/docs/',
     '/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware/blob/develop/docs/',
     '/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware/blob/main/docs/'
   ];

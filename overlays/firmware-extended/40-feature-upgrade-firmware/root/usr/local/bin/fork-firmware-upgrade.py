@@ -151,10 +151,7 @@ def parse_github_repo_url(source_url: str):
 
 
 def allowed_download_prefixes(owner: str, repo: str) -> tuple:
-    prefixes = [f"https://github.com/{owner}/{repo}/releases/download/"]
-    if (owner.lower(), repo.lower()) == ("bloodf", "snapmakeru1-extended-firmware"):
-        prefixes.append("https://github.com/bloodf/ForgeU1/releases/download/")
-    return tuple(prefixes)
+    return (f"https://github.com/{owner}/{repo}/releases/download/",)
 
 
 def is_allowed_download_url(url: str, owner: str, repo: str) -> bool:

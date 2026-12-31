@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-# SPDX-PackageHomePage: https://github.com/bloodf/SnapmakerU1-Extended-Firmware
+# SPDX-PackageHomePage: https://github.com/bloodf/ForgeU1
 
 """Isolated tests for `spoollink_migrate.py` against a fake Spoolman HTTP server."""
 

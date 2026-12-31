@@ -92,7 +92,7 @@ def _make_release(ver: str, assets_map: dict, rolling: bool = False) -> dict:
             "name": name,
             "size": len(blob),
             "browser_download_url": (
-                f"https://github.com/bloodf/SnapmakerU1-Extended-Firmware/"
+                f"https://github.com/bloodf/ForgeU1/"
                 f"releases/download/{tag}/{name}"
             ),
         })
@@ -129,7 +129,7 @@ class ModularArtifactsBuildTests(unittest.TestCase):
             (root / "etc" / "BASE_VERSION").write_text("2.2.0.262_20261207151246\n")
             (root / "etc" / "BUILD_PROFILE").write_text("extended\n")
             (root / "etc" / "FIRMWARE_SOURCE_URL").write_text(
-                "https://github.com/bloodf/SnapmakerU1-Extended-Firmware\n"
+                "https://github.com/bloodf/ForgeU1\n"
             )
             klippy = root / "home/lava/klipper/klippy/extras"
             klippy.mkdir(parents=True)
@@ -216,7 +216,7 @@ class ModularArtifactsBuildTests(unittest.TestCase):
         manifest = ba.build_manifest(
             str(REPO_ROOT / "overlays"),
             "2.2.0-bloodf-2",
-            "https://github.com/bloodf/SnapmakerU1-Extended-Firmware",
+            "https://github.com/bloodf/ForgeU1",
         )
         self.assertEqual(manifest["schema"], 1)
         packages = manifest["packages"]
@@ -244,7 +244,7 @@ class ExtendedModuleTests(unittest.TestCase):
         self.active_status = self.root / "run/active.json"
         self.mount_root = self.root / "target"
 
-        self.src.write_text("https://github.com/bloodf/SnapmakerU1-Extended-Firmware\n")
+        self.src.write_text("https://github.com/bloodf/ForgeU1\n")
         self.full.write_text("2.2.0-bloodf-1\n")
         self.base.write_text("2.2.0.262_20261207151246\n")
         self.prof.write_text("extended\n")
@@ -334,19 +334,12 @@ class ExtendedModuleTests(unittest.TestCase):
         self.assertEqual(pending["asset_name"], lname)
         self.assertEqual(pending["version"], ver)
 
-        # Verify legacy bloodf/SnapmakerU1-Extended-Firmware allows bloodf/ForgeU1 downloads only
-        self.assertTrue(
-            em.is_allowed_download_url(
-                "https://github.com/bloodf/ForgeU1/releases/download/v2.2.0-forgeu1-1/U1_layer_extended_2.2.0-forgeu1-1.tar.gz",
-                "bloodf",
-                "SnapmakerU1-Extended-Firmware",
-            )
-        )
+        # Downloads must come from the repository in /etc/FIRMWARE_SOURCE_URL.
         self.assertFalse(
             em.is_allowed_download_url(
                 "https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware/releases/download/v2.2.0-paxx12-1/U1_layer_extended_2.2.0-paxx12-1.tar.gz",
                 "bloodf",
-                "SnapmakerU1-Extended-Firmware",
+                "ForgeU1",
             )
         )
 
@@ -372,7 +365,7 @@ class ExtendedModuleTests(unittest.TestCase):
                 "version": ver,
                 "asset_name": f"U1_layer_{profile}_{ver}.tar.gz",
                 "download_url": (
-                    "https://github.com/bloodf/SnapmakerU1-Extended-Firmware/"
+                    "https://github.com/bloodf/ForgeU1/"
                     f"releases/download/v{ver}/U1_layer_{profile}_{ver}.tar.gz"
                 ),
                 "sha256": _sha256_bytes(blob),
@@ -756,7 +749,7 @@ class ExtendedModuleTests(unittest.TestCase):
     def _install(self, blob, version):
         self.pending.write_text(json.dumps({
             "channel": "stable", "profile": "extended", "version": version,
-            "download_url": f"https://github.com/bloodf/SnapmakerU1-Extended-Firmware/releases/download/v{version}/l.tar.gz",
+            "download_url": f"https://github.com/bloodf/ForgeU1/releases/download/v{version}/l.tar.gz",
             "sha256": _sha256_bytes(blob), "size": len(blob),
         }))
         return em.cmd_install(

@@ -46,7 +46,7 @@ if [ "$1" = start ]; then
         esac
     else
         case "$SOURCE_URL" in
-            ""|*bloodf/ForgeU1*|*bloodf/SnapmakerU1-Extended-Firmware*)
+            ""|*bloodf/ForgeU1*)
                 UPGRADE_URL="$DEFAULT_FORK_UPGRADE_URL"
                 ;;
             *)

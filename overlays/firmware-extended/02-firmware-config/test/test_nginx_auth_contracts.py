@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-# SPDX-PackageHomePage: https://github.com/bloodf/SnapmakerU1-Extended-Firmware
+# SPDX-PackageHomePage: https://github.com/bloodf/ForgeU1
 
 """Contract tests for nginx auth_request blocks (JWT, cookie, X-Api-Key, oneshot)."""
 

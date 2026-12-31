@@ -171,7 +171,7 @@ export function resolveUrl(url: string, slug: string, locale: Locale = defaultLo
     .replace(/^https:\/\/(?:forgeu1\.vercel\.app|forgeu1\.dev)\//, "/")
     .replace(/^https:\/\/snapmakeru1-extended-firmware\.pages\.dev\//, "/")
     .replace(
-      /^https:\/\/github\.com\/(?:bloodf\/(?:ForgeU1|SnapmakerU1-Extended-Firmware)|paxx12-snapmaker-u1\/SnapmakerU1-Extended-Firmware)\/blob\/(?:main|develop)\/docs\//,
+      /^https:\/\/github\.com\/(?:bloodf\/ForgeU1|paxx12-snapmaker-u1\/SnapmakerU1-Extended-Firmware)\/blob\/(?:main|develop)\/docs\//,
       "/",
     );
   if (/^(?:[a-z]+:|\/\/)/i.test(local)) {
@@ -179,10 +179,6 @@ export function resolveUrl(url: string, slug: string, locale: Locale = defaultLo
       .replace(/^https:\/\/github\.com\/paxx12\/SnapmakerU1\/releases(?=\/|$)/, repo + "/releases")
       .replace(
         "shields.io/github/v/release/paxx12/SnapmakerU1",
-        "shields.io/github/v/release/bloodf/ForgeU1",
-      )
-      .replace(
-        "shields.io/github/v/release/bloodf/SnapmakerU1-Extended-Firmware",
         "shields.io/github/v/release/bloodf/ForgeU1",
       );
   }

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# SPDX-PackageHomePage: https://github.com/bloodf/SnapmakerU1-Extended-Firmware
+# SPDX-PackageHomePage: https://github.com/bloodf/ForgeU1
 
 # Enable Wave 7 Klipper extras and read-only diagnostic macros.
 # Sourced by S60klipper: never call exit and unset temporary variables.

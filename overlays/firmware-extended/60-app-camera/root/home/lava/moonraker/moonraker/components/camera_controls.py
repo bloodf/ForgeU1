@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# SPDX-PackageHomePage: https://github.com/bloodf/SnapmakerU1-Extended-Firmware
+# SPDX-PackageHomePage: https://github.com/bloodf/ForgeU1
 
 """Normalized JSON API for v4l2-mpp camera controls and presets."""
 

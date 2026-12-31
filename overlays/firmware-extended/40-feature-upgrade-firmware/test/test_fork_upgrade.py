@@ -62,7 +62,7 @@ def _make_release_payload(ver: str = "2.2.0-bloodf-4", rolling: bool = False):
             "name": fname,
             "size": size,
             "browser_download_url": (
-                "https://github.com/bloodf/SnapmakerU1-Extended-Firmware/"
+                "https://github.com/bloodf/ForgeU1/"
                 f"releases/download/{'rolling' if rolling else 'v' + ver}/{fname}"
             ),
         })
@@ -94,24 +94,16 @@ def _make_release_payload(ver: str = "2.2.0-bloodf-4", rolling: bool = False):
 
 class ForkUpgradeTests(unittest.TestCase):
     def test_repo_url_and_api_url_validation(self) -> None:
-        # Accept ForgeU1 releases when device stores legacy bloodf/SnapmakerU1-Extended-Firmware
         self.assertTrue(
             fu.is_allowed_download_url(
                 "https://github.com/bloodf/ForgeU1/releases/download/v2.2.0-forgeu1-1/U1_extended_2.2.0-forgeu1-1_upgrade.bin",
                 "bloodf",
-                "SnapmakerU1-Extended-Firmware",
+                "ForgeU1",
             )
         )
         self.assertFalse(
             fu.is_allowed_download_url(
                 "https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware/releases/download/v2.2.0-paxx12-1/U1_extended_upgrade.bin",
-                "bloodf",
-                "SnapmakerU1-Extended-Firmware",
-            )
-        )
-        self.assertFalse(
-            fu.is_allowed_download_url(
-                "https://github.com/bloodf/SnapmakerU1-Extended-Firmware/releases/download/v2.2.0-bloodf-1/U1_extended_upgrade.bin",
                 "bloodf",
                 "ForgeU1",
             )
@@ -181,7 +173,7 @@ class ForkUpgradeTests(unittest.TestCase):
             cfg_path = os.path.join(tmp, "extended2.cfg")
             pending_path = os.path.join(tmp, "pending.json")
             pathlib.Path(src_path).write_text(
-                "https://github.com/bloodf/SnapmakerU1-Extended-Firmware\n", encoding="utf-8"
+                "https://github.com/bloodf/ForgeU1\n", encoding="utf-8"
             )
             pathlib.Path(prof_path).write_text("extended\n", encoding="utf-8")
             pathlib.Path(cfg_path).write_text("[components]\n", encoding="utf-8")
@@ -281,7 +273,7 @@ class ForkUpgradeTests(unittest.TestCase):
             pending_path = os.path.join(tmp, "pending.json")
 
             pathlib.Path(src_path).write_text(
-                "https://github.com/bloodf/SnapmakerU1-Extended-Firmware\n",
+                "https://github.com/bloodf/ForgeU1\n",
                 encoding="utf-8",
             )
             pathlib.Path(ver_path).write_text("2.2.0-bloodf-4\n", encoding="utf-8")
@@ -338,7 +330,7 @@ class ForkUpgradeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             src_path = os.path.join(tmp, "FIRMWARE_SOURCE_URL")
             pathlib.Path(src_path).write_text(
-                "https://github.com/bloodf/SnapmakerU1-Extended-Firmware\n",
+                "https://github.com/bloodf/ForgeU1\n",
                 encoding="utf-8",
             )
             pending_path = os.path.join(tmp, "pending.json")
@@ -630,7 +622,7 @@ class ForkUpgradeTests(unittest.TestCase):
             bin_path = p / "firmware_upgrade.bin"
             mod_log = p / "mod.log"
             mod_stub = p / "extended-module"
-            src.write_text("https://github.com/bloodf/SnapmakerU1-Extended-Firmware\n", encoding="utf-8")
+            src.write_text("https://github.com/bloodf/ForgeU1\n", encoding="utf-8")
             ver.write_text("1.0.2\n", encoding="utf-8")
             prof.write_text("extended\n", encoding="utf-8")
             cfg.write_text("[components]\nfork_upgrade: stable\n", encoding="utf-8")
@@ -741,7 +733,6 @@ class ForkUpgradeTests(unittest.TestCase):
             for repo, url, allowed in (
                 (None, forge + asset, True),
                 (forge, forge + asset, True),
-                ("https://github.com/bloodf/SnapmakerU1-Extended-Firmware", forge + asset, True),
                 (custom, custom + asset, True),
                 (custom, forge + asset, False),
                 ("https://example.com/bloodf/ForgeU1", forge + asset, False),
@@ -886,7 +877,7 @@ class ForkUpgradeTests(unittest.TestCase):
         release, _ = _make_release_payload(ver="1.0.3")
         with tempfile.TemporaryDirectory() as tmp:
             p = pathlib.Path(tmp)
-            (p / "SRC").write_text("https://github.com/bloodf/SnapmakerU1-Extended-Firmware\n")
+            (p / "SRC").write_text("https://github.com/bloodf/ForgeU1\n")
             (p / "PROF").write_text("extended\n")
             (p / "cfg").write_text("[components]\nfork_upgrade: stable\n")
             for current, offered in (

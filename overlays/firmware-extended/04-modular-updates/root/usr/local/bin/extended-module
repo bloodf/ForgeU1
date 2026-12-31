@@ -268,10 +268,7 @@ def resolve_effective_channel(channel: str, current_version: str) -> str:
 
 
 def allowed_download_prefixes(owner: str, repo: str) -> tuple:
-    prefixes = [f"https://github.com/{owner}/{repo}/releases/download/"]
-    if (owner.lower(), repo.lower()) == ("bloodf", "snapmakeru1-extended-firmware"):
-        prefixes.append("https://github.com/bloodf/ForgeU1/releases/download/")
-    return tuple(prefixes)
+    return (f"https://github.com/{owner}/{repo}/releases/download/",)
 
 
 def is_allowed_download_url(url: str, owner: str, repo: str) -> bool:

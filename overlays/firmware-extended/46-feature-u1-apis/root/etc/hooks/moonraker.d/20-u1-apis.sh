@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# SPDX-PackageHomePage: https://github.com/bloodf/SnapmakerU1-Extended-Firmware
+# SPDX-PackageHomePage: https://github.com/bloodf/ForgeU1
 
 # Enable Wave 7 Moonraker APIs in extended/moonraker/20_u1_apis.cfg.
 # Sourced by S61moonraker: never call exit and unset temporary variables.

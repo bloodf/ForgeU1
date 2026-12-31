@@ -964,7 +964,7 @@ class CapabilitiesAndBlockTest(ServerTestCase):
             (ver, "2.2.0-bloodf-develop-test\n"),
             (base, "2.2.0.262\n"),
             (prof, "extended\n"),
-            (src, "https://github.com/bloodf/SnapmakerU1-Extended-Firmware\n"),
+            (src, "https://github.com/bloodf/ForgeU1\n"),
         ):
             with open(p, "w", encoding="utf-8") as f:
                 f.write(val)

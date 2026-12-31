@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# SPDX-PackageHomePage: https://github.com/bloodf/SnapmakerU1-Extended-Firmware
+# SPDX-PackageHomePage: https://github.com/bloodf/ForgeU1
 
 # Keep 03_usb_camera.cfg consistent with [camera] usb and [camera] usb_stream_mode
 # so /webcam2/ is reliably registered in Moonraker /server/webcams/list.

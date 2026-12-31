@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# SPDX-PackageHomePage: https://github.com/bloodf/SnapmakerU1-Extended-Firmware
+# SPDX-PackageHomePage: https://github.com/bloodf/ForgeU1
 
 # Keep stock AI defect detection configuration intact and warn when camera settings
 # disable `lmd`, regardless of which touchscreen GUI (`snapmaker`, `helixscreen`) is active.
