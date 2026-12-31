@@ -19,7 +19,7 @@ const TAXONOMY = {
   start: ["index", "install", "firmware_config", "data_persistence", "plugins"],
   updates: ["firmware_upgrade", "modular_updates", "bespok3d", "ssh_access", "faulty_toolhead"],
   tweaks: ["tweaks", "klipper_includes", "klipper_hooks", "skew_correction", "panda_breath", "hostname"],
-  filament: ["nfc_spoolman_setup", "spoolman", "design/rfid", "filament_feeders", "afc-lite", "multiace"],
+  filament: ["nfc_spoolman_setup", "spoolman", "design/rfid", "filament_feeders", "afc-lite", "multiace", "switch_print_extruder"],
   access: [
     "camera_support",
     "remote_screen",

@@ -55,7 +55,6 @@ TAXONOMY = {
         "bespok3d",
         "ssh_access",
         "faulty_toolhead",
-        "switch_print_extruder",
     ),
     "tweaks": (
         "tweaks",
@@ -72,6 +71,7 @@ TAXONOMY = {
         "filament_feeders",
         "afc-lite",
         "multiace",
+        "switch_print_extruder",
     ),
     "access": (
         "assistant",
