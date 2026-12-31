@@ -12,6 +12,7 @@ stopped toolhead gets the description of the chosen one while the switch runs.
 import json
 import logging
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -110,9 +111,14 @@ def can_replace(status, tool, other):
 
     def usable(value):
         return value and not any(c in value for c in '"\\;\n')
+
+    def hex_colors(t):
+        return all(isinstance(c, str) and re.fullmatch("[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?", c)
+                   for c in config["filament_color_multi"][t]["colors"])
     return (other != tool and config["filament_exist"][other]
             and described(config, tool) and described(config, other)
             and all(usable(config[k][t]) for k in SAME_KEYS for t in (tool, other))
+            and hex_colors(tool) and hex_colors(other)
             and config["filament_type"][other] == config["filament_type"][tool]
             and config["filament_soft"][other] == config["filament_soft"][tool]
             and nozzle(status, other) == nozzle(status, tool))
@@ -143,10 +149,13 @@ def restore():
     if not os.path.exists(RESTORE_FILE):
         return
     try:
-        with open(RESTORE_FILE) as f:
+        # O_NOFOLLOW and O_NONBLOCK: this runs as root, the folder belongs to `lava`
+        with os.fdopen(os.open(RESTORE_FILE, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)) as f:
             saved = json.load(f)
         tool, commands = saved["tool"], saved["commands"]
-    except (ValueError, KeyError, TypeError):  # cut off by a power loss, before anything was changed
+        if tool not in range(4) or not isinstance(commands, list) or not all(isinstance(c, str) for c in commands):
+            raise ValueError("unexpected content")
+    except (OSError, ValueError, KeyError, TypeError):  # cut off by a power loss, before anything was changed
         logging.warning("%s is damaged, removing it", RESTORE_FILE)
         os.remove(RESTORE_FILE)
         return
