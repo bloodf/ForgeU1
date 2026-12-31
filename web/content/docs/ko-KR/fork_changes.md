@@ -1,21 +1,21 @@
 ---
-title: "포크의 변경 사항"
+title: "ForgeU1 변경 사항"
 ---
 
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
-# 포크의 변경 사항 {#fork-changes}
+# ForgeU1 변경 사항 {#forgeu1-changes}
 
-[ForgeU1](https://github.com/bloodf/ForgeU1)은 [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware)의 `GPL-3.0-or-later` 포크입니다. Snapmaker U1 순정 펌웨어 `2.2.0.262`에 커뮤니티 패치와 `Snapmaker/u1-klipper` 및 `Snapmaker/u1-moonraker`의 백포트를 적용합니다. ForgeU1은 Snapmaker와 제휴하지 않습니다.
+[ForgeU1](https://github.com/bloodf/ForgeU1)은 `GPL-3.0-or-later` 라이선스를 따릅니다. Snapmaker U1 순정 펌웨어 `2.2.0.262`에 커뮤니티 패치와 `Snapmaker/u1-klipper` 및 `Snapmaker/u1-moonraker`의 백포트를 적용합니다. ForgeU1은 Snapmaker와 제휴하지 않습니다.
 
-## 포크 정보와 빌드 구성 {#fork-identity-and-build-configuration}
+## 저장소와 빌드 구성 {#repository-and-build-configuration}
 
-- **저장소**: `bloodf/ForgeU1`(`bloodf/SnapmakerU1-Extended-Firmware`에서 이름 변경. 공지는 [README.md](../README.md), [RELEASE.md](../RELEASE.md), [RELEASE.dev.md](../RELEASE.dev.md) 참고).
+- **저장소**: `bloodf/ForgeU1`(공지는 [README.md](../README.md), [RELEASE.md](../RELEASE.md), [RELEASE.dev.md](../RELEASE.dev.md) 참고).
 - **기준 순정 버전**: `2.2.0.262`(`U1_2.2.0.262_20261207151246_upgrade.bin`, [vars.mk](../vars.mk)에서 설정).
 - **버전 체계**: 릴리스에는 [`scripts/next_version.sh`](../scripts/next_version.sh) 및 [`scripts/generate_changelog.py`](../scripts/generate_changelog.py)을 통해 시맨틱 버전 관리(`vMAJOR.MINOR.PATCH`, `v1.0.0`부터 시작, [vars.mk](../vars.mk)의 `FORGEU1_VERSION`에 기본값 설정)를 적용하며, 기존 업스트림 `*-paxx12-*` 태그는 무시합니다. 수동 롤링 프리뷰에는 `v<next>-develop-<sha>`, 풀 리퀘스트에는 `v<next>-pr<num>`을 사용합니다. `GET /firmware-config/api/capabilities`은 `u1control` 호환성을 위해 `"fork": "bloodf"`과 `"codename": "bloodf"`를 유지합니다.
-- **OTA 업데이트**: 모든 빌드는 `https://github.com/bloodf/ForgeU1`([vars.mk](../vars.mk)의 `FORK_SOURCE_URL`)을 `/etc/FIRMWARE_SOURCE_URL`에 포함하고 빌드 및 부팅 시 업스트림 `paxx12` 업그레이드 미러를 거부합니다. `bloodf/SnapmakerU1-Extended-Firmware`을 설치한 기존 프린터에서는 계속 `bloodf/ForgeU1` 릴리스 파일을 다운로드할 수 있습니다. 펌웨어 설정의 **펌웨어 업그레이드 채널** 기본값은 `auto`(릴리스 빌드에서는 `stable`, 롤링 빌드에서는 `rolling`)이고, `testing` 및 `none`을 지원합니다. 설치 전에 저장소 접두사, 빌드 프로필, 크기, SHA-256 체크섬을 검증하며 `/usr/local/bin/curl`을 사용해 HTTPS 리디렉션만 허용합니다. [설치 가이드](install.md)의 USB 로컬 업데이트도 계속 사용할 수 있습니다.
-- **Cloudflare Pages 배포 제한**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml)은 `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`에서만 실행되므로 포크에 푸시해도 업스트림 문서 배포가 실행되지 않습니다.
-- **업스트림 동기화 방식**: `git merge upstream/develop`을 통해 업스트림 변경을 통합하고 포크 전용 파일과 가져온 PR 브랜치를 업스트림 커밋 위에 유지합니다.
+- **OTA 업데이트**: 모든 빌드는 `https://github.com/bloodf/ForgeU1`([vars.mk](../vars.mk)의 `FORK_SOURCE_URL`)을 `/etc/FIRMWARE_SOURCE_URL`에 포함하고 빌드 및 부팅 시 업스트림 `paxx12` 업그레이드 미러를 거부합니다. 펌웨어 설정의 **펌웨어 업그레이드 채널** 기본값은 `auto`(릴리스 빌드에서는 `stable`, 롤링 빌드에서는 `rolling`)이고, `testing` 및 `none`을 지원합니다. 설치 전에 저장소 접두사, 빌드 프로필, 크기, SHA-256 체크섬을 검증하며 `/usr/local/bin/curl`을 사용해 HTTPS 리디렉션만 허용합니다. [설치 가이드](install.md)의 USB 로컬 업데이트도 계속 사용할 수 있습니다.
+- **Cloudflare Pages 배포 제한**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml)은 `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`에서만 실행되므로 ForgeU1에 푸시해도 업스트림 문서 배포가 실행되지 않습니다.
+- **업스트림 동기화 방식**: `git merge upstream/develop`을 통해 업스트림 변경을 통합하고 ForgeU1 전용 파일과 가져온 PR 브랜치를 업스트림 커밋 위에 유지합니다.
 
 ## ForgeU1 develop {#forgeu1-develop}
 
@@ -85,7 +85,7 @@ SSH, 부팅 스크립트, 카메라 바이너리, Prometheus 내보내기 도구
 
 ## 통합된 업스트림 풀 리퀘스트 {#integrated-upstream-pull-requests}
 
-다음 업스트림 풀 리퀘스트를 포크의 `develop`에 통합했습니다. 모든 Klipper, `fluidd.cfg` 및 Moonraker 패치는 순정 `2.2.0` 소스에서 모의 적용으로 검증했습니다. 일상적으로 사용하기 전에 실제 프린터에서 테스트해야 합니다.
+다음 업스트림 풀 리퀘스트를 ForgeU1의 `develop`에 통합했습니다. 모든 Klipper, `fluidd.cfg` 및 Moonraker 패치는 순정 `2.2.0` 소스에서 모의 적용으로 검증했습니다. 일상적으로 사용하기 전에 실제 프린터에서 테스트해야 합니다.
 
 | PR | 제목 | 비고 |
 |---|---|---|
@@ -120,14 +120,14 @@ SSH, 부팅 스크립트, 카메라 바이너리, Prometheus 내보내기 도구
 | `#763` | `Park safely when pausing a print-by-object job` | 순정 `2.2.0` `fluidd.cfg`에 다시 이식했습니다. `INNER_PAUSE`는 더 높은 완성 개체를 피하고 `INNER_RESUME`은 `XY`을 먼저 이동합니다. |
 | `#1043` | `Add a skew correction guide for extended/klipper/` | [직각도 보정](skew_correction.md)을 참고하세요. |
 | `#1052` | `Print start: make the start steps work from any slicer` | `02-extruders-used-from-file.patch`. 세 설정은 출력 중에는 변경할 수 없습니다. [출력 시작 단계](tweaks.md#print-start-steps)를 참고하세요. |
-| `#1054` | `feat: add SWITCH_PRINT_EXTRUDER to move a running print to another toolhead` | 새 오버레이 `43-feature-switch-print-extruder`. PR의 Pushraker 고정 커밋은 제외했습니다(포크는 이미 `0.4.10`을 포함합니다). 참고: [출력 중 툴헤드 전환](switch_print_extruder.md). |
-| `#1056` | `Add a backup toolhead for stuck and empty spools` | 새 오버레이 `44-feature-backup-toolhead`. 기본적으로 비활성화되어 있습니다. 포크는 `SWITCH_PRINT_EXTRUDER`의 일시 정지를 무시하고 복원 파일을 안전하게 처리합니다. 참고: [예비 툴헤드](backup_toolhead.md). |
+| `#1054` | `feat: add SWITCH_PRINT_EXTRUDER to move a running print to another toolhead` | 새 오버레이 `43-feature-switch-print-extruder`. PR의 Pushraker 고정 커밋은 제외했습니다(ForgeU1은 이미 `0.4.10`을 포함합니다). 참고: [출력 중 툴헤드 전환](switch_print_extruder.md). |
+| `#1056` | `Add a backup toolhead for stuck and empty spools` | 새 오버레이 `44-feature-backup-toolhead`. 기본적으로 비활성화되어 있습니다. ForgeU1은 `SWITCH_PRINT_EXTRUDER`의 일시 정지를 무시하고 복원 파일을 안전하게 처리합니다. 참고: [예비 툴헤드](backup_toolhead.md). |
 | `OpenRFID#43` | `Runtime: don't drop a read request that arrives during export` | `07-runtime-keep-read-request-during-export.patch` |
 | `OpenRFID#38` | `OpenSpool: read alpha as decimal number or hex string` | `08-openspool-numeric-alpha.patch`을 그라데이션 패치 `05` 위에 리베이스했습니다. |
 
 ## 업스트림 적용을 위한 수정 사항(`wave-3`) {#upstream-targeted-fixes-wave-3}
 
-다음 브랜치는 `upstream/develop`(`7a94b56a`)을 직접 기준으로 삼아 포크의 `develop`에 통합했습니다.
+다음 브랜치는 `upstream/develop`(`7a94b56a`)을 직접 기준으로 삼아 ForgeU1의 `develop`에 통합했습니다.
 
 | 이슈 / 브랜치 | 요약 | 통합 참고 사항 |
 |---|---|---|
@@ -157,7 +157,7 @@ SSH, 부팅 스크립트, 카메라 바이너리, Prometheus 내보내기 도구
 | 카메라 | `camera-internal-stream-mode` | 내장 카메라 스트림 모드(`webrtc` / `h264` / `mjpeg`) | `webrtc` |
 | 카메라(링크) | `internal-camera-controls`, `usb-camera-controls` | `/webcam/control`, `/webcam2/control` | — |
 | 서비스(작업) | `restart-cameras` | 카메라 스트림 재시작 | — |
-| 연동 | `fork-firmware-upgrade` | 포크 펌웨어 업데이트(GitHub)(`none` / `stable` / `rolling`) | `none` |
+| 연동 | `fork-firmware-upgrade` | 펌웨어 업데이트(GitHub)(`none` / `stable` / `rolling`) | `none` |
 | 업그레이드(작업) | `fork-firmware-upgrade-check`, `fork-firmware-upgrade-install` | GitHub 릴리스 업데이트 확인 및 설치 | — |
 | 연동 | `spoolman_mirror_location` | Spoolman 위치 미러링(표시됨, `PRINTER_NAME` 선택 가능) | `disabled` |
 | 연동 | `spoolman_duplicate_uid_guard` | 중복 UID 방지(`#694`) | `true` |
@@ -271,7 +271,7 @@ Snapmaker 업스트림에서 제외한 변경은 `u1-fluidd`(`1.36.2`, ForgeU1�
 - **태그가 없을 때 SpoolLink에서 지우기(`#1034`)**: **태그가 없을 때 스풀 지우기**(`[spoolman] clear_missing_card`, 기본값 `true`).
 - **플래시 복구 문서(`#1037`)**: `37437566`를 [설치 가이드](install.md)에 체리픽했습니다.
 - **SSH 호스트 키(`30-feature-ssh`)**: 심볼릭 링크로 된 Ed25519 호스트 키를 거부하고 `root:root` 및 `0600`을 적용합니다.
-- **포크 전용 펌웨어 업데이트**: 빌드와 부팅 훅에서 업스트림 미러를 거부합니다. `fork_upgrade`의 기본값은 `auto`입니다. [펌웨어 업그레이드](firmware_upgrade.md)를 참고하세요.
+- **ForgeU1 전용 펌웨어 업데이트**: 빌드와 부팅 훅에서 업스트림 미러를 거부합니다. `fork_upgrade`의 기본값은 `auto`입니다. [펌웨어 업그레이드](firmware_upgrade.md)를 참고하세요.
 - **분할 모듈형 펌웨어 업데이트(`04-modular-updates`)**: 정확히 일치하는 `BASE_VERSION`에 레이어를 읽기 전용으로 마운트합니다. 데이터 전용 앱 재정의, 확인 없이 2회 부팅한 경우 롤백, USB 복구 후 정리를 지원합니다. [분할 모듈형 펌웨어 업데이트](modular_updates.md)를 참고하세요.
 
 ## Snapmaker U1 Studio UI, 오프라인 도움말, Fluidd 및 Mainsail 테마 {#snapmaker-u1-studio-ui-offline-help-docs-and-fluiddmainsail-themes}
@@ -289,7 +289,7 @@ Snapmaker 업스트림에서 제외한 변경은 `u1-fluidd`(`1.36.2`, ForgeU1�
 
 ## 프린터 안전 검증 체크리스트 {#printer-safety-verification-checklist}
 
-포크 빌드를 일상적으로 사용하기 전에 테스트용 프린터에서 다음 항목을 확인하세요.
+ForgeU1 빌드를 일상적으로 사용하기 전에 테스트용 프린터에서 다음 항목을 확인하세요.
 
 ### 1.2.0에서 확인할 항목 {#pending-120-checks}
 

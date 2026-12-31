@@ -1,21 +1,21 @@
 ---
-title: "שינויים במזלג"
+title: "שינויים ב־ForgeU1"
 ---
 
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
-# שינויים במזלג {#fork-changes}
+# שינויים ב־ForgeU1 {#forgeu1-changes}
 
-[ForgeU1](https://github.com/bloodf/ForgeU1) הוא מזלג `GPL-3.0-or-later` של [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware). הוא משלב את קושחת Snapmaker U1 המקורית `2.2.0.262` עם טלאים מהקהילה ותיקונים שהותאמו לאחור מ־`Snapmaker/u1-klipper` ומ־`Snapmaker/u1-moonraker`. ForgeU1 אינו משויך ל־Snapmaker.
+[ForgeU1](https://github.com/bloodf/ForgeU1) מופץ ברישיון `GPL-3.0-or-later`. הוא משלב את קושחת Snapmaker U1 המקורית `2.2.0.262` עם טלאים מהקהילה ותיקונים שהותאמו לאחור מ־`Snapmaker/u1-klipper` ומ־`Snapmaker/u1-moonraker`. ForgeU1 אינו משויך ל־Snapmaker.
 
-## זהות המזלג והגדרות הבנייה {#fork-identity-and-build-configuration}
+## המאגר והגדרות הבנייה {#repository-and-build-configuration}
 
-- **מאגר**: `bloodf/ForgeU1` (השם הקודם היה `bloodf/SnapmakerU1-Extended-Firmware`. הודעות על השינוי מופיעות ב־[README.md](../README.md), ב־[RELEASE.md](../RELEASE.md) וב־[RELEASE.dev.md](../RELEASE.dev.md)).
+- **מאגר**: `bloodf/ForgeU1` (הודעות מופיעות ב־[README.md](../README.md), ב־[RELEASE.md](../RELEASE.md) וב־[RELEASE.dev.md](../RELEASE.dev.md)).
 - **גרסת הקושחה המקורית**: `2.2.0.262`‏ (`U1_2.2.0.262_20261207151246_upgrade.bin`, מוגדרת ב־[vars.mk](../vars.mk)).
 - **מספור גרסאות**: ההפצות משתמשות במספור גרסאות סמנטי (`vMAJOR.MINOR.PATCH`, החל מ־`v1.0.0`, עם ברירת מחדל ב־`FORGEU1_VERSION` שב־[vars.mk](../vars.mk)) באמצעות [`scripts/next_version.sh`](../scripts/next_version.sh) ו־[`scripts/generate_changelog.py`](../scripts/generate_changelog.py). הן מתעלמות מתגי `*-paxx12-*` ישנים ממאגר המקור. תצוגות מקדימות מתגלגלות שמופעלות ידנית משתמשות ב־`v<next>-develop-<sha>`, ובקשות מיזוג משתמשות ב־`v<next>-pr<num>`. ‏`GET /firmware-config/api/capabilities` שומר על `"fork": "bloodf"` ועל `"codename": "bloodf"` לתאימות עם `u1control`.
-- **עדכונים דרך הרשת**: כל בנייה מטמיעה את `https://github.com/bloodf/ForgeU1`‏ (`FORK_SOURCE_URL` ב־[vars.mk](../vars.mk)) בתוך `/etc/FIRMWARE_SOURCE_URL` וחוסמת מראות עדכון של `paxx12` ממאגר המקור בזמן הבנייה והאתחול. מדפסות שכבר מותקנת עליהן `bloodf/SnapmakerU1-Extended-Firmware` עדיין יכולות להוריד קובצי הפצה של `bloodf/ForgeU1`. **ערוץ שדרוג קושחה** בהגדרות הקושחה מוגדר כברירת מחדל ל־`auto` (`stable` בבניות הפצה, `rolling` בבניות מתגלגלות). הוא תומך ב־`testing` וב־`none`, מאמת את קידומת המאגר, פרופיל הבנייה, הגודל וסכום הביקורת SHA-256 לפני הצריבה, ומשתמש ב־`/usr/local/bin/curl` עם הפניות דרך HTTPS בלבד. עדכון מקומי מ־USB לפי [מדריך ההתקנה](install.md) עדיין זמין.
-- **הגבלת Cloudflare Pages**: ‏[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) מוגבל ל־`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` כך שדחיפה למזלג לא תפרוס את התיעוד של מאגר המקור.
-- **שיטת הסנכרון עם מאגר המקור**: שינויים ממאגר המקור משולבים דרך `git merge upstream/develop`. קובצי זהות המזלג והענפים של בקשות המיזוג שמשולבות בו נשארים מעל לקומיטים ממאגר המקור.
+- **עדכונים דרך הרשת**: כל בנייה מטמיעה את `https://github.com/bloodf/ForgeU1`‏ (`FORK_SOURCE_URL` ב־[vars.mk](../vars.mk)) בתוך `/etc/FIRMWARE_SOURCE_URL` וחוסמת מראות עדכון של `paxx12` ממאגר המקור בזמן הבנייה והאתחול. **ערוץ שדרוג קושחה** בהגדרות הקושחה מוגדר כברירת מחדל ל־`auto` (`stable` בבניות הפצה, `rolling` בבניות מתגלגלות). הוא תומך ב־`testing` וב־`none`, מאמת את קידומת המאגר, פרופיל הבנייה, הגודל וסכום הביקורת SHA-256 לפני הצריבה, ומשתמש ב־`/usr/local/bin/curl` עם הפניות דרך HTTPS בלבד. עדכון מקומי מ־USB לפי [מדריך ההתקנה](install.md) עדיין זמין.
+- **הגבלת Cloudflare Pages**: ‏[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) מוגבל ל־`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` כך שדחיפה ל־ForgeU1 לא תפרוס את התיעוד של מאגר המקור.
+- **שיטת הסנכרון עם מאגר המקור**: שינויים ממאגר המקור משולבים דרך `git merge upstream/develop`. קובצי הזהות של ForgeU1 והענפים של בקשות המיזוג שמשולבות בו נשארים מעל לקומיטים ממאגר המקור.
 
 ## ForgeU1 develop {#forgeu1-develop}
 
@@ -85,7 +85,7 @@ title: "שינויים במזלג"
 
 ## בקשות מיזוג ממאגר המקור ששולבו {#integrated-upstream-pull-requests}
 
-בקשות המיזוג האלה ממאגר המקור שולבו במזלג `develop`. ההחלה של כל טלאי Klipper,‏ `fluidd.cfg` ו־Moonraker אומתה בהרצת ניסיון מול קובצי המקור של `2.2.0`. לפני שימוש שוטף עדיין נדרשת בדיקה במדפסת.
+בקשות המיזוג האלה ממאגר המקור שולבו ב־`develop` של ForgeU1. ההחלה של כל טלאי Klipper,‏ `fluidd.cfg` ו־Moonraker אומתה בהרצת ניסיון מול קובצי המקור של `2.2.0`. לפני שימוש שוטף עדיין נדרשת בדיקה במדפסת.
 
 | בקשת מיזוג | כותרת | הערות |
 |---|---|---|
@@ -120,14 +120,14 @@ title: "שינויים במזלג"
 | `#763` | `Park safely when pausing a print-by-object job` | הותאם מחדש ל־`2.2.0` ‏`fluidd.cfg` המקורי. `INNER_PAUSE` עובר מעל פריטים גבוהים יותר שהודפסו, ו־`INNER_RESUME` מזיז תחילה את `XY`. |
 | `#1043` | `Add a skew correction guide for extended/klipper/` | ראו [תיקון סטייה מזווית ישרה](skew_correction.md). |
 | `#1052` | `Print start: make the start steps work from any slicer` | `02-extruders-used-from-file.patch`. שלוש ההגדרות חסומות במהלך הדפסה. ראו [שלבים בתחילת הדפסה](tweaks.md#print-start-steps). |
-| `#1054` | `feat: add SWITCH_PRINT_EXTRUDER to move a running print to another toolhead` | שכבת overlay חדשה `43-feature-switch-print-extruder`. הקומיט של ה־PR שמקבע את Pushraker הושמט (ה־fork כבר כולל את `0.4.10`). ראו [החלפת ראש הדפסה במהלך הדפסה](switch_print_extruder.md). |
-| `#1056` | `Add a backup toolhead for stuck and empty spools` | שכבת overlay חדשה `44-feature-backup-toolhead`, כבויה כברירת מחדל. ה־fork מתעלם מההשהיה של `SWITCH_PRINT_EXTRUDER` ומאבטח את קובץ השחזור. ראו [ראש הדפסה חלופי](backup_toolhead.md). |
+| `#1054` | `feat: add SWITCH_PRINT_EXTRUDER to move a running print to another toolhead` | שכבת overlay חדשה `43-feature-switch-print-extruder`. הקומיט של ה־PR שמקבע את Pushraker הושמט (ForgeU1 כבר כולל את `0.4.10`). ראו [החלפת ראש הדפסה במהלך הדפסה](switch_print_extruder.md). |
+| `#1056` | `Add a backup toolhead for stuck and empty spools` | שכבת overlay חדשה `44-feature-backup-toolhead`, כבויה כברירת מחדל. ForgeU1 מתעלם מההשהיה של `SWITCH_PRINT_EXTRUDER` ומאבטח את קובץ השחזור. ראו [ראש הדפסה חלופי](backup_toolhead.md). |
 | `OpenRFID#43` | `Runtime: don't drop a read request that arrives during export` | `07-runtime-keep-read-request-during-export.patch` |
 | `OpenRFID#38` | `OpenSpool: read alpha as decimal number or hex string` | `08-openspool-numeric-alpha.patch`, מותאם לבסיס של טלאי מעבר הצבע `05`. |
 
 ## תיקונים המיועדים למאגר המקור (`wave-3`) {#upstream-targeted-fixes-wave-3}
 
-הענפים האלה מבוססים ישירות על `upstream/develop`‏ (`7a94b56a`) ומשולבים במזלג `develop`:
+הענפים האלה מבוססים ישירות על `upstream/develop`‏ (`7a94b56a`) ומשולבים ב־`develop` של ForgeU1:
 
 | תקלה או ענף | תקציר | הערות שילוב |
 |---|---|---|
@@ -157,7 +157,7 @@ title: "שינויים במזלג"
 | מצלמה | `camera-internal-stream-mode` | מצב הזרמה של המצלמה הפנימית (`webrtc` / `h264` / `mjpeg`) | `webrtc` |
 | מצלמה (קישורים) | `internal-camera-controls`,‏ `usb-camera-controls` | `/webcam/control`,‏ `/webcam2/control` | — |
 | שירותים (פעולה) | `restart-cameras` | הפעלה מחדש של שידורי המצלמה | — |
-| שילובים | `fork-firmware-upgrade` | עדכוני קושחה מהמאגר של המזלג ב־GitHub‏ (`none` / `stable` / `rolling`) | `none` |
+| שילובים | `fork-firmware-upgrade` | עדכוני קושחה (GitHub)‏ (`none` / `stable` / `rolling`) | `none` |
 | שדרוגים (פעולות) | `fork-firmware-upgrade-check`,‏ `fork-firmware-upgrade-install` | בדיקה והתקנה של עדכון מ־GitHub Releases | — |
 | שילובים | `spoolman_mirror_location` | שיקוף מיקום ב־Spoolman (מוצג כעת, `PRINTER_NAME` אופציונלי) | `disabled` |
 | שילובים | `spoolman_duplicate_uid_guard` | הגנה מפני UID כפול (`#694`) | `true` |
@@ -271,7 +271,7 @@ title: "שינויים במזלג"
 - **ניקוי ב־SpoolLink כשאין תג (`#1034`)**: ‏**ניקוי סליל כשאין תג** (`[spoolman] clear_missing_card`, ברירת המחדל היא `true`).
 - **תיעוד שחזור צריבה (`#1037`)**: משלב את הקומיט `37437566` ב[מדריך ההתקנה](install.md).
 - **מפתחות מארח ל־SSH‏ (`30-feature-ssh`)**: דוחה מפתח מארח Ed25519 שמוגדר כקישור סמלי ואוכף את `root:root` ואת `0600`.
-- **עדכוני קושחה מהמזלג בלבד**: הבנייה ותהליך האתחול דוחים מראות ממאגר המקור. ברירת המחדל של `fork_upgrade` היא `auto`. ראו [שדרוג קושחה](firmware_upgrade.md).
+- **עדכוני קושחה מ־ForgeU1 בלבד**: הבנייה ותהליך האתחול דוחים מראות ממאגר המקור. ברירת המחדל של `fork_upgrade` היא `auto`. ראו [שדרוג קושחה](firmware_upgrade.md).
 - **עדכוני קושחה מודולריים מפוצלים (`04-modular-updates`)**: עיגון שכבות לקריאה בלבד על `BASE_VERSION` זהה, החלפת יישומים במחיצת הנתונים בלבד, חזרה לגרסה קודמת לאחר שני אתחולים ללא אישור וניקוי בעת שחזור מ־USB. ראו [עדכוני קושחה מודולריים מפוצלים](modular_updates.md).
 
 ## ממשק Snapmaker U1 Studio, תיעוד ללא חיבור לרשת וערכות נושא ל־Fluidd ול־Mainsail {#snapmaker-u1-studio-ui-offline-help-docs-and-fluiddmainsail-themes}
@@ -289,7 +289,7 @@ title: "שינויים במזלג"
 
 ## רשימת בדיקות בטיחות למדפסת {#printer-safety-verification-checklist}
 
-השלימו את הבדיקות האלה במדפסת בדיקה לפני שימוש שוטף בבנייה של המזלג.
+השלימו את הבדיקות האלה במדפסת בדיקה לפני שימוש שוטף בבנייה של ForgeU1.
 
 ### בדיקות פתוחות לגרסה 1.2.0 {#pending-120-checks}
 

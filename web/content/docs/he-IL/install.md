@@ -49,7 +49,7 @@ title: "מדריך התקנה"
 
 ## עדכון התקנות קיימות {#updating-existing-installations}
 
-גרסאות ForgeU1 כוללות את `https://github.com/bloodf/ForgeU1` בתוך `/etc/FIRMWARE_SOURCE_URL` וחוסמות בדיקות עדכון אלחוטי של Snapmaker ושל `paxx12` במעלה הזרם. מדפסות קיימות שנצרבו עם כתובת `bloodf/SnapmakerU1-Extended-Firmware` הישנה יכולות גם הן להוריד קובצי גרסה של `bloodf/ForgeU1`. כדי לעדכן מהגדרות הקושחה:
+גרסאות ForgeU1 כוללות את `https://github.com/bloodf/ForgeU1` בתוך `/etc/FIRMWARE_SOURCE_URL` וחוסמות בדיקות עדכון אלחוטי של Snapmaker ושל `paxx12` במעלה הזרם. כדי לעדכן מהגדרות הקושחה:
 
 1. פתחו את `http://<printer-ip>/firmware-config/` ועברו אל **סקירה כללית** או **עדכונים וגיבוי**.
 2. לחצו על **בדיקה אם יש עדכון מודולרי** כדי לחפש עדכון שכבה בגודל כ־8–15 MB לאותה מערכת הפעלה בסיסית, או על **בדיקה אם יש שדרוג קושחה** לתמונת `.bin` מלאה (משתמש ב־`auto` כברירת מחדל: `stable` בגרסאות שחרור ו־`rolling` בגרסאות מתגלגלות).

@@ -49,7 +49,7 @@ title: "安裝指南"
 
 ## 更新現有安裝 {#updating-existing-installations}
 
-ForgeU1 建置版本會將 `https://github.com/bloodf/ForgeU1` 嵌入 `/etc/FIRMWARE_SOURCE_URL`，並封鎖上游 Snapmaker 和 `paxx12` OTA 更新檢查。先前使用舊版 `bloodf/SnapmakerU1-Extended-Firmware` URL 刷寫的印表機也可以下載 `bloodf/ForgeU1` 發行資產。從韌體設定更新：
+ForgeU1 建置版本會將 `https://github.com/bloodf/ForgeU1` 嵌入 `/etc/FIRMWARE_SOURCE_URL`，並封鎖上游 Snapmaker 和 `paxx12` OTA 更新檢查。從韌體設定更新：
 
 1. 開啟 `http://<printer-ip>/firmware-config/`，前往**概覽**或**更新與備份**。
 2. 按一下**檢查模組化更新**，取得相同基礎作業系統約 8–15 MB 的延伸層更新；或按一下**檢查韌體升級**，取得完整 `.bin` 映像（預設使用 `auto`：發行版建置為 `stable`，滾動建置為 `rolling`）。

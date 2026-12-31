@@ -8,7 +8,7 @@ title: "ForgeU1"
 
 [ForgeU1](https://github.com/bloodf/ForgeU1)은 툴헤드가 4개인 Snapmaker U1 3D 프린터용 오픈 소스 모듈형 사용자 지정 펌웨어로, 순정 `2.2.0.262`을 기반으로 합니다. 문서는 [forgeu1.vercel.app](https://forgeu1.vercel.app)에서 볼 수 있습니다.
 
-ForgeU1은 [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware)의 포크이며 `GPL-3.0-or-later` 라이선스를 따릅니다. ForgeU1은 독립 프로젝트이며 Snapmaker와 제휴 관계가 없습니다.
+ForgeU1은 `GPL-3.0-or-later` 라이선스를 따릅니다. ForgeU1은 독립 프로젝트이며 Snapmaker와 제휴 관계가 없습니다.
 
 ![ForgeU1 펌웨어 설정 스튜디오](screenshots/firmware-config.png)
 

@@ -8,7 +8,7 @@ ForgeU1 は Firmware Config を通じて [`bloodf/ForgeU1`](https://github.com/b
 
 ## ForgeU1 の GitHub Releases からの更新 {#forgeu1-github-releases-updates}
 
-`bloodf/ForgeU1` の全ビルド（ローカル、プルリクエスト、継続更新、リリース）は、`https://github.com/bloodf/ForgeU1` を `/etc/FIRMWARE_SOURCE_URL` に埋め込み、`/etc/FIRMWARE_UPGRADE_URL` を除外します。上流の `paxx12` のミラー URL はビルド時（`01_store_version.sh`）と起動時（`10-firmware-imposter.sh`）に拒否します。従来の `bloodf/SnapmakerU1-Extended-Firmware` を取得元 URL として書き込んだプリンターでも、`bloodf/ForgeU1` から検証済みリリースアセットをダウンロードできます。
+`bloodf/ForgeU1` の全ビルド（ローカル、プルリクエスト、継続更新、リリース）は、`https://github.com/bloodf/ForgeU1` を `/etc/FIRMWARE_SOURCE_URL` に埋め込み、`/etc/FIRMWARE_UPGRADE_URL` を除外します。上流の `paxx12` のミラー URL はビルド時（`01_store_version.sh`）と起動時（`10-firmware-imposter.sh`）に拒否します。
 
 Firmware Config の **連携 → ファームウェア更新チャンネル** で設定します。値は `extended/extended2.cfg` に保存されます。
 

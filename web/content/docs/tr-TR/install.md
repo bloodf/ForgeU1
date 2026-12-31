@@ -49,7 +49,7 @@ Kurulumdan sonra yazıcı otomatik olarak yeniden başlatılır.
 
 ## Mevcut kurulumları güncelleme {#updating-existing-installations}
 
-ForgeU1 derlemeleri `/etc/FIRMWARE_SOURCE_URL` içine `https://github.com/bloodf/ForgeU1` ekler ve Snapmaker ile `paxx12` kaynaklı OTA kontrollerini engeller. Önceki `bloodf/SnapmakerU1-Extended-Firmware` URL'si üzerinden aygıt yazılımı yüklenmiş yazıcılar da `bloodf/ForgeU1` sürüm dosyalarını indirebilir. Aygıt Yazılımı Yapılandırması üzerinden güncellemek için:
+ForgeU1 derlemeleri `/etc/FIRMWARE_SOURCE_URL` içine `https://github.com/bloodf/ForgeU1` ekler ve Snapmaker ile `paxx12` kaynaklı OTA kontrollerini engeller. Aygıt Yazılımı Yapılandırması üzerinden güncellemek için:
 
 1. `http://<printer-ip>/firmware-config/` adresini açın ve **Genel Bakış** ya da **Güncellemeler ve Yedekleme** bölümüne gidin.
 2. Aynı temel işletim sistemi üzerinde yaklaşık 8–15 MB'lık katman güncellemeleri için **Modüler Güncellemeyi Kontrol Et**, tam `.bin` imajı için **Aygıt Yazılımı Güncellemesini Kontrol Et** seçeneğine tıklayın. Varsayılan olarak `auto` kullanılır: sürüm derlemelerinde `stable`, sürekli geliştirme derlemelerinde `rolling`.

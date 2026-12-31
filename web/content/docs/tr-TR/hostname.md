@@ -6,7 +6,7 @@ title: "Yazıcının Ana Makine Adı"
 
 Yazıcı IP adresi isterken (DHCP) yönlendiricinize fabrika ana makine adını (`U1`), ayarlanmış yazıcı adını veya özel bir adı gönderebilir. Çoğu ev yönlendiricisi bu adı yerel DNS'e ekler. Böylece yazıcıya IP adresi yerine `http://workshop-u1.home.lan` gibi bir adresle ulaşabilirsiniz.
 
-Bu çatallamada varsayılan **Fabrika (U1)** seçeneğidir. Aygıt Yazılımı Yapılandırması'nda otomatik veya özel ana makine adını etkinleştirene kadar davranış fabrika yazılımıyla aynıdır.
+ForgeU1 varsayılan olarak **Fabrika (U1)** seçeneğini kullanır. Aygıt Yazılımı Yapılandırması'nda otomatik veya özel ana makine adını etkinleştirene kadar davranış fabrika yazılımıyla aynıdır.
 
 ## Modlar {#modes}
 

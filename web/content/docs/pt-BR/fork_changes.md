@@ -1,21 +1,21 @@
 ---
-title: "Alterações do fork"
+title: "Alterações do ForgeU1"
 ---
 
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
-# Alterações do fork {#fork-changes}
+# Alterações do ForgeU1 {#forgeu1-changes}
 
-[ForgeU1](https://github.com/bloodf/ForgeU1) é um fork `GPL-3.0-or-later` de [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware). Ele combina o firmware original Snapmaker U1 `2.2.0.262` com patches da comunidade e adaptações de `Snapmaker/u1-klipper` e `Snapmaker/u1-moonraker`. O ForgeU1 não é afiliado à Snapmaker.
+[ForgeU1](https://github.com/bloodf/ForgeU1) é licenciado sob `GPL-3.0-or-later`. Ele combina o firmware original Snapmaker U1 `2.2.0.262` com patches da comunidade e adaptações de `Snapmaker/u1-klipper` e `Snapmaker/u1-moonraker`. O ForgeU1 não é afiliado à Snapmaker.
 
-## Identidade do fork e configuração de compilação {#fork-identity-and-build-configuration}
+## Repositório e configuração de compilação {#repository-and-build-configuration}
 
-- **Repositório**: `bloodf/ForgeU1` (renomeado de `bloodf/SnapmakerU1-Extended-Firmware`; avisos em [README.md](../README.md), [RELEASE.md](../RELEASE.md) e [RELEASE.dev.md](../RELEASE.dev.md)).
+- **Repositório**: `bloodf/ForgeU1` (avisos em [README.md](../README.md), [RELEASE.md](../RELEASE.md) e [RELEASE.dev.md](../RELEASE.dev.md)).
 - **Base original**: `2.2.0.262` (`U1_2.2.0.262_20261207151246_upgrade.bin`, configurada em [vars.mk](../vars.mk)).
 - **Esquema de versões**: Os lançamentos seguem o versionamento semântico (`vMAJOR.MINOR.PATCH`, começando em `v1.0.0`, padrão em `FORGEU1_VERSION` em [vars.mk](../vars.mk)) por meio de [`scripts/next_version.sh`](../scripts/next_version.sh) e [`scripts/generate_changelog.py`](../scripts/generate_changelog.py), ignorando tags upstream antigas `*-paxx12-*`. Pré-visualizações rolling manuais usam `v<next>-develop-<sha>`, e pull requests usam `v<next>-pr<num>`. `GET /firmware-config/api/capabilities` mantém `"fork": "bloodf"` e `"codename": "bloodf"` para compatibilidade com `u1control`.
-- **Atualizações OTA**: Toda compilação incorpora `https://github.com/bloodf/ForgeU1` (`FORK_SOURCE_URL` em [vars.mk](../vars.mk)) em `/etc/FIRMWARE_SOURCE_URL` e recusa espelhos de atualização upstream `paxx12` durante a compilação e a inicialização. Impressoras existentes gravadas com `bloodf/SnapmakerU1-Extended-Firmware` continuam autorizadas a baixar arquivos de lançamento `bloodf/ForgeU1`. **Firmware Upgrade Channel** no Firmware Config usa `auto` por padrão (`stable` em compilações de lançamento, `rolling` em compilações rolling), suporta `testing` e `none`, verifica o prefixo do repositório, perfil de compilação, tamanho e soma SHA-256 antes da gravação e usa `/usr/local/bin/curl` com redirecionamentos somente HTTPS. A atualização local por USB no [Guia de instalação](install.md) continua disponível.
-- **Proteção do Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) é restrito a `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` para que envios ao fork não executem publicações da documentação upstream.
-- **Modelo de sincronização upstream**: Alterações upstream são integradas por `git merge upstream/develop`, mantendo os arquivos de identidade do fork e branches de PRs incorporados sobre os commits upstream.
+- **Atualizações OTA**: Toda compilação incorpora `https://github.com/bloodf/ForgeU1` (`FORK_SOURCE_URL` em [vars.mk](../vars.mk)) em `/etc/FIRMWARE_SOURCE_URL` e recusa espelhos de atualização upstream `paxx12` durante a compilação e a inicialização. **Firmware Upgrade Channel** no Firmware Config usa `auto` por padrão (`stable` em compilações de lançamento, `rolling` em compilações rolling), suporta `testing` e `none`, verifica o prefixo do repositório, perfil de compilação, tamanho e soma SHA-256 antes da gravação e usa `/usr/local/bin/curl` com redirecionamentos somente HTTPS. A atualização local por USB no [Guia de instalação](install.md) continua disponível.
+- **Proteção do Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) é restrito a `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` para que envios ao ForgeU1 não executem publicações da documentação upstream.
+- **Modelo de sincronização upstream**: Alterações upstream são integradas por `git merge upstream/develop`, mantendo os arquivos de identidade do ForgeU1 e branches de PRs incorporados sobre os commits upstream.
 
 ## ForgeU1 develop {#forgeu1-develop}
 
@@ -85,7 +85,7 @@ Instale a imagem Base completa (`.bin`) do seu perfil para atualizar o SSH, os s
 
 ## Pull requests upstream integrados {#integrated-upstream-pull-requests}
 
-Estes pull requests upstream estão integrados ao fork `develop`. Todos os patches de Klipper, `fluidd.cfg` e Moonraker foram verificados com aplicação simulada contra as fontes originais `2.2.0`. Testes na impressora ainda são necessários antes do uso diário.
+Estes pull requests upstream estão integrados ao `develop` do ForgeU1. Todos os patches de Klipper, `fluidd.cfg` e Moonraker foram verificados com aplicação simulada contra as fontes originais `2.2.0`. Testes na impressora ainda são necessários antes do uso diário.
 
 | PR | Título | Notas |
 |---|---|---|
@@ -120,14 +120,14 @@ Estes pull requests upstream estão integrados ao fork `develop`. Todos os patch
 | `#763` | `Park safely when pausing a print-by-object job` | Adaptado novamente para `2.2.0` `fluidd.cfg` original: `INNER_PAUSE` passa acima de objetos finalizados mais altos e `INNER_RESUME` move `XY` primeiro. |
 | `#1043` | `Add a skew correction guide for extended/klipper/` | Consulte [Correção de inclinação](skew_correction.md). |
 | `#1052` | `Print start: make the start steps work from any slicer` | `02-extruders-used-from-file.patch`. As três configurações ficam bloqueadas durante uma impressão. Consulte [Etapas no início da impressão](tweaks.md#print-start-steps). |
-| `#1054` | `feat: add SWITCH_PRINT_EXTRUDER to move a running print to another toolhead` | Novo overlay `43-feature-switch-print-extruder`. O commit do PR que fixa o Pushraker foi deixado de fora (o fork já inclui o `0.4.10`). Consulte [Trocar de cabeça durante a impressão](switch_print_extruder.md). |
-| `#1056` | `Add a backup toolhead for stuck and empty spools` | Novo overlay `44-feature-backup-toolhead`, desativado por padrão. O fork ignora a pausa do `SWITCH_PRINT_EXTRUDER` e protege o arquivo de restauração. Consulte [Cabeça reserva](backup_toolhead.md). |
+| `#1054` | `feat: add SWITCH_PRINT_EXTRUDER to move a running print to another toolhead` | Novo overlay `43-feature-switch-print-extruder`. O commit do PR que fixa o Pushraker foi deixado de fora (o ForgeU1 já inclui o `0.4.10`). Consulte [Trocar de cabeça durante a impressão](switch_print_extruder.md). |
+| `#1056` | `Add a backup toolhead for stuck and empty spools` | Novo overlay `44-feature-backup-toolhead`, desativado por padrão. O ForgeU1 ignora a pausa do `SWITCH_PRINT_EXTRUDER` e protege o arquivo de restauração. Consulte [Cabeça reserva](backup_toolhead.md). |
 | `OpenRFID#43` | `Runtime: don't drop a read request that arrives during export` | `07-runtime-keep-read-request-during-export.patch` |
 | `OpenRFID#38` | `OpenSpool: read alpha as decimal number or hex string` | `08-openspool-numeric-alpha.patch`, reaplicado sobre o patch de gradiente `05`. |
 
 ## Correções voltadas ao upstream (`wave-3`) {#upstream-targeted-fixes-wave-3}
 
-Estas branches são baseadas diretamente em `upstream/develop` (`7a94b56a`) e integradas ao fork `develop`:
+Estas branches são baseadas diretamente em `upstream/develop` (`7a94b56a`) e integradas ao `develop` do ForgeU1:
 
 | Issue / Branch | Resumo | Notas de integração |
 |---|---|---|
@@ -157,7 +157,7 @@ Resolvido em `wave-4`: o SpoolLink agora aceita os valores sentinela `-` e `none
 | Câmera | `camera-internal-stream-mode` | Modo de transmissão da câmera interna (`webrtc` / `h264` / `mjpeg`) | `webrtc` |
 | Câmera (links) | `internal-camera-controls`, `usb-camera-controls` | `/webcam/control`, `/webcam2/control` | — |
 | Serviços (ação) | `restart-cameras` | Reiniciar transmissões das câmeras | — |
-| Integrações | `fork-firmware-upgrade` | Atualizações de firmware do fork (GitHub) (`none` / `stable` / `rolling`) | `none` |
+| Integrações | `fork-firmware-upgrade` | Atualizações de firmware (GitHub) (`none` / `stable` / `rolling`) | `none` |
 | Atualizações (ações) | `fork-firmware-upgrade-check`, `fork-firmware-upgrade-install` | Verificar e instalar atualização de lançamento do GitHub | — |
 | Integrações | `spoolman_mirror_location` | Espelhar localização do Spoolman (agora visível, `PRINTER_NAME` opcional) | `disabled` |
 | Integrações | `spoolman_duplicate_uid_guard` | Proteção contra UIDs duplicados (`#694`) | `true` |
@@ -271,7 +271,7 @@ Também tratados: `#981` (memória esgotada no Firmware Config: pool de leitura,
 - **Limpeza de etiqueta ausente no SpoolLink (`#1034`)**: **Clear Spool When Tag Missing** (`[spoolman] clear_missing_card`, padrão `true`).
 - **Documentação de recuperação de gravação (`#1037`)**: incorpora `37437566` por cherry-pick no [Guia de instalação](install.md).
 - **Chaves de host SSH (`30-feature-ssh`)**: recusa uma chave de host Ed25519 que seja link simbólico e impõe `root:root` e `0600`.
-- **Atualizações de firmware exclusivas do fork**: as compilações e o hook de inicialização recusam espelhos upstream, e `fork_upgrade` usa `auto` por padrão. Consulte [Atualização de firmware](firmware_upgrade.md).
+- **Atualizações de firmware exclusivas do ForgeU1**: as compilações e o hook de inicialização recusam espelhos upstream, e `fork_upgrade` usa `auto` por padrão. Consulte [Atualização de firmware](firmware_upgrade.md).
 - **Atualizações modulares divididas de firmware (`04-modular-updates`)**: montagem de camadas somente de leitura em `BASE_VERSION` exato, substituições de aplicativos apenas de dados, reversão após 2 inicializações não confirmadas e limpeza de recuperação USB. Consulte [Atualizações modulares divididas de firmware](modular_updates.md).
 
 ## Interface Snapmaker U1 Studio, documentação de ajuda offline e temas Fluidd/Mainsail {#snapmaker-u1-studio-ui-offline-help-docs-and-fluiddmainsail-themes}
@@ -289,7 +289,7 @@ Também tratados: `#981` (memória esgotada no Firmware Config: pool de leitura,
 
 ## Lista de verificação de segurança da impressora {#printer-safety-verification-checklist}
 
-Conclua estas verificações em uma impressora de teste antes de usar uma compilação do fork diariamente.
+Conclua estas verificações em uma impressora de teste antes de usar uma compilação do ForgeU1 diariamente.
 
 ### Verificações pendentes da versão 1.2.0 {#pending-120-checks}
 

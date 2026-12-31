@@ -1,21 +1,21 @@
 ---
-title: "Изменения в форке"
+title: "Изменения в ForgeU1"
 ---
 
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
-# Изменения в форке {#fork-changes}
+# Изменения в ForgeU1 {#forgeu1-changes}
 
-[ForgeU1](https://github.com/bloodf/ForgeU1) — форк [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware) под лицензией `GPL-3.0-or-later`. Он объединяет штатную прошивку Snapmaker U1 `2.2.0.262` с патчами сообщества и изменениями, перенесёнными из `Snapmaker/u1-klipper` и `Snapmaker/u1-moonraker`. ForgeU1 не связан со Snapmaker.
+[ForgeU1](https://github.com/bloodf/ForgeU1) распространяется по лицензии `GPL-3.0-or-later`. Он объединяет штатную прошивку Snapmaker U1 `2.2.0.262` с патчами сообщества и изменениями, перенесёнными из `Snapmaker/u1-klipper` и `Snapmaker/u1-moonraker`. ForgeU1 не связан со Snapmaker.
 
-## Сведения о форке и настройки сборки {#fork-identity-and-build-configuration}
+## Репозиторий и настройки сборки {#repository-and-build-configuration}
 
-- **Репозиторий**: `bloodf/ForgeU1` (прежнее имя — `bloodf/SnapmakerU1-Extended-Firmware`, см. уведомления в [README.md](../README.md), [RELEASE.md](../RELEASE.md) и [RELEASE.dev.md](../RELEASE.dev.md)).
+- **Репозиторий**: `bloodf/ForgeU1` (см. уведомления в [README.md](../README.md), [RELEASE.md](../RELEASE.md) и [RELEASE.dev.md](../RELEASE.dev.md)).
 - **Базовая штатная прошивка**: `2.2.0.262` (`U1_2.2.0.262_20261207151246_upgrade.bin`, задаётся в [vars.mk](../vars.mk)).
 - **Схема версий**: выпуски следуют семантическому версионированию (`vMAJOR.MINOR.PATCH`, начиная с `v1.0.0`, значение по умолчанию — в `FORGEU1_VERSION` в [vars.mk](../vars.mk)). Версии определяют [`scripts/next_version.sh`](../scripts/next_version.sh) и [`scripts/generate_changelog.py`](../scripts/generate_changelog.py), которые пропускают старые теги `*-paxx12-*` основного репозитория. Для предварительных сборок с ручным запуском используется `v<next>-develop-<sha>`, а для запросов на слияние — `v<next>-pr<num>`. `GET /firmware-config/api/capabilities` сохраняет `"fork": "bloodf"` и `"codename": "bloodf"` для совместимости с `u1control`.
-- **Обновления OTA**: каждая сборка записывает `https://github.com/bloodf/ForgeU1` (`FORK_SOURCE_URL` в [vars.mk](../vars.mk)) в `/etc/FIRMWARE_SOURCE_URL` и отклоняет зеркала обновлений `paxx12` основного проекта при сборке и загрузке. Принтеры с уже установленной `bloodf/SnapmakerU1-Extended-Firmware` по-прежнему могут скачивать файлы выпусков `bloodf/ForgeU1`. Параметр **Канал обновления прошивки** по умолчанию использует `auto` (`stable` для стабильных выпусков, `rolling` для текущих сборок), поддерживает `testing` и `none`, проверяет префикс репозитория, профиль сборки, размер и контрольную сумму SHA-256 перед прошивкой и использует `/usr/local/bin/curl` с перенаправлениями только по HTTPS. Локальное обновление с USB по-прежнему доступно. См. [Руководство по установке](install.md).
-- **Ограничение Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) запускается только для `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`, поэтому отправка изменений в форк не запускает публикацию документации основного проекта.
-- **Синхронизация с основным репозиторием**: изменения переносятся через `git merge upstream/develop`. Файлы, определяющие форк, и перенесённые ветки запросов на слияние накладываются поверх коммитов основного репозитория.
+- **Обновления OTA**: каждая сборка записывает `https://github.com/bloodf/ForgeU1` (`FORK_SOURCE_URL` в [vars.mk](../vars.mk)) в `/etc/FIRMWARE_SOURCE_URL` и отклоняет зеркала обновлений `paxx12` основного проекта при сборке и загрузке. Параметр **Канал обновления прошивки** по умолчанию использует `auto` (`stable` для стабильных выпусков, `rolling` для текущих сборок), поддерживает `testing` и `none`, проверяет префикс репозитория, профиль сборки, размер и контрольную сумму SHA-256 перед прошивкой и использует `/usr/local/bin/curl` с перенаправлениями только по HTTPS. Локальное обновление с USB по-прежнему доступно. См. [Руководство по установке](install.md).
+- **Ограничение Cloudflare Pages**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) запускается только для `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`, поэтому отправка изменений в ForgeU1 не запускает публикацию документации основного проекта.
+- **Синхронизация с основным репозиторием**: изменения переносятся через `git merge upstream/develop`. Файлы, определяющие ForgeU1, и перенесённые ветки запросов на слияние накладываются поверх коммитов основного репозитория.
 
 ## ForgeU1 develop {#forgeu1-develop}
 
@@ -85,7 +85,7 @@ title: "Изменения в форке"
 
 ## Перенесённые запросы на слияние {#integrated-upstream-pull-requests}
 
-Следующие запросы на слияние из основного репозитория перенесены в форк `develop`. Все патчи Klipper, `fluidd.cfg` и Moonraker проверены пробным применением к штатным исходникам `2.2.0`. Перед повседневным использованием ещё нужна проверка на принтере.
+Следующие запросы на слияние из основного репозитория перенесены в `develop` ForgeU1. Все патчи Klipper, `fluidd.cfg` и Moonraker проверены пробным применением к штатным исходникам `2.2.0`. Перед повседневным использованием ещё нужна проверка на принтере.
 
 | Запрос | Название | Примечания |
 |---|---|---|
@@ -120,14 +120,14 @@ title: "Изменения в форке"
 | `#763` | `Park safely when pausing a print-by-object job` | Адаптировано к штатной `2.2.0` `fluidd.cfg`: `INNER_PAUSE` обходит более высокие готовые объекты, а `INNER_RESUME` сначала перемещает `XY`. |
 | `#1043` | `Add a skew correction guide for extended/klipper/` | См. [Коррекция перекоса](skew_correction.md). |
 | `#1052` | `Print start: make the start steps work from any slicer` | `02-extruders-used-from-file.patch`. Эти три настройки заблокированы во время печати. См. [Этапы в начале печати](tweaks.md#print-start-steps). |
-| `#1054` | `feat: add SWITCH_PRINT_EXTRUDER to move a running print to another toolhead` | Новый оверлей `43-feature-switch-print-extruder`. Коммит PR с фиксацией версии Pushraker не включён (в форке уже есть `0.4.10`). См. [Смена головки во время печати](switch_print_extruder.md). |
-| `#1056` | `Add a backup toolhead for stuck and empty spools` | Новый оверлей `44-feature-backup-toolhead`, по умолчанию отключён. Форк игнорирует паузу команды `SWITCH_PRINT_EXTRUDER` и защищает файл восстановления. См. [Резервная головка](backup_toolhead.md). |
+| `#1054` | `feat: add SWITCH_PRINT_EXTRUDER to move a running print to another toolhead` | Новый оверлей `43-feature-switch-print-extruder`. Коммит PR с фиксацией версии Pushraker не включён (в ForgeU1 уже есть `0.4.10`). См. [Смена головки во время печати](switch_print_extruder.md). |
+| `#1056` | `Add a backup toolhead for stuck and empty spools` | Новый оверлей `44-feature-backup-toolhead`, по умолчанию отключён. ForgeU1 игнорирует паузу команды `SWITCH_PRINT_EXTRUDER` и защищает файл восстановления. См. [Резервная головка](backup_toolhead.md). |
 | `OpenRFID#43` | `Runtime: don't drop a read request that arrives during export` | `07-runtime-keep-read-request-during-export.patch` |
 | `OpenRFID#38` | `OpenSpool: read alpha as decimal number or hex string` | `08-openspool-numeric-alpha.patch`, перебазировано поверх патча градиентов `05`. |
 
 ## Исправления для основного репозитория (`wave-3`) {#upstream-targeted-fixes-wave-3}
 
-Эти ветки основаны непосредственно на `upstream/develop` (`7a94b56a`) и перенесены в форк `develop`:
+Эти ветки основаны непосредственно на `upstream/develop` (`7a94b56a`) и перенесены в `develop` ForgeU1:
 
 | Задача или ветка | Краткое описание | Примечания к переносу |
 |---|---|---|
@@ -157,7 +157,7 @@ title: "Изменения в форке"
 | Камера | `camera-internal-stream-mode` | Режим трансляции внутренней камеры (`webrtc` / `h264` / `mjpeg`) | `webrtc` |
 | Камера (ссылки) | `internal-camera-controls`, `usb-camera-controls` | `/webcam/control`, `/webcam2/control` | — |
 | Службы (действие) | `restart-cameras` | Перезапуск трансляций с камер | — |
-| Интеграции | `fork-firmware-upgrade` | Обновления прошивки форка (GitHub) (`none` / `stable` / `rolling`) | `none` |
+| Интеграции | `fork-firmware-upgrade` | Обновления прошивки (GitHub) (`none` / `stable` / `rolling`) | `none` |
 | Обновления (действия) | `fork-firmware-upgrade-check`, `fork-firmware-upgrade-install` | Проверка и установка обновлений из выпусков GitHub | — |
 | Интеграции | `spoolman_mirror_location` | Отражение местоположения в Spoolman (теперь отображается, необязательный `PRINTER_NAME`) | `disabled` |
 | Интеграции | `spoolman_duplicate_uid_guard` | Защита от повторяющихся UID (`#694`) | `true` |
@@ -271,7 +271,7 @@ title: "Изменения в форке"
 - **Сброс катушки при отсутствии метки в SpoolLink (`#1034`)**: **Сброс катушки при отсутствии метки** (`[spoolman] clear_missing_card`, по умолчанию `true`).
 - **Документация по восстановлению прошивки (`#1037`)**: изменение `37437566` перенесено в [Руководство по установке](install.md).
 - **Ключи хоста SSH (`30-feature-ssh`)**: ключ хоста Ed25519 через символическую ссылку отклоняется. Обязательны `root:root` и `0600`.
-- **Обновления прошивки только из форка**: сборка и загрузочный обработчик отклоняют зеркала основного проекта. Значение `fork_upgrade` по умолчанию — `auto`. См. [Обновление прошивки](firmware_upgrade.md).
+- **Обновления прошивки только из ForgeU1**: сборка и загрузочный обработчик отклоняют зеркала основного проекта. Значение `fork_upgrade` по умолчанию — `auto`. См. [Обновление прошивки](firmware_upgrade.md).
 - **Раздельные модульные обновления прошивки (`04-modular-updates`)**: слои монтируются только для чтения поверх точно совпадающей `BASE_VERSION`, переопределения приложений содержат только данные, откат срабатывает после двух неподтверждённых загрузок, восстановление через USB выполняет очистку. См. [Раздельные модульные обновления прошивки](modular_updates.md).
 
 ## Интерфейс Snapmaker U1 Studio, автономная справка и темы Fluidd/Mainsail {#snapmaker-u1-studio-ui-offline-help-docs-and-fluiddmainsail-themes}
@@ -289,7 +289,7 @@ title: "Изменения в форке"
 
 ## Контрольный список проверок безопасности принтера {#printer-safety-verification-checklist}
 
-Выполните эти проверки на испытательном принтере, прежде чем использовать сборку форка для повседневной печати.
+Выполните эти проверки на испытательном принтере, прежде чем использовать сборку ForgeU1 для повседневной печати.
 
 ### Предстоящие проверки 1.2.0 {#pending-120-checks}
 

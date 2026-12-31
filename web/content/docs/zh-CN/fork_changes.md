@@ -1,21 +1,21 @@
 ---
-title: "分支更改"
+title: "ForgeU1 更改"
 ---
 
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
-# 分支更改 {#fork-changes}
+# ForgeU1 更改 {#forgeu1-changes}
 
-[ForgeU1](https://github.com/bloodf/ForgeU1) 是 [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware) 的 `GPL-3.0-or-later` 分支。它将 Snapmaker U1 原厂固件 `2.2.0.262` 与社区补丁以及来自 `Snapmaker/u1-klipper` 和 `Snapmaker/u1-moonraker` 的反向移植组合在一起。ForgeU1 与 Snapmaker 无关联。
+[ForgeU1](https://github.com/bloodf/ForgeU1) 采用 `GPL-3.0-or-later` 许可证。它将 Snapmaker U1 原厂固件 `2.2.0.262` 与社区补丁以及来自 `Snapmaker/u1-klipper` 和 `Snapmaker/u1-moonraker` 的反向移植组合在一起。ForgeU1 与 Snapmaker 无关联。
 
-## 分支标识和构建配置 {#fork-identity-and-build-configuration}
+## 仓库和构建配置 {#repository-and-build-configuration}
 
-- **仓库**：`bloodf/ForgeU1`（由 `bloodf/SnapmakerU1-Extended-Firmware` 更名；通知见 [README.md](../README.md)、[RELEASE.md](../RELEASE.md) 和 [RELEASE.dev.md](../RELEASE.dev.md)）。
+- **仓库**：`bloodf/ForgeU1`（通知见 [README.md](../README.md)、[RELEASE.md](../RELEASE.md) 和 [RELEASE.dev.md](../RELEASE.dev.md)）。
 - **原厂基线**：`2.2.0.262`（`U1_2.2.0.262_20261207151246_upgrade.bin`，在 [vars.mk](../vars.mk) 中配置）。
 - **版本方案**：发布通过 [`scripts/next_version.sh`](../scripts/next_version.sh) 和 [`scripts/generate_changelog.py`](../scripts/generate_changelog.py) 遵循语义化版本（`vMAJOR.MINOR.PATCH`，从 `v1.0.0` 开始，[vars.mk](../vars.mk) 中 `FORGEU1_VERSION` 的默认值），忽略旧版上游 `*-paxx12-*` 标签。手动滚动预览使用 `v<next>-develop-<sha>`，拉取请求使用 `v<next>-pr<num>`。`GET /firmware-config/api/capabilities` 保留 `"fork": "bloodf"` 和 `"codename": "bloodf"`，以兼容 `u1control`。
-- **OTA 更新**：每个构建都将 `https://github.com/bloodf/ForgeU1`（[vars.mk](../vars.mk) 中的 `FORK_SOURCE_URL`）嵌入 `/etc/FIRMWARE_SOURCE_URL`，并在构建和启动时拒绝上游 `paxx12` 升级镜像。已刷入 `bloodf/SnapmakerU1-Extended-Firmware` 的现有打印机仍可下载 `bloodf/ForgeU1` 发布资源。固件配置中的 **Firmware Upgrade Channel** 默认为 `auto`（发布构建为 `stable`，滚动构建为 `rolling`），支持 `testing` 和 `none`，刷写前验证仓库前缀、构建配置、大小和 SHA-256 校验和，并使用仅允许 HTTPS 重定向的 `/usr/local/bin/curl`。[安装指南](install.md)中的 USB 本地更新仍可用。
-- **Cloudflare Pages 保护**：[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) 限定为 `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`，因此分支推送不会运行上游文档部署。
-- **上游同步模型**：通过 `git merge upstream/develop` 集成上游更改，在上游提交之上保留分支标识文件和移植的 PR 分支。
+- **OTA 更新**：每个构建都将 `https://github.com/bloodf/ForgeU1`（[vars.mk](../vars.mk) 中的 `FORK_SOURCE_URL`）嵌入 `/etc/FIRMWARE_SOURCE_URL`，并在构建和启动时拒绝上游 `paxx12` 升级镜像。固件配置中的 **Firmware Upgrade Channel** 默认为 `auto`（发布构建为 `stable`，滚动构建为 `rolling`），支持 `testing` 和 `none`，刷写前验证仓库前缀、构建配置、大小和 SHA-256 校验和，并使用仅允许 HTTPS 重定向的 `/usr/local/bin/curl`。[安装指南](install.md)中的 USB 本地更新仍可用。
+- **Cloudflare Pages 保护**：[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) 限定为 `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`，因此 ForgeU1 的推送不会运行上游文档部署。
+- **上游同步模型**：通过 `git merge upstream/develop` 集成上游更改，在上游提交之上保留 ForgeU1 标识文件和移植的 PR 分支。
 
 ## ForgeU1 develop {#forgeu1-develop}
 
@@ -85,7 +85,7 @@ title: "分支更改"
 
 ## 已集成的上游拉取请求 {#integrated-upstream-pull-requests}
 
-这些上游拉取请求已集成到分支 `develop` 中。所有 Klipper、`fluidd.cfg` 和 Moonraker 补丁均已针对原厂 `2.2.0` 源码进行试运行验证。日常使用前仍需在打印机上测试。
+这些上游拉取请求已集成到 ForgeU1 的 `develop` 中。所有 Klipper、`fluidd.cfg` 和 Moonraker 补丁均已针对原厂 `2.2.0` 源码进行试运行验证。日常使用前仍需在打印机上测试。
 
 | PR | 标题 | 备注 |
 |---|---|---|
@@ -120,14 +120,14 @@ title: "分支更改"
 | `#763` | `Park safely when pausing a print-by-object job` | 重新移植到原厂 `2.2.0` `fluidd.cfg`：`INNER_PAUSE` 避开较高的已完成物体，`INNER_RESUME` 先移动 `XY`。 |
 | `#1043` | `Add a skew correction guide for extended/klipper/` | 参见[歪斜校正](skew_correction.md)。 |
 | `#1052` | `Print start: make the start steps work from any slicer` | `02-extruders-used-from-file.patch`。这三项设置在打印过程中不可更改。参见[打印开始步骤](tweaks.md#print-start-steps)。 |
-| `#1054` | `feat: add SWITCH_PRINT_EXTRUDER to move a running print to another toolhead` | 新增覆盖层 `43-feature-switch-print-extruder`。未包含该 PR 中固定 Pushraker 版本的提交（本分支已提供 `0.4.10`）。参见[打印中切换工具头](switch_print_extruder.md)。 |
-| `#1056` | `Add a backup toolhead for stuck and empty spools` | 新增覆盖层 `44-feature-backup-toolhead`，默认禁用。本分支会忽略 `SWITCH_PRINT_EXTRUDER` 引起的暂停，并安全处理恢复文件。参见[备用工具头](backup_toolhead.md)。 |
+| `#1054` | `feat: add SWITCH_PRINT_EXTRUDER to move a running print to another toolhead` | 新增覆盖层 `43-feature-switch-print-extruder`。未包含该 PR 中固定 Pushraker 版本的提交（ForgeU1 已提供 `0.4.10`）。参见[打印中切换工具头](switch_print_extruder.md)。 |
+| `#1056` | `Add a backup toolhead for stuck and empty spools` | 新增覆盖层 `44-feature-backup-toolhead`，默认禁用。ForgeU1 会忽略 `SWITCH_PRINT_EXTRUDER` 引起的暂停，并安全处理恢复文件。参见[备用工具头](backup_toolhead.md)。 |
 | `OpenRFID#43` | `Runtime: don't drop a read request that arrives during export` | `07-runtime-keep-read-request-during-export.patch` |
 | `OpenRFID#38` | `OpenSpool: read alpha as decimal number or hex string` | `08-openspool-numeric-alpha.patch`，变基到渐变补丁 `05`。 |
 
 ## 面向上游的修复（`wave-3`） {#upstream-targeted-fixes-wave-3}
 
-这些分支直接基于 `upstream/develop`（`7a94b56a`），并已集成到分支 `develop`：
+这些分支直接基于 `upstream/develop`（`7a94b56a`），并已集成到 ForgeU1 的 `develop`：
 
 | 问题 / 分支 | 摘要 | 集成说明 |
 |---|---|---|
@@ -157,7 +157,7 @@ title: "分支更改"
 | 摄像头 | `camera-internal-stream-mode` | 内置摄像头串流模式（`webrtc` / `h264` / `mjpeg`） | `webrtc` |
 | 摄像头（链接） | `internal-camera-controls`、`usb-camera-controls` | `/webcam/control`、`/webcam2/control` | — |
 | 服务（操作） | `restart-cameras` | 重启摄像头串流 | — |
-| 集成 | `fork-firmware-upgrade` | 分支固件更新（GitHub）（`none` / `stable` / `rolling`） | `none` |
+| 集成 | `fork-firmware-upgrade` | 固件更新（GitHub）（`none` / `stable` / `rolling`） | `none` |
 | 升级（操作） | `fork-firmware-upgrade-check`、`fork-firmware-upgrade-install` | 检查并安装 GitHub 发布更新 | — |
 | 集成 | `spoolman_mirror_location` | 镜像 Spoolman 位置（现在可见，可选 `PRINTER_NAME`） | `disabled` |
 | 集成 | `spoolman_duplicate_uid_guard` | 重复 UID 保护（`#694`） | `true` |
@@ -271,7 +271,7 @@ title: "分支更改"
 - **SpoolLink 标签缺失时清除（`#1034`）**：**Clear Spool When Tag Missing**（`[spoolman] clear_missing_card`，默认 `true`）。
 - **刷写恢复文档（`#1037`）**：将 `37437566` 拣选到[安装指南](install.md)。
 - **SSH 主机密钥（`30-feature-ssh`）**：拒绝符号链接的 Ed25519 主机密钥，并强制执行 `root:root` 和 `0600`。
-- **仅分支固件更新**：构建和启动钩子拒绝上游镜像，`fork_upgrade` 默认为 `auto`。参见[固件升级](firmware_upgrade.md)。
+- **仅限 ForgeU1 的固件更新**：构建和启动钩子拒绝上游镜像，`fork_upgrade` 默认为 `auto`。参见[固件升级](firmware_upgrade.md)。
 - **拆分模块化固件更新（`04-modular-updates`）**：在精确匹配的 `BASE_VERSION` 上只读挂载层、仅数据的应用覆盖、两次未确认启动后回滚，以及 USB 恢复清理。参见[拆分模块化固件更新](modular_updates.md)。
 
 ## Snapmaker U1 Studio 界面、离线帮助文档和 Fluidd/Mainsail 主题 {#snapmaker-u1-studio-ui-offline-help-docs-and-fluiddmainsail-themes}
@@ -289,7 +289,7 @@ title: "分支更改"
 
 ## 打印机安全验证清单 {#printer-safety-verification-checklist}
 
-将分支构建用于日常打印前，请在测试打印机上完成这些检查。
+将 ForgeU1 构建用于日常打印前，请在测试打印机上完成这些检查。
 
 ### 待完成的 1.2.0 检查 {#pending-120-checks}
 

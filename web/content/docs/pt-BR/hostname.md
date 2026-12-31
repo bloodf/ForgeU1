@@ -6,7 +6,7 @@ title: "Nome de host da impressora"
 
 A impressora pode enviar ao roteador o nome de host original (`U1`), o nome configurado da impressora ou um nome personalizado ao solicitar um endereço IP (DHCP). A maioria dos roteadores domésticos adiciona esse nome ao DNS local para que você acesse a impressora por um endereço como `http://workshop-u1.home.lan` em vez do endereço IP.
 
-Por padrão, este fork usa **Original (U1)** para manter o comportamento do firmware original até você ativar nomes de host automáticos ou personalizados no Firmware Config.
+Por padrão, o ForgeU1 usa **Original (U1)** para manter o comportamento do firmware original até você ativar nomes de host automáticos ou personalizados no Firmware Config.
 
 ## Modos {#modes}
 

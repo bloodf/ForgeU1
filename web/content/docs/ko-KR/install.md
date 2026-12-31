@@ -49,7 +49,7 @@ USB 드라이브를 사용해 Snapmaker U1에 ForgeU1을 설치합니다.
 
 ## 기존 설치 업데이트 {#updating-existing-installations}
 
-ForgeU1 빌드는 `/etc/FIRMWARE_SOURCE_URL`에 `https://github.com/bloodf/ForgeU1`을 포함하며 업스트림 Snapmaker 및 `paxx12`의 OTA 업데이트 확인을 차단합니다. 기존 `bloodf/SnapmakerU1-Extended-Firmware` URL로 플래시한 프린터도 `bloodf/ForgeU1` 릴리스 파일을 다운로드할 수 있습니다. 펌웨어 설정에서 업데이트하는 방법은 다음과 같습니다.
+ForgeU1 빌드는 `/etc/FIRMWARE_SOURCE_URL`에 `https://github.com/bloodf/ForgeU1`을 포함하며 업스트림 Snapmaker 및 `paxx12`의 OTA 업데이트 확인을 차단합니다. 펌웨어 설정에서 업데이트하는 방법은 다음과 같습니다.
 
 1. `http://<printer-ip>/firmware-config/`을 열고 **개요** 또는 **업데이트 및 백업**으로 이동하세요.
 2. 같은 기본 OS에서 약 8–15 MB의 레이어 업데이트를 받으려면 **모듈 업데이트 확인**을 클릭하세요. 전체 `.bin` 이미지가 필요하면 **펌웨어 업그레이드 확인**을 클릭하세요. 기본값은 `auto`이며 릴리스 빌드에서는 `stable`, 롤링 빌드에서는 `rolling`를 사용합니다.

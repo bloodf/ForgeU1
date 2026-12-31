@@ -6,7 +6,7 @@ title: Printer Hostname
 
 The printer can send either the stock hostname (`U1`), its configured printer name, or a custom name to your router when requesting an IP address (DHCP). Most home routers add that hostname to local DNS so you can reach the printer at an address like `http://workshop-u1.home.lan` instead of its IP address.
 
-By default, this fork uses **Stock (U1)** so behavior matches stock firmware until you enable automatic or custom hostnames in Firmware Config.
+By default, ForgeU1 uses **Stock (U1)** so behavior matches stock firmware until you enable automatic or custom hostnames in Firmware Config.
 
 ## Modes
 

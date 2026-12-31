@@ -6,7 +6,7 @@ title: "Nombre de host de la impresora"
 
 La impresora puede enviar a tu router el nombre de host original (`U1`), el nombre de impresora configurado o un nombre personalizado al solicitar una dirección IP (DHCP). La mayoría de routers domésticos añaden ese nombre de host al DNS local, de modo que puedes acceder a la impresora mediante una dirección como `http://workshop-u1.home.lan` en lugar de su dirección IP.
 
-De forma predeterminada, esta bifurcación utiliza **Stock (U1)** para que el comportamiento coincida con el firmware original hasta que actives nombres de host automáticos o personalizados en Firmware Config.
+De forma predeterminada, ForgeU1 utiliza **Stock (U1)** para que el comportamiento coincida con el firmware original hasta que actives nombres de host automáticos o personalizados en Firmware Config.
 
 ## Modos {#modes}
 

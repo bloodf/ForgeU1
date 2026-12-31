@@ -6,7 +6,7 @@ title: "Nom d’hôte de l’imprimante"
 
 Lors d’une demande d’adresse IP (DHCP), l’imprimante peut envoyer au routeur le nom d’hôte d’origine (`U1`), son nom configuré ou un nom personnalisé. La plupart des routeurs domestiques ajoutent ce nom au DNS local pour que vous puissiez accéder à l’imprimante à une adresse telle que `http://workshop-u1.home.lan` au lieu de son adresse IP.
 
-Par défaut, ce fork utilise **Stock (U1)** afin de conserver le comportement du firmware d’origine jusqu’à l’activation des noms d’hôte automatiques ou personnalisés dans Firmware Config.
+Par défaut, ForgeU1 utilise **Stock (U1)** afin de conserver le comportement du firmware d’origine jusqu’à l’activation des noms d’hôte automatiques ou personnalisés dans Firmware Config.
 
 ## Modes {#modes}
 

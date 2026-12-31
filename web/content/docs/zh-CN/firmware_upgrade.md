@@ -8,7 +8,7 @@ ForgeU1 通过 Firmware Config 直接从 [`bloodf/ForgeU1`](https://github.com/b
 
 ## ForgeU1 GitHub Releases 更新 {#forgeu1-github-releases-updates}
 
-`bloodf/ForgeU1` 的每个构建（本地、拉取请求、滚动和发行版）均在 `/etc/FIRMWARE_SOURCE_URL` 中嵌入 `https://github.com/bloodf/ForgeU1`，省略 `/etc/FIRMWARE_UPGRADE_URL`，并在构建时（`01_store_version.sh`）和启动时（`10-firmware-imposter.sh`）拒绝上游 `paxx12` 镜像 URL。使用旧版 `bloodf/SnapmakerU1-Extended-Firmware` 来源 URL 刷写的现有打印机仍可从 `bloodf/ForgeU1` 下载经验证的发行资源。
+`bloodf/ForgeU1` 的每个构建（本地、拉取请求、滚动和发行版）均在 `/etc/FIRMWARE_SOURCE_URL` 中嵌入 `https://github.com/bloodf/ForgeU1`，省略 `/etc/FIRMWARE_UPGRADE_URL`，并在构建时（`01_store_version.sh`）和启动时（`10-firmware-imposter.sh`）拒绝上游 `paxx12` 镜像 URL。
 
 在 Firmware Config 的**集成 → 固件升级通道**下配置通道，设置存储在 `extended/extended2.cfg` 中：
 

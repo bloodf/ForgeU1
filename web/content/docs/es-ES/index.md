@@ -8,7 +8,7 @@ title: "ForgeU1"
 
 [ForgeU1](https://github.com/bloodf/ForgeU1) es firmware personalizado modular de código abierto para la impresora 3D Snapmaker U1 de 4 cabezales, basado en `2.2.0.262` original. La documentación está disponible en [forgeu1.vercel.app](https://forgeu1.vercel.app).
 
-ForgeU1 es una bifurcación de [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware) con licencia `GPL-3.0-or-later`. ForgeU1 es independiente y no está afiliado a Snapmaker.
+ForgeU1 se distribuye bajo la licencia `GPL-3.0-or-later`. ForgeU1 es independiente y no está afiliado a Snapmaker.
 
 ![ForgeU1 Firmware Config Studio](screenshots/firmware-config.png)
 

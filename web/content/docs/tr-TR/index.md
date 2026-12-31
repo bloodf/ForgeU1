@@ -8,7 +8,7 @@ title: "ForgeU1"
 
 [ForgeU1](https://github.com/bloodf/ForgeU1), dört baskı kafalı Snapmaker U1 3B yazıcı için orijinal `2.2.0.262` tabanlı, açık kaynaklı ve modüler bir özel aygıt yazılımıdır. Belgeler [forgeu1.vercel.app](https://forgeu1.vercel.app) adresinde yayımlanır.
 
-ForgeU1, `GPL-3.0-or-later` lisansıyla dağıtılan [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware) projesinin bir çatalıdır. ForgeU1 bağımsızdır ve Snapmaker ile bağlantısı yoktur.
+ForgeU1, `GPL-3.0-or-later` lisansıyla dağıtılır. ForgeU1 bağımsızdır ve Snapmaker ile bağlantısı yoktur.
 
 ![ForgeU1 Aygıt Yazılımı Yapılandırması Studio](screenshots/firmware-config.png)
 

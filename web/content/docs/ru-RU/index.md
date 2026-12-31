@@ -8,7 +8,7 @@ title: "ForgeU1"
 
 [ForgeU1](https://github.com/bloodf/ForgeU1) — открытая модульная прошивка для 3D-принтера Snapmaker U1 с четырьмя печатающими головками, основанная на заводской прошивке `2.2.0.262`. Документация доступна на [forgeu1.vercel.app](https://forgeu1.vercel.app).
 
-ForgeU1 — форк [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware) с лицензией `GPL-3.0-or-later`. ForgeU1 — независимый проект, не связанный со Snapmaker.
+ForgeU1 распространяется по лицензии `GPL-3.0-or-later`. ForgeU1 — независимый проект, не связанный со Snapmaker.
 
 ![Настройки прошивки ForgeU1 в интерфейсе Studio](screenshots/firmware-config.png)
 

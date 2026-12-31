@@ -8,7 +8,7 @@ ForgeU1 atualiza diretamente dos lançamentos do [`bloodf/ForgeU1`](https://gith
 
 ## Atualizações pelos lançamentos do ForgeU1 no GitHub {#forgeu1-github-releases-updates}
 
-Toda compilação de `bloodf/ForgeU1` (local, pull request, contínua e lançamento) incorpora `https://github.com/bloodf/ForgeU1` em `/etc/FIRMWARE_SOURCE_URL`, omite `/etc/FIRMWARE_UPGRADE_URL` e recusa URLs de espelho `paxx12` originais na compilação (`01_store_version.sh`) e na inicialização (`10-firmware-imposter.sh`). Impressoras existentes gravadas com a URL de origem legada `bloodf/SnapmakerU1-Extended-Firmware` ainda podem baixar arquivos de lançamento verificados de `bloodf/ForgeU1`.
+Toda compilação de `bloodf/ForgeU1` (local, pull request, contínua e lançamento) incorpora `https://github.com/bloodf/ForgeU1` em `/etc/FIRMWARE_SOURCE_URL`, omite `/etc/FIRMWARE_UPGRADE_URL` e recusa URLs de espelho `paxx12` originais na compilação (`01_store_version.sh`) e na inicialização (`10-firmware-imposter.sh`).
 
 Configure o canal em **Integrações → Canal de atualização de firmware** no Firmware Config, armazenado em `extended/extended2.cfg`:
 

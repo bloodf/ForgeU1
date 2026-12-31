@@ -1,21 +1,21 @@
 ---
-title: "Çatallamadaki değişiklikler"
+title: "ForgeU1'deki değişiklikler"
 ---
 
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
-# Çatallamadaki değişiklikler {#fork-changes}
+# ForgeU1'deki değişiklikler {#forgeu1-changes}
 
-[ForgeU1](https://github.com/bloodf/ForgeU1), [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware) projesinin `GPL-3.0-or-later` çatallamasıdır. Stok Snapmaker U1 aygıt yazılımı `2.2.0.262` sürümünü topluluk yamalarıyla ve `Snapmaker/u1-klipper` ile `Snapmaker/u1-moonraker` projelerinden eski sürüme uyarlanan değişikliklerle birleştirir. ForgeU1'in Snapmaker ile bağı yoktur.
+[ForgeU1](https://github.com/bloodf/ForgeU1), `GPL-3.0-or-later` lisansıyla dağıtılır. Stok Snapmaker U1 aygıt yazılımı `2.2.0.262` sürümünü topluluk yamalarıyla ve `Snapmaker/u1-klipper` ile `Snapmaker/u1-moonraker` projelerinden eski sürüme uyarlanan değişikliklerle birleştirir. ForgeU1'in Snapmaker ile bağı yoktur.
 
-## Çatallamanın kimliği ve derleme yapılandırması {#fork-identity-and-build-configuration}
+## Depo ve derleme yapılandırması {#repository-and-build-configuration}
 
-- **Depo**: `bloodf/ForgeU1` (önceki adı `bloodf/SnapmakerU1-Extended-Firmware`; duyurular [README.md](../README.md), [RELEASE.md](../RELEASE.md) ve [RELEASE.dev.md](../RELEASE.dev.md) dosyalarında).
+- **Depo**: `bloodf/ForgeU1` (duyurular [README.md](../README.md), [RELEASE.md](../RELEASE.md) ve [RELEASE.dev.md](../RELEASE.dev.md) dosyalarında).
 - **Temel stok sürüm**: `2.2.0.262` (`U1_2.2.0.262_20261207151246_upgrade.bin`, [vars.mk](../vars.mk) dosyasında yapılandırılır).
 - **Sürüm şeması**: Sürümler, [`scripts/next_version.sh`](../scripts/next_version.sh) ve [`scripts/generate_changelog.py`](../scripts/generate_changelog.py) üzerinden Semantik Sürümlemeyi izler (`vMAJOR.MINOR.PATCH`, başlangıç `v1.0.0`, [vars.mk](../vars.mk) dosyasındaki `FORGEU1_VERSION` varsayılanı). Kaynaktaki eski `*-paxx12-*` etiketleri dikkate alınmaz. Elle başlatılan sürekli önizlemeler `v<next>-develop-<sha>`, çekme istekleri ise `v<next>-pr<num>` kullanır. `GET /firmware-config/api/capabilities`, `u1control` ile uyumluluk için `"fork": "bloodf"` ve `"codename": "bloodf"` değerlerini korur.
-- **OTA güncellemeleri**: Her derleme, `https://github.com/bloodf/ForgeU1` değerini ([vars.mk](../vars.mk) dosyasındaki `FORK_SOURCE_URL`) `/etc/FIRMWARE_SOURCE_URL` içine yerleştirir ve derleme ile açılış sırasında kaynak `paxx12` güncelleme yansılarını reddeder. `bloodf/SnapmakerU1-Extended-Firmware` yüklü mevcut yazıcılar, `bloodf/ForgeU1` sürüm dosyalarını indirmeye devam edebilir. Aygıt Yazılımı Yapılandırması'ndaki **Aygıt yazılımı güncelleme kanalı** varsayılan olarak `auto` değerini kullanır (sürüm derlemelerinde `stable`, sürekli derlemelerde `rolling`). `testing` ve `none` seçeneklerini destekler, yüklemeden önce depo önekini, derleme profilini, boyutu ve SHA-256 sağlama toplamını doğrular, yalnızca HTTPS yönlendirmelerine izin vererek `/usr/local/bin/curl` kullanır. [Kurulum kılavuzu](install.md) içindeki USB ile yerel güncelleme seçeneği kullanılabilir.
-- **Cloudflare Pages koruması**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) yalnızca `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` için çalışır. Böylece çatallamaya yapılan gönderimler kaynak projenin belge dağıtımını tetiklemez.
-- **Kaynak projeyle eşitleme modeli**: Kaynaktaki değişiklikler `git merge upstream/develop` aracılığıyla alınır. Çatallamanın kimlik dosyaları ve taşınan PR dalları kaynak commit'lerin üzerinde kalır.
+- **OTA güncellemeleri**: Her derleme, `https://github.com/bloodf/ForgeU1` değerini ([vars.mk](../vars.mk) dosyasındaki `FORK_SOURCE_URL`) `/etc/FIRMWARE_SOURCE_URL` içine yerleştirir ve derleme ile açılış sırasında kaynak `paxx12` güncelleme yansılarını reddeder. Aygıt Yazılımı Yapılandırması'ndaki **Aygıt yazılımı güncelleme kanalı** varsayılan olarak `auto` değerini kullanır (sürüm derlemelerinde `stable`, sürekli derlemelerde `rolling`). `testing` ve `none` seçeneklerini destekler, yüklemeden önce depo önekini, derleme profilini, boyutu ve SHA-256 sağlama toplamını doğrular, yalnızca HTTPS yönlendirmelerine izin vererek `/usr/local/bin/curl` kullanır. [Kurulum kılavuzu](install.md) içindeki USB ile yerel güncelleme seçeneği kullanılabilir.
+- **Cloudflare Pages koruması**: [`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) yalnızca `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` için çalışır. Böylece ForgeU1'e yapılan gönderimler kaynak projenin belge dağıtımını tetiklemez.
+- **Kaynak projeyle eşitleme modeli**: Kaynaktaki değişiklikler `git merge upstream/develop` aracılığıyla alınır. ForgeU1'in kimlik dosyaları ve taşınan PR dalları kaynak commit'lerin üzerinde kalır.
 
 ## ForgeU1 develop {#forgeu1-develop}
 
@@ -85,7 +85,7 @@ SSH, önyükleme betikleri, kamera ikili dosyaları, Prometheus dışa aktarıc�
 
 ## Entegre edilen kaynak proje çekme istekleri {#integrated-upstream-pull-requests}
 
-Bu kaynak proje çekme istekleri `develop` çatallamasına alınmıştır. Tüm Klipper, `fluidd.cfg` ve Moonraker yamalarının stok `2.2.0` kaynaklarına uygulanabildiği deneme çalıştırmasıyla doğrulanmıştır. Günlük kullanımdan önce yazıcı üzerinde test gerekir.
+Bu kaynak proje çekme istekleri ForgeU1'in `develop` dalına alınmıştır. Tüm Klipper, `fluidd.cfg` ve Moonraker yamalarının stok `2.2.0` kaynaklarına uygulanabildiği deneme çalıştırmasıyla doğrulanmıştır. Günlük kullanımdan önce yazıcı üzerinde test gerekir.
 
 | PR | Başlık | Notlar |
 |---|---|---|
@@ -120,14 +120,14 @@ Bu kaynak proje çekme istekleri `develop` çatallamasına alınmıştır. Tüm 
 | `#763` | `Park safely when pausing a print-by-object job` | Stok `2.2.0` `fluidd.cfg` üzerine yeniden uyarlandı. `INNER_PAUSE`, tamamlanmış daha uzun nesnelere çarpmadan geçer ve `INNER_RESUME` önce `XY` eksenini hareket ettirir. |
 | `#1043` | `Add a skew correction guide for extended/klipper/` | Bkz. [Eksen çarpıklığı düzeltmesi](skew_correction.md). |
 | `#1052` | `Print start: make the start steps work from any slicer` | `02-extruders-used-from-file.patch`. Üç ayar baskı sırasında değiştirilemez. Bkz. [Baskı başlangıcı adımları](tweaks.md#print-start-steps). |
-| `#1054` | `feat: add SWITCH_PRINT_EXTRUDER to move a running print to another toolhead` | Yeni overlay `43-feature-switch-print-extruder`. PR'ın Pushraker sürümünü sabitleyen commit'i alınmadı (fork zaten `0.4.10` içeriyor). Bkz. [Baskı sırasında baskı kafası değiştirme](switch_print_extruder.md). |
-| `#1056` | `Add a backup toolhead for stuck and empty spools` | Yeni overlay `44-feature-backup-toolhead`, varsayılan olarak devre dışıdır. Fork, `SWITCH_PRINT_EXTRUDER` komutunun duraklatmasını yok sayar ve geri yükleme dosyasını korur. Bkz. [Yedek baskı kafası](backup_toolhead.md). |
+| `#1054` | `feat: add SWITCH_PRINT_EXTRUDER to move a running print to another toolhead` | Yeni overlay `43-feature-switch-print-extruder`. PR'ın Pushraker sürümünü sabitleyen commit'i alınmadı (ForgeU1 zaten `0.4.10` içeriyor). Bkz. [Baskı sırasında baskı kafası değiştirme](switch_print_extruder.md). |
+| `#1056` | `Add a backup toolhead for stuck and empty spools` | Yeni overlay `44-feature-backup-toolhead`, varsayılan olarak devre dışıdır. ForgeU1, `SWITCH_PRINT_EXTRUDER` komutunun duraklatmasını yok sayar ve geri yükleme dosyasını korur. Bkz. [Yedek baskı kafası](backup_toolhead.md). |
 | `OpenRFID#43` | `Runtime: don't drop a read request that arrives during export` | `07-runtime-keep-read-request-during-export.patch` |
 | `OpenRFID#38` | `OpenSpool: read alpha as decimal number or hex string` | `08-openspool-numeric-alpha.patch`, `05` renk geçişi yaması temel alınarak yeniden uygulandı. |
 
 ## Kaynak projeye yönelik düzeltmeler (`wave-3`) {#upstream-targeted-fixes-wave-3}
 
-Bu dallar doğrudan `upstream/develop` (`7a94b56a`) üzerine kuruludur ve `develop` çatallamasına entegre edilmiştir:
+Bu dallar doğrudan `upstream/develop` (`7a94b56a`) üzerine kuruludur ve ForgeU1'in `develop` dalına entegre edilmiştir:
 
 | Sorun / Dal | Özet | Entegrasyon notları |
 |---|---|---|
@@ -157,7 +157,7 @@ Bu dallar doğrudan `upstream/develop` (`7a94b56a`) üzerine kuruludur ve `devel
 | Kamera | `camera-internal-stream-mode` | Dahili kamera yayın modu (`webrtc` / `h264` / `mjpeg`) | `webrtc` |
 | Kamera (bağlantılar) | `internal-camera-controls`, `usb-camera-controls` | `/webcam/control`, `/webcam2/control` | — |
 | Hizmetler (işlem) | `restart-cameras` | Kamera yayınlarını yeniden başlat | — |
-| Entegrasyonlar | `fork-firmware-upgrade` | Çatallamanın aygıt yazılımı güncellemeleri (GitHub) (`none` / `stable` / `rolling`) | `none` |
+| Entegrasyonlar | `fork-firmware-upgrade` | Aygıt yazılımı güncellemeleri (GitHub) (`none` / `stable` / `rolling`) | `none` |
 | Yükseltmeler (işlemler) | `fork-firmware-upgrade-check`, `fork-firmware-upgrade-install` | GitHub sürüm güncellemesini denetle ve kur | — |
 | Entegrasyonlar | `spoolman_mirror_location` | Spoolman konumunu eşitle (artık görünür, `PRINTER_NAME` isteğe bağlı) | `disabled` |
 | Entegrasyonlar | `spoolman_duplicate_uid_guard` | Yinelenen UID koruması (`#694`) | `true` |
@@ -271,7 +271,7 @@ Giderilen diğer sorunlar: `#981` (Aygıt Yazılımı Yapılandırması'nda bell
 - **SpoolLink'te eksik etiket için atama temizleme (`#1034`)**: **Etiket yoksa makara atamasını temizle** (`[spoolman] clear_missing_card`, varsayılan `true`).
 - **Aygıt yazılımı yükleme kurtarma belgeleri (`#1037`)**: `37437566` değişikliğini seçerek [Kurulum kılavuzu](install.md) içine alır.
 - **SSH ana bilgisayar anahtarları (`30-feature-ssh`)**: Sembolik bağlantı olan Ed25519 ana bilgisayar anahtarını reddeder, `root:root` ve `0600` koşullarını zorunlu kılar.
-- **Yalnızca çatallamadan aygıt yazılımı güncellemesi**: Derlemeler ve açılış kancası kaynak projenin yansılarını reddeder. `fork_upgrade` varsayılan olarak `auto` kullanır. Bkz. [Aygıt yazılımını yükseltme](firmware_upgrade.md).
+- **Yalnızca ForgeU1'den aygıt yazılımı güncellemesi**: Derlemeler ve açılış kancası kaynak projenin yansılarını reddeder. `fork_upgrade` varsayılan olarak `auto` kullanır. Bkz. [Aygıt yazılımını yükseltme](firmware_upgrade.md).
 - **Ayrılmış modüler aygıt yazılımı güncellemeleri (`04-modular-updates`)**: Katmanlar, tam eşleşen bir `BASE_VERSION` üzerinde salt okunur olarak bağlanır. Uygulama geçersiz kılmaları yalnızca veri içerir. Onaylanmamış 2 açılıştan sonra önceki sürüme dönülür. USB ile kurtarma, güncelleme kalıntılarını temizler. Bkz. [Ayrılmış modüler aygıt yazılımı güncellemeleri](modular_updates.md).
 
 ## Snapmaker U1 Studio arayüzü, çevrimdışı yardım belgeleri ve Fluidd/Mainsail temaları {#snapmaker-u1-studio-ui-offline-help-docs-and-fluiddmainsail-themes}
@@ -289,7 +289,7 @@ Giderilen diğer sorunlar: `#981` (Aygıt Yazılımı Yapılandırması'nda bell
 
 ## Yazıcı güvenliği doğrulama listesi {#printer-safety-verification-checklist}
 
-Çatallamanın bir derlemesini günlük kullanımda kullanmadan önce bu kontrolleri bir test yazıcısında tamamlayın.
+Bir ForgeU1 derlemesini günlük kullanımda kullanmadan önce bu kontrolleri bir test yazıcısında tamamlayın.
 
 ### 1.2.0 için bekleyen kontroller {#pending-120-checks}
 

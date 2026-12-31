@@ -8,7 +8,7 @@ title: "ForgeU1"
 
 [ForgeU1](https://github.com/bloodf/ForgeU1) היא קושחה מותאמת, מודולרית ובקוד פתוח למדפסת התלת־ממד Snapmaker U1 בעלת ארבעה ראשי הדפסה. היא מבוססת על `2.2.0.262` המקורי. התיעוד זמין ב־[forgeu1.vercel.app](https://forgeu1.vercel.app).
 
-ForgeU1 הוא מזלג של [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware) ברישיון `GPL-3.0-or-later`. ‏ForgeU1 הוא פרויקט עצמאי שאינו משויך ל־Snapmaker.
+ForgeU1 מופץ ברישיון `GPL-3.0-or-later`. ‏ForgeU1 הוא פרויקט עצמאי שאינו משויך ל־Snapmaker.
 
 ![הגדרות קושחת ForgeU1 בממשק Studio](screenshots/firmware-config.png)
 

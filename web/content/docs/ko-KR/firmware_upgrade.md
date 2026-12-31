@@ -8,7 +8,7 @@ ForgeU1은 펌웨어 설정을 통해 [`bloodf/ForgeU1`](https://github.com/bloo
 
 ## ForgeU1 GitHub Releases 업데이트 {#forgeu1-github-releases-updates}
 
-모든 `bloodf/ForgeU1` 빌드(로컬, 풀 리퀘스트, 롤링 및 릴리스)는 `/etc/FIRMWARE_SOURCE_URL`에 `https://github.com/bloodf/ForgeU1`를 포함하고 `/etc/FIRMWARE_UPGRADE_URL`는 제외합니다. 빌드 시(`01_store_version.sh`)와 부팅 시(`10-firmware-imposter.sh`)에 업스트림 `paxx12` 미러 URL을 거부합니다. 기존 `bloodf/SnapmakerU1-Extended-Firmware` 소스 URL로 플래시한 프린터도 `bloodf/ForgeU1`에서 검증된 릴리스 파일을 다운로드할 수 있습니다.
+모든 `bloodf/ForgeU1` 빌드(로컬, 풀 리퀘스트, 롤링 및 릴리스)는 `/etc/FIRMWARE_SOURCE_URL`에 `https://github.com/bloodf/ForgeU1`를 포함하고 `/etc/FIRMWARE_UPGRADE_URL`는 제외합니다. 빌드 시(`01_store_version.sh`)와 부팅 시(`10-firmware-imposter.sh`)에 업스트림 `paxx12` 미러 URL을 거부합니다.
 
 펌웨어 설정의 **연동 → 펌웨어 업그레이드 채널**에서 채널을 설정하세요. 설정은 `extended/extended2.cfg`에 저장됩니다.
 

@@ -8,7 +8,7 @@ ForgeU1 מתעדכן ישירות מ־GitHub Releases של [`bloodf/ForgeU1`](ht
 
 ## עדכונים דרך GitHub Releases של ForgeU1 {#forgeu1-github-releases-updates}
 
-כל גרסה של `bloodf/ForgeU1` (בנייה מקומית, בקשת משיכה, גרסה מתגלגלת וגרסת שחרור) כוללת את `https://github.com/bloodf/ForgeU1` ב־`/etc/FIRMWARE_SOURCE_URL`, משמיטה את `/etc/FIRMWARE_UPGRADE_URL` ודוחה כתובות של אתרי מראה של `paxx12` במעלה הזרם בזמן הבנייה (`01_store_version.sh`) ובזמן האתחול (`10-firmware-imposter.sh`). מדפסות קיימות שנצרבו עם כתובת המקור הישנה `bloodf/SnapmakerU1-Extended-Firmware` עדיין יכולות להוריד קובצי גרסה שאומתו מ־`bloodf/ForgeU1`.
+כל גרסה של `bloodf/ForgeU1` (בנייה מקומית, בקשת משיכה, גרסה מתגלגלת וגרסת שחרור) כוללת את `https://github.com/bloodf/ForgeU1` ב־`/etc/FIRMWARE_SOURCE_URL`, משמיטה את `/etc/FIRMWARE_UPGRADE_URL` ודוחה כתובות של אתרי מראה של `paxx12` במעלה הזרם בזמן הבנייה (`01_store_version.sh`) ובזמן האתחול (`10-firmware-imposter.sh`).
 
 הגדירו את הערוץ תחת **שילובים ← ערוץ שדרוג הקושחה** בהגדרות הקושחה. ההגדרה נשמרת ב־`extended/extended2.cfg`:
 

@@ -6,7 +6,7 @@ title: "Hostname des Druckers"
 
 Wenn der Drucker per DHCP eine IP-Adresse anfordert, kann er dem Router den werkseitigen Hostnamen (`U1`), den eingestellten Druckernamen oder einen eigenen Namen übermitteln. Die meisten Heimrouter übernehmen den Hostnamen ins lokale DNS. So erreichst du den Drucker unter einer Adresse wie `http://workshop-u1.home.lan`, ohne seine IP-Adresse zu kennen.
 
-Dieser Fork verwendet standardmäßig **Werkseinstellung (U1)**. Das Verhalten entspricht damit der Originalfirmware, bis du in Firmware Config einen automatischen oder eigenen Hostnamen einstellst.
+ForgeU1 verwendet standardmäßig **Werkseinstellung (U1)**. Das Verhalten entspricht damit der Originalfirmware, bis du in Firmware Config einen automatischen oder eigenen Hostnamen einstellst.
 
 ## Modi {#modes}
 

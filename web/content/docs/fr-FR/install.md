@@ -49,7 +49,7 @@ Après l'installation, l'imprimante redémarre automatiquement.
 
 ## Mise à jour des installations existantes {#updating-existing-installations}
 
-Les builds ForgeU1 intègrent `https://github.com/bloodf/ForgeU1` dans `/etc/FIRMWARE_SOURCE_URL` et bloquent les vérifications OTA de Snapmaker upstream et de `paxx12`. Les imprimantes existantes flashées avec l'ancienne URL `bloodf/SnapmakerU1-Extended-Firmware` peuvent aussi télécharger les fichiers de release `bloodf/ForgeU1`. Pour mettre à jour depuis Firmware Config :
+Les builds ForgeU1 intègrent `https://github.com/bloodf/ForgeU1` dans `/etc/FIRMWARE_SOURCE_URL` et bloquent les vérifications OTA de Snapmaker upstream et de `paxx12`. Pour mettre à jour depuis Firmware Config :
 
 1. Ouvrez `http://<printer-ip>/firmware-config/` et accédez à **Vue d'ensemble** ou **Mises à jour et sauvegarde**.
 2. Cliquez sur **Rechercher une mise à jour modulaire** pour les mises à jour de couche de ~8–15 MB sur le même système de base, ou sur **Rechercher une mise à niveau du firmware** pour une image `.bin` complète (utilise `auto` par défaut : `stable` sur les builds de release, `rolling` sur les builds continues).

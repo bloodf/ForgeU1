@@ -49,7 +49,7 @@ USB メモリーから Snapmaker U1 に ForgeU1 をインストールします�
 
 ## インストール済み環境の更新 {#updating-existing-installations}
 
-ForgeU1 ビルドは `https://github.com/bloodf/ForgeU1` を `/etc/FIRMWARE_SOURCE_URL` に埋め込み、上流の Snapmaker と `paxx12` の OTA 更新チェックをブロックします。従来の `bloodf/SnapmakerU1-Extended-Firmware` URL を使うファームウェアを書き込んだプリンターでも、`bloodf/ForgeU1` のリリースアセットをダウンロードできます。Firmware Config から更新するには、次の手順を実行します。
+ForgeU1 ビルドは `https://github.com/bloodf/ForgeU1` を `/etc/FIRMWARE_SOURCE_URL` に埋め込み、上流の Snapmaker と `paxx12` の OTA 更新チェックをブロックします。Firmware Config から更新するには、次の手順を実行します。
 
 1. `http://<printer-ip>/firmware-config/` を開き、**概要** または **更新とバックアップ** に移動します。
 2. 同じベース OS 上で約 8～15 MB のレイヤーを更新するには **モジュールの更新を確認** をクリックします。完全な `.bin` イメージを確認するには **ファームウェアの更新を確認** をクリックします。初期設定では `auto` が使われます。リリースビルドでは `stable`、継続更新ビルドでは `rolling` です。

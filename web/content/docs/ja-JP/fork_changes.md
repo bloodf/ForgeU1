@@ -1,21 +1,21 @@
 ---
-title: "フォークでの変更"
+title: "ForgeU1 での変更"
 ---
 
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
-# フォークでの変更 {#fork-changes}
+# ForgeU1 での変更 {#forgeu1-changes}
 
-[ForgeU1](https://github.com/bloodf/ForgeU1) は [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware) の `GPL-3.0-or-later` フォークです。純正の Snapmaker U1 ファームウェア `2.2.0.262` に、コミュニティのパッチと `Snapmaker/u1-klipper` および `Snapmaker/u1-moonraker` からのバックポートを組み合わせています。ForgeU1 は Snapmaker と提携していません。
+[ForgeU1](https://github.com/bloodf/ForgeU1) は `GPL-3.0-or-later` でライセンスされています。純正の Snapmaker U1 ファームウェア `2.2.0.262` に、コミュニティのパッチと `Snapmaker/u1-klipper` および `Snapmaker/u1-moonraker` からのバックポートを組み合わせています。ForgeU1 は Snapmaker と提携していません。
 
-## フォークの識別情報とビルド設定 {#fork-identity-and-build-configuration}
+## リポジトリとビルド設定 {#repository-and-build-configuration}
 
-- **リポジトリ**：`bloodf/ForgeU1`（旧名 `bloodf/SnapmakerU1-Extended-Firmware`。[README.md](../README.md)、[RELEASE.md](../RELEASE.md)、[RELEASE.dev.md](../RELEASE.dev.md) に記載）。
+- **リポジトリ**：`bloodf/ForgeU1`（[README.md](../README.md)、[RELEASE.md](../RELEASE.md)、[RELEASE.dev.md](../RELEASE.dev.md) に記載）。
 - **ベースの純正ファームウェア**：`2.2.0.262`（`U1_2.2.0.262_20261207151246_upgrade.bin`。[vars.mk](../vars.mk) で設定）。
 - **バージョン規則**：リリースは [`scripts/next_version.sh`](../scripts/next_version.sh) と [`scripts/generate_changelog.py`](../scripts/generate_changelog.py) を使い、セマンティックバージョニング（`vMAJOR.MINOR.PATCH`、`v1.0.0` から開始、既定値は [vars.mk](../vars.mk) の `FORGEU1_VERSION`）に従います。上流の旧 `*-paxx12-*` タグは無視します。手動のローリングプレビューには `v<next>-develop-<sha>`、プルリクエストには `v<next>-pr<num>` を使います。`GET /firmware-config/api/capabilities` は `u1control` との互換性のために `"fork": "bloodf"` と `"codename": "bloodf"` を維持します。
-- **OTA 更新**：すべてのビルドは `https://github.com/bloodf/ForgeU1`（[vars.mk](../vars.mk) の `FORK_SOURCE_URL`）を `/etc/FIRMWARE_SOURCE_URL` に埋め込み、ビルド時と起動時に上流の `paxx12` 更新ミラーを拒否します。`bloodf/SnapmakerU1-Extended-Firmware` を書き込み済みのプリンターでは引き続き `bloodf/ForgeU1` のリリースファイルをダウンロードできます。ファームウェア設定の**ファームウェア更新チャンネル**は既定で `auto`（リリースビルドでは `stable`、ローリングビルドでは `rolling`）を使い、`testing` と `none` に対応します。書き込み前にリポジトリの接頭辞、ビルドプロファイル、サイズ、SHA-256 チェックサムを検証します。`/usr/local/bin/curl` のリダイレクト先は HTTPS に限定されます。[インストールガイド](install.md)にある USB でのローカル更新も利用できます。
-- **Cloudflare Pages の実行制限**：[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) は `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` に限定されるため、フォークへのプッシュで上流のドキュメントがデプロイされることはありません。
-- **上流との同期方式**：`git merge upstream/develop` で上流の変更を取り込みます。フォークの識別情報を持つファイルと取り込み済みの PR ブランチは、上流のコミットの上に重ねます。
+- **OTA 更新**：すべてのビルドは `https://github.com/bloodf/ForgeU1`（[vars.mk](../vars.mk) の `FORK_SOURCE_URL`）を `/etc/FIRMWARE_SOURCE_URL` に埋め込み、ビルド時と起動時に上流の `paxx12` 更新ミラーを拒否します。ファームウェア設定の**ファームウェア更新チャンネル**は既定で `auto`（リリースビルドでは `stable`、ローリングビルドでは `rolling`）を使い、`testing` と `none` に対応します。書き込み前にリポジトリの接頭辞、ビルドプロファイル、サイズ、SHA-256 チェックサムを検証します。`/usr/local/bin/curl` のリダイレクト先は HTTPS に限定されます。[インストールガイド](install.md)にある USB でのローカル更新も利用できます。
+- **Cloudflare Pages の実行制限**：[`.github/workflows/cloudflare_pages.yaml`](../.github/workflows/cloudflare_pages.yaml) は `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` に限定されるため、ForgeU1 へのプッシュで上流のドキュメントがデプロイされることはありません。
+- **上流との同期方式**：`git merge upstream/develop` で上流の変更を取り込みます。ForgeU1 の識別情報を持つファイルと取り込み済みの PR ブランチは、上流のコミットの上に重ねます。
 
 ## ForgeU1 develop {#forgeu1-develop}
 
@@ -85,7 +85,7 @@ SSH、起動スクリプト、カメラのバイナリ、Prometheus エクスポ
 
 ## 取り込んだ上流のプルリクエスト {#integrated-upstream-pull-requests}
 
-以下の上流プルリクエストは、フォークの `develop` に取り込まれています。Klipper、`fluidd.cfg`、Moonraker の全パッチについて、純正 `2.2.0` のソースに対するドライランで適用を確認しました。日常的に使う前に、プリンター実機でのテストが必要です。
+以下の上流プルリクエストは、ForgeU1 の `develop` に取り込まれています。Klipper、`fluidd.cfg`、Moonraker の全パッチについて、純正 `2.2.0` のソースに対するドライランで適用を確認しました。日常的に使う前に、プリンター実機でのテストが必要です。
 
 | PR | タイトル | 備考 |
 |---|---|---|
@@ -120,14 +120,14 @@ SSH、起動スクリプト、カメラのバイナリ、Prometheus エクスポ
 | `#763` | `Park safely when pausing a print-by-object job` | 純正の `2.2.0` `fluidd.cfg` に移植し直しました。`INNER_PAUSE` は背の高い造形済みの部品を避け、`INNER_RESUME` は先に `XY` を動かします。 |
 | `#1043` | `Add a skew correction guide for extended/klipper/` | [直交度補正](skew_correction.md)を参照してください。 |
 | `#1052` | `Print start: make the start steps work from any slicer` | `02-extruders-used-from-file.patch`。3 つの設定は造形中は変更できません。[印刷開始時の手順](tweaks.md#print-start-steps)を参照してください。 |
-| `#1054` | `feat: add SWITCH_PRINT_EXTRUDER to move a running print to another toolhead` | 新しいオーバーレイ `43-feature-switch-print-extruder`。PR の Pushraker 固定コミットは含めていません（このフォークはすでに `0.4.10` を同梱しています）。参照：[印刷中のツールヘッド切り替え](switch_print_extruder.md)。 |
-| `#1056` | `Add a backup toolhead for stuck and empty spools` | 新しいオーバーレイ `44-feature-backup-toolhead`。デフォルトでは無効です。このフォークでは `SWITCH_PRINT_EXTRUDER` による一時停止を無視し、復元ファイルを安全に扱います。参照：[予備ツールヘッド](backup_toolhead.md)。 |
+| `#1054` | `feat: add SWITCH_PRINT_EXTRUDER to move a running print to another toolhead` | 新しいオーバーレイ `43-feature-switch-print-extruder`。PR の Pushraker 固定コミットは含めていません（ForgeU1 はすでに `0.4.10` を同梱しています）。参照：[印刷中のツールヘッド切り替え](switch_print_extruder.md)。 |
+| `#1056` | `Add a backup toolhead for stuck and empty spools` | 新しいオーバーレイ `44-feature-backup-toolhead`。デフォルトでは無効です。ForgeU1 では `SWITCH_PRINT_EXTRUDER` による一時停止を無視し、復元ファイルを安全に扱います。参照：[予備ツールヘッド](backup_toolhead.md)。 |
 | `OpenRFID#43` | `Runtime: don't drop a read request that arrives during export` | `07-runtime-keep-read-request-during-export.patch` |
 | `OpenRFID#38` | `OpenSpool: read alpha as decimal number or hex string` | `08-openspool-numeric-alpha.patch`。グラデーションのパッチ `05` にリベースしました。 |
 
 ## 上流向けの修正（`wave-3`） {#upstream-targeted-fixes-wave-3}
 
-以下のブランチは `upstream/develop`（`7a94b56a`）を直接ベースとし、フォークの `develop` に取り込まれています。
+以下のブランチは `upstream/develop`（`7a94b56a`）を直接ベースとし、ForgeU1 の `develop` に取り込まれています。
 
 | Issue / ブランチ | 概要 | 取り込み時の備考 |
 |---|---|---|
@@ -157,7 +157,7 @@ SSH、起動スクリプト、カメラのバイナリ、Prometheus エクスポ
 | カメラ | `camera-internal-stream-mode` | 内蔵カメラの配信モード（`webrtc` / `h264` / `mjpeg`） | `webrtc` |
 | カメラ（リンク） | `internal-camera-controls`、`usb-camera-controls` | `/webcam/control`、`/webcam2/control` | — |
 | サービス（操作） | `restart-cameras` | カメラ配信を再起動 | — |
-| 連携 | `fork-firmware-upgrade` | フォークのファームウェア更新（GitHub）（`none` / `stable` / `rolling`） | `none` |
+| 連携 | `fork-firmware-upgrade` | ファームウェア更新（GitHub）（`none` / `stable` / `rolling`） | `none` |
 | 更新（操作） | `fork-firmware-upgrade-check`、`fork-firmware-upgrade-install` | GitHub リリースの更新を確認してインストール | — |
 | 連携 | `spoolman_mirror_location` | Spoolman の保管場所を同期（設定に表示、任意の `PRINTER_NAME`） | `disabled` |
 | 連携 | `spoolman_duplicate_uid_guard` | UID の重複防止（`#694`） | `true` |
@@ -271,7 +271,7 @@ Snapmaker 上流から取り込まなかった変更は、`u1-fluidd`（`1.36.2`
 - **SpoolLink でタグのないスプールの割り当てを解除（`#1034`）**：**タグがない場合にスプールの割り当てを解除**（`[spoolman] clear_missing_card`、既定値 `true`）。
 - **ファームウェア書き込みの復旧手順（`#1037`）**：[インストールガイド](install.md)に `37437566` を取り込みました。
 - **SSH ホスト鍵（`30-feature-ssh`）**：シンボリックリンクの Ed25519 ホスト鍵を拒否し、`root:root` と `0600` を強制します。
-- **フォーク専用のファームウェア更新**：ビルドと起動フックは上流ミラーを拒否します。`fork_upgrade` の既定値は `auto` です。[ファームウェアの更新](firmware_upgrade.md)を参照してください。
+- **ForgeU1 専用のファームウェア更新**：ビルドと起動フックは上流ミラーを拒否します。`fork_upgrade` の既定値は `auto` です。[ファームウェアの更新](firmware_upgrade.md)を参照してください。
 - **モジュール分割ファームウェア更新（`04-modular-updates`）**：完全に一致する `BASE_VERSION` 上でレイヤーを読み取り専用でマウントします。アプリの上書きはデータのみに限定し、未確認の起動が 2 回続くとロールバックします。USB 復旧ではレイヤーをクリーンアップします。[モジュール分割ファームウェア更新](modular_updates.md)を参照してください。
 
 ## Snapmaker U1 Studio の画面、オフラインヘルプ、Fluidd と Mainsail のテーマ {#snapmaker-u1-studio-ui-offline-help-docs-and-fluiddmainsail-themes}
@@ -289,7 +289,7 @@ Snapmaker 上流から取り込まなかった変更は、`u1-fluidd`（`1.36.2`
 
 ## プリンターの安全確認チェックリスト {#printer-safety-verification-checklist}
 
-フォークのビルドを日常的に使い始める前に、テスト用プリンターで以下の確認を行ってください。
+ForgeU1 のビルドを日常的に使い始める前に、テスト用プリンターで以下の確認を行ってください。
 
 ### 1.2.0 の未確認項目 {#pending-120-checks}
 

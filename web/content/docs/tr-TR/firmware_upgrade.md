@@ -8,7 +8,7 @@ ForgeU1, Aygıt Yazılımı Yapılandırması üzerinden doğrudan [`bloodf/Forg
 
 ## ForgeU1 GitHub Releases güncellemeleri {#forgeu1-github-releases-updates}
 
-`bloodf/ForgeU1` için tüm derlemeler (yerel, çekme isteği, sürekli geliştirme ve sürüm) `https://github.com/bloodf/ForgeU1` öğesini `/etc/FIRMWARE_SOURCE_URL` içine ekler, `/etc/FIRMWARE_UPGRADE_URL` öğesini dahil etmez ve ana projeye ait `paxx12` ayna URL'lerini derleme sırasında (`01_store_version.sh`) ve açılışta (`10-firmware-imposter.sh`) reddeder. Önceki `bloodf/SnapmakerU1-Extended-Firmware` kaynak URL'siyle aygıt yazılımı yüklenmiş yazıcılar `bloodf/ForgeU1` üzerinden doğrulanmış sürüm dosyalarını indirmeye devam edebilir.
+`bloodf/ForgeU1` için tüm derlemeler (yerel, çekme isteği, sürekli geliştirme ve sürüm) `https://github.com/bloodf/ForgeU1` öğesini `/etc/FIRMWARE_SOURCE_URL` içine ekler, `/etc/FIRMWARE_UPGRADE_URL` öğesini dahil etmez ve ana projeye ait `paxx12` ayna URL'lerini derleme sırasında (`01_store_version.sh`) ve açılışta (`10-firmware-imposter.sh`) reddeder.
 
 Aygıt Yazılımı Yapılandırması'nda **Entegrasyonlar → Aygıt Yazılımı Güncelleme Kanalı** altında kanalı ayarlayın. Ayar `extended/extended2.cfg` dosyasına kaydedilir:
 

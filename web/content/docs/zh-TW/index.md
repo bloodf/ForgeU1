@@ -8,7 +8,7 @@ title: "ForgeU1"
 
 [ForgeU1](https://github.com/bloodf/ForgeU1) 是適用於 Snapmaker U1 四工具頭 3D 印表機的開源模組化自訂韌體，以原廠 `2.2.0.262` 為基礎。文件發布於 [forgeu1.vercel.app](https://forgeu1.vercel.app)。
 
-ForgeU1 是 [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware) 的分支，採用 `GPL-3.0-or-later` 授權。ForgeU1 獨立運作，與 Snapmaker 無關。
+ForgeU1 採用 `GPL-3.0-or-later` 授權。ForgeU1 獨立運作，與 Snapmaker 無關。
 
 ![ForgeU1 韌體設定工作室](screenshots/firmware-config.png)
 

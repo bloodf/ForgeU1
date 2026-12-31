@@ -6,7 +6,7 @@ title: "Nome de anfitrião da impressora"
 
 A impressora pode enviar ao router o nome de anfitrião original (`U1`), o nome da impressora configurado ou um nome personalizado ao pedir um endereço IP (DHCP). A maioria dos routers domésticos adiciona esse nome ao DNS local, permitindo aceder à impressora num endereço como `http://workshop-u1.home.lan` em vez do endereço IP.
 
-Por predefinição, este fork usa **Stock (U1)** para que o comportamento corresponda ao firmware original até ativar nomes automáticos ou personalizados no Firmware Config.
+Por predefinição, o ForgeU1 usa **Stock (U1)** para que o comportamento corresponda ao firmware original até ativar nomes automáticos ou personalizados no Firmware Config.
 
 ## Modos {#modes}
 
