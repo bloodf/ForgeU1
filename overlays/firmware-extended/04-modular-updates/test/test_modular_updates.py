@@ -534,7 +534,7 @@ class ExtendedModuleTests(unittest.TestCase):
         body = "\n".join([
             "## Notice",
             "",
-            "> **Fork notice**: ForgeU1 `v1.1.0`",
+            "> **ForgeU1 notice**: ForgeU1 `v1.1.0`",
             "",
             "> **Warning**: Use at your own risk.",
             ">",
@@ -573,7 +573,7 @@ class ExtendedModuleTests(unittest.TestCase):
         self.assertEqual(
             em.extract_release_notes(body),
             [
-                "**Fork notice**: ForgeU1 `v1.1.0`",
+                "**ForgeU1 notice**: ForgeU1 `v1.1.0`",
                 "**Warning**: Use at your own risk.",
                 "Reproduce problems on stock firmware.",
                 "**This release has not been tested on a physical Snapmaker U1.** See the hardware checklist.",

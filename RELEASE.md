@@ -30,7 +30,7 @@ Join the [Snapmaker Discord](https://discord.com/invite/snapmaker-official-10865
 
 ## Support and attribution
 
-ForgeU1 is forked from [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware) and retains upstream credit under `GPL-3.0-or-later`. See [HEROES.md](https://github.com/bloodf/ForgeU1/blob/main/HEROES.md) for upstream and community contributors.
+ForgeU1 is licensed under `GPL-3.0-or-later`. See [HEROES.md](https://github.com/bloodf/ForgeU1/blob/main/HEROES.md) for contributors.
 
 - Documentation: [https://forgeu1.vercel.app/docs](https://forgeu1.vercel.app/docs)
 - Releases and issues: [https://github.com/bloodf/ForgeU1](https://github.com/bloodf/ForgeU1)
@@ -44,7 +44,7 @@ ForgeU1 is forked from [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](htt
 
 <!-- CHANGELOG_NOTICE_PLACEHOLDER -->
 
-> **Fork notice**: ForgeU1 `v{{VERSION}}` (`https://forgeu1.vercel.app`) is a `GPL-3.0-or-later` fork of `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` hosted at `https://github.com/bloodf/ForgeU1`, based on stock Snapmaker U1 firmware `{{BASE_VERSION}}`. Updates pull from `bloodf/ForgeU1` GitHub Releases via Firmware Config (default `auto`: tracks `stable` on release builds and `rolling` on rolling builds; USB Local Update also remains available). Printers flashed with the legacy `bloodf/SnapmakerU1-Extended-Firmware` source URL remain compatible with `bloodf/ForgeU1` release downloads. Upstream Snapmaker and `paxx12` OTA checks remain blocked. Report ForgeU1 issues to `bloodf/ForgeU1`, not upstream.
+> **ForgeU1 notice**: ForgeU1 `v{{VERSION}}` (`https://forgeu1.vercel.app`) is based on stock Snapmaker U1 firmware `{{BASE_VERSION}}`. Updates come from `bloodf/ForgeU1` GitHub Releases through Firmware Config (default `auto`: tracks `stable` on release builds and `rolling` on rolling builds). USB Local Update also works. Snapmaker and `paxx12` OTA checks are blocked. Report issues to `bloodf/ForgeU1`.
 
 > **Warning**: While installing custom firmware does not automatically void the product warranty, any damage caused by or attributable to the installation or use of custom firmware is not covered under warranty. Use at your own risk. See [Snapmaker Terms of Use](https://www.snapmaker.com/terms-of-use) for details.
 >

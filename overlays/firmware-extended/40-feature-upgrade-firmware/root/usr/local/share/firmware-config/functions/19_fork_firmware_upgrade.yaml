@@ -72,7 +72,7 @@ quick_actions:
     items:
       fork-firmware-upgrade-check:
         label: Check for Firmware Upgrade
-        description: Query this fork's GitHub Releases on the selected channel and show release notes if a newer build is available.
+        description: Query ForgeU1 GitHub Releases on the selected channel and show release notes if a newer build is available.
         if_config: {section: components, key: fork_upgrade, default: auto, not: none}
         if_cmd: "[ ! -e /etc/FIRMWARE_UPGRADE_URL ] && [ -s /etc/FIRMWARE_SOURCE_URL ]"
         cmd:
@@ -83,13 +83,13 @@ quick_actions:
 
       fork-firmware-upgrade-install:
         label: Install Firmware Upgrade
-        description: Download the checked firmware upgrade from this fork's GitHub Releases, verify its size and SHA256 checksum, and install it.
+        description: Download the checked firmware upgrade from ForgeU1 GitHub Releases, verify its size and SHA256 checksum, and install it.
         if_cmd: "[ -s /run/fork-upgrade/pending.json ]"
-        confirm: "Download and install the fork firmware upgrade now? The printer will reboot when finished."
+        confirm: "Download and install the firmware upgrade now? The printer will reboot when finished."
         block_while_printing: true
         cmd:
           - python3
           - /usr/local/bin/fork-firmware-upgrade.py
           - install
         stop_token: "upgrade soc finish, prepare to reboot"
-        message: "Installing fork firmware upgrade..."
+        message: "Installing firmware upgrade..."

@@ -6,7 +6,7 @@ import { Header, Brand } from "@/components/header";
 import { getDocs, getSearchIndex } from "@/lib/docs";
 import { defaultLocale, locales, localizedPath, type Locale } from "@/lib/i18n";
 import Link from "next/link";
-import { repo, upstream, releases, siteUrl } from "@/lib/site";
+import { repo, releases, siteUrl } from "@/lib/site";
 import "../globals.css";
 import "../reader.css";
 
@@ -78,8 +78,7 @@ export function SiteLayout({ children, locale }: { children: React.ReactNode; lo
             </div>
             <div className="credits">
               <span>
-                {messages.footerForked.split(/(\{author\}|\{license\})/).map((part, i) =>
-                  part === "{author}" ? <a key={i} href={upstream}>@paxx12</a> :
+                {messages.footerLicense.split(/(\{license\})/).map((part, i) =>
                   part === "{license}" ? <a key={i} href={repo + "/blob/develop/LICENSE"}>GPL-3.0-or-later</a> : part)}
               </span>
               <span>{messages.footerPhotos}</span>

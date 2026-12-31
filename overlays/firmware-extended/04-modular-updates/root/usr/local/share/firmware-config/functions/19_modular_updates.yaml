@@ -8,7 +8,7 @@ settings:
       modular-updates:
         label: Modular Updates (Layer & Apps)
         description: >-
-          Allow updating the extended feature layer and standalone app manifests from this fork's GitHub Releases without reflashing a full firmware image.
+          Allow updating the extended feature layer and standalone app manifests from ForgeU1 GitHub Releases without reflashing a full firmware image.
         help_url: https://forgeu1.vercel.app/docs/modular_updates
         get_cmd:
           - bash
@@ -49,7 +49,7 @@ quick_actions:
         cmd:
           - /usr/local/bin/extended-module
           - check
-        message: "Checking fork releases for modular layer and app updates..."
+        message: "Checking ForgeU1 releases for modular layer and app updates..."
 
       modular-layer-install:
         label: Install Modular Extended Layer

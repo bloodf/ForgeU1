@@ -133,7 +133,7 @@ class GenerateChangelogTests(unittest.TestCase):
         notice = out.index("## Notice")
         self.assertGreater(notice, out.index("<!-- CHECKSUMS_PLACEHOLDER -->"))
         self.assertGreater(out.index("- **Install the full Base.**"), notice)
-        self.assertLess(out.index("- Not tested."), out.index("> **Fork notice**"))
+        self.assertLess(out.index("- Not tested."), out.index("> **ForgeU1 notice**"))
         self.assertNotIn("CHANGELOG_NOTICE_PLACEHOLDER", out)
 
     def test_cli_filters_merges_and_ignores_legacy_tags(self):
