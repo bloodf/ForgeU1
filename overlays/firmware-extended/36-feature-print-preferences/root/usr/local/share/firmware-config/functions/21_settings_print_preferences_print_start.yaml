@@ -7,8 +7,9 @@ settings:
     items:
       print_start_toolhead_check:
         label: Toolhead Check at Print Start
+        block_while_printing: true
         description: Picks up each toolhead that the print uses once before the print starts, about 5 seconds each. Your slicer must call SM_PRINT_CHECK_SWITCH_EXTRUDER.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/tweaks#print-start-steps
+        help_url: https://forgeu1.vercel.app/docs/tweaks#print-start-steps
         get_cmd:
           - bash
           - -c
@@ -37,8 +38,9 @@ settings:
         default: enabled
       print_start_load:
         label: Load Filament at Print Start
+        block_while_printing: true
         description: Loads the filament that is in the feeder but not in the toolhead, for each toolhead that the print uses. Your slicer must call SM_PRINT_AUTO_FEED. Loading a new spool when you resume after a runout is not affected.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/tweaks#print-start-steps
+        help_url: https://forgeu1.vercel.app/docs/tweaks#print-start-steps
         get_cmd:
           - bash
           - -c
@@ -67,8 +69,9 @@ settings:
         default: enabled
       print_start_purge:
         label: Purge at First Use
+        block_while_printing: true
         description: Purges 20 mm of filament and wipes the nozzle the first time a print uses a toolhead, about 15 seconds each. When disabled, the nozzle also does not heat up and cool down for it before the print. Your slicer must call SM_PRINT_PREEXTRUDE_FILAMENT.
-        help_url: http://snapmakeru1-extended-firmware.pages.dev/tweaks#print-start-steps
+        help_url: https://forgeu1.vercel.app/docs/tweaks#print-start-steps
         get_cmd:
           - bash
           - -c

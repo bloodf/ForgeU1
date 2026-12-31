@@ -318,7 +318,7 @@ OrcaSlicer's U1 profiles call three commands of the stock firmware at the start 
 
 OrcaSlicer's mixed `0.4+0.6 nozzle` profile does not have these commands. Copy the start and change filament G-code from the 0.4 mm profile to use them.
 
-Each command has a setting under **Settings → Print Preferences**, on by default:
+Each command has a setting under **Settings → Print Preferences**, on by default. Blocked while a print is active.
 
 | Setting | Off |
 |---|---|
