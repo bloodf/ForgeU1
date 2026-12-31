@@ -71,6 +71,7 @@ Rejoignez le [Discord Snapmaker](https://discord.com/invite/snapmaker-official-1
 - [Chauffage d'enceinte Panda Breath](panda_breath.md) - Intégration du chauffage d'enceinte et filtre à air BIQU Panda Breath 300 W via `heater_generic` de Klipper
 - [Alimentateurs de filament](filament_feeders.md) - Sélection de la configuration des alimentateurs, dont un préchargement de filament plus long pour [BIQU PopStation mini](filament_feeders.md#biqu-popstation-mini), sans modifier `filament_feed.py` ou `printer.cfg` à la main
 - [Contournement d'une tête défectueuse](faulty_toolhead.md) - Contournement temporaire d'une thermistance de tête défaillante pour continuer à utiliser les autres têtes
+- [Changer de tête pendant l’impression](switch_print_extruder.md) - Transférez à la main une impression en cours vers une autre tête avec `SWITCH_PRINT_EXTRUDER`
 - [Prise en charge des tags RFID de filament](design/rfid.md) - Prise en charge des NTAG213/215/216 pour le [format OpenSpool](design/openspool.md)
 - [Détection alternative du filament](design/rfid.md#enabling-openrfid) - Implémentations de détection alternatives avec prise en charge étendue des bobines et tags Bambu, Creality, Anycubic et autres
 - [Intégration Spoolman](spoolman.md) - Synchronisation automatique des métadonnées du filament et suivi des bobines via Spoolman, avec identification par ID de bobine ou UID de carte RFID, et [applications communautaires compagnons](spoolman.md#apps) pour étiqueter et lier les bobines

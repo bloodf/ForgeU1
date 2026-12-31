@@ -71,6 +71,7 @@ Unisciti al [Discord Snapmaker](https://discord.com/invite/snapmaker-official-10
 - [Riscaldatore camera Panda Breath](panda_breath.md) - Integrazione del riscaldatore camera e filtro dell'aria BIQU Panda Breath da 300 W tramite `heater_generic` di Klipper
 - [Alimentatori di filamento](filament_feeders.md) - Selezione della configurazione degli alimentatori, incluso un precaricamento più lungo per [BIQU PopStation mini](filament_feeders.md#biqu-popstation-mini) senza modificare manualmente `filament_feed.py` o `printer.cfg`
 - [Esclusione testina guasta](faulty_toolhead.md) - Esclusione temporanea di un termistore guasto per continuare a usare le altre testine
+- [Cambiare testina durante la stampa](switch_print_extruder.md) - Sposta manualmente una stampa in corso su un'altra testina con `SWITCH_PRINT_EXTRUDER`
 - [Supporto tag RFID per filamento](design/rfid.md) - Supporto NTAG213/215/216 per il [formato OpenSpool](design/openspool.md)
 - [Rilevamento filamento alternativo](design/rfid.md#enabling-openrfid) - Implementazioni di rilevamento alternative con supporto esteso a bobine e tag Bambu, Creality, Anycubic e altri
 - [Integrazione Spoolman](spoolman.md) - Sincronizzazione automatica dei metadati del filamento e tracciamento delle bobine tramite Spoolman, con identificazione per ID o UID della scheda RFID e [app complementari della comunità](spoolman.md#apps) per etichettare e collegare le bobine

@@ -71,6 +71,7 @@ ForgeU1 — форк [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](https
 - [Нагреватель камеры Panda Breath](panda_breath.md) — интеграция нагревателя камеры мощностью 300 Вт и воздушного фильтра BIQU Panda Breath через `heater_generic` в Klipper
 - [Устройства подачи филамента](filament_feeders.md) — выбор устройства подачи, в том числе увеличение длины предварительной подачи для [BIQU PopStation mini](filament_feeders.md#biqu-popstation-mini) без ручного редактирования `filament_feed.py` или `printer.cfg`
 - [Обход неисправной печатающей головки](faulty_toolhead.md) — временный обход одного неисправного термистора, чтобы продолжить печать остальными головками
+- [Смена головки во время печати](switch_print_extruder.md) — ручной перенос текущей печати на другую головку с помощью `SWITCH_PRINT_EXTRUDER`
 - [Поддержка меток RFID для филамента](design/rfid.md) — поддержка NTAG213/215/216 в [формате OpenSpool](design/openspool.md)
 - [Альтернативное распознавание филамента](design/rfid.md#enabling-openrfid) — альтернативные способы распознавания с расширенной поддержкой катушек и меток Bambu, Creality, Anycubic и других производителей
 - [Интеграция Spoolman](spoolman.md) — автоматическая синхронизация сведений о филаменте и отслеживание катушек через Spoolman с поиском по ID катушки или UID карты RFID. Для маркировки и привязки катушек доступны [приложения сообщества](spoolman.md#apps)

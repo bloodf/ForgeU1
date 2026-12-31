@@ -71,6 +71,7 @@ Entre no [Discord da Snapmaker](https://discord.com/invite/snapmaker-official-10
 - [Aquecedor de câmara Panda Breath](panda_breath.md) - Integração do aquecedor de câmara e filtro de ar BIQU Panda Breath de 300 W pelo Klipper `heater_generic`
 - [Alimentadores de filamento](filament_feeders.md) - Seleção da configuração dos alimentadores, incluindo pré-carga de filamento mais longa para [BIQU PopStation mini](filament_feeders.md#biqu-popstation-mini) sem editar `filament_feed.py` ou `printer.cfg` manualmente
 - [Desvio de cabeça de impressão com defeito](faulty_toolhead.md) - Desvio temporário para um termistor de cabeça de impressão com defeito para que as outras cabeças continuem utilizáveis
+- [Trocar de cabeça durante a impressão](switch_print_extruder.md) - Passe manualmente uma impressão em andamento para outra cabeça com `SWITCH_PRINT_EXTRUDER`
 - [Suporte a tags RFID de filamento](design/rfid.md) - Suporte a NTAG213/215/216 para o [formato OpenSpool](design/openspool.md)
 - [Detecção alternativa de filamento](design/rfid.md#enabling-openrfid) - Implementações alternativas de detecção com suporte estendido a carretéis e tags da Bambu, Creality, Anycubic e outras
 - [Integração Spoolman](spoolman.md) - Sincronização automática de metadados de filamento e acompanhamento de carretéis pelo Spoolman, identificando carretéis por ID ou UID de cartão RFID, com [aplicativos complementares da comunidade](spoolman.md#apps) para identificar e vincular carretéis

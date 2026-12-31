@@ -71,6 +71,7 @@ ForgeU1 kullanan diğer kişilerle tanışmak, deneyimlerinizi paylaşmak ve yar
 - [Panda Breath kabin ısıtıcısı](panda_breath.md) - Klipper `heater_generic` ile 300 W BIQU Panda Breath kabin ısıtıcısı ve hava filtresi entegrasyonu
 - [Filament besleyiciler](filament_feeders.md) - Besleyici düzenini seçin. `filament_feed.py` veya `printer.cfg` dosyasını elle düzenlemeden [BIQU PopStation mini](filament_feeders.md#biqu-popstation-mini) için daha uzun filament ön yüklemesi kullanın
 - [Arızalı baskı kafasını devre dışı bırakma](faulty_toolhead.md) - Diğer baskı kafalarını kullanmaya devam etmek için bir kafanın arızalı termistörünü geçici olarak devre dışı bırakın
+- [Baskı sırasında baskı kafası değiştirme](switch_print_extruder.md) - `SWITCH_PRINT_EXTRUDER` ile devam eden bir baskıyı elle başka bir baskı kafasına taşıyın
 - [RFID filament etiketi desteği](design/rfid.md) - [OpenSpool biçimi](design/openspool.md) için NTAG213/215/216 desteği
 - [Alternatif filament algılama](design/rfid.md#enabling-openrfid) - Bambu, Creality, Anycubic ve diğer üreticiler için genişletilmiş makara ve etiket desteği sunan alternatif algılama yöntemleri
 - [Spoolman entegrasyonu](spoolman.md) - Spoolman ile otomatik filament meta verisi eşitleme ve makara takibi. Makaraları kimlik veya RFID kart UID'siyle bulun ve [topluluğun yardımcı uygulamalarıyla](spoolman.md#apps) etiketleyip bağlayın

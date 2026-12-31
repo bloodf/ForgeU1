@@ -120,6 +120,7 @@ Poniższe pull requesty z projektu źródłowego zintegrowano z forkiem `develop
 | `#763` | `Park safely when pausing a print-by-object job` | Ponownie przeniesiono na fabryczne `2.2.0` `fluidd.cfg`: `INNER_PAUSE` omija wyższe ukończone obiekty, a `INNER_RESUME` najpierw przesuwa `XY`. |
 | `#1043` | `Add a skew correction guide for extended/klipper/` | Zobacz [Korekcja odchylenia osi](skew_correction.md). |
 | `#1052` | `Print start: make the start steps work from any slicer` | `02-extruders-used-from-file.patch`. Te trzy ustawienia są zablokowane podczas druku. Zobacz [Kroki na starcie wydruku](tweaks.md#print-start-steps). |
+| `#1054` | `feat: add SWITCH_PRINT_EXTRUDER to move a running print to another toolhead` | Nowa nakładka `43-feature-switch-print-extruder`. Pominięto commit PR przypinający Pushraker (fork ma już `0.4.10`). Zobacz [Zmiana głowicy w trakcie druku](switch_print_extruder.md). |
 | `OpenRFID#43` | `Runtime: don't drop a read request that arrives during export` | `07-runtime-keep-read-request-during-export.patch` |
 | `OpenRFID#38` | `OpenSpool: read alpha as decimal number or hex string` | `08-openspool-numeric-alpha.patch` przeniesiono na bazę poprawki gradientu `05`. |
 

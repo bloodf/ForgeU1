@@ -120,6 +120,7 @@ SSH, 부팅 스크립트, 카메라 바이너리, Prometheus 내보내기 도구
 | `#763` | `Park safely when pausing a print-by-object job` | 순정 `2.2.0` `fluidd.cfg`에 다시 이식했습니다. `INNER_PAUSE`는 더 높은 완성 개체를 피하고 `INNER_RESUME`은 `XY`을 먼저 이동합니다. |
 | `#1043` | `Add a skew correction guide for extended/klipper/` | [직각도 보정](skew_correction.md)을 참고하세요. |
 | `#1052` | `Print start: make the start steps work from any slicer` | `02-extruders-used-from-file.patch`. 세 설정은 출력 중에는 변경할 수 없습니다. [출력 시작 단계](tweaks.md#print-start-steps)를 참고하세요. |
+| `#1054` | `feat: add SWITCH_PRINT_EXTRUDER to move a running print to another toolhead` | 새 오버레이 `43-feature-switch-print-extruder`. PR의 Pushraker 고정 커밋은 제외했습니다(포크는 이미 `0.4.10`을 포함합니다). 참고: [출력 중 툴헤드 전환](switch_print_extruder.md). |
 | `OpenRFID#43` | `Runtime: don't drop a read request that arrives during export` | `07-runtime-keep-read-request-during-export.patch` |
 | `OpenRFID#38` | `OpenSpool: read alpha as decimal number or hex string` | `08-openspool-numeric-alpha.patch`을 그라데이션 패치 `05` 위에 리베이스했습니다. |
 

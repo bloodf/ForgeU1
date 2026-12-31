@@ -120,6 +120,7 @@ title: "分支變更"
 | `#763` | `Park safely when pausing a print-by-object job` | 重新移植至原廠 `2.2.0` `fluidd.cfg`：`INNER_PAUSE` 會避開較高的已完成物件，`INNER_RESUME` 會先移動 `XY`。 |
 | `#1043` | `Add a skew correction guide for extended/klipper/` | 請參閱[歪斜校正](skew_correction.md)。 |
 | `#1052` | `Print start: make the start steps work from any slicer` | `02-extruders-used-from-file.patch`。這三項設定在列印進行中無法變更。請參閱[列印開始步驟](tweaks.md#print-start-steps)。 |
+| `#1054` | `feat: add SWITCH_PRINT_EXTRUDER to move a running print to another toolhead` | 新增覆蓋層 `43-feature-switch-print-extruder`。未納入該 PR 中固定 Pushraker 版本的提交（本分支已提供 `0.4.10`）。請參閱[列印中切換工具頭](switch_print_extruder.md)。 |
 | `OpenRFID#43` | `Runtime: don't drop a read request that arrives during export` | `07-runtime-keep-read-request-during-export.patch` |
 | `OpenRFID#38` | `OpenSpool: read alpha as decimal number or hex string` | `08-openspool-numeric-alpha.patch`，重新套用至漸層補丁 `05`。 |
 

@@ -71,6 +71,7 @@ Docker 사용 방법은 [빌드 안내서](development.md)를 참조하세요. V
 - [Panda Breath 챔버 히터](panda_breath.md) - Klipper `heater_generic`를 통한 BIQU Panda Breath 300 W 챔버 히터와 공기 필터 연동
 - [필라멘트 공급기](filament_feeders.md) - `filament_feed.py`이나 `printer.cfg`를 직접 편집하지 않고 공급기 구성을 선택합니다. [BIQU PopStation mini](filament_feeders.md#biqu-popstation-mini)의 더 긴 필라멘트 사전 공급도 지원합니다
 - [고장 난 툴헤드 우회](faulty_toolhead.md) - 고장 난 툴헤드 서미스터 하나를 임시로 우회하여 나머지 툴헤드를 계속 사용할 수 있습니다
+- [출력 중 툴헤드 전환](switch_print_extruder.md) - `SWITCH_PRINT_EXTRUDER`로 진행 중인 출력을 수동으로 다른 툴헤드로 옮깁니다
 - [RFID 필라멘트 태그 지원](design/rfid.md) - [OpenSpool 형식](design/openspool.md)의 NTAG213/215/216 지원
 - [대체 필라멘트 감지](design/rfid.md#enabling-openrfid) - Bambu, Creality, Anycubic 등의 스풀과 태그까지 지원하는 대체 감지 방식
 - [Spoolman 연동](spoolman.md) - Spoolman으로 필라멘트 메타데이터를 자동 동기화하고 스풀을 추적합니다. 스풀 ID나 RFID 카드 UID로 식별하며 [커뮤니티 연동 앱](spoolman.md#apps)으로 태그를 붙이고 스풀과 연결할 수 있습니다
