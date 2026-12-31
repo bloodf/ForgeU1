@@ -38,7 +38,7 @@ if [ "$1" = start ]; then
                 case "$SOURCE_URL" in
                     *paxx12*) ;;
                     *)
-                        echo "Refusing upstream firmware upgrade mirror ($UPGRADE_URL) on fork build."
+                        echo "Refusing upstream firmware upgrade mirror ($UPGRADE_URL) on ForgeU1 build."
                         FIRMWARE_IMPOSTER=none
                         ;;
                 esac

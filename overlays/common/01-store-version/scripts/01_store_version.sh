@@ -51,7 +51,7 @@ fi
 if [[ -n "$FIRMWARE_UPGRADE_URL" ]]; then
   case "$FIRMWARE_UPGRADE_URL" in
     *snapmakeru1-extended-firmware.pages.dev*|*paxx12*)
-      echo "Error: Refusing upstream FIRMWARE_UPGRADE_URL '$FIRMWARE_UPGRADE_URL' in fork build." >&2
+      echo "Error: Refusing upstream FIRMWARE_UPGRADE_URL '$FIRMWARE_UPGRADE_URL' in ForgeU1 build." >&2
       exit 1
       ;;
     https://*) ;;

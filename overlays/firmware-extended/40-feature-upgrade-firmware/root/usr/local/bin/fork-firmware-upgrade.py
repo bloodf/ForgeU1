@@ -3,7 +3,7 @@
 # SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
 # SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
 
-"""Check and install fork firmware upgrades directly from GitHub Releases."""
+"""Check and install ForgeU1 firmware upgrades directly from GitHub Releases."""
 
 import argparse
 import configparser
@@ -174,7 +174,7 @@ def build_release_api_url(source_url: str, channel: str) -> str:
     elif channel == "rolling":
         url = f"https://api.github.com/repos/{owner}/{repo}/releases/tags/rolling"
     else:
-        raise UpgradeError(f"Unsupported fork firmware upgrade channel '{channel}'.")
+        raise UpgradeError(f"Unsupported firmware upgrade channel '{channel}'.")
     return validate_github_url(url, allowed_hosts=("api.github.com",))
 
 
@@ -384,7 +384,7 @@ def check_upgrade(
 
     channel = read_fork_upgrade_channel(cfg_path)
     if channel == "none":
-        raise UpgradeError("Fork firmware upgrade channel is set to Disabled.")
+        raise UpgradeError("Firmware upgrade channel is set to Disabled.")
 
     source_url = read_text_file(source_url_path)
     if not source_url:
@@ -459,7 +459,7 @@ def check_upgrade(
             print(f"  - {item}", file=out)
     print(file=out)
     print(
-        'Use "Install Fork Firmware Upgrade" to download and install this update.',
+        'Use "Install Firmware Upgrade" to download and install this update.',
         file=out,
     )
 
@@ -563,11 +563,11 @@ def install_upgrade(
             pending = json.load(f)
     except (FileNotFoundError, json.JSONDecodeError) as exc:
         raise UpgradeError(
-            'No pending fork firmware upgrade. Run "Check for Fork Firmware Upgrade" first.'
+            'No pending firmware upgrade. Run "Check for Firmware Upgrade" first.'
         ) from exc
 
     if not isinstance(pending, dict):
-        raise UpgradeError("Pending fork upgrade metadata is invalid.")
+        raise UpgradeError("Pending firmware upgrade metadata is invalid.")
 
     current_profile = read_text_file(build_profile_path)
     pending_profile = str(pending.get("profile") or "").strip()
@@ -587,11 +587,11 @@ def install_upgrade(
         )
     expected_sha256 = str(pending.get("sha256") or "").strip().lower()
     if not SHA256_RE.match(expected_sha256):
-        raise UpgradeError("Pending fork upgrade metadata has an invalid SHA256 digest.")
+        raise UpgradeError("Pending firmware upgrade metadata has an invalid SHA256 digest.")
 
     expected_size = pending.get("size")
     if not isinstance(expected_size, int) or expected_size <= 0:
-        raise UpgradeError("Pending fork upgrade metadata has an invalid file size.")
+        raise UpgradeError("Pending firmware upgrade metadata has an invalid file size.")
 
     tmp_file = f"{bin_path}.tmp"
     os.makedirs(os.path.dirname(os.path.abspath(bin_path)), exist_ok=True)
@@ -601,7 +601,7 @@ def install_upgrade(
     rc = download_fn(download_url, tmp_file)
     if rc != 0 or not os.path.isfile(tmp_file):
         remove_quiet(tmp_file)
-        raise UpgradeError("Failed to download fork firmware upgrade file.")
+        raise UpgradeError("Failed to download firmware upgrade file.")
 
     print("Verifying file size and SHA256 checksum...", file=out)
     try:
@@ -632,7 +632,7 @@ def install_upgrade(
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
-        description="Check and install fork firmware upgrades from GitHub Releases."
+        description="Check and install ForgeU1 firmware upgrades from GitHub Releases."
     )
     parser.add_argument("action", choices=("check", "install"))
     args = parser.parse_args(argv)
