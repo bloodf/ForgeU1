@@ -125,6 +125,17 @@ class GenerateChangelogTests(unittest.TestCase):
         self.assertIn("<!-- CHECKSUMS_PLACEHOLDER -->", out)
         self.assertNotIn("<!-- CHANGELOG_PLACEHOLDER -->", out)
 
+    def test_release_template_puts_lead_notes_in_notice_at_the_end(self):
+        template = (REPO_ROOT / "RELEASE.md").read_text(encoding="utf-8")
+        body = "- **Install the full Base.**\n- Not tested.\n\n## Features\n\n- Item"
+        out = gc.render_template(template, body, "v1.4.0", "2.2.0")
+        self.assertTrue(out.startswith("## Features\n\n- Item"))
+        notice = out.index("## Notice")
+        self.assertGreater(notice, out.index("<!-- CHECKSUMS_PLACEHOLDER -->"))
+        self.assertGreater(out.index("- **Install the full Base.**"), notice)
+        self.assertLess(out.index("- Not tested."), out.index("> **Fork notice**"))
+        self.assertNotIn("CHANGELOG_NOTICE_PLACEHOLDER", out)
+
     def test_cli_filters_merges_and_ignores_legacy_tags(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = pathlib.Path(tmp)

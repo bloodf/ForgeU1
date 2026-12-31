@@ -1,13 +1,3 @@
-## Notice
-
-> **Fork notice**: ForgeU1 `v{{VERSION}}` (`https://forgeu1.vercel.app`) is a `GPL-3.0-or-later` fork of `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` hosted at `https://github.com/bloodf/ForgeU1`, based on stock Snapmaker U1 firmware `{{BASE_VERSION}}`. Updates pull from `bloodf/ForgeU1` GitHub Releases via Firmware Config (default `auto`: tracks `stable` on release builds and `rolling` on rolling builds; USB Local Update also remains available). Printers flashed with the legacy `bloodf/SnapmakerU1-Extended-Firmware` source URL remain compatible with `bloodf/ForgeU1` release downloads. Upstream Snapmaker and `paxx12` OTA checks remain blocked. Report ForgeU1 issues to `bloodf/ForgeU1`, not upstream.
-
-> **Warning**: While installing custom firmware does not automatically void the product warranty, any damage caused by or attributable to the installation or use of custom firmware is not covered under warranty. Use at your own risk. See [Snapmaker Terms of Use](https://www.snapmaker.com/terms-of-use) for details.
->
-> If you notice a problem, always reproduce it on stock firmware before contacting Snapmaker support. Only contact support if the issue also occurs on stock firmware.
->
-> Custom firmware is intended for users with appropriate technical knowledge. Ensure you understand the implications before proceeding.
-
 <!-- CHANGELOG_PLACEHOLDER -->
 
 ## Install
@@ -49,3 +39,15 @@ ForgeU1 is forked from [`paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware`](htt
 ## Checksums
 
 <!-- CHECKSUMS_PLACEHOLDER -->
+
+## Notice
+
+<!-- CHANGELOG_NOTICE_PLACEHOLDER -->
+
+> **Fork notice**: ForgeU1 `v{{VERSION}}` (`https://forgeu1.vercel.app`) is a `GPL-3.0-or-later` fork of `paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware` hosted at `https://github.com/bloodf/ForgeU1`, based on stock Snapmaker U1 firmware `{{BASE_VERSION}}`. Updates pull from `bloodf/ForgeU1` GitHub Releases via Firmware Config (default `auto`: tracks `stable` on release builds and `rolling` on rolling builds; USB Local Update also remains available). Printers flashed with the legacy `bloodf/SnapmakerU1-Extended-Firmware` source URL remain compatible with `bloodf/ForgeU1` release downloads. Upstream Snapmaker and `paxx12` OTA checks remain blocked. Report ForgeU1 issues to `bloodf/ForgeU1`, not upstream.
+
+> **Warning**: While installing custom firmware does not automatically void the product warranty, any damage caused by or attributable to the installation or use of custom firmware is not covered under warranty. Use at your own risk. See [Snapmaker Terms of Use](https://www.snapmaker.com/terms-of-use) for details.
+>
+> If you notice a problem, always reproduce it on stock firmware before contacting Snapmaker support. Only contact support if the issue also occurs on stock firmware.
+>
+> Custom firmware is intended for users with appropriate technical knowledge. Ensure you understand the implications before proceeding.

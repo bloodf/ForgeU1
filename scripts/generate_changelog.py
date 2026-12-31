@@ -247,13 +247,23 @@ def read_git_commits(repo_dir: str, rev_range: str) -> List[Dict[str, object]]:
     return parse_git_log_records(_git_output(repo_dir, args))
 
 
+NOTICE_PLACEHOLDER = "<!-- CHANGELOG_NOTICE_PLACEHOLDER -->"
+
+
 def render_template(
     template_text: str,
     changelog_body: str,
     version: str,
     base_version: str,
 ) -> str:
-    rendered = template_text.replace("<!-- CHANGELOG_PLACEHOLDER -->", changelog_body.strip())
+    body = changelog_body.strip()
+    if NOTICE_PLACEHOLDER in template_text:
+        # The version's lead notes (text before its first heading) go into the template's
+        # Notice section, which the release templates keep at the end of the page.
+        match = re.search(r"^## ", body, re.MULTILINE)
+        lead, body = (body[:match.start()], body[match.start():]) if match else (body, "")
+        template_text = template_text.replace(NOTICE_PLACEHOLDER, lead.strip())
+    rendered = template_text.replace("<!-- CHANGELOG_PLACEHOLDER -->", body.strip())
     if version:
         rendered = rendered.replace("{{VERSION}}", normalize_version(version))
     if base_version:
