@@ -71,6 +71,7 @@ Join the [Snapmaker Discord](https://discord.com/invite/snapmaker-official-10865
 - [Anycubic ACE via multiACE](multiace.md) - Experimental Anycubic ACE support in the `extended-multiace` release profile
 - [Panda Breath Chamber Heater](panda_breath.md) - BIQU Panda Breath 300 W chamber heater and air filter integration via Klipper `heater_generic`
 - [Filament Feeders](filament_feeders.md) - Feeder setup selection, including longer filament preload for the [BIQU PopStation mini](filament_feeders.md#biqu-popstation-mini) without hand-editing `filament_feed.py` or `printer.cfg`
+- [Backup Toolhead](backup_toolhead.md) - Continue a print on another toolhead when a spool gets stuck or runs out
 - [Faulty Toolhead Bypass](faulty_toolhead.md) - Temporary bypass for one failed toolhead thermistor so the other toolheads can still be used
 - [Switch Print Toolhead](switch_print_extruder.md) - Move a running print to another toolhead by hand with `SWITCH_PRINT_EXTRUDER`
 - [RFID Filament Tag Support](design/rfid.md) - NTAG213/215/216 support for [OpenSpool format](design/openspool.md)
