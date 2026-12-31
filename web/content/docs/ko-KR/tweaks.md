@@ -270,6 +270,28 @@ Klipper 확장 모듈 `print_hooks`(`RUN_PRINT_HOOKS`)을 통해 `_PRINT_START_`
 
 **설정:** 펌웨어 설정 웹 인터페이스의 **설정 → 출력 환경설정 → 수동 배기 팬 속도 유지** 및 **최소 배기 팬 속도**에서 설정하세요(기본값 각각 `disabled`, `0%`). 출력이 진행 중일 때는 차단됩니다.
 
+## 출력 시작 단계 {#print-start-steps}
+
+OrcaSlicer의 U1 프로필은 출력을 시작할 때 순정 펌웨어의 명령 세 개를 호출합니다. 이 명령은 출력에 사용하는 툴헤드에 적용됩니다. 프린터가 파일에서 해당 툴헤드를 읽으므로 OrcaSlicer, Fluidd, Mainsail, Snapmaker Orca, 터치스크린 중 어디에서 출력을 시작해도 동일하게 작동합니다.
+
+| 명령 | 기능 |
+|---|---|
+| `SM_PRINT_CHECK_SWITCH_EXTRUDER` | 각 툴헤드를 한 번씩 장착합니다. 툴헤드당 약 5초가 걸립니다 |
+| `SM_PRINT_AUTO_FEED` | 피더에는 있지만 툴헤드에는 없는 필라멘트를 로드합니다 |
+| `SM_PRINT_PREEXTRUDE_FILAMENT` | 툴헤드를 처음 사용할 때 필라멘트 20 mm를 퍼지합니다. 툴헤드당 약 15초가 걸립니다 |
+
+OrcaSlicer의 혼합 `0.4+0.6 nozzle` 프로필에는 이 명령이 없습니다. 사용하려면 0.4 mm 프로필에서 시작 G-code와 필라멘트 교체 G-code를 복사하세요.
+
+각 명령에는 **설정 → 출력 환경설정** 아래에 설정이 있으며 기본으로 켜져 있습니다. 출력이 진행 중일 때는 차단됩니다.
+
+| 설정 | 끈 경우 |
+|---|---|
+| 출력 시작 시 툴헤드 점검 | 장착할 수 없는 툴헤드는 출력 중 처음 사용할 때 드러납니다 |
+| 출력 시작 시 필라멘트 로드 | 로드되지 않은 툴헤드를 처음 사용할 때 출력이 일시 중지됩니다. 필라멘트 소진 후 재개할 때는 여전히 새 스풀을 로드합니다 |
+| 첫 사용 시 퍼지 | 각 툴헤드의 첫 선이 얇게 나올 수 있습니다 |
+
+퍼지를 끄면 출력 전에 퍼지를 위해 노즐을 출력 온도까지 가열했다가 다시 식히는 과정(약 1분)도 건너뜁니다. 첫 `G28 Z` 전에 압출하는 시작 G-code는 변경되지 않습니다.
+
 ## 메인보드 온도 센서 {#mainboard-temperature-sensor}
 
 Klipper의 `temperature_host` 센서를 사용하는 `[temperature_sensor Mainboard]` 항목을 추가해 대시보드에 주 프로세서 온도를 표시합니다.
@@ -328,6 +350,7 @@ Klipper가 다시 시작되면 변경 사항이 즉시 적용됩니다. 프린�
 - `klipper/10_max_speed.cfg` - 최대 속도의 이동 한도 및 툴 교체 속도(두 단계 모두 같은 파일에 설치)
 - `klipper/r3men_bed.cfg` - R3men 흑연 베드 히터 및 Z축 설정
 - `moonraker/object_processing.cfg` - Moonraker 개체 처리 설정
+- `klipper/print_start_no_toolhead_check.cfg`, `print_start_no_load.cfg`, `print_start_no_purge.cfg` - 꺼 둔 출력 시작 단계
 
 파일이 있으면 프린터 기본 설정에 자동으로 포함됩니다. 펌웨어 설정 인터페이스가 수동 변경 사항을 덮어쓸 수 있습니다.
 

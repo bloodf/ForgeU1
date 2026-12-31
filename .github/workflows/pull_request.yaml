@@ -66,6 +66,7 @@ jobs:
           overlays/firmware-extended/32-feature-klipper-tweaks/test/test_driver_fan.py \
           overlays/firmware-extended/35-feature-klipper-hooks/test/test_smart_toolchange_prime.py \
           overlays/firmware-extended/36-feature-print-preferences/test/test_fast_nozzle_cooldown.py \
+          overlays/firmware-extended/36-feature-print-preferences/test/test_print_start_no_purge.py \
           overlays/firmware-extended/48-feature-https/test/test_nginx_https.py \
           overlays/firmware-extended/50-feature-udev/test/test_udev.py \
           overlays/firmware-extended/46-feature-u1-apis/test/test_print_schedule.py \

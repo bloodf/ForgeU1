@@ -270,6 +270,28 @@ Dodaje opcjonalną blokadę ręcznie ustawionej prędkości oraz minimalny przep
 
 **Konfiguracja:** Wybierz **Ustawienia → Preferencje druku → Blokada ręcznej prędkości wentylatora wyciągowego** oraz **Minimalna prędkość wentylatora wyciągowego** (domyślnie `disabled` i `0%`). Ustawienia są zablokowane podczas druku.
 
+## Kroki na starcie wydruku {#print-start-steps}
+
+Profile U1 w OrcaSlicer wywołują na początku wydruku trzy polecenia fabrycznego firmware. Działają one na głowice używane w wydruku. Drukarka odczytuje je z pliku, więc polecenia działają tak samo niezależnie od tego, czy wydruk uruchomisz z OrcaSlicer, Fluidd, Mainsail, Snapmaker Orca czy z ekranu dotykowego.
+
+| Polecenie | Działanie |
+|---|---|
+| `SM_PRINT_CHECK_SWITCH_EXTRUDER` | Pobiera każdą głowicę raz, około 5 sekund na każdą |
+| `SM_PRINT_AUTO_FEED` | Ładuje filament, który jest w podajniku, ale nie w głowicy |
+| `SM_PRINT_PREEXTRUDE_FILAMENT` | Przepłukuje 20 mm filamentu przy pierwszym użyciu głowicy, około 15 sekund na każdą |
+
+Mieszany profil `0.4+0.6 nozzle` w OrcaSlicer nie zawiera tych poleceń. Aby z nich korzystać, skopiuj G-code startowy i zmiany filamentu z profilu 0,4 mm.
+
+Każde polecenie ma ustawienie w **Ustawienia → Preferencje druku**, domyślnie włączone. Ustawienia są zablokowane podczas druku.
+
+| Ustawienie | Po wyłączeniu |
+|---|---|
+| Sprawdzenie głowic na starcie wydruku | Głowica, której nie da się pobrać, ujawni się przy pierwszym użyciu w wydruku |
+| Ładowanie filamentu na starcie wydruku | Wydruk wstrzyma się przy pierwszym użyciu niezaładowanej głowicy. Wznowienie po skończeniu filamentu nadal ładuje nową szpulę |
+| Przepłukanie przy pierwszym użyciu | Pierwsze linie każdej głowicy mogą wyjść cienkie |
+
+Przy wyłączonym przepłukiwaniu dysza nie nagrzewa się też przed wydrukiem do temperatury druku i nie stygnie ponownie, co trwa około minuty. G-code startowy, który ekstruduje przed pierwszym `G28 Z`, nie jest zmieniany.
+
 ## Czujnik temperatury płyty głównej {#mainboard-temperature-sensor}
 
 Dodaje wpis `[temperature_sensor Mainboard]` korzystający z czujnika Klippera `temperature_host`, aby wyświetlać temperaturę głównego procesora na pulpicie.
@@ -328,6 +350,7 @@ Modyfikacje działają przez dodawanie, aktualizowanie lub usuwanie plików konf
 - `klipper/10_max_speed.cfg` – limity ruchu i prędkości zmiany głowicy dla opcji Prędkość maksymalna (oba poziomy korzystają z tego samego pliku)
 - `klipper/r3men_bed.cfg` – ustawienia grzałki stołu grafitowego R3men i osi Z
 - `moonraker/object_processing.cfg` – ustawienia przetwarzania obiektów w Moonrakerze
+- `klipper/print_start_no_toolhead_check.cfg`, `print_start_no_load.cfg`, `print_start_no_purge.cfg` – wyłączone kroki startu wydruku
 
 Główna konfiguracja drukarki automatycznie wczytuje te pliki, jeśli istnieją. Interfejs Konfiguracja oprogramowania układowego może nadpisać ręczne zmiany.
 

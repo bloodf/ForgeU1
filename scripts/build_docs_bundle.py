@@ -25,7 +25,7 @@ from urllib.parse import unquote, urlparse
 
 PRIMARY_MAX_BYTES = 300_000
 PRIMARY_MAX_GZIP_BYTES = 90_000
-REFERENCE_MAX_BYTES = 120_000
+REFERENCE_MAX_BYTES = 125_000
 REFERENCE_MAX_GZIP_BYTES = 45_000
 
 GITHUB_DOCS_BASE = "https://github.com/bloodf/ForgeU1/blob/develop/docs/"

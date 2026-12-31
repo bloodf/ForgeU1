@@ -119,6 +119,7 @@ title: "分支更改"
 | `#1010` | `Update multiACE to v2.01` | 参见 [multiACE](multiace.md)。 |
 | `#763` | `Park safely when pausing a print-by-object job` | 重新移植到原厂 `2.2.0` `fluidd.cfg`：`INNER_PAUSE` 避开较高的已完成物体，`INNER_RESUME` 先移动 `XY`。 |
 | `#1043` | `Add a skew correction guide for extended/klipper/` | 参见[歪斜校正](skew_correction.md)。 |
+| `#1052` | `Print start: make the start steps work from any slicer` | `02-extruders-used-from-file.patch`。这三项设置在打印过程中不可更改。参见[打印开始步骤](tweaks.md#print-start-steps)。 |
 | `OpenRFID#43` | `Runtime: don't drop a read request that arrives during export` | `07-runtime-keep-read-request-during-export.patch` |
 | `OpenRFID#38` | `OpenSpool: read alpha as decimal number or hex string` | `08-openspool-numeric-alpha.patch`，变基到渐变补丁 `05`。 |
 

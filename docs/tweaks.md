@@ -306,6 +306,28 @@ Adds optional manual-override locking and minimum airflow floor controls for the
 **Configuration:**
 Configure under **Settings → Print Preferences → Exhaust Fan Manual Lock** and **Exhaust Fan Minimum Speed** (`disabled` and `0%` by default). Blocked while a print is active.
 
+## Print Start Steps
+
+OrcaSlicer's U1 profiles call three commands of the stock firmware at the start of a print. They act on the toolheads that the print uses. The printer reads those from the file, so the commands work the same when you start the print from OrcaSlicer, Fluidd, Mainsail, Snapmaker Orca or the touchscreen.
+
+| Command | What it does |
+|---|---|
+| `SM_PRINT_CHECK_SWITCH_EXTRUDER` | Picks up each toolhead once, about 5 seconds each |
+| `SM_PRINT_AUTO_FEED` | Loads filament that is in the feeder but not in the toolhead |
+| `SM_PRINT_PREEXTRUDE_FILAMENT` | Purges 20 mm of filament at the first use of a toolhead, about 15 seconds each |
+
+OrcaSlicer's mixed `0.4+0.6 nozzle` profile does not have these commands. Copy the start and change filament G-code from the 0.4 mm profile to use them.
+
+Each command has a setting under **Settings → Print Preferences**, on by default. Blocked while a print is active.
+
+| Setting | Off |
+|---|---|
+| Toolhead Check at Print Start | A toolhead that cannot be picked up shows up at its first use in the print |
+| Load Filament at Print Start | The print pauses at the first use of a toolhead that is not loaded. Resuming after a runout still loads the new spool |
+| Purge at First Use | The first lines of each toolhead can come out thin |
+
+With the purge off, the nozzle also does not heat up to print temperature and cool down again for it before the print, which takes about a minute. A start G-code that extrudes before the first `G28 Z` is not changed.
+
 ## Mainboard Temperature Sensor
 
 Adds a `[temperature_sensor Mainboard]` entry using Klipper's `temperature_host` sensor to display the main processor temperature on the dashboard.
@@ -364,6 +386,7 @@ These tweaks work by adding, updating, or removing configuration files in `/oem/
 - `klipper/10_max_speed.cfg` - Max Speed motion limits and tool change speeds (either tier installs to this one file)
 - `klipper/r3men_bed.cfg` - R3men graphite bed heater and Z-axis settings
 - `moonraker/object_processing.cfg` - Moonraker object processing settings
+- `klipper/print_start_no_toolhead_check.cfg`, `print_start_no_load.cfg`, `print_start_no_purge.cfg` - print start steps that are turned off
 
 These files are automatically included by the main printer configuration if present. Manual changes can be overwritten by the Firmware Configuration interface.
 

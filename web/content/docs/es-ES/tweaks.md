@@ -270,6 +270,28 @@ Añade controles opcionales de bloqueo manual y caudal mínimo para el ventilado
 
 **Configuración:** Configura estas opciones en **Settings → Print Preferences → Exhaust Fan Manual Lock** y **Exhaust Fan Minimum Speed** (`disabled` y `0%` de forma predeterminada). Se bloquean mientras hay una impresión activa.
 
+## Pasos al iniciar la impresión {#print-start-steps}
+
+Los perfiles de la U1 en OrcaSlicer llaman a tres comandos del firmware original al iniciar una impresión. Actúan sobre los cabezales que usa la impresión. La impresora los lee del archivo, así que los comandos funcionan igual si inicias la impresión desde OrcaSlicer, Fluidd, Mainsail, Snapmaker Orca o la pantalla táctil.
+
+| Comando | Qué hace |
+|---|---|
+| `SM_PRINT_CHECK_SWITCH_EXTRUDER` | Recoge cada cabezal una vez, unos 5 segundos por cada uno |
+| `SM_PRINT_AUTO_FEED` | Carga el filamento que está en el alimentador pero no en el cabezal |
+| `SM_PRINT_PREEXTRUDE_FILAMENT` | Purga 20 mm de filamento en el primer uso de un cabezal, unos 15 segundos por cada uno |
+
+El perfil mixto `0.4+0.6 nozzle` de OrcaSlicer no tiene estos comandos. Para usarlos, copia el G-code de inicio y de cambio de filamento del perfil de 0.4 mm.
+
+Cada comando tiene un ajuste en **Settings → Print Preferences**, activado de forma predeterminada. Se bloquean mientras hay una impresión activa.
+
+| Ajuste | Desactivado |
+|---|---|
+| Toolhead Check at Print Start | Un cabezal que no se puede recoger se detecta en su primer uso durante la impresión |
+| Load Filament at Print Start | La impresión se pausa en el primer uso de un cabezal sin filamento cargado. Al reanudar tras acabarse el filamento, la bobina nueva se sigue cargando |
+| Purge at First Use | Las primeras líneas de cada cabezal pueden salir finas |
+
+Con la purga desactivada, la boquilla tampoco se calienta a la temperatura de impresión ni se vuelve a enfriar para purgar antes de la impresión, lo que tarda aproximadamente un minuto. Un G-code de inicio que extruye antes del primer `G28 Z` no cambia.
+
 ## Sensor de temperatura de la placa base {#mainboard-temperature-sensor}
 
 Añade una entrada `[temperature_sensor Mainboard]` que utiliza el sensor `temperature_host` de Klipper para mostrar la temperatura del procesador principal en el panel.
@@ -328,6 +350,7 @@ Estos ajustes funcionan añadiendo, actualizando o eliminando archivos de config
 - `klipper/10_max_speed.cfg` - Límites de movimiento y velocidades de cambio de herramienta de Max Speed (ambos niveles se instalan en este mismo archivo)
 - `klipper/r3men_bed.cfg` - Ajustes del calentador de cama de grafito R3men y del eje Z
 - `moonraker/object_processing.cfg` - Ajustes de procesamiento de objetos de Moonraker
+- `klipper/print_start_no_toolhead_check.cfg`, `print_start_no_load.cfg`, `print_start_no_purge.cfg` - pasos de inicio de impresión desactivados
 
 Estos archivos se incluyen automáticamente en la configuración principal de la impresora si existen. La interfaz Firmware Configuration puede sobrescribir los cambios manuales.
 

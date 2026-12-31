@@ -119,6 +119,7 @@ Estas solicitudes de incorporación del proyecto original están integradas en l
 | `#1010` | `Update multiACE to v2.01` | Consulte [multiACE](multiace.md). |
 | `#763` | `Park safely when pausing a print-by-object job` | Adaptado de nuevo al `2.2.0` `fluidd.cfg` original: `INNER_PAUSE` evita objetos terminados más altos y `INNER_RESUME` mueve primero `XY`. |
 | `#1043` | `Add a skew correction guide for extended/klipper/` | Consulte [Corrección de inclinación](skew_correction.md). |
+| `#1052` | `Print start: make the start steps work from any slicer` | `02-extruders-used-from-file.patch`. Los tres ajustes se bloquean durante una impresión. Consulte [Pasos al iniciar la impresión](tweaks.md#print-start-steps). |
 | `OpenRFID#43` | `Runtime: don't drop a read request that arrives during export` | `07-runtime-keep-read-request-during-export.patch` |
 | `OpenRFID#38` | `OpenSpool: read alpha as decimal number or hex string` | `08-openspool-numeric-alpha.patch`, rebasado sobre el parche de gradiente `05`. |
 

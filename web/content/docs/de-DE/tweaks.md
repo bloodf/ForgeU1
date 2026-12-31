@@ -270,6 +270,28 @@ Ermöglicht es, die manuelle Drehzahl des Filter-Abluftlüfters beizubehalten un
 
 **Konfiguration:** Öffne **Einstellungen → Druckeinstellungen → Manuelle Abluftlüfterdrehzahl beibehalten** und **Mindestdrehzahl des Abluftlüfters** (Standard `disabled` und `0%`). Während eines aktiven Drucks sind die Einstellungen gesperrt.
 
+## Schritte beim Druckstart {#print-start-steps}
+
+Die U1-Profile von OrcaSlicer rufen beim Start eines Drucks drei Befehle der Original-Firmware auf. Sie wirken auf die Werkzeugköpfe, die der Druck verwendet. Der Drucker liest diese aus der Datei, daher funktionieren die Befehle gleich, egal ob du den Druck aus OrcaSlicer, Fluidd, Mainsail, Snapmaker Orca oder über den Touchscreen startest.
+
+| Befehl | Funktion |
+|---|---|
+| `SM_PRINT_CHECK_SWITCH_EXTRUDER` | Nimmt jeden Werkzeugkopf einmal auf, etwa 5 Sekunden pro Kopf |
+| `SM_PRINT_AUTO_FEED` | Lädt Filament, das im Feeder, aber nicht im Werkzeugkopf ist |
+| `SM_PRINT_PREEXTRUDE_FILAMENT` | Spült 20 mm Filament bei der ersten Verwendung eines Werkzeugkopfs, etwa 15 Sekunden pro Kopf |
+
+Das gemischte Profil `0.4+0.6 nozzle` von OrcaSlicer enthält diese Befehle nicht. Um sie zu nutzen, kopiere den Start- und den Filamentwechsel-G-Code aus dem 0,4-mm-Profil.
+
+Jeder Befehl hat unter **Einstellungen → Druckeinstellungen** eine Einstellung, die standardmäßig aktiviert ist. Während eines aktiven Drucks sind die Einstellungen gesperrt.
+
+| Einstellung | Wenn deaktiviert |
+|---|---|
+| Werkzeugkopfprüfung beim Druckstart | Ein Werkzeugkopf, der nicht aufgenommen werden kann, fällt erst bei seiner ersten Verwendung im Druck auf |
+| Filament beim Druckstart laden | Der Druck pausiert bei der ersten Verwendung eines Werkzeugkopfs, der nicht geladen ist. Beim Fortsetzen nach einem Filamentende wird die neue Spule weiterhin geladen |
+| Spülen bei erster Verwendung | Die ersten Linien jedes Werkzeugkopfs können dünn ausfallen |
+
+Ist das Spülen deaktiviert, heizt die Düse dafür vor dem Druck auch nicht auf Drucktemperatur auf und kühlt nicht wieder ab, was etwa eine Minute dauert. Ein Start-G-Code, der vor dem ersten `G28 Z` extrudiert, wird nicht geändert.
+
 ## Temperatursensor der Hauptplatine {#mainboard-temperature-sensor}
 
 Ergänzt den Eintrag `[temperature_sensor Mainboard]` und verwendet Klippers Sensor `temperature_host`, um die Temperatur des Hauptprozessors im Dashboard anzuzeigen.
@@ -328,6 +350,7 @@ Diese Anpassungen fügen Konfigurationsdateien in `/oem/printer_data/config/exte
 - `klipper/10_max_speed.cfg`: Bewegungsgrenzen und Werkzeugwechselgeschwindigkeiten für „Höchstgeschwindigkeit“. Beide Stufen verwenden diese Datei
 - `klipper/r3men_bed.cfg`: Heizung und Z-Achse für das R3men-Graphitbett
 - `moonraker/object_processing.cfg`: Moonraker-Objektverarbeitung
+- `klipper/print_start_no_toolhead_check.cfg`, `print_start_no_load.cfg`, `print_start_no_purge.cfg`: deaktivierte Schritte beim Druckstart
 
 Die Hauptkonfiguration bindet diese Dateien automatisch ein, wenn sie vorhanden sind. Firmware Config kann manuelle Änderungen überschreiben.
 

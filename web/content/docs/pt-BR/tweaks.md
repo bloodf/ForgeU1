@@ -270,6 +270,28 @@ Adiciona opções de bloqueio de controle manual e velocidade mínima de fluxo d
 
 **Configuração:** Configure em **Configurações → Preferências de impressão → Bloqueio manual do ventilador de exaustão** e **Velocidade mínima do ventilador de exaustão** (`disabled` e `0%` por padrão). Bloqueado durante uma impressão.
 
+## Etapas no início da impressão {#print-start-steps}
+
+Os perfis da U1 no OrcaSlicer chamam três comandos do firmware original no início de uma impressão. Eles atuam nos cabeçotes que a impressão usa. A impressora lê quais são no arquivo, então os comandos funcionam da mesma forma se você iniciar a impressão pelo OrcaSlicer, Fluidd, Mainsail, Snapmaker Orca ou pela tela sensível ao toque.
+
+| Comando | O que faz |
+|---|---|
+| `SM_PRINT_CHECK_SWITCH_EXTRUDER` | Pega cada cabeçote uma vez, cerca de 5 segundos cada |
+| `SM_PRINT_AUTO_FEED` | Carrega o filamento que está no alimentador, mas não no cabeçote |
+| `SM_PRINT_PREEXTRUDE_FILAMENT` | Purga 20 mm de filamento no primeiro uso de um cabeçote, cerca de 15 segundos cada |
+
+O perfil misto `0.4+0.6 nozzle` do OrcaSlicer não tem esses comandos. Para usá-los, copie o G-code de início e de troca de filamento do perfil de 0,4 mm.
+
+Cada comando tem uma configuração em **Configurações → Preferências de impressão**, ativada por padrão. Bloqueado durante uma impressão.
+
+| Configuração | Desativada |
+|---|---|
+| Verificação dos cabeçotes no início da impressão | Um cabeçote que não pode ser pego só aparece no primeiro uso dele na impressão |
+| Carregar filamento no início da impressão | A impressão pausa no primeiro uso de um cabeçote sem filamento carregado. Retomar após o fim do filamento ainda carrega o carretel novo |
+| Purga no primeiro uso | As primeiras linhas de cada cabeçote podem sair finas |
+
+Com a purga desativada, o bico também não aquece até a temperatura de impressão nem esfria novamente para ela antes da impressão, o que leva cerca de um minuto. Um G-code de início que extruda antes do primeiro `G28 Z` não é alterado.
+
 ## Sensor de temperatura da placa principal {#mainboard-temperature-sensor}
 
 Adiciona uma entrada `[temperature_sensor Mainboard]` usando o sensor `temperature_host` do Klipper para exibir a temperatura do processador principal no painel.
@@ -328,6 +350,7 @@ Esses ajustes adicionam, atualizam ou removem arquivos de configuração em `/oe
 - `klipper/10_max_speed.cfg` - limites de movimento e velocidades de troca de ferramenta do Max Speed (ambos os níveis são instalados neste mesmo arquivo)
 - `klipper/r3men_bed.cfg` - configurações do aquecedor da mesa de grafite R3men e do eixo Z
 - `moonraker/object_processing.cfg` - configurações de processamento de objetos do Moonraker
+- `klipper/print_start_no_toolhead_check.cfg`, `print_start_no_load.cfg`, `print_start_no_purge.cfg` - etapas de início de impressão desativadas
 
 Esses arquivos são incluídos automaticamente pela configuração principal da impressora quando presentes. Alterações manuais podem ser sobrescritas pela interface Firmware Configuration.
 
