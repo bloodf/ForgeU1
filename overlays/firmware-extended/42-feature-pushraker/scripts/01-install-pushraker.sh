@@ -14,13 +14,13 @@ set -eo pipefail
 # Moonraker component. Pinned; a new firmware brings a new pushraker.
 # pip pulls in its dependencies (Apprise, requests, Pillow) that the image
 # doesn't have yet at this step.
-# PyPI's index no longer lists this release, so the wheel comes from its direct
-# PyPI file URL and pip installs it by path.
+# The wheel comes from its direct PyPI file URL and pip installs it by path, so
+# the build does not depend on PyPI's index still listing this release.
 # The sha256 is PyPI's for the wheel: cache_file.sh and pip refuse any other file.
-PUSHRAKER_VERSION=0.4.9
-PUSHRAKER_SHA256=6de9ac3194470be55b87fc915c3d9f8e0c2fe387eb28159350e2bbc7f5af8d8e
+PUSHRAKER_VERSION=0.4.10
+PUSHRAKER_SHA256=26477d624cbacdc4bf4f376f007281a3b998c636d4557cba6cc0e4462bbcd3c1
 PUSHRAKER_WHEEL="pushraker-$PUSHRAKER_VERSION-py3-none-any.whl"
-PUSHRAKER_URL="https://files.pythonhosted.org/packages/37/be/2b42e472f09dfce526e700aa46bdf1b41878c7e88d81b287c17c8b82a202/$PUSHRAKER_WHEEL"
+PUSHRAKER_URL="https://files.pythonhosted.org/packages/2f/f9/368fea9b0b038f167ae3bcc6fc69aebec49e150cc234bb850ece9757180d/$PUSHRAKER_WHEEL"
 
 echo ">> Installing pushraker $PUSHRAKER_VERSION via pip3"
 cache_file.sh "$ROOTFS_DIR/cache/pip/$PUSHRAKER_WHEEL" "$PUSHRAKER_URL" "$PUSHRAKER_SHA256"

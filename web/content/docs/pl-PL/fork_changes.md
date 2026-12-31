@@ -21,6 +21,7 @@ title: "Zmiany w forku"
 
 - W `64-app-openrfid` OpenRFID rozpoznaje kod materiału Creality `01004` jako Hyper Stardust PLA. Zarówno dla temperatury, jak i czasu suszenia podaje `0`, ponieważ profil nie określa danych o suszeniu.
 - HelixScreen zaktualizowano z `1.1.6` do `1.1.7`. Nowa wersja zawiera poprawki z projektu źródłowego dla ekranów input shapera i śrub stołu w U1 oraz blokuje ruch głowicy z ekranu ruchu podczas wydruku. Jeśli HelixScreen jest już zainstalowany, po aktualizacji firmware uruchom **Zaktualizuj HelixScreen** w Firmware Config. Nie przetestowano na fizycznej drukarce U1.
+- Pushraker `0.4.10` ogranicza pamięć szablonów i naprawia powiadomienia dla plików G-code.
 
 ## ForgeU1 1.3.0 {#forgeu1-130}
 

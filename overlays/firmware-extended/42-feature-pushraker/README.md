@@ -23,11 +23,12 @@ User documentation: the [Push Notifications guide](https://github.com/noon92/pus
 
 ## Pinned wheel
 
-PyPI's index no longer lists `pushraker` 0.4.9, but its file host still serves
-the wheel. The install script downloads it from that direct URL into the build's
-pip cache, checks its SHA-256 and installs it by path. The dependencies still
-come from the index by name. To change the version, update `PUSHRAKER_VERSION`,
-`PUSHRAKER_SHA256` and the directory part of `PUSHRAKER_URL` together.
+The install script downloads the wheel from its direct PyPI file URL into the
+build's pip cache, checks its SHA-256 and installs it by path. This does not
+depend on PyPI's index still listing the release (it stopped listing 0.4.9).
+The dependencies still come from the index by name. To change the version,
+update `PUSHRAKER_VERSION`, `PUSHRAKER_SHA256` and the directory part of
+`PUSHRAKER_URL` together.
 
 ## On the printer
 
