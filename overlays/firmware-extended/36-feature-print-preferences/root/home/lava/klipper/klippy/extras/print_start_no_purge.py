@@ -47,19 +47,23 @@ class PrintStartNoPurge:
                          IDLE_TEMP)
 
     def _read_start(self, path):
-        top, pos, purge = 0., 0, False
+        top, last, pos, purge = 0., 0., 0, False
         with open(path, 'rb') as f:
             for raw in f:
                 line = raw.decode('utf-8', 'replace')
                 if HOME_Z.match(line):
-                    return (pos if purge else 0), top
+                    # Only when the file cools down before homing Z, so that it
+                    # heats up again by itself after the homing
+                    cools = last <= top - COOL_DELTA
+                    return (pos if purge and cools else 0), top
                 if EXTRUDE.match(line):
                     # The file extrudes by itself, it needs the heat
                     break
                 purge = purge or PURGE.match(line) is not None
                 heat = HEAT.match(line)
                 if heat:
-                    top = max(top, float(heat.group(2)))
+                    last = float(heat.group(2))
+                    top = max(top, last)
                 pos += len(raw)
                 if pos > MAX_START:
                     break
