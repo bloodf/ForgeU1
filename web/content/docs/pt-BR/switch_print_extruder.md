@@ -24,7 +24,7 @@ Ele usa as mesmas etapas da recarga automática original (`INNER_AUTO_REPLENISH_
 | Parâmetro | Descrição |
 |-----------|-------------|
 | `EXTRUDER` | A cabeça na qual continuar, de `0` a `3` (T1 a T4 na tela) |
-| `FORCE` | `1` permite uma cabeça com outro tipo de filamento. A nova cabeça ainda recebe a temperatura da antiga |
+| `FORCE` | `1` permite uma cabeça com tipo ou subtipo de filamento diferente ou não definido. A nova cabeça ainda recebe a temperatura da antiga |
 
 ## Quando o comando recusa {#when-it-refuses}
 
@@ -35,5 +35,6 @@ O comando não altera nada e informa um erro quando:
 - a cabeça é a que já está imprimindo
 - a cabeça tem outro diâmetro ou tipo de bico
 - a cabeça não tem filamento, ou o filamento dela não está carregado
-- o tipo de filamento é diferente e `FORCE=1` não foi informado
+- o tipo ou subtipo de filamento é diferente ou não está definido, e `FORCE=1` não foi informado
+- o comando é enviado por um arquivo G-code em vez do console
 - a impressão não pausa, por exemplo dentro de um objeto excluído

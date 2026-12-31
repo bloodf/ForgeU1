@@ -24,7 +24,7 @@ Wykonuje te same kroki co fabryczne automatyczne uzupełnianie (`INNER_AUTO_REPL
 | Parametr | Opis |
 |-----------|-------------|
 | `EXTRUDER` | Głowica, na której druk ma być kontynuowany, od `0` do `3` (T1 do T4 na ekranie) |
-| `FORCE` | `1` pozwala użyć głowicy z innym typem filamentu. Nowa głowica nadal otrzymuje temperaturę starej |
+| `FORCE` | `1` pozwala użyć głowicy z innym lub nieustawionym typem albo podtypem filamentu. Nowa głowica nadal otrzymuje temperaturę starej |
 
 ## Kiedy polecenie odmawia {#when-it-refuses}
 
@@ -35,5 +35,6 @@ Polecenie niczego nie zmienia i zgłasza błąd, gdy:
 - wskazana głowica już drukuje
 - głowica ma inną średnicę lub typ dyszy
 - głowica nie ma filamentu albo jej filament nie jest załadowany
-- typ filamentu jest inny, a nie podano `FORCE=1`
+- typ lub podtyp filamentu jest inny albo nieustawiony, a nie podano `FORCE=1`
+- polecenie wysłano z pliku G-code zamiast z konsoli
 - druk nie zatrzymuje się na pauzie, na przykład wewnątrz wykluczonego obiektu

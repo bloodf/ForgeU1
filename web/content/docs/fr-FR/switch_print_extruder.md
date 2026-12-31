@@ -24,7 +24,7 @@ Elle suit les mêmes étapes que la recharge automatique d’origine (`INNER_AUT
 | Paramètre | Description |
 |-----------|-------------|
 | `EXTRUDER` | La tête sur laquelle continuer, de `0` à `3` (T1 à T4 à l’écran) |
-| `FORCE` | `1` autorise une tête avec un autre type de filament. La nouvelle tête reçoit tout de même la température de l’ancienne |
+| `FORCE` | `1` autorise une tête avec un type ou sous-type de filament différent ou non défini. La nouvelle tête reçoit tout de même la température de l’ancienne |
 
 ## Cas de refus {#when-it-refuses}
 
@@ -35,5 +35,6 @@ La commande ne change rien et signale une erreur quand :
 - la tête est celle qui imprime déjà
 - la tête a un autre diamètre ou type de buse
 - la tête n’a pas de filament, ou son filament n’est pas chargé
-- le type de filament diffère et `FORCE=1` n’est pas indiqué
+- le type ou sous-type de filament diffère ou n’est pas défini, et `FORCE=1` n’est pas indiqué
+- la commande est envoyée depuis un fichier G-code au lieu de la console
 - l’impression ne se met pas en pause, par exemple dans un objet exclu

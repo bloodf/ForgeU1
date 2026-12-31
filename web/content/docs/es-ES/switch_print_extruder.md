@@ -24,7 +24,7 @@ Usa los mismos pasos que la recarga automática de fábrica (`INNER_AUTO_REPLENI
 | Parámetro | Descripción |
 |-----------|-------------|
 | `EXTRUDER` | El cabezal en el que continuar, de `0` a `3` (T1 a T4 en la pantalla) |
-| `FORCE` | `1` permite un cabezal con otro tipo de filamento. El cabezal nuevo recibe igualmente la temperatura del anterior |
+| `FORCE` | `1` permite un cabezal con un tipo o subtipo de filamento distinto o sin definir. El cabezal nuevo recibe igualmente la temperatura del anterior |
 
 ## Cuándo se rechaza {#when-it-refuses}
 
@@ -35,5 +35,6 @@ El comando no cambia nada e informa de un error cuando:
 - el cabezal es el que ya está imprimiendo
 - el cabezal tiene otro diámetro o tipo de boquilla
 - el cabezal no tiene filamento, o su filamento no está cargado
-- el tipo de filamento es distinto y no se indica `FORCE=1`
+- el tipo o subtipo de filamento es distinto o no está definido, y no se indica `FORCE=1`
+- se envía desde un archivo G-code en lugar de desde la consola
 - la impresión no se pone en pausa, por ejemplo dentro de un objeto excluido

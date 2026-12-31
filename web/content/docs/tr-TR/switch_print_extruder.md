@@ -24,7 +24,7 @@ Fabrika otomatik yedeklemesiyle (`INNER_AUTO_REPLENISH_FILAMENT`) aynı adımlar
 | Parametre | Açıklama |
 |-----------|-------------|
 | `EXTRUDER` | Devam edilecek baskı kafası, `0` ile `3` arası (ekranda T1 ile T4) |
-| `FORCE` | `1`, başka filament türü olan bir baskı kafasına izin verir. Yeni kafa yine eskisinin sıcaklığını alır |
+| `FORCE` | `1`, filament türü veya alt türü farklı ya da ayarlanmamış bir baskı kafasına izin verir. Yeni kafa yine eskisinin sıcaklığını alır |
 
 ## Komutun reddedildiği durumlar {#when-it-refuses}
 
@@ -35,5 +35,6 @@ Komut şu durumlarda hiçbir şeyi değiştirmez ve hata bildirir:
 - seçilen baskı kafası zaten basıyorsa
 - baskı kafasının nozul çapı veya nozul türü farklıysa
 - baskı kafasında filament yoksa veya filamenti yüklü değilse
-- filament türü farklıysa ve `FORCE=1` verilmemişse
+- filament türü veya alt türü farklıysa ya da ayarlanmamışsa ve `FORCE=1` verilmemişse
+- komut konsol yerine bir G-code dosyasından gönderilmişse
 - baskı duraklamıyorsa, örneğin hariç tutulan bir nesnenin içindeyken

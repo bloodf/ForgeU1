@@ -24,7 +24,7 @@ Usa gli stessi passaggi del rifornimento automatico originale (`INNER_AUTO_REPLE
 | Parametro | Descrizione |
 |-----------|-------------|
 | `EXTRUDER` | La testina su cui continuare, da `0` a `3` (da T1 a T4 sullo schermo) |
-| `FORCE` | `1` consente una testina con un altro tipo di filamento. La nuova testina riceve comunque la temperatura della vecchia |
+| `FORCE` | `1` consente una testina con tipo o sottotipo di filamento diverso o non impostato. La nuova testina riceve comunque la temperatura della vecchia |
 
 ## Quando rifiuta {#when-it-refuses}
 
@@ -35,5 +35,6 @@ Il comando non cambia nulla e segnala un errore quando:
 - la testina è quella che sta già stampando
 - la testina ha un altro diametro o tipo di ugello
 - la testina non ha filamento, o il suo filamento non è caricato
-- il tipo di filamento è diverso e `FORCE=1` non è indicato
+- il tipo o il sottotipo di filamento è diverso o non è impostato, e `FORCE=1` non è indicato
+- il comando viene inviato da un file G-code invece che dalla console
 - la stampa non va in pausa, per esempio all'interno di un oggetto escluso
