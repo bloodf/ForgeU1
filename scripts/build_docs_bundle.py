@@ -24,7 +24,7 @@ import unicodedata
 from urllib.parse import unquote, urlparse
 
 PRIMARY_MAX_BYTES = 300_000
-PRIMARY_MAX_GZIP_BYTES = 90_000
+PRIMARY_MAX_GZIP_BYTES = 95_000
 REFERENCE_MAX_BYTES = 125_000
 REFERENCE_MAX_GZIP_BYTES = 45_000
 
@@ -71,6 +71,7 @@ TAXONOMY = {
         "filament_feeders",
         "afc-lite",
         "multiace",
+        "backup_toolhead",
         "switch_print_extruder",
     ),
     "access": (

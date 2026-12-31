@@ -121,6 +121,7 @@ title: "分支變更"
 | `#1043` | `Add a skew correction guide for extended/klipper/` | 請參閱[歪斜校正](skew_correction.md)。 |
 | `#1052` | `Print start: make the start steps work from any slicer` | `02-extruders-used-from-file.patch`。這三項設定在列印進行中無法變更。請參閱[列印開始步驟](tweaks.md#print-start-steps)。 |
 | `#1054` | `feat: add SWITCH_PRINT_EXTRUDER to move a running print to another toolhead` | 新增覆蓋層 `43-feature-switch-print-extruder`。未納入該 PR 中固定 Pushraker 版本的提交（本分支已提供 `0.4.10`）。請參閱[列印中切換工具頭](switch_print_extruder.md)。 |
+| `#1056` | `Add a backup toolhead for stuck and empty spools` | 新增覆蓋層 `44-feature-backup-toolhead`，預設停用。本分支會忽略 `SWITCH_PRINT_EXTRUDER` 引起的暫停，並安全處理還原檔案。請參閱[備用工具頭](backup_toolhead.md)。 |
 | `OpenRFID#43` | `Runtime: don't drop a read request that arrives during export` | `07-runtime-keep-read-request-during-export.patch` |
 | `OpenRFID#38` | `OpenSpool: read alpha as decimal number or hex string` | `08-openspool-numeric-alpha.patch`，重新套用至漸層補丁 `05`。 |
 

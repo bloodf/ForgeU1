@@ -72,6 +72,7 @@ Entre no [Discord da Snapmaker](https://discord.com/invite/snapmaker-official-10
 - [Alimentadores de filamento](filament_feeders.md) - Seleção da configuração dos alimentadores, incluindo pré-carregamento de filamento mais longo para o [BIQU PopStation mini](filament_feeders.md#biqu-popstation-mini), sem editar manualmente `filament_feed.py` ou `printer.cfg`
 - [Contornar cabeça de impressão avariada](faulty_toolhead.md) - Desvio temporário para o termístor avariado de uma cabeça de impressão, permitindo continuar a usar as restantes
 - [Mudar de cabeça durante a impressão](switch_print_extruder.md) - Passe manualmente uma impressão em curso para outra cabeça com `SWITCH_PRINT_EXTRUDER`
+- [Cabeça de reserva](backup_toolhead.md) - Continue uma impressão noutra cabeça quando uma bobina encravar ou acabar
 - [Suporte de etiquetas RFID de filamento](design/rfid.md) - Suporte NTAG213/215/216 para o [formato OpenSpool](design/openspool.md)
 - [Deteção alternativa de filamento](design/rfid.md#enabling-openrfid) - Implementações alternativas de deteção com suporte alargado de bobinas e etiquetas da Bambu, Creality, Anycubic e outros
 - [Integração Spoolman](spoolman.md) - Sincronização automática de metadados de filamento e acompanhamento de bobinas através do Spoolman, identificando bobinas por ID ou UID de cartão RFID, com [aplicações complementares da comunidade](spoolman.md#apps) para etiquetar e associar bobinas

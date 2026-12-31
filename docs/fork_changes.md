@@ -121,6 +121,7 @@ These upstream pull requests are integrated into fork `develop`. All Klipper, `f
 | `#1043` | `Add a skew correction guide for extended/klipper/` | See [Skew correction](skew_correction.md). |
 | `#1052` | `Print start: make the start steps work from any slicer` | `02-extruders-used-from-file.patch`. The three settings are blocked during a print. See [Print start steps](tweaks.md#print-start-steps). |
 | `#1054` | `feat: add SWITCH_PRINT_EXTRUDER to move a running print to another toolhead` | New overlay `43-feature-switch-print-extruder`. The Pushraker pin commit of the PR was left out (the fork already ships `0.4.10`). See [Switch Print Toolhead](switch_print_extruder.md). |
+| `#1056` | `Add a backup toolhead for stuck and empty spools` | New overlay `44-feature-backup-toolhead`, disabled by default. The fork ignores the pause of `SWITCH_PRINT_EXTRUDER` and secures the restore file. See [Backup Toolhead](backup_toolhead.md). |
 | `OpenRFID#43` | `Runtime: don't drop a read request that arrives during export` | `07-runtime-keep-read-request-during-export.patch` |
 | `OpenRFID#38` | `OpenSpool: read alpha as decimal number or hex string` | `08-openspool-numeric-alpha.patch`, rebased onto gradient patch `05`. |
 

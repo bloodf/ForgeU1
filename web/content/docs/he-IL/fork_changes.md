@@ -121,6 +121,7 @@ title: "שינויים במזלג"
 | `#1043` | `Add a skew correction guide for extended/klipper/` | ראו [תיקון סטייה מזווית ישרה](skew_correction.md). |
 | `#1052` | `Print start: make the start steps work from any slicer` | `02-extruders-used-from-file.patch`. שלוש ההגדרות חסומות במהלך הדפסה. ראו [שלבים בתחילת הדפסה](tweaks.md#print-start-steps). |
 | `#1054` | `feat: add SWITCH_PRINT_EXTRUDER to move a running print to another toolhead` | שכבת overlay חדשה `43-feature-switch-print-extruder`. הקומיט של ה־PR שמקבע את Pushraker הושמט (ה־fork כבר כולל את `0.4.10`). ראו [החלפת ראש הדפסה במהלך הדפסה](switch_print_extruder.md). |
+| `#1056` | `Add a backup toolhead for stuck and empty spools` | שכבת overlay חדשה `44-feature-backup-toolhead`, כבויה כברירת מחדל. ה־fork מתעלם מההשהיה של `SWITCH_PRINT_EXTRUDER` ומאבטח את קובץ השחזור. ראו [ראש הדפסה חלופי](backup_toolhead.md). |
 | `OpenRFID#43` | `Runtime: don't drop a read request that arrives during export` | `07-runtime-keep-read-request-during-export.patch` |
 | `OpenRFID#38` | `OpenSpool: read alpha as decimal number or hex string` | `08-openspool-numeric-alpha.patch`, מותאם לבסיס של טלאי מעבר הצבע `05`. |
 

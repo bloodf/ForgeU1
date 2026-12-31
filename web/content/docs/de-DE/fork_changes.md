@@ -121,6 +121,7 @@ Diese Upstream-Pull-Requests sind in `develop` des Forks übernommen. Alle Patch
 | `#1043` | `Add a skew correction guide for extended/klipper/` | Siehe [Schiefstellungskorrektur](skew_correction.md). |
 | `#1052` | `Print start: make the start steps work from any slicer` | `02-extruders-used-from-file.patch`. Die drei Einstellungen sind während eines Drucks gesperrt. Siehe [Schritte beim Druckstart](tweaks.md#print-start-steps). |
 | `#1054` | `feat: add SWITCH_PRINT_EXTRUDER to move a running print to another toolhead` | Neues Overlay `43-feature-switch-print-extruder`. Der Commit des PR, der Pushraker festschreibt, wurde weggelassen (der Fork liefert bereits `0.4.10` aus). Siehe [Druckkopf im laufenden Druck wechseln](switch_print_extruder.md). |
+| `#1056` | `Add a backup toolhead for stuck and empty spools` | Neues Overlay `44-feature-backup-toolhead`, standardmäßig deaktiviert. Der Fork ignoriert die Pause von `SWITCH_PRINT_EXTRUDER` und sichert die Wiederherstellungsdatei ab. Siehe [Reserve-Druckkopf](backup_toolhead.md). |
 | `OpenRFID#43` | `Runtime: don't drop a read request that arrives during export` | `07-runtime-keep-read-request-during-export.patch` |
 | `OpenRFID#38` | `OpenSpool: read alpha as decimal number or hex string` | `08-openspool-numeric-alpha.patch` per Rebase auf den Farbverlaufs-Patch `05` gesetzt. |
 

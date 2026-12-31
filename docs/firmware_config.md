@@ -95,7 +95,7 @@ Toggle settings directly from the web interface:
 | VPN Provider | None, Tailscale | Enable VPN remote access (Experimental), with optional custom control server URL (Headscale) |
 | Cloud | None, OctoEverywhere | Enable Cloud-based remote access (Experimental); works alongside Web Authentication |
 | Network | Hostname, mDNS Hostname Alias | Configure DHCP/system hostname ([hostname](hostname.md)) and `<mdns_hostname>.local` advertisement |
-| Snapmaker Components | Filament Detection, RFID Tag Writer, Clear Spool Without Tag, Heated Bed Type, Filament Feeders, Touchscreen GUI (Experimental), Touchscreen Language | Select built-in Snapmaker hardware and UI components ([translations](touchscreen_translations.md)) |
+| Snapmaker Components | Filament Detection, RFID Tag Writer, Clear Spool Without Tag, Heated Bed Type, Filament Feeders, Backup Toolhead, Touchscreen GUI (Experimental), Touchscreen Language | Select built-in Snapmaker hardware and UI components ([translations](touchscreen_translations.md)) |
 | Integrations | Firmware Upgrade, Skip Up-to-Date MCU Flash, AFC Lite via Fluidd/Mainsail, Spoolman Integration, Spoolman Tag Storage, Spoolman Card Cache Cleanup, Keep Tag Subtype, Assign Spool Selected in Fluidd, PandaBreath / DragonBreath Chamber Heater (plus cool-down wait toggle) | Optional accessory and service integrations |
 | Print Preferences | Force Bed Mesh Calibration, Object Processing for Adaptive Mesh, Force Timelapse, Print-by-Object Safe Pause, Smart Flow Calibration, Exhaust Fan Manual Lock, Exhaust Fan Minimum Speed, Toolhead Check at Print Start, Load Filament at Print Start, Purge at First Use | Print behavior preferences ([tweaks](tweaks.md)) |
 | Tweaks | Max Speed, TMC AutoTune, TMC Reduced Current, RFID Reader Power (Slots 3 and 4), Mainboard Temperature Sensor, Z Acceleration, Idle Timeout, Arc Resolution, Input Shaper Graphs, Klipper Lifecycle Hooks, Disable Wi-Fi Power Save | Experimental Klipper tweaks ([tweaks](tweaks.md)) |
@@ -333,6 +333,13 @@ See [Alternative Filament Detection](design/rfid.md#enabling-openrfid) for setup
 - `pl-PL`, `it-IT`, `pt-PT` - Bundled translation shown in place of English, see [Touchscreen Translations](touchscreen_translations.md)
 
 You can also [upload a custom touchscreen language](touchscreen_translations.md#uploading-a-language). The touchscreen language is independent of the browser preference.
+
+#### [backup_toolhead]
+
+**mode** - [Backup toolhead](backup_toolhead.md) when a spool gets stuck or runs out
+- `none` - Stock behaviour (default)
+- `auto` - Switch to a toolhead with matching filament
+- `screen` - Also choose a backup on the touchscreen
 
 #### [rfid_power]
 

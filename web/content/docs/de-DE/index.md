@@ -72,6 +72,7 @@ Tritt dem [Snapmaker-Discord](https://discord.com/invite/snapmaker-official-1086
 - [Filamentzuführungen](filament_feeders.md): Wähle die Zuführungskonfiguration einschließlich größerer Vorladelänge für die [BIQU PopStation mini](filament_feeders.md#biqu-popstation-mini), ohne `filament_feed.py` oder `printer.cfg` von Hand zu bearbeiten
 - [Defekten Druckkopf überbrücken](faulty_toolhead.md): Überbrücke vorübergehend einen defekten Druckkopfthermistor, um die übrigen Druckköpfe weiterzuverwenden
 - [Druckkopf im laufenden Druck wechseln](switch_print_extruder.md): Verlege einen laufenden Druck mit `SWITCH_PRINT_EXTRUDER` von Hand auf einen anderen Druckkopf
+- [Reserve-Druckkopf](backup_toolhead.md): Setze einen Druck auf einem anderen Druckkopf fort, wenn eine Spule klemmt oder leer ist
 - [RFID-Tags für Filament](design/rfid.md): Unterstützung für NTAG213/215/216 im [OpenSpool-Format](design/openspool.md)
 - [Alternative Filamenterkennung](design/rfid.md#enabling-openrfid): Alternative Erkennungsverfahren mit Unterstützung für weitere Spulen und Tags von Bambu, Creality, Anycubic und anderen
 - [Spoolman-Integration](spoolman.md): Synchronisiere Filamentmetadaten automatisch und verfolge Spulen in Spoolman anhand ihrer ID oder der UID ihrer RFID-Karte. Mit [Community-Apps](spoolman.md#apps) kannst du Tags beschreiben und mit Spulen verknüpfen
