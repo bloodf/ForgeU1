@@ -41,11 +41,10 @@ quick_actions:
       modular-update-check:
         label: Check for Modular Update
         description: Sync standalone app definitions and check for a newer extended feature layer for the current base firmware.
-        if_cmd: >-
-          [ ! -e /etc/FIRMWARE_UPGRADE_URL ] &&
-          [ -s /etc/FIRMWARE_SOURCE_URL ] &&
-          [ "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg components modular_updates true)" != "false" ] &&
-          [ "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg components fork_upgrade auto)" != "none" ]
+        if:
+          - {config: [components, modular_updates], default: true, not: false}
+          - {config: [components, fork_upgrade], default: auto, not: none}
+          - "[ ! -e /etc/FIRMWARE_UPGRADE_URL ] && [ -s /etc/FIRMWARE_SOURCE_URL ]"
         cmd:
           - /usr/local/bin/extended-module
           - check
@@ -54,7 +53,7 @@ quick_actions:
       modular-layer-install:
         label: Install Modular Extended Layer
         description: Download the checked extended layer archive, verify its size and SHA256 checksum, stage it on /oem/modules/extended, and reboot to activate it.
-        if_cmd: "[ -s /run/modular-upgrade/pending-layer.json ]"
+        if: "[ -s /run/modular-upgrade/pending-layer.json ]"
         confirm: "Download and activate the modular extended layer? The printer will reboot to mount the new layer."
         block_while_printing: true
         cmd:
@@ -65,7 +64,7 @@ quick_actions:
       modular-layer-rollback:
         label: Rollback Modular Layer
         description: Switch back to the previous modular extended layer (or the read-only base image if none is stored) and reboot.
-        if_cmd: "[ -L /oem/modules/extended/active ]"
+        if: "[ -L /oem/modules/extended/active ]"
         confirm: "Roll back the active modular extended layer and reboot?"
         block_while_printing: true
         cmd:

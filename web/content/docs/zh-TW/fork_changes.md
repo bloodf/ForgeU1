@@ -61,7 +61,7 @@ title: "ForgeU1 變更"
 - `OpenRFID#47` 當 UID 為空時，OpenRFID 會在原有次數限制內重試。掃描期間收到的新請求保留全部嘗試次數。
 - `#725` SpoolLink 會在 Moonraker 工作記錄中依料盤記錄耗材用量（`spool_usage`），單位為毫米。Moonraker 使用 `basic` 策略追蹤此歷史欄位。
 - `#1031` 透過 USB 進行 SSH 診斷時，系統會在背景等候 Dropbear 的識別訊息和 `eth0` 或 `wlan0` 上範圍為全域的 IPv4 位址（DHCP 指派或靜態設定），最多等候 90 秒。
-- `#1023` `#981` Firmware Config 在自身程序中判斷 `if_config` 條件，最多使用兩個執行緒進行讀取。
+- `#1023` `#981` Firmware Config 在自身程序中判斷 `if` 條件，最多使用兩個執行緒進行讀取。
 - `stream-webrtc` 在連線提議中加入 `"iceServers": []`，讓 Fluidd `v1.39.0` 能轉送稍後收到的 ICE 候選項目。
 - `#553` `#1029` 指南介紹包含 Syncthing `v2.2.0` 在內的全部五個獨立套件，也說明 U1 如何使用內建攝影機錄製縮時影片，以及如何用 `fix_timelapse` 復原現有的影格。
 - 所有更新用戶端都會保留每個 `## Notice` 章節。舊版 OTA 用戶端會在下載前核對韌體來源網址。

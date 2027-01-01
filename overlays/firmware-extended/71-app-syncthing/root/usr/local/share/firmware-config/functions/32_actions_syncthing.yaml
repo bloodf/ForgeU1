@@ -8,8 +8,9 @@ actions:
       restart-syncthing:
         label: Restart Syncthing
         description: Restart Syncthing if it is enabled.
-        if_config: {section: components, key: syncthing, default: false, is: true}
-        if_cmd: test -x /etc/init.d/S99syncthing
+        if:
+          - {config: [components, syncthing], default: false, is: true}
+          - test -x /etc/init.d/S99syncthing
         block_while_printing: true
         confirm: true
         cmd: [/etc/init.d/S99syncthing, restart]
@@ -21,7 +22,7 @@ quick_actions:
       syncthing-upgrade:
         label: Upgrade Syncthing
         description: Install the pinned Syncthing version and restart it if it is enabled.
-        if_cmd: test -x /etc/init.d/S99syncthing && /usr/local/bin/extended-pkg syncthing needs_upgrade
+        if: test -x /etc/init.d/S99syncthing && /usr/local/bin/extended-pkg syncthing needs_upgrade
         block_while_printing: true
         confirm: true
         cmd: [/etc/init.d/S99syncthing, upgrade]

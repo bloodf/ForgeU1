@@ -2,7 +2,7 @@
 status:
   memory:
     title: Memory & Cgroups
-    if_config: {section: monitoring, key: memory_status, default: true, is: true}
+    if: {config: [monitoring, memory_status], default: true, is: true}
     items:
       - label: RAM
         cmd: |-

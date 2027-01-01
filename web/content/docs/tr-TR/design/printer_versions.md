@@ -28,15 +28,15 @@ Diğer modeller için işaret dosyası oluşturulmaz. Model bilgisi içeren bir 
 
 ## Bir özelliği anakarta bağlama {#marking-a-feature}
 
-Özelliği yalnızca bir sürümde göstermek için `firmware-config` işlevinde `if_cmd` ayarlayın:
+Özelliği yalnızca bir sürümde göstermek için `firmware-config` işlevinde `if` ayarlayın:
 
 ```yaml
-if_cmd: test -e /var/run/printer-v1
+if: test -e /var/run/printer-v1
 ```
 
 `gd32h757` anakartına özgü özelliklerde `printer-v2` kullanın. Diğer işaretin yokluğunu değil, gerekli işaret dosyasının varlığını sınayın. `&&` ile diğer koşullarla birleştirin.
 
-`if_cmd` yalnızca ayarı gizler. Ayarın daha önce oluşturduğu dosyaları kaldırmaz.
+`if` yalnızca ayarı gizler. Ayarın daha önce oluşturduğu dosyaları kaldırmaz.
 
 ## Klipper yapılandırmasını değiştirme {#changing-the-klipper-config}
 

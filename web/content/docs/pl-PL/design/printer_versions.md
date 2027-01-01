@@ -28,15 +28,15 @@ Dla pozostałych modeli system nie tworzy znacznika i zapisuje ostrzeżenie z na
 
 ## Oznaczanie funkcji {#marking-a-feature}
 
-Ustaw `if_cmd` w funkcji `firmware-config`, aby wyświetlać ją tylko dla jednej wersji:
+Ustaw `if` w funkcji `firmware-config`, aby wyświetlać ją tylko dla jednej wersji:
 
 ```yaml
-if_cmd: test -e /var/run/printer-v1
+if: test -e /var/run/printer-v1
 ```
 
 Używaj `printer-v2` dla funkcji płyty głównej `gd32h757`. Zawsze sprawdzaj obecność wymaganego znacznika. Nie sprawdzaj braku drugiego. Łącz go z innymi warunkami za pomocą `&&`.
 
-`if_cmd` tylko ukrywa ustawienie. Nie usuwa plików utworzonych wcześniej przez to ustawienie.
+`if` tylko ukrywa ustawienie. Nie usuwa plików utworzonych wcześniej przez to ustawienie.
 
 ## Zmiana konfiguracji Klippera {#changing-the-klipper-config}
 

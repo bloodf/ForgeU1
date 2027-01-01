@@ -28,15 +28,15 @@ U1 には 2 種類のメインボードがあります。`S60klipper` はメイ�
 
 ## 機能を特定のバージョンに限定する {#marking-a-feature}
 
-特定のバージョンでだけ表示するには、`firmware-config` 関数で `if_cmd` を設定します。
+特定のバージョンでだけ表示するには、`firmware-config` 関数で `if` を設定します。
 
 ```yaml
-if_cmd: test -e /var/run/printer-v1
+if: test -e /var/run/printer-v1
 ```
 
 `gd32h757` メインボードの機能には `printer-v2` を使います。必ず必要なフラグがあることを確認してください。もう一方のフラグがないことを条件にしないでください。ほかの条件と組み合わせるには `&&` を使います。
 
-`if_cmd` は設定を非表示にします。設定によってすでに作られたファイルは削除しません。
+`if` は設定を非表示にします。設定によってすでに作られたファイルは削除しません。
 
 ## Klipper の設定を変更する {#changing-the-klipper-config}
 

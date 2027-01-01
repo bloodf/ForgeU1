@@ -9,8 +9,9 @@ quick_actions:
       firmware-upgrade-check:
         label: Check for Firmware Upgrade
         description: Check the configured channel for an available firmware upgrade and show its release notes.
-        if_config: {section: components, key: upgrade, default: none, not: none}
-        if_cmd: test -e /etc/FIRMWARE_UPGRADE_URL
+        if:
+          - {config: [components, upgrade], default: none, not: none}
+          - test -e /etc/FIRMWARE_UPGRADE_URL
         cmd:
           - python3
           - -c
@@ -175,7 +176,7 @@ quick_actions:
       firmware-upgrade-install:
         label: Install Firmware Upgrade
         description: Download the checked firmware upgrade, verify its checksum, and install it.
-        if_cmd: >-
+        if: >-
           [ -d /run/firmware-upgrade ] && [ ! -L /run/firmware-upgrade ] &&
           [ -s /run/firmware-upgrade/latest.json ] && [ ! -L /run/firmware-upgrade/latest.json ] &&
           [ -s /run/firmware-upgrade/desc.json ] && [ ! -L /run/firmware-upgrade/desc.json ]

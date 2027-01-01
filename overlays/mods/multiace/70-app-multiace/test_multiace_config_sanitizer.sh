@@ -166,8 +166,7 @@ grep -Fq '/usr/local/bin/extended-pkg multiace upgrade' "$SETTINGS_FILE"
 # PAXX-managed multiACE component is selected.
 LINKS_FILE="$OVERLAY_DIR/root/usr/local/share/firmware-config/functions/11_links_multiace.yaml"
 grep -Fq 'url: /multiace/' "$LINKS_FILE"
-grep -Fq 'setting: ace' "$LINKS_FILE"
-grep -Fq 'value: multiace' "$LINKS_FILE"
+grep -Fq 'if: {config: [components, ace], default: none, is: multiace}' "$LINKS_FILE"
 
 # Keep the package pin on the provider's published release and validate the
 # extra files required by the current managed payload.

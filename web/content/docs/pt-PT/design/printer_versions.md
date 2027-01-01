@@ -28,15 +28,15 @@ Qualquer outro modelo não recebe sinalização e é registado um aviso com o mo
 
 ## Identificar uma funcionalidade {#marking-a-feature}
 
-Defina `if_cmd` na função `firmware-config` para a apresentar apenas numa versão:
+Defina `if` na função `firmware-config` para a apresentar apenas numa versão:
 
 ```yaml
-if_cmd: test -e /var/run/printer-v1
+if: test -e /var/run/printer-v1
 ```
 
 Utilize `printer-v2` para funcionalidades da placa principal `gd32h757`. Verifique sempre a sinalização que tem de existir, não a ausência da outra. Combine-a com outras condições utilizando `&&`.
 
-`if_cmd` apenas oculta a definição. Não remove ficheiros que a definição já tenha criado.
+`if` apenas oculta a definição. Não remove ficheiros que a definição já tenha criado.
 
 ## Alterar a configuração do Klipper {#changing-the-klipper-config}
 

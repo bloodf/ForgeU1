@@ -61,7 +61,7 @@ Installieren Sie die vollständige Base-Datei (`.bin`) für Ihr Profil, um SSH, 
 - `OpenRFID#47` OpenRFID wiederholt Leseversuche bei leerer UID bis zur bisherigen Grenze. Anfragen, die während eines Scans eingehen, behalten alle Versuche.
 - `#725` SpoolLink erfasst den Verbrauch in Millimetern pro Spule im Auftragsverlauf von Moonraker (`spool_usage`). Moonraker verwendet für dieses Verlaufsfeld die Tracking-Strategie `basic`.
 - `#1031` Die SSH-Diagnose per USB wartet im Hintergrund bis zu 90 Sekunden auf das Dropbear-Banner und eine IPv4-Adresse mit globalem Gültigkeitsbereich auf `eth0` oder `wlan0` (per DHCP oder statisch).
-- `#1023` `#981` Firmware Config wertet `if_config` im eigenen Prozess aus und nutzt höchstens zwei Threads für Lesevorgänge.
+- `#1023` `#981` Firmware Config wertet `if` im eigenen Prozess aus und nutzt höchstens zwei Threads für Lesevorgänge.
 - `stream-webrtc` sendet Angebote mit `"iceServers": []`, damit Fluidd `v1.39.0` später eintreffende ICE-Kandidaten weiterleitet.
 - `#553` `#1029` Die Anleitungen behandeln alle fünf eigenständigen Pakete einschließlich Syncthing `v2.2.0`. Sie erklären, wie der U1 Zeitraffer mit der internen Kamera aufnimmt und wie `fix_timelapse` vorhandene Bilder retten kann.
 - Alle Update-Clients behalten sämtliche Abschnitte mit der Überschrift `## Notice` bei. Der ältere OTA-Client prüft vor dem Download die Quell-URL der Firmware.

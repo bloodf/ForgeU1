@@ -662,44 +662,6 @@ def _fast_ext_get(cfg_file, section, key, default=None):
     return 0, cfg.get(section, key, fallback=default).strip()
 
 
-def _valid_if_config(cond):
-    if not isinstance(cond, dict) or cond.keys() - {"file", "section", "key", "default", "is", "not"}:
-        return False
-    if ("is" in cond) == ("not" in cond):
-        return False
-    path = cond.get("file", EXTENDED_CFG)
-    fields = (cond.get("section"), cond.get("key"), path)
-    if not all(isinstance(field, str) and field.strip() and "\x00" not in field for field in fields):
-        return False
-    if not os.path.isabs(path) or ".." in path.split("/"):
-        return False
-    expected = cond.get("is", cond.get("not"))
-    choices = expected if isinstance(expected, list) else [expected]
-    return bool(choices) and all(
-        isinstance(v, (bool, int, float)) or (isinstance(v, str) and "\x00" not in v)
-        for v in [cond.get("default", ""), *choices]
-    )
-
-
-def _matches_config(config):
-    """Check a function's if_config before running its commands."""
-    if "if_config" not in config:
-        return True
-    cond = config["if_config"]
-    if not _valid_if_config(cond):
-        return False
-
-    def text(value):
-        return str(value).lower() if isinstance(value, bool) else str(value)
-
-    _, value = _fast_ext_get(cond.get("file", EXTENDED_CFG), cond["section"], cond["key"],
-                             text(cond.get("default", "")))
-    expected = cond.get("is", cond.get("not"))
-    choices = expected if isinstance(expected, list) else [expected]
-    matches = any(value == text(choice) for choice in choices)
-    return matches if "is" in cond else not matches
-
-
 def _fast_ext_has(cfg_file, section):
     if not os.path.exists(cfg_file):
         return 1, ""
@@ -992,6 +954,83 @@ def run_read_cmd(cmd):
     except Exception:
         return None
 
+def condition_values(operand):
+    """An `is`/`not` operand as config text: YAML booleans are true/false."""
+    return [str(v).lower() if isinstance(v, bool) else str(v)
+            for v in (operand if isinstance(operand, list) else [operand])]
+
+def validate_condition(cond):
+    """Raise ValueError unless `cond` and every condition nested in it is valid."""
+    def scalar(v):
+        return isinstance(v, (int, float)) or (isinstance(v, str) and "\x00" not in v)
+
+    def text(v):
+        return isinstance(v, str) and v.strip() != "" and "\x00" not in v
+
+    def config_path(v):
+        return text(v) and os.path.isabs(v) and ".." not in v.split("/")
+
+    if text(cond):
+        return
+    if isinstance(cond, dict):
+        keys = set(cond)
+        for form in ("any", "all"):
+            if keys == {form} and isinstance(cond[form], list) and cond[form]:
+                for child in cond[form]:
+                    validate_condition(child)
+                return
+        config = cond.get("config")
+        compare = [k for k in ("is", "not") if k in cond]
+        if (keys <= {"config", "default", "is", "not", "file"}
+                and isinstance(config, list) and len(config) == 2
+                and all(map(text, config)) and len(compare) == 1
+                and scalar(cond.get("default", "")) and config_path(cond.get("file", EXTENDED_CFG))):
+            operand = cond[compare[0]]
+            values = operand if isinstance(operand, list) else [operand]
+            if values and all(map(scalar, values)):
+                return
+    raise ValueError(f"invalid condition: {cond!r}")
+
+def evaluate_condition(cond):
+    """Evaluate a condition that passed validate_condition(). Raises when it
+    cannot be evaluated; a command that exits non-zero is just False."""
+    if isinstance(cond, str):
+        result = run_read_cmd(cond)
+        if result is None:
+            raise ValueError(f"command failed to run or timed out: {cond}")
+        return result[0] == 0
+    if "any" in cond:
+        return any(evaluate_condition(c) for c in cond["any"])
+    if "all" in cond:
+        return all(evaluate_condition(c) for c in cond["all"])
+    value = condition_values(cond.get("default", ""))[0].strip()
+    try:
+        value = _ini_cache.get_config(cond.get("file", EXTENDED_CFG)).get(*cond["config"], fallback=value).strip()
+    except FileNotFoundError:
+        pass
+    if "is" in cond:
+        return value in condition_values(cond["is"])
+    return value not in condition_values(cond["not"])
+
+def is_visible(entry_id, entry):
+    """Whether an entry's `if` passes. Without one it is always shown; one
+    that is invalid or fails to evaluate hides it."""
+    try:
+        # Ignoring a key of the old syntax would show an entry that it was meant to hide.
+        old_keys = {"if_cmd", "if_config", "condition"} & set(entry)
+        if old_keys:
+            raise ValueError(f"use `if` instead of {', '.join(sorted(old_keys))}")
+        if "if" not in entry:
+            return True
+        cond = entry["if"]
+        if isinstance(cond, list):
+            cond = {"all": cond}
+        validate_condition(cond)
+        return evaluate_condition(cond)
+    except Exception as e:
+        log(f"Hiding {entry_id}, condition failed: {e}")
+        return False
+
 class ReadPool:
     """Run read commands on a few workers. Requests share identical commands that haven't finished yet."""
 
@@ -1001,12 +1040,18 @@ class ReadPool:
         self._inflight = {}
 
     def submit(self, cmd):
-        key = repr(cmd)
+        return self._submit(repr(cmd), run_read_cmd, cmd)
+
+    def submit_visible(self, entry_id, entry):
+        """Evaluate a whole condition on one worker, so its commands count towards the limit."""
+        return self._submit(("if", entry_id, repr(entry.get("if"))), is_visible, entry_id, entry)
+
+    def _submit(self, key, read, *args):
         with self._lock:
             future = self._inflight.get(key)
             if future is not None:
                 return future
-            future = self._inflight[key] = self._executor.submit(run_read_cmd, cmd)
+            future = self._inflight[key] = self._executor.submit(read, *args)
         # Outside the lock: runs right away if the command has already finished.
         future.add_done_callback(lambda done: self._forget(key, done))
         return future
@@ -1273,15 +1318,10 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                           'Disable "Protect Active Prints" in Web settings to override.', body_read)
         return True
 
-    def _refuse_unavailable(self, config, body_read=False):
+    def _refuse_unavailable(self, entry_id, config, body_read=False):
         # A mounted layer or a driver change can invalidate an open panel.
-        condition = config.get("if_cmd")
-        if _matches_config(config):
-            if not condition:
-                return False
-            result = run_read_cmd(condition)
-            if result and result[0] == 0:
-                return False
+        if is_visible(entry_id, config):
+            return False
         self._reject(409, "This option is unavailable in the current configuration.", body_read)
         return True
 
@@ -1400,7 +1440,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                 self.send_error(400, f"Unknown action: {action}")
                 return
 
-            if self._refuse_unavailable(cfg):
+            if self._refuse_unavailable(action, cfg):
                 return
             if cfg.get("block_while_printing") and self._refuse_while_printing():
                 return
@@ -1437,7 +1477,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                 self.send_error(400, f"Unknown action: {action}")
                 return
 
-            if self._refuse_unavailable(cfg):
+            if self._refuse_unavailable(action, cfg):
                 return
             download_file = cfg.get("download_file")
 
@@ -1475,22 +1515,20 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(response)
 
-    def _submit_reads(self, entries):
-        """Return read futures for each entry, or None if either condition failed."""
-        def submit(cmds):
-            return [self.read_pool.submit(cmd) if cmd else None for cmd in cmds]
+    def _submit_reads(self, entries, cmds=lambda _entry: []):
+        """Return read futures for each (id, entry), or None if its condition failed."""
+        def submit(entry):
+            return [self.read_pool.submit(cmd) if cmd else None for cmd in cmds(entry)]
 
         reads = [None] * len(entries)
         pending = []
-        for i, (config, cmds) in enumerate(entries):
-            if not _matches_config(config):
-                continue
-            if config.get("if_cmd"):
-                pending.append((i, self.read_pool.submit(config["if_cmd"])))
-            else:
-                reads[i] = submit(cmds)
-        for i, condition in pending:
-            if self._read_result(condition) is not None:
+        for i, (entry_id, entry) in enumerate(entries):
+            if isinstance(entry, dict) and "if" in entry:
+                pending.append((i, self.read_pool.submit_visible(entry_id, entry)))
+            elif is_visible(entry_id, entry):
+                reads[i] = submit(entry)
+        for i, visible in pending:
+            if visible.result():
                 reads[i] = submit(entries[i][1])
         return reads
 
@@ -1502,15 +1540,13 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
         try:
             status_config = self.functions.get('status', {})
             result = {}
-            reads = self._submit_reads([
-                (cfg, [item.get('cmd') for item in cfg.get('items', [])])
-                for cfg in status_config.values()
-            ])
+            reads = self._submit_reads(
+                list(status_config.items()), lambda cfg: [item.get('cmd') for item in cfg.get('items', [])]
+            )
 
             for (section_key, section_cfg), values in zip(status_config.items(), reads):
                 if values is None:
                     continue
-                conditional = section_cfg.get('if_cmd') or section_cfg.get('if_config')
 
                 section_items = []
                 has_value = False
@@ -1523,7 +1559,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                         'value': value
                     })
 
-                if conditional and not has_value:
+                if 'if' in section_cfg and not has_value:
                     continue
 
                 result[section_key] = {
@@ -1887,10 +1923,10 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             settings = self.functions.get('settings', {})
             result = {}
             reads = iter(self._submit_reads([
-                (config, [config.get('get_cmd')])
+                entry
                 for group_cfg in settings.values()
-                for config in group_cfg.get('items', {}).values()
-            ]))
+                for entry in group_cfg.get('items', {}).items()
+            ], lambda config: [config.get('get_cmd')]))
             for group_key, group_cfg in settings.items():
                 group_label = group_cfg.get('label', group_key)
                 items = group_cfg.get('items', {})
@@ -1946,45 +1982,16 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
 
     def handle_get_links(self):
         try:
-            links = self.functions.get('links', {}).values()
-            visibility = self._submit_reads([(link, []) for link in links])
-            visible_links = [link for link, reads in zip(links, visibility) if reads is not None]
-            settings = {}
-            for link in visible_links:
-                condition = link.get("condition")
-                if condition and condition["setting"] not in settings:
-                    key = condition["setting"]
-                    config = self._get_setting_config(key)
-                    if config:
-                        settings[key] = config
-
-            reads = self._submit_reads([
-                (config, [config.get("get_cmd")]) for config in settings.values()
-            ])
-            settings_cache = {
-                key: self._read_result(values[0], config.get("default", ""))
-                for (key, config), values in zip(settings.items(), reads) if values is not None
-            }
-
-            links_list = []
-            for link_config in visible_links:
-                condition = link_config.get("condition")
-
-                if condition is None:
-                    links_list.append({
-                        "url": link_config["url"],
-                        "icon": link_config["icon"],
-                        "label": link_config["label"]
-                    })
-                else:
-                    setting_key = condition["setting"]
-                    required_value = condition["value"]
-                    if setting_key in settings_cache and settings_cache[setting_key] == required_value:
-                        links_list.append({
-                            "url": link_config["url"],
-                            "icon": link_config["icon"],
-                            "label": link_config["label"]
-                        })
+            links = self.functions.get('links', {})
+            links_list = [
+                {
+                    "url": link_config["url"],
+                    "icon": link_config["icon"],
+                    "label": link_config["label"]
+                }
+                for link_config, reads in zip(links.values(), self._submit_reads(list(links.items())))
+                if reads is not None
+            ]
 
             self.send_json(links_list)
         except Exception as e:
@@ -2004,9 +2011,9 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
             actions_cfg = self.functions.get(key, {})
             result = {}
             reads = iter(self._submit_reads([
-                (cfg, [])
+                entry
                 for group_cfg in actions_cfg.values()
-                for cfg in group_cfg.get('items', {}).values()
+                for entry in group_cfg.get('items', {}).items()
             ]))
             for group_key, group_cfg in actions_cfg.items():
                 group_label = group_cfg.get('label', group_key)
@@ -2084,7 +2091,7 @@ class FirmwareConfigHandler(SimpleHTTPRequestHandler):
                 self.send_error(400, f"Unknown inputs: {', '.join(input_values)}")
                 return
 
-            if self._refuse_unavailable(config, body_read=True):
+            if self._refuse_unavailable(setting_key, config, body_read=True):
                 return
             blocked = config.get("block_while_printing") or option_config.get("block_while_printing")
             if blocked and self._refuse_while_printing(body_read=True):

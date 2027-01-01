@@ -7,15 +7,16 @@ links:
     url: /syncthing/
     icon: "↻"
     label: Syncthing
-    condition:
-      setting: syncthing
-      value: "true"
+    if:
+      - {config: [components, syncthing], default: false, is: true}
+      - test -x /etc/init.d/S99syncthing
 
 status:
   syncthing:
     title: Syncthing
-    if_config: {section: components, key: syncthing, default: false, is: true}
-    if_cmd: test -x /etc/init.d/S99syncthing
+    if:
+      - {config: [components, syncthing], default: false, is: true}
+      - test -x /etc/init.d/S99syncthing
     items:
       - label: Status
         cmd: /etc/init.d/S99syncthing status
@@ -24,7 +25,7 @@ settings:
   integrations:
     items:
       syncthing:
-        if_cmd: test -x /etc/init.d/S99syncthing
+        if: test -x /etc/init.d/S99syncthing
         label: Syncthing (experimental)
         description: Sync files with other devices. Set a GUI username and password as soon as you enable it.
         help_url: https://forgeu1.vercel.app/docs/syncthing

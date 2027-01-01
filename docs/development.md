@@ -207,29 +207,62 @@ Overlays are applied in the following order:
 1. Firmware-specific overlays from `firmware-${firmware}/` (in numeric order)
 1. Mod-specific overlays from `mods/${mod}/` (in numeric order), for each `-${mod}` in `PROFILE`, in the order given
 
-**Firmware Config functions**
+### Firmware Config Functions
 
-Overlays add YAML files to `/usr/local/share/firmware-config/functions/`.
-Use an argument list for a setting that reads a value directly. Firmware Config
-reads the file in-process with the same parser and defaults as `extended-config.py get`.
-The final argument is optional.
+Overlays add entries to the firmware-config page with YAML files in
+`/usr/local/share/firmware-config/functions/`. Every page load evaluates each
+entry's `get_cmd` and `if`, and firmware-config runs within a 96 MB memory
+limit, so prefer forms that do not start a process:
+
+- A `get_cmd` of exactly `[/usr/local/bin/extended-config.py, get, <file>, <section>, <key>, <default>]`
+  is read in-process (same parser and defaults as the script).
+- An `if` that uses `config` compares an `extended2.cfg` value without running
+  a command.
+
+Status sections, settings, actions, quick actions and links show only when
+their optional `if` passes. A condition is one of:
 
 ```yaml
-get_cmd: [/usr/local/bin/extended-config.py, get, /home/lava/printer_data/config/extended/extended2.cfg, camera, internal, paxx12]
+# A shell command, true when it exits 0
+if: test -e /var/run/printer-v1
+
+# A config value. `default` applies when the key is not set (empty if left out),
+# `file` reads another config file than extended2.cfg and must be an absolute path
+if: {config: [components, upgrade], default: none, is: stable}
+
+# `is` matches any value of a list, `not` matches none of them
+if: {config: [components, upgrade], default: none, not: [none, beta]}
+
+# AND: every condition in a list passes. `all:` does the same as a plain list
+if:
+  - test -e /etc/FIRMWARE_UPGRADE_URL
+  - {config: [components, upgrade], default: none, is: [stable, beta]}
+
+# OR: at least one passes. `any` and `all` nest
+if:
+  any:
+    - all:
+        - test -e /var/run/printer-v1
+        - {config: [camera, usb], default: none, is: paxx12}
+    - {config: [camera, internal], default: paxx12, is: paxx12}
 ```
 
-Use `if_config` to show a setting, action, quick action, status section or link
-when a value matches. Choose either `is` or `not` with a single value or a list.
-The file defaults to `extended2.cfg` and the fallback to an empty string.
+`any` and `all` stop at the first condition that decides the result, so put
+config checks before commands. A plain list is only allowed at the top level;
+inside `any` or `all`, use `all:`.
 
-```yaml
-if_config: {section: camera, key: internal, default: paxx12, is: [paxx12, paxx12-ai]}
-```
+Values are compared as text. YAML booleans become `true` and `false`, so quote
+`yes`, `no`, `on` and `off` when the config file contains those words.
 
-Keep `if_cmd` for checks such as whether a helper exists on the installed Base.
-When both conditions are present, both must pass. Firmware Config rechecks them
-before running a setting or action. A link can also require a setting through
-its existing `condition` field.
+An entry is hidden, and the reason logged, when its condition is invalid or
+cannot be evaluated, for example on an unknown key, an empty list, a command
+that takes over 5 seconds or a config file that does not parse. A status
+section with an `if` is also hidden while none of its items has a value.
+
+The condition is checked again before a setting or action runs, so an open page
+cannot run an entry that is no longer available. `if` replaces `if_cmd`,
+`if_config` and the `condition` of links. An entry that still has one of these
+keys is hidden and logged.
 
 ### Integrating Upstream Klipper Patches
 

@@ -28,15 +28,15 @@ U1 有两种主板。`S60klipper` 读取主 MCU 的芯片型号并选择 Klipper
 
 ## 标记功能 {#marking-a-feature}
 
-在 `firmware-config` 函数中设置 `if_cmd`，使其仅在一个版本上显示：
+在 `firmware-config` 函数中设置 `if`，使其仅在一个版本上显示：
 
 ```yaml
-if_cmd: test -e /var/run/printer-v1
+if: test -e /var/run/printer-v1
 ```
 
 对 `gd32h757` 主板的功能使用 `printer-v2`。始终检查必须存在的标志，而不是检查另一个标志是否不存在。使用 `&&` 将其与其他条件组合。
 
-`if_cmd` 只隐藏设置，不会删除该设置已创建的文件。
+`if` 只隐藏设置，不会删除该设置已创建的文件。
 
 ## 更改 Klipper 配置 {#changing-the-klipper-config}
 

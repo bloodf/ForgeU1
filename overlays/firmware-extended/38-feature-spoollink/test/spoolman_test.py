@@ -334,9 +334,9 @@ def test_firmware_config(native):
         check("setting visible", (setting.get("hidden"), retry.get("hidden")), (None, None))
         check("native marked experimental", "(Experimental)" in setting["options"]["native"]["label"], True)
         for item in (setting, retry):
-            condition = item["if_config"]
+            condition = item["if"]
             condition["file"] = localize(condition["file"])
-            check("shown with Spoolman enabled", firmware["_matches_config"](item), True)
+            check("shown with Spoolman enabled", firmware["is_visible"]("test", item), True)
         check("defaults to card_uids", current(), "card_uids")
 
         result = run(setting["options"]["native"]["cmd"])
