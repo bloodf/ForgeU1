@@ -61,7 +61,7 @@ SSH, önyükleme betikleri, kamera ikili dosyaları, Prometheus dışa aktarıc�
 - `OpenRFID#47` OpenRFID, UID boşsa mevcut deneme sınırına kadar okumayı tekrarlar. Tarama sırasında gelen istekler tüm deneme haklarını korur.
 - `#725` SpoolLink, makara başına tüketimi milimetre cinsinden Moonraker iş geçmişine (`spool_usage`) kaydeder. Moonraker bu geçmiş alanı için `basic` izleme stratejisini kullanır.
 - `#1031` USB üzerinden SSH tanılaması, Dropbear tanıtım iletisini ve `eth0` veya `wlan0` üzerinde genel kapsamlı bir IPv4 adresini (DHCP ile atanmış veya statik) arka planda en fazla 90 saniye bekler.
-- `#1023` `#981` Firmware Config, `if` koşulunu kendi sürecinde değerlendirir ve okumalar için en fazla iki iş parçacığı kullanır.
+- `#1023` `#981` Firmware Config, `if` içindeki `config` koşullarını kendi sürecinde değerlendirir ve okumalar için en fazla iki iş parçacığı kullanır.
 - `stream-webrtc`, Fluidd `v1.39.0` sonradan gelen ICE adaylarını iletebilsin diye tekliflere `"iceServers": []` ekler.
 - `#553` `#1029` Kılavuzlar, Syncthing `v2.2.0` dahil beş bağımsız paketi kapsar. U1’in dahili kamerayla nasıl aralıklı çekim yaptığını ve `fix_timelapse` ile mevcut karelerin nasıl kurtarılabileceğini açıklar.
 - Tüm güncelleme istemcileri her `## Notice` bölümünü korur. Eski OTA istemcisi, indirmeden önce ürün yazılımının kaynak URL’sini doğrular.
