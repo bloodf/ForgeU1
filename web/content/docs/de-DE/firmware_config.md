@@ -294,10 +294,10 @@ Du kannst auch [eine eigene Touchscreen-Sprache hochladen](touchscreen_translati
 
 #### [backup_toolhead] {#backup_toolhead}
 
-**mode** - [Reserve-Druckkopf](backup_toolhead.md), wenn eine Spule klemmt oder leer ist
-- `none` - Verhalten der Originalfirmware (Standard)
-- `auto` - Wechselt zu einem Druckkopf mit passendem Filament
-- `screen` - Lässt dich zusätzlich eine Reserve auf dem Touchscreen wählen
+**mode**: [Reserve-Druckkopf](backup_toolhead.md), wenn eine Spule klemmt oder leer ist
+- `none`: Verhalten der Originalfirmware (Standard)
+- `auto`: Wechselt zu einem Druckkopf mit passendem Filament
+- `screen`: Lässt dich zusätzlich eine Reserve auf dem Touchscreen wählen
 
 #### [rfid_power] {#rfid_power}
 

@@ -294,7 +294,7 @@ vi /home/lava/printer_data/config/extended/extended2.cfg
 
 #### [backup_toolhead] {#backup_toolhead}
 
-**mode** - 料盤卡住或用完時使用的[備用工具頭](backup_toolhead.md)
+**mode** - 料捲卡住或用完時使用的[備用工具頭](backup_toolhead.md)
 - `none` - 原廠行為（預設）
 - `auto` - 切換到線材相符的工具頭
 - `screen` - 還可以在觸控螢幕上選擇備用工具頭
