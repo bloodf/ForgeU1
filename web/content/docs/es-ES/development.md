@@ -188,6 +188,48 @@ Las capas se aplican en este orden:
 1. Las capas específicas del firmware de `firmware-${firmware}/` (en orden numérico)
 1. Las capas específicas de mods de `mods/${mod}/` (en orden numérico), para cada `-${mod}` de `PROFILE`, en el orden indicado
 
+### Funciones de Firmware Config {#firmware-config-functions}
+
+Las capas añaden entradas a la página de Firmware Config mediante archivos YAML en `/usr/local/share/firmware-config/functions/`. Cada carga de la página evalúa `get_cmd` e `if` de cada entrada, y Firmware Config se ejecuta con un límite de memoria de 96 MB, así que prefiera las formas que no inician un proceso:
+
+- Un `get_cmd` que sea exactamente `[/usr/local/bin/extended-config.py, get, <file>, <section>, <key>, <default>]` se lee dentro del propio proceso (mismo analizador y mismos valores predeterminados que el script).
+- Un `if` que usa `config` compara un valor de `extended2.cfg` sin ejecutar ningún comando.
+
+Las secciones de estado, los ajustes, las acciones, las acciones rápidas y los enlaces solo se muestran cuando se cumple su `if` opcional. Una condición es una de las siguientes:
+
+```yaml
+# Un comando de shell, verdadero cuando termina con 0
+if: test -e /var/run/printer-v1
+
+# Un valor de configuración. `default` se aplica cuando la clave no está definida (vacío si se omite),
+# `file` lee un archivo de configuración distinto de extended2.cfg y debe ser una ruta absoluta
+if: {config: [components, upgrade], default: none, is: stable}
+
+# `is` coincide con cualquier valor de una lista, `not` con ninguno de ellos
+if: {config: [components, upgrade], default: none, not: [none, beta]}
+
+# AND: se cumplen todas las condiciones de la lista. `all:` hace lo mismo que una lista simple
+if:
+  - test -e /etc/FIRMWARE_UPGRADE_URL
+  - {config: [components, upgrade], default: none, is: [stable, beta]}
+
+# OR: se cumple al menos una. `any` y `all` se pueden anidar
+if:
+  any:
+    - all:
+        - test -e /var/run/printer-v1
+        - {config: [camera, usb], default: none, is: paxx12}
+    - {config: [camera, internal], default: paxx12, is: paxx12}
+```
+
+`any` y `all` se detienen en la primera condición que decide el resultado, así que ponga las comprobaciones de configuración antes que los comandos. Una lista simple solo se permite en el nivel superior; dentro de `any` o `all`, use `all:`.
+
+Los valores se comparan como texto. Los booleanos de YAML se convierten en `true` y `false`, así que escriba `yes`, `no`, `on` y `off` entre comillas cuando el archivo de configuración contenga esas palabras.
+
+Una entrada se oculta, y se registra el motivo, cuando su condición no es válida o no se puede evaluar; por ejemplo, ante una clave desconocida, una lista vacía, un comando que tarda más de 5 segundos o un archivo de configuración que no se puede analizar. Una sección de estado con `if` también se oculta mientras ninguno de sus elementos tenga un valor.
+
+La condición se vuelve a comprobar antes de ejecutar un ajuste o una acción, por lo que una página abierta no puede ejecutar una entrada que ya no está disponible. `if` sustituye a `if_cmd`, `if_config` y al `condition` de los enlaces. Una entrada que todavía tenga una de estas claves se oculta y se registra.
+
 ### Integrar parches de Klipper del proyecto original {#integrating-upstream-klipper-patches}
 
 La capa `11-patch-klipper` en `firmware-extended/` adapta commits de Klipper del proyecto original. Para añadir parches nuevos:

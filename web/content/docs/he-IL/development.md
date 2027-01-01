@@ -188,6 +188,48 @@ entware-ctrl init
 1. שכבות ספציפיות לקושחה מתוך `firmware-${firmware}/` (לפי סדר מספרי)
 1. לכל `-${mod}` ב־`PROFILE`, לפי הסדר שניתן, שכבות התוסף מתוך `mods/${mod}/` (לפי סדר מספרי)
 
+### פונקציות של Firmware Config {#firmware-config-functions}
+
+שכבות מוסיפות רשומות לדף Firmware Config באמצעות קובצי YAML בתיקייה `/usr/local/share/firmware-config/functions/`. בכל טעינת דף מוערכים `get_cmd` ו־`if` של כל רשומה, ו־Firmware Config פועל תחת מגבלת זיכרון של 96 MB, ולכן עדיפות צורות שאינן מפעילות תהליך:
+
+- `get_cmd` שהוא בדיוק `[/usr/local/bin/extended-config.py, get, <file>, <section>, <key>, <default>]` נקרא בתוך התהליך עצמו (אותו מפענח ואותן ברירות מחדל כמו בסקריפט).
+- `if` שמשתמש ב־`config` משווה ערך מתוך `extended2.cfg` בלי להריץ פקודה.
+
+מקטעי סטטוס, הגדרות, פעולות, פעולות מהירות וקישורים מוצגים רק כאשר ה־`if` האופציונלי שלהם מתקיים. תנאי הוא אחד מאלה:
+
+```yaml
+# פקודת shell, אמת כאשר היא מסתיימת בקוד 0
+if: test -e /var/run/printer-v1
+
+# ערך הגדרה. `default` חל כאשר המפתח אינו מוגדר (ריק אם הושמט),
+# `file` קורא קובץ הגדרות אחר מ־extended2.cfg וחייב להיות נתיב מוחלט
+if: {config: [components, upgrade], default: none, is: stable}
+
+# `is` מתאים לכל ערך מרשימה, `not` לאף אחד מהם
+if: {config: [components, upgrade], default: none, not: [none, beta]}
+
+# AND: כל התנאים ברשימה מתקיימים. `all:` זהה לרשימה רגילה
+if:
+  - test -e /etc/FIRMWARE_UPGRADE_URL
+  - {config: [components, upgrade], default: none, is: [stable, beta]}
+
+# OR: לפחות תנאי אחד מתקיים. אפשר לקנן `any` ו־`all`
+if:
+  any:
+    - all:
+        - test -e /var/run/printer-v1
+        - {config: [camera, usb], default: none, is: paxx12}
+    - {config: [camera, internal], default: paxx12, is: paxx12}
+```
+
+`any` ו־`all` עוצרים בתנאי הראשון שקובע את התוצאה, ולכן שימו בדיקות הגדרה לפני פקודות. רשימה רגילה מותרת רק ברמה העליונה; בתוך `any` או `all` השתמשו ב־`all:`.
+
+ערכים מושווים כטקסט. ערכים בוליאניים של YAML הופכים ל־`true` ול־`false`, לכן הקיפו במירכאות את `yes`, `no`, `on` ו־`off` כאשר קובץ ההגדרות מכיל מילים אלה.
+
+רשומה מוסתרת, והסיבה נרשמת ביומן, כאשר התנאי שלה אינו תקין או שאי אפשר להעריך אותו, למשל בגלל מפתח לא מוכר, רשימה ריקה, פקודה שנמשכת יותר מ־5 שניות או קובץ הגדרות שלא ניתן לפענח. מקטע סטטוס עם `if` מוסתר גם כל עוד לאף אחד מהפריטים שלו אין ערך.
+
+התנאי נבדק שוב לפני הרצה של הגדרה או פעולה, כך שדף פתוח אינו יכול להריץ רשומה שכבר אינה זמינה. `if` מחליף את `if_cmd`, את `if_config` ואת ה־`condition` של קישורים. רשומה שעדיין מכילה אחד מהמפתחות האלה מוסתרת ונרשמת ביומן.
+
 ### שילוב טלאים ממאגר המקור של Klipper {#integrating-upstream-klipper-patches}
 
 השכבה `11-patch-klipper` תחת `firmware-extended/` מעבירה שינויים חדשים ממאגר Klipper לגרסה שבקושחה. כדי להוסיף טלאים:

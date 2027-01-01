@@ -188,6 +188,48 @@ entware-ctrl のその他のコマンド
 1. `firmware-${firmware}/` のファームウェア固有のオーバーレイ（番号順）
 1. `PROFILE` に指定した `-${mod}` ごとに、指定順で `mods/${mod}/` の Mod 固有のオーバーレイを適用（各 Mod 内では番号順）
 
+### Firmware Config の関数 {#firmware-config-functions}
+
+オーバーレイは `/usr/local/share/firmware-config/functions/` の YAML ファイルで Firmware Config のページに項目を追加します。ページを読み込むたびに各項目の `get_cmd` と `if` が評価されます。Firmware Config は 96 MB のメモリ制限内で動作するため、プロセスを起動しない書き方を優先してください。
+
+- `get_cmd` が `[/usr/local/bin/extended-config.py, get, <file>, <section>, <key>, <default>]` と完全に一致する場合は、プロセス内で読み取ります（スクリプトと同じパーサーと既定値を使います）。
+- `config` を使う `if` は、コマンドを実行せずに `extended2.cfg` の値を比較します。
+
+ステータスセクション、設定、アクション、クイックアクション、リンクは、任意の `if` が成立する場合にだけ表示されます。条件は次のいずれかです。
+
+```yaml
+# シェルコマンド。終了コードが 0 なら真
+if: test -e /var/run/printer-v1
+
+# 設定値。キーが未設定の場合は `default` を使う（省略時は空）。
+# `file` は extended2.cfg 以外の設定ファイルを読む。絶対パスで指定する
+if: {config: [components, upgrade], default: none, is: stable}
+
+# `is` はリストのいずれかの値に一致し、`not` はどの値にも一致しない場合に真
+if: {config: [components, upgrade], default: none, not: [none, beta]}
+
+# AND：リストのすべての条件が成立する。`all:` は単純なリストと同じ
+if:
+  - test -e /etc/FIRMWARE_UPGRADE_URL
+  - {config: [components, upgrade], default: none, is: [stable, beta]}
+
+# OR：少なくとも 1 つが成立する。`any` と `all` は入れ子にできる
+if:
+  any:
+    - all:
+        - test -e /var/run/printer-v1
+        - {config: [camera, usb], default: none, is: paxx12}
+    - {config: [camera, internal], default: paxx12, is: paxx12}
+```
+
+`any` と `all` は、結果が決まる最初の条件で評価を止めます。そのため、設定の確認はコマンドより前に置いてください。単純なリストは最上位でのみ使えます。`any` や `all` の中では `all:` を使ってください。
+
+値はテキストとして比較します。YAML の真偽値は `true` と `false` になるため、設定ファイルに `yes`、`no`、`on`、`off` という語がある場合は引用符で囲んでください。
+
+条件が無効な場合や評価できない場合、項目は非表示になり、理由がログに記録されます。たとえば、不明なキー、空のリスト、5 秒を超えるコマンド、解析できない設定ファイルがこれに当たります。`if` があるステータスセクションは、どの項目にも値がない間も非表示になります。
+
+設定やアクションを実行する前に条件をもう一度確認するため、開いたままのページから、利用できなくなった項目を実行することはできません。`if` は `if_cmd`、`if_config`、リンクの `condition` を置き換えるものです。これらのキーが残っている項目は非表示になり、ログに記録されます。
+
 ### 上流の Klipper パッチを取り込む {#integrating-upstream-klipper-patches}
 
 `firmware-extended/` にある `11-patch-klipper` オーバーレイは、上流の Klipper コミットをバックポートします。新しいパッチは次の手順で追加します。

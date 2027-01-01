@@ -34,7 +34,7 @@ Defina `if` na função `firmware-config` para a apresentar apenas numa versão:
 if: test -e /var/run/printer-v1
 ```
 
-Utilize `printer-v2` para funcionalidades da placa principal `gd32h757`. Verifique sempre a sinalização que tem de existir, não a ausência da outra. Combine-a com outras condições utilizando `&&`.
+Utilize `printer-v2` para funcionalidades da placa principal `gd32h757`. Verifique sempre a sinalização que tem de existir, não a ausência da outra. Combine-a com outras condições numa lista, ou com `any`/`all` (consulte [funções do Firmware Config](../development.md#firmware-config-functions)).
 
 `if` apenas oculta a definição. Não remove ficheiros que a definição já tenha criado.
 

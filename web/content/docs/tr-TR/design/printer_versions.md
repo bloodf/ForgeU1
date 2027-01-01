@@ -34,7 +34,7 @@ Diğer modeller için işaret dosyası oluşturulmaz. Model bilgisi içeren bir 
 if: test -e /var/run/printer-v1
 ```
 
-`gd32h757` anakartına özgü özelliklerde `printer-v2` kullanın. Diğer işaretin yokluğunu değil, gerekli işaret dosyasının varlığını sınayın. `&&` ile diğer koşullarla birleştirin.
+`gd32h757` anakartına özgü özelliklerde `printer-v2` kullanın. Diğer işaretin yokluğunu değil, gerekli işaret dosyasının varlığını sınayın. Diğer koşullarla bir listede veya `any`/`all` ile birleştirin (bkz. [Firmware Config işlevleri](../development.md#firmware-config-functions)).
 
 `if` yalnızca ayarı gizler. Ayarın daha önce oluşturduğu dosyaları kaldırmaz.
 

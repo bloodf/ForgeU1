@@ -34,7 +34,7 @@ U1 有两种主板。`S60klipper` 读取主 MCU 的芯片型号并选择 Klipper
 if: test -e /var/run/printer-v1
 ```
 
-对 `gd32h757` 主板的功能使用 `printer-v2`。始终检查必须存在的标志，而不是检查另一个标志是否不存在。使用 `&&` 将其与其他条件组合。
+对 `gd32h757` 主板的功能使用 `printer-v2`。始终检查必须存在的标志，而不是检查另一个标志是否不存在。要与其他条件组合，请使用列表或 `any`/`all`（参见 [Firmware Config 函数](../development.md#firmware-config-functions)）。
 
 `if` 只隐藏设置，不会删除该设置已创建的文件。
 

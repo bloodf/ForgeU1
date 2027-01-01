@@ -188,6 +188,48 @@ entware-ctrl init
 1. `firmware-${firmware}/` 中的固件专属叠加层（按数字顺序）
 1. 对 `PROFILE` 中按给定顺序排列的每个 `-${mod}`，应用 `mods/${mod}/` 中的模组专属叠加层（按数字顺序）
 
+### Firmware Config 函数 {#firmware-config-functions}
+
+叠加层通过 `/usr/local/share/firmware-config/functions/` 中的 YAML 文件向 Firmware Config 页面添加条目。每次加载页面都会计算每个条目的 `get_cmd` 和 `if`，而 Firmware Config 在 96 MB 内存限制内运行，因此应优先使用不启动进程的写法：
+
+- 当 `get_cmd` 恰好是 `[/usr/local/bin/extended-config.py, get, <file>, <section>, <key>, <default>]` 时，会在进程内读取（解析器和默认值与该脚本相同）。
+- 使用 `config` 的 `if` 直接比较 `extended2.cfg` 中的值，不运行命令。
+
+状态区段、设置、操作、快捷操作和链接仅在可选的 `if` 通过时显示。条件可以是以下任意一种：
+
+```yaml
+# Shell 命令，退出码为 0 时为真
+if: test -e /var/run/printer-v1
+
+# 配置值。未设置该键时使用 `default`（省略则为空），
+# `file` 读取 extended2.cfg 以外的配置文件，必须是绝对路径
+if: {config: [components, upgrade], default: none, is: stable}
+
+# `is` 匹配列表中的任意值，`not` 表示不匹配其中任何一个
+if: {config: [components, upgrade], default: none, not: [none, beta]}
+
+# AND：列表中的每个条件都通过。`all:` 与普通列表作用相同
+if:
+  - test -e /etc/FIRMWARE_UPGRADE_URL
+  - {config: [components, upgrade], default: none, is: [stable, beta]}
+
+# OR：至少一个通过。`any` 和 `all` 可以嵌套
+if:
+  any:
+    - all:
+        - test -e /var/run/printer-v1
+        - {config: [camera, usb], default: none, is: paxx12}
+    - {config: [camera, internal], default: paxx12, is: paxx12}
+```
+
+`any` 和 `all` 在遇到第一个能决定结果的条件时停止，因此应把配置检查放在命令之前。普通列表只能用在顶层；在 `any` 或 `all` 内部请使用 `all:`。
+
+值按文本比较。YAML 布尔值会变成 `true` 和 `false`，因此当配置文件中包含 `yes`、`no`、`on` 和 `off` 这些词时，请给它们加引号。
+
+当条件无效或无法计算时，条目会被隐藏并记录原因，例如键未知、列表为空、命令耗时超过 5 秒或配置文件无法解析。带有 `if` 的状态区段在其所有项目都没有值时也会隐藏。
+
+运行设置或操作之前会再次检查条件，因此打开着的页面无法运行已不可用的条目。`if` 取代了 `if_cmd`、`if_config` 和链接的 `condition`。仍带有这些键之一的条目会被隐藏并记录日志。
+
 ### 集成上游 Klipper 补丁 {#integrating-upstream-klipper-patches}
 
 `firmware-extended/` 中的 `11-patch-klipper` 叠加层反向移植上游 Klipper 提交。添加新补丁：

@@ -188,6 +188,48 @@ entware-ctrl init
 1. `firmware-${firmware}/`의 펌웨어 전용 오버레이(번호순)
 1. `PROFILE`에 지정된 각 `-${mod}` 순서대로 `mods/${mod}/`의 모드 전용 오버레이(각 모드 내에서는 번호순)
 
+### Firmware Config 함수 {#firmware-config-functions}
+
+오버레이는 `/usr/local/share/firmware-config/functions/`의 YAML 파일로 Firmware Config 페이지에 항목을 추가합니다. 페이지를 불러올 때마다 모든 항목의 `get_cmd`와 `if`를 평가하며, Firmware Config는 96 MB 메모리 제한 안에서 실행되므로 프로세스를 시작하지 않는 형식을 사용하는 것이 좋습니다.
+
+- `get_cmd`가 정확히 `[/usr/local/bin/extended-config.py, get, <file>, <section>, <key>, <default>]`이면 프로세스 안에서 읽습니다(스크립트와 같은 파서와 기본값 사용).
+- `config`를 사용하는 `if`는 명령을 실행하지 않고 `extended2.cfg` 값을 비교합니다.
+
+상태 섹션, 설정, 작업, 빠른 작업, 링크는 선택 사항인 `if`를 통과할 때만 표시됩니다. 조건은 다음 중 하나입니다.
+
+```yaml
+# 셸 명령. 종료 코드가 0이면 참
+if: test -e /var/run/printer-v1
+
+# 설정값. 키가 설정되지 않았으면 `default`를 적용(생략하면 빈 값),
+# `file`은 extended2.cfg가 아닌 다른 설정 파일을 읽으며 절대 경로여야 함
+if: {config: [components, upgrade], default: none, is: stable}
+
+# `is`는 목록의 어느 값과도 일치할 수 있고, `not`은 어느 값과도 일치하지 않아야 함
+if: {config: [components, upgrade], default: none, not: [none, beta]}
+
+# AND: 목록의 모든 조건을 통과해야 함. `all:`은 일반 목록과 같음
+if:
+  - test -e /etc/FIRMWARE_UPGRADE_URL
+  - {config: [components, upgrade], default: none, is: [stable, beta]}
+
+# OR: 하나 이상 통과해야 함. `any`와 `all`은 중첩 가능
+if:
+  any:
+    - all:
+        - test -e /var/run/printer-v1
+        - {config: [camera, usb], default: none, is: paxx12}
+    - {config: [camera, internal], default: paxx12, is: paxx12}
+```
+
+`any`와 `all`은 결과가 정해지는 첫 번째 조건에서 멈추므로, 설정 검사를 명령보다 앞에 두세요. 일반 목록은 최상위에서만 사용할 수 있습니다. `any`나 `all` 안에서는 `all:`을 사용하세요.
+
+값은 텍스트로 비교합니다. YAML 불리언은 `true`와 `false`가 되므로, 설정 파일에 `yes`, `no`, `on`, `off`라는 단어가 있으면 따옴표로 묶으세요.
+
+조건이 잘못되었거나 평가할 수 없으면 항목을 숨기고 이유를 로그에 남깁니다. 예를 들어 알 수 없는 키, 빈 목록, 5초를 넘게 걸리는 명령, 파싱할 수 없는 설정 파일이 여기에 해당합니다. `if`가 있는 상태 섹션은 값이 있는 항목이 하나도 없는 동안에도 숨깁니다.
+
+설정이나 작업을 실행하기 전에 조건을 다시 확인하므로, 열려 있는 페이지에서 더 이상 사용할 수 없는 항목을 실행할 수 없습니다. `if`는 `if_cmd`, `if_config`, 링크의 `condition`을 대체합니다. 이 키 중 하나가 남아 있는 항목은 숨기고 로그에 남깁니다.
+
 ### 업스트림 Klipper 패치 통합 {#integrating-upstream-klipper-patches}
 
 `firmware-extended/`의 `11-patch-klipper` 오버레이는 업스트림 Klipper 커밋을 백포트합니다. 새 패치를 추가하려면 다음을 따르세요.

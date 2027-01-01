@@ -188,6 +188,48 @@ Der Build wendet Overlays in dieser Reihenfolge an:
 1. Firmwarespezifische Overlays aus `firmware-${firmware}/` in numerischer Reihenfolge
 1. Modspezifische Overlays aus `mods/${mod}/` in numerischer Reihenfolge für jedes `-${mod}` in `PROFILE` in der angegebenen Reihenfolge
 
+### Funktionen in Firmware Config {#firmware-config-functions}
+
+Overlays fügen der Firmware-Config-Seite über YAML-Dateien in `/usr/local/share/firmware-config/functions/` Einträge hinzu. Bei jedem Laden der Seite werden `get_cmd` und `if` aller Einträge ausgewertet, und Firmware Config läuft mit einem Speicherlimit von 96 MB. Bevorzuge deshalb Formen, die keinen Prozess starten:
+
+- Ein `get_cmd`, das genau `[/usr/local/bin/extended-config.py, get, <file>, <section>, <key>, <default>]` entspricht, wird im eigenen Prozess gelesen (gleicher Parser und gleiche Standardwerte wie das Skript).
+- Ein `if` mit `config` vergleicht einen Wert aus `extended2.cfg`, ohne einen Befehl auszuführen.
+
+Statusbereiche, Einstellungen, Aktionen, Schnellaktionen und Links werden nur angezeigt, wenn ihre optionale `if`-Bedingung erfüllt ist. Eine Bedingung hat eine der folgenden Formen:
+
+```yaml
+# Ein Shell-Befehl; wahr, wenn er mit 0 endet
+if: test -e /var/run/printer-v1
+
+# Ein Konfigurationswert. `default` gilt, wenn der Schlüssel nicht gesetzt ist (ohne Angabe leer),
+# `file` liest eine andere Konfigurationsdatei als extended2.cfg und muss ein absoluter Pfad sein
+if: {config: [components, upgrade], default: none, is: stable}
+
+# `is` passt auf jeden Wert einer Liste, `not` auf keinen davon
+if: {config: [components, upgrade], default: none, not: [none, beta]}
+
+# UND: Jede Bedingung der Liste ist erfüllt. `all:` wirkt wie eine einfache Liste
+if:
+  - test -e /etc/FIRMWARE_UPGRADE_URL
+  - {config: [components, upgrade], default: none, is: [stable, beta]}
+
+# ODER: Mindestens eine Bedingung ist erfüllt. `any` und `all` lassen sich verschachteln
+if:
+  any:
+    - all:
+        - test -e /var/run/printer-v1
+        - {config: [camera, usb], default: none, is: paxx12}
+    - {config: [camera, internal], default: paxx12, is: paxx12}
+```
+
+`any` und `all` brechen bei der ersten Bedingung ab, die das Ergebnis festlegt. Setze deshalb Konfigurationsprüfungen vor Befehle. Eine einfache Liste ist nur auf der obersten Ebene erlaubt; innerhalb von `any` oder `all` verwendest du `all:`.
+
+Werte werden als Text verglichen. YAML-Boolesche Werte werden zu `true` und `false`. Setze daher `yes`, `no`, `on` und `off` in Anführungszeichen, wenn die Konfigurationsdatei diese Wörter enthält.
+
+Ein Eintrag wird ausgeblendet und der Grund protokolliert, wenn seine Bedingung ungültig ist oder nicht ausgewertet werden kann, zum Beispiel bei einem unbekannten Schlüssel, einer leeren Liste, einem Befehl, der länger als 5 Sekunden dauert, oder einer Konfigurationsdatei, die sich nicht parsen lässt. Ein Statusbereich mit `if` wird auch ausgeblendet, solange keines seiner Elemente einen Wert hat.
+
+Die Bedingung wird erneut geprüft, bevor eine Einstellung oder Aktion ausgeführt wird. Eine offene Seite kann daher keinen Eintrag ausführen, der nicht mehr verfügbar ist. `if` ersetzt `if_cmd`, `if_config` und das `condition` von Links. Ein Eintrag, der noch einen dieser Schlüssel enthält, wird ausgeblendet und protokolliert.
+
 ### Klipper-Patches von Upstream einbinden {#integrating-upstream-klipper-patches}
 
 Das Overlay `11-patch-klipper` in `firmware-extended/` übernimmt neuere Klipper-Commits aus Upstream. So fügst du Patches hinzu:

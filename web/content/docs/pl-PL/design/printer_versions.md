@@ -34,7 +34,7 @@ Ustaw `if` w funkcji `firmware-config`, aby wyświetlać ją tylko dla jednej we
 if: test -e /var/run/printer-v1
 ```
 
-Używaj `printer-v2` dla funkcji płyty głównej `gd32h757`. Zawsze sprawdzaj obecność wymaganego znacznika. Nie sprawdzaj braku drugiego. Łącz go z innymi warunkami za pomocą `&&`.
+Używaj `printer-v2` dla funkcji płyty głównej `gd32h757`. Zawsze sprawdzaj obecność wymaganego znacznika. Nie sprawdzaj braku drugiego. Łącz go z innymi warunkami na liście albo za pomocą `any`/`all` (zobacz [funkcje Firmware Config](../development.md#firmware-config-functions)).
 
 `if` tylko ukrywa ustawienie. Nie usuwa plików utworzonych wcześniej przez to ustawienie.
 

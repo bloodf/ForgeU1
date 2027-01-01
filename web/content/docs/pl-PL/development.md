@@ -188,6 +188,48 @@ Nakładki są stosowane w następującej kolejności:
 1. Nakładki właściwe dla oprogramowania układowego z `firmware-${firmware}/` (w kolejności numerycznej)
 1. Nakładki właściwe dla modów z `mods/${mod}/` (w kolejności numerycznej), dla każdego `-${mod}` z `PROFILE` w podanej kolejności
 
+### Funkcje Firmware Config {#firmware-config-functions}
+
+Nakładki dodają pozycje do strony Firmware Config za pomocą plików YAML w `/usr/local/share/firmware-config/functions/`. Każde wczytanie strony sprawdza `get_cmd` i `if` każdej pozycji, a Firmware Config działa z limitem pamięci 96 MB, dlatego wybieraj formy, które nie uruchamiają procesu:
+
+- `get_cmd` o dokładnej postaci `[/usr/local/bin/extended-config.py, get, <file>, <section>, <key>, <default>]` jest odczytywany wewnątrz procesu (ten sam parser i te same wartości domyślne co w skrypcie).
+- `if` z `config` porównuje wartość z `extended2.cfg` bez uruchamiania polecenia.
+
+Sekcje stanu, ustawienia, akcje, szybkie akcje i odnośniki są wyświetlane tylko wtedy, gdy ich opcjonalny `if` jest spełniony. Warunek ma jedną z poniższych postaci:
+
+```yaml
+# Polecenie powłoki, prawdziwe, gdy kończy się kodem 0
+if: test -e /var/run/printer-v1
+
+# Wartość z konfiguracji. `default` obowiązuje, gdy klucz nie jest ustawiony (pusta, jeśli pominięta),
+# `file` odczytuje inny plik konfiguracji niż extended2.cfg i musi być ścieżką bezwzględną
+if: {config: [components, upgrade], default: none, is: stable}
+
+# `is` pasuje do dowolnej wartości z listy, `not` do żadnej z nich
+if: {config: [components, upgrade], default: none, not: [none, beta]}
+
+# AND: spełniony jest każdy warunek z listy. `all:` działa tak samo jak zwykła lista
+if:
+  - test -e /etc/FIRMWARE_UPGRADE_URL
+  - {config: [components, upgrade], default: none, is: [stable, beta]}
+
+# OR: spełniony jest co najmniej jeden. `any` i `all` można zagnieżdżać
+if:
+  any:
+    - all:
+        - test -e /var/run/printer-v1
+        - {config: [camera, usb], default: none, is: paxx12}
+    - {config: [camera, internal], default: paxx12, is: paxx12}
+```
+
+`any` i `all` zatrzymują się na pierwszym warunku, który rozstrzyga wynik, dlatego umieszczaj sprawdzenia konfiguracji przed poleceniami. Zwykła lista jest dozwolona tylko na najwyższym poziomie; wewnątrz `any` lub `all` użyj `all:`.
+
+Wartości są porównywane jako tekst. Wartości logiczne YAML stają się `true` i `false`, dlatego ujmuj `yes`, `no`, `on` i `off` w cudzysłowy, gdy plik konfiguracji zawiera te słowa.
+
+Pozycja jest ukrywana, a powód zapisywany w logu, gdy jej warunek jest nieprawidłowy lub nie można go sprawdzić, na przykład przy nieznanym kluczu, pustej liście, poleceniu trwającym ponad 5 sekund albo pliku konfiguracji, którego nie da się sparsować. Sekcja stanu z `if` jest ukryta również wtedy, gdy żaden z jej elementów nie ma wartości.
+
+Warunek jest sprawdzany ponownie przed wykonaniem ustawienia lub akcji, więc otwarta strona nie może uruchomić pozycji, która nie jest już dostępna. `if` zastępuje `if_cmd`, `if_config` oraz `condition` odnośników. Pozycja, która nadal ma któryś z tych kluczy, jest ukrywana i zapisywana w logu.
+
 ### Dodawanie poprawek z głównego repozytorium Klippera {#integrating-upstream-klipper-patches}
 
 Nakładka `11-patch-klipper` w `firmware-extended/` przenosi commity z głównego repozytorium Klippera do starszej wersji. Aby dodać nowe poprawki:

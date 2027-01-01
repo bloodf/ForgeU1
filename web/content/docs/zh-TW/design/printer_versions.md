@@ -34,7 +34,7 @@ U1 有兩種主機板。`S60klipper` 讀取主 MCU 的晶片型號並選擇 Klip
 if: test -e /var/run/printer-v1
 ```
 
-`gd32h757` 主機板的功能請使用 `printer-v2`。務必檢查必須存在的旗標，不要檢查另一個旗標是否不存在。使用 `&&` 與其他條件結合。
+`gd32h757` 主機板的功能請使用 `printer-v2`。務必檢查必須存在的旗標，不要檢查另一個旗標是否不存在。若要與其他條件結合，請使用清單或 `any`/`all`（請參閱 [Firmware Config 函式](../development.md#firmware-config-functions)）。
 
 `if` 只會隱藏設定，不會移除該設定已建立的檔案。
 
