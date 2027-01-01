@@ -37,7 +37,7 @@ settings:
       openrfid_transport:
         label: OpenRFID Moonraker Transport
         description: How OpenRFID sends tag reads to Moonraker. Over HTTP they are rejected when Moonraker requires a login.
-        if_config: {file: /oem/printer_data/config/extended/extended2.cfg, section: components, key: rfid, default: snapmaker, is: [openrfid, openrfid-generic]}
+        if: {config: [components, rfid], default: snapmaker, is: [openrfid, openrfid-generic], file: /oem/printer_data/config/extended/extended2.cfg}
         get_cmd:
           - /usr/local/bin/extended-config.py
           - get

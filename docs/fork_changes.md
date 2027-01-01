@@ -61,7 +61,7 @@ Install the full Base `.bin` for your profile to update SSH, boot scripts, camer
 - `OpenRFID#47` OpenRFID retries empty UID reads within the existing limit. Requests received during a scan keep all their attempts.
 - `#725` SpoolLink records millimetres per spool in the `spool_usage` job history field using Moonraker’s `basic` field tracker strategy.
 - `#1031` USB SSH diagnostics wait in the background for up to 90 seconds for the Dropbear banner and a global-scope IPv4 address on `eth0` or `wlan0` (DHCP or static).
-- `#1023` `#981` Firmware Config evaluates `if_config` in-process and limits concurrent reads to two workers.
+- `#1023` `#981` Firmware Config uses one `if` key for the conditions of settings, actions, status sections and links (upstream head `1af8c48a`). It evaluates config conditions in-process and limits concurrent reads to two workers.
 - `stream-webrtc` includes `"iceServers": []` in offers so Fluidd `v1.39.0` forwards late ICE candidates.
 - `#553` `#1029` The guides cover all five standalone packages, including Syncthing `v2.2.0`. They explain how the U1 records timelapses with the internal camera and how `fix_timelapse` can recover existing frames.
 - All update clients preserve every `## Notice` section. The legacy OTA updater checks the firmware source URL before downloading.

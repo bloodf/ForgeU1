@@ -45,7 +45,7 @@ settings:
         block_while_printing: true
         description: Only used with External detection. Leave on Toolhead destination if the external reader sends the destination toolhead number.
         help_url: https://forgeu1.vercel.app/docs/design/rfid#rfid-holder-mapping
-        if_cmd: /usr/local/bin/rfid_reader_mapping.py is-external
+        if: /usr/local/bin/rfid_reader_mapping.py is-external
         get_cmd: [/usr/local/bin/rfid_reader_mapping.py, external]
         options:
           toolhead:

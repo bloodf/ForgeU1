@@ -10,7 +10,7 @@ settings:
         description: >-
           Update channel for ForgeU1 GitHub Releases (bloodf/ForgeU1). Does not require Snapmaker Cloud.
         help_url: https://forgeu1.vercel.app/docs/firmware_upgrade#forgeu1-github-releases-updates
-        if_cmd: "[ ! -e /etc/FIRMWARE_UPGRADE_URL ] && [ -s /etc/FIRMWARE_SOURCE_URL ]"
+        if: "[ ! -e /etc/FIRMWARE_UPGRADE_URL ] && [ -s /etc/FIRMWARE_SOURCE_URL ]"
         get_cmd:
           - /usr/local/bin/extended-config.py
           - get
@@ -73,8 +73,9 @@ quick_actions:
       fork-firmware-upgrade-check:
         label: Check for Firmware Upgrade
         description: Query ForgeU1 GitHub Releases on the selected channel and show release notes if a newer build is available.
-        if_config: {section: components, key: fork_upgrade, default: auto, not: none}
-        if_cmd: "[ ! -e /etc/FIRMWARE_UPGRADE_URL ] && [ -s /etc/FIRMWARE_SOURCE_URL ]"
+        if:
+          - {config: [components, fork_upgrade], default: auto, not: none}
+          - "[ ! -e /etc/FIRMWARE_UPGRADE_URL ] && [ -s /etc/FIRMWARE_SOURCE_URL ]"
         cmd:
           - python3
           - /usr/local/bin/fork-firmware-upgrade.py
@@ -84,7 +85,7 @@ quick_actions:
       fork-firmware-upgrade-install:
         label: Install Firmware Upgrade
         description: Download the checked firmware upgrade from ForgeU1 GitHub Releases, verify its size and SHA256 checksum, and install it.
-        if_cmd: "[ -s /run/fork-upgrade/pending.json ]"
+        if: "[ -s /run/fork-upgrade/pending.json ]"
         confirm: "Download and install the firmware upgrade now? The printer will reboot when finished."
         block_while_printing: true
         cmd:

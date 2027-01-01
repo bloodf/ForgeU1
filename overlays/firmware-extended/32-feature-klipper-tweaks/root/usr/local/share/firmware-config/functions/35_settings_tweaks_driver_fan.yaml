@@ -9,7 +9,7 @@ settings:
         label: Driver Fan Boost
         description: Raises the mainboard and power-supply fan speed when the X or Y stepper driver reaches 55 °C.
         help_url: https://forgeu1.vercel.app/docs/tweaks#driver-fan-boost
-        if_cmd: test -e /var/run/printer-v1
+        if: test -e /var/run/printer-v1
         block_while_printing: true
         get_cmd:
           - bash

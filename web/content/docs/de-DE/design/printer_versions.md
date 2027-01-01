@@ -28,15 +28,15 @@ Bei anderen Modellen wird keine Markierungsdatei angelegt. Das Modell erscheint 
 
 ## Eine Funktion einer Variante zuordnen {#marking-a-feature}
 
-Setze `if_cmd` in der Funktion `firmware-config`, um die Einstellung nur für eine Variante anzuzeigen:
+Setze `if` in der Funktion `firmware-config`, um die Einstellung nur für eine Variante anzuzeigen:
 
 ```yaml
-if_cmd: test -e /var/run/printer-v1
+if: test -e /var/run/printer-v1
 ```
 
 Verwende `printer-v2` für Funktionen der Hauptplatine `gd32h757`. Prüfe immer, ob die benötigte Markierungsdatei vorhanden ist. Die Abwesenheit der anderen Datei reicht nicht aus. Mit `&&` kannst du die Prüfung mit anderen Bedingungen verknüpfen.
 
-`if_cmd` blendet nur die Einstellung aus. Dateien, die durch diese Einstellung bereits angelegt wurden, bleiben bestehen.
+`if` blendet nur die Einstellung aus. Dateien, die durch diese Einstellung bereits angelegt wurden, bleiben bestehen.
 
 ## Klipper-Konfiguration ändern {#changing-the-klipper-config}
 

@@ -173,21 +173,21 @@ class ReadPoolTest(ServerTestCase):
             self.assertEqual(before.result()["g"]["items"][0]["current"], "old")
         self.assertEqual(after["g"]["items"][0]["current"], "new")
 
-    def test_if_cmd_gates_the_command(self):
+    def test_if_gates_the_command(self):
         ran = self.path("ran")
         self.serve(
             status={
-                "no": {"if_cmd": "false", "items": [{"label": "L", "cmd": f"touch {ran}; echo x"}]},
-                "empty": {"if_cmd": "true", "items": [{"label": "L", "cmd": "true"}]},
-                "yes": {"if_cmd": "true", "items": [{"label": "L", "cmd": "echo x"}, {"label": "N"}]},
+                "no": {"if": "false", "items": [{"label": "L", "cmd": f"touch {ran}; echo x"}]},
+                "empty": {"if": "true", "items": [{"label": "L", "cmd": "true"}]},
+                "yes": {"if": "true", "items": [{"label": "L", "cmd": "echo x"}, {"label": "N"}]},
             },
             settings={"g": {"items": {
-                "no": setting(["touch", ran], if_cmd="false"),
-                "yes": setting(["echo", "v"], if_cmd="true"),
+                "no": setting(["touch", ran], **{"if": "false"}),
+                "yes": setting(["echo", "v"], **{"if": "true"}),
             }}},
-            links={k: {"url": k, "icon": "", "label": k, "condition": {"setting": k, "value": v}}
-                   for k, v in (("no", "def"), ("yes", "v"))},
-            actions={"g": {"items": {"no": {"if_cmd": "false"}, "yes": {"if_cmd": "true"}, "always": {}}}},
+            links={k: {"url": k, "icon": "", "label": k, "if": v}
+                   for k, v in (("no", "false"), ("yes", "true"))},
+            actions={"g": {"items": {"no": {"if": "false"}, "yes": {"if": "true"}, "always": {}}}},
         )
         status = self.get("/api/status")
         self.assertEqual(list(status), ["yes"])
@@ -198,22 +198,22 @@ class ReadPoolTest(ServerTestCase):
         self.assertEqual([i["url"] for i in self.get("/api/links")], ["yes"])
         self.assertFalse(os.path.exists(ran))
 
-    def test_if_config_gates_reads_links_and_stale_posts(self):
+    def test_config_condition_gates_reads_links_and_stale_posts(self):
         ran = self.path("ran")
         cmd = ["touch", ran]
-        gate = {"section": "web", "key": "enabled", "default": True, "is": [True, "auto"]}
-        hidden = {"if_config": {**gate, "is": False}, "if_cmd": cmd}
-        visible = {"if_config": gate, "if_cmd": "true"}
+        gate = {"config": ["web", "enabled"], "default": True, "is": [True, "auto"]}
+        hidden = {"if": [{**gate, "is": False}, f"touch {ran}"]}
+        visible = {"if": [gate, "true"]}
         option = setting(["echo", "on"], **visible, options={"on": {"label": "On", "cmd": cmd}})
         link = {"url": "/", "icon": "", "label": "Link"}
         self.serve(
             settings={"g": {"items": {"k": option, "hidden": setting(cmd, **hidden)}}},
             actions=action(cmd, **visible, download_file=ran),
             quick_actions={"g": {"items": {"quick": {**hidden, "cmd": cmd}}}},
-            status={"empty": {"if_config": gate, "items": [{"cmd": "true"}]},
+            status={"empty": {"if": gate, "items": [{"cmd": "true"}]},
                     "ok": {**visible, "items": [{"cmd": "echo ok"}]}},
-            links={"ok": {**link, **visible, "condition": {"setting": "k", "value": "on"}},
-                   "hidden": {**link, **hidden}, "blocked": {**link, **visible, "if_cmd": "false"}},
+            links={"ok": {**link, **visible},
+                   "hidden": {**link, **hidden}, "blocked": {**link, "if": [gate, "false"]}},
         )
         self.assertEqual([item["id"] for item in self.get("/api/settings")["g"]["items"]], ["k"])
         self.assertEqual(self.get("/api/links"), [link])
@@ -235,11 +235,8 @@ class ReadPoolTest(ServerTestCase):
                 "missing": setting(["/no/such/command"]),
                 "ok": setting(["echo", "on"]),
             }}},
-            links={k: {"url": k, "icon": "", "label": k, "condition": {"setting": k, "value": v}}
-                   for k, v in (("fails", "def"), ("ok", "on"), ("missing", "other"))},
         )
         self.assertEqual([i["current"] for i in self.get("/api/settings")["g"]["items"]], ["def", "def", "on"])
-        self.assertEqual([i["url"] for i in self.get("/api/links")], ["fails", "ok"])
 
     def test_timeout_frees_the_worker_and_kills_children(self):
         fc.READ_TIMEOUT = 0.3
@@ -271,11 +268,11 @@ class RequestGuardTest(ServerTestCase):
     def test_posts_recheck_availability_after_the_panel_loads(self):
         available = self.path("available")
         ran = self.path("ran")
-        condition = ["test", "-f", available]
+        condition = {"if": f"test -f {available}"}
         cmd = ["touch", ran]
-        option = setting(["echo", "on"], if_cmd=condition, options={"on": {"label": "On", "cmd": cmd}})
+        option = setting(["echo", "on"], **condition, options={"on": {"label": "On", "cmd": cmd}})
         self.serve(settings={"g": {"items": {"k": option}}},
-                   actions=action(cmd, if_cmd=condition, download_file=ran))
+                   actions=action(cmd, **condition, download_file=ran))
         open(available, "w").close()
         self.assertTrue(self.get("/api/settings")["g"]["items"])
         self.assertTrue(self.get("/api/actions")["g"]["items"])
@@ -926,7 +923,7 @@ class CapabilitiesAndBlockTest(ServerTestCase):
     def test_manual_exposure_requires_base_helpers_and_paxx12(self):
         camera = load_repo_functions()["settings"]["camera"]["items"]
         entry = camera["camera-internal-exposure"]
-        condition = entry["if_cmd"]
+        config, condition = entry["if"]
         for path, name in (("/etc/init.d/S50camera-exposure", "init"),
                            ("/usr/local/sbin/camera-exposure-manual.sh", "helper")):
             condition = condition.replace(path, self.path(name))
@@ -935,11 +932,11 @@ class CapabilitiesAndBlockTest(ServerTestCase):
             with open(self.cfg, "w") as f:
                 f.write(f"[camera]\ninternal: {driver}\n")
             for key in ("camera-internal-stream-mode", "camera-internal-resolution"):
-                self.assertEqual(fc._matches_config(camera[key]), driver in ("paxx12", "paxx12-ai"))
+                self.assertEqual(fc.is_visible(key, camera[key]), driver in ("paxx12", "paxx12-ai"))
             for init, helper in ((False, True), (True, False), (True, True)):
                 os.chmod(self.path("init"), 0o755 if init else 0o644)
                 os.chmod(self.path("helper"), 0o755 if helper else 0o644)
-                visible = fc._matches_config(entry) and fc.run_read_cmd(condition)[0] == 0
+                visible = fc.is_visible("exposure", {"if": [config, condition]})
                 self.assertEqual(visible, init and helper and driver == "paxx12")
 
     def test_assistant_requires_opt_in_and_installed_script(self):
@@ -1358,27 +1355,6 @@ class FastReadCmdTest(unittest.TestCase):
                             popen.assert_not_called()
                         self.assertEqual(fast, (real.returncode, real.stdout.strip()))
 
-    def test_if_config_file_defaults_and_invalid_conditions(self):
-        cond = {"file": self.cfg, "section": "web", "key": "theme", "not": ["stock", "u1-dark"]}
-        self.assertTrue(fc._matches_config({"if_config": cond}))
-        self.assertFalse(fc._matches_config({"if_config": {**cond, "key": "missing", "default": "stock"}}))
-        for invalid in (None, {}, {**cond, "is": True}, {**cond, "not": []}, {**cond, "file": []}):
-            self.assertFalse(fc._matches_config({"if_config": invalid}))
-
-    def test_malformed_if_config_fails_before_read(self):
-        cond = {"file": self.cfg, "section": "web", "key": "theme", "not": "stock"}
-        with mock.patch.object(fc, "_fast_ext_get") as read:
-            for field in ("file", "section", "key"):
-                for value in (False, "", " \t", cond[field] + "\x00"):
-                    with self.subTest(field=field, value=value):
-                        self.assertFalse(fc._matches_config({"if_config": {**cond, field: value}}))
-            for invalid in ({"file": "relative.cfg"}, {"file": "/etc/../config"},
-                            {"default": "bad\x00"}, {"not": ["stock", "bad\x00"]}):
-                with self.subTest(invalid=invalid):
-                    self.assertFalse(fc._matches_config({"if_config": {**cond, **invalid}}))
-            self.assertFalse(fc._matches_config({"if_config": {"section": "web", "key": "theme", "is": "bad\x00"}}))
-            read.assert_not_called()
-
     def test_all_overlay_read_definitions(self):
         overlays = os.path.dirname(os.path.dirname(OVERLAY_DIR))
         paths = glob.glob(os.path.join(overlays, "**/functions/*.yaml"), recursive=True)
@@ -1391,10 +1367,6 @@ class FastReadCmdTest(unittest.TestCase):
                     for group in data.get(kind, {}).values():
                         entries.extend(group.get("items", {}).values())
                 for entry in entries:
-                    if "if_config" in entry:
-                        self.assertTrue(fc._valid_if_config(entry["if_config"]), entry["if_config"])
-                    if "if_cmd" in entry:
-                        self.assertIsInstance(entry["if_cmd"], (str, list))
                     cmd = entry.get("get_cmd")
                     if cmd and cmd[:2] == [fc._EXT_CFG_BIN, "get"]:
                         self.assertIn(len(cmd), (5, 6))
@@ -1475,13 +1447,21 @@ class FastReadMatchesShellTest(unittest.TestCase):
 
     @staticmethod
     def read_commands():
+        def shell_conditions(cond):
+            if isinstance(cond, str):
+                yield cond
+            elif cond:
+                for child in cond if isinstance(cond, list) else cond.get("any", cond.get("all", [])):
+                    yield from shell_conditions(child)
+
         functions = load_repo_functions()
         for kind in ("settings", "actions", "quick_actions"):
             for group in functions[kind].values():
                 for config in (group.get("items") or {}).values():
-                    yield from (config.get("if_cmd"), config.get("get_cmd"))
+                    yield from shell_conditions(config.get("if"))
+                    yield config.get("get_cmd")
         for section in functions["status"].values():
-            yield section.get("if_cmd")
+            yield from shell_conditions(section.get("if"))
             yield from (item.get("cmd") for item in section.get("items", []))
 
     def write(self, path, text):

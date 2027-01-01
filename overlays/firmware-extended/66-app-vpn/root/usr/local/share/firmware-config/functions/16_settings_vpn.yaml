@@ -5,7 +5,7 @@
 status:
   tailscale:
     title: Tailscale Network
-    if_config: {section: remote_access, key: vpn, default: none, is: tailscale}
+    if: {config: [remote_access, vpn], default: none, is: tailscale}
     items:
       - label: Status
         cmd: /usr/local/bin/tailscale status --json 2>/dev/null | grep -o '"BackendState":[ ]*"[^"]*"' | cut -d'"' -f4 || echo "Stopped"

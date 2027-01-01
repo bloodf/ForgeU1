@@ -97,7 +97,7 @@ settings:
         default: disabled
       protect_cameras:
         block_while_printing: true
-        if_cmd: >-
+        if: >-
           test -f /oem/printer_data/config/extended/moonraker/authorization.cfg ||
           /usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg web protect_cameras false |
           grep -Eiq '^(true|1|yes|on)$'

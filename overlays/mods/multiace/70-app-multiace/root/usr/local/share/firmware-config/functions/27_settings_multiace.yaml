@@ -66,8 +66,9 @@ quick_actions:
         label: Upgrade pinned multiACE package
         description: Install the newer multiACE release pinned by this firmware build.
         block_while_printing: true
-        if_config: {section: components, key: ace, default: none, is: multiace}
-        if_cmd: /usr/local/bin/extended-pkg multiace needs_upgrade
+        if:
+          - {config: [components, ace], default: none, is: multiace}
+          - /usr/local/bin/extended-pkg multiace needs_upgrade
         confirm: "Install the newer pinned multiACE package and reboot?"
         cmd:
           - bash

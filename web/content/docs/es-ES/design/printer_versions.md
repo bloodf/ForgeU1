@@ -28,15 +28,15 @@ Cualquier otro modelo no recibe indicador y se registra una advertencia con el m
 
 ## Marcar una función {#marking-a-feature}
 
-Establezca `if_cmd` en la función `firmware-config` para mostrarla solo en una versión:
+Establezca `if` en la función `firmware-config` para mostrarla solo en una versión:
 
 ```yaml
-if_cmd: test -e /var/run/printer-v1
+if: test -e /var/run/printer-v1
 ```
 
 Use `printer-v2` para las funciones de la placa `gd32h757`. Compruebe siempre el indicador que debe existir, no la ausencia del otro. Combínelo con otras condiciones mediante `&&`.
 
-`if_cmd` solo oculta el ajuste. No elimina los archivos que el ajuste ya haya creado.
+`if` solo oculta el ajuste. No elimina los archivos que el ajuste ya haya creado.
 
 ## Cambiar la configuración de Klipper {#changing-the-klipper-config}
 

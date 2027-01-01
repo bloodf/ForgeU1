@@ -7,33 +7,25 @@ links:
     url: /webcam/
     icon: "📷"
     label: Internal Camera
-    condition:
-      setting: camera-internal
-      value: paxx12
+    if: {config: [camera, internal], default: paxx12, is: paxx12}
 
   internal-camera-controls:
     url: /webcam/control
     icon: "⚙"
     label: Internal Camera Controls
-    condition:
-      setting: camera-internal
-      value: paxx12
+    if: {config: [camera, internal], default: paxx12, is: paxx12}
 
   usb-camera:
     url: /webcam2/
     icon: "📹"
     label: USB Camera
-    condition:
-      setting: camera-usb
-      value: paxx12
+    if: {config: [camera, usb], default: none, is: paxx12}
 
   usb-camera-controls:
     url: /webcam2/control
     icon: "⚙"
     label: USB Camera Controls
-    condition:
-      setting: camera-usb
-      value: paxx12
+    if: {config: [camera, usb], default: none, is: paxx12}
 
 actions:
   services:
@@ -41,10 +33,10 @@ actions:
       restart-cameras:
         label: Restart Camera Streams
         description: Restart enabled hardware-accelerated camera stream services.
-        if_cmd: >-
-          [ "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg camera internal paxx12)" = "paxx12" ] ||
-          [ "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg camera internal paxx12)" = "paxx12-ai" ] ||
-          [ "$(/usr/local/bin/extended-config.py get /home/lava/printer_data/config/extended/extended2.cfg camera usb none)" = "paxx12" ]
+        if:
+          any:
+            - {config: [camera, internal], default: paxx12, is: [paxx12, paxx12-ai]}
+            - {config: [camera, usb], default: none, is: paxx12}
         confirm: true
         cmd:
           - bash
@@ -136,7 +128,7 @@ settings:
         label: Internal Camera Stream Mode
         description: Select the Moonraker stream mode for the built-in MIPI camera. Updates [webcam case] in place without adding duplicate webcams.
         block_while_printing: true
-        if_config: {section: camera, key: internal, default: paxx12, is: [paxx12, paxx12-ai]}
+        if: {config: [camera, internal], default: paxx12, is: [paxx12, paxx12-ai]}
         get_cmd:
           - /usr/local/bin/extended-config.py
           - get
@@ -174,7 +166,7 @@ settings:
       camera-internal-resolution:
         label: Internal Camera Resolution
         description: Resolution and framerate for the built-in MIPI camera. Resolution is always 1080p; only framerate can be lowered.
-        if_config: {section: camera, key: internal, default: paxx12, is: [paxx12, paxx12-ai]}
+        if: {config: [camera, internal], default: paxx12, is: [paxx12, paxx12-ai]}
         get_cmd:
           - /usr/local/bin/extended-config.py
           - get
@@ -221,8 +213,9 @@ settings:
         label: Internal Camera Exposure
         description: Use automatic exposure or keep exposure and gain set in the camera controls. Changing this setting reboots the printer.
         block_while_printing: true
-        if_config: {section: camera, key: internal, default: paxx12, is: paxx12}
-        if_cmd: "[ -x /etc/init.d/S50camera-exposure ] && [ -x /usr/local/sbin/camera-exposure-manual.sh ]"
+        if:
+          - {config: [camera, internal], default: paxx12, is: paxx12}
+          - "[ -x /etc/init.d/S50camera-exposure ] && [ -x /usr/local/sbin/camera-exposure-manual.sh ]"
         get_cmd:
           - /usr/local/bin/extended-config.py
           - get
@@ -285,7 +278,7 @@ settings:
         label: USB Camera Stream Mode
         description: Select the Moonraker stream mode for the attached USB camera.
         block_while_printing: true
-        if_config: {section: camera, key: usb, default: none, is: paxx12}
+        if: {config: [camera, usb], default: none, is: paxx12}
         get_cmd:
           - /usr/local/bin/extended-config.py
           - get
@@ -323,7 +316,7 @@ settings:
       camera-usb-resolution:
         label: USB Camera Resolution
         description: Resolution and framerate for the USB camera stream. Only supported by the hardware-accelerated (v4l2-mpp) USB camera driver.
-        if_config: {section: camera, key: usb, default: none, is: paxx12}
+        if: {config: [camera, usb], default: none, is: paxx12}
         get_cmd:
           - /usr/local/bin/extended-config.py
           - get
