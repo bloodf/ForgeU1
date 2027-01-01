@@ -292,6 +292,13 @@ vi /home/lava/printer_data/config/extended/extended2.cfg
 
 אפשר גם [להעלות שפה מותאמת אישית למסך המגע](touchscreen_translations.md#uploading-a-language). שפת מסך המגע אינה תלויה בהעדפת השפה בדפדפן.
 
+#### [backup_toolhead] {#backup_toolhead}
+
+**mode** – [ראש הדפסה חלופי](backup_toolhead.md) כאשר סליל נתקע או נגמר
+- `none` – ההתנהגות המקורית (ברירת מחדל)
+- `auto` – מעבר לראש הדפסה עם פילמנט תואם
+- `screen` – בנוסף, בחירת ראש חלופי במסך המגע
+
 #### [rfid_power] {#rfid_power}
 
 **slot34** – עוצמת קורא ה־RFID של חריצים 3 ו־4

@@ -292,6 +292,13 @@ Kurulum adımları için [alternatif filament algılama](design/rfid.md#enabling
 
 Ayrıca [dokunmatik ekran için özel bir dil yükleyebilirsiniz](touchscreen_translations.md#uploading-a-language). Dokunmatik ekranın dili tarayıcı tercihinden bağımsızdır.
 
+#### [backup_toolhead] {#backup_toolhead}
+
+**mode** - Makara takıldığında veya bittiğinde [yedek baskı kafası](backup_toolhead.md)
+- `none` - Orijinal davranış (varsayılan)
+- `auto` - Filamenti eşleşen bir baskı kafasına geçer
+- `screen` - Ayrıca dokunmatik ekranda yedek seçmenizi sağlar
+
 #### [rfid_power] {#rfid_power}
 
 **slot34** - 3 ve 4 numaralı yuvaların RFID okuyucu gücü

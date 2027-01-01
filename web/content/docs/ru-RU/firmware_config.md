@@ -292,6 +292,13 @@ vi /home/lava/printer_data/config/extended/extended2.cfg
 
 Можно также [загрузить собственный перевод сенсорного интерфейса](touchscreen_translations.md#uploading-a-language). Язык сенсорного экрана не зависит от языка браузера.
 
+#### [backup_toolhead] {#backup_toolhead}
+
+**mode** — [резервная головка](backup_toolhead.md) на случай, если катушка застряла или закончилась
+- `none` — заводское поведение (по умолчанию)
+- `auto` — переключение на головку с подходящим филаментом
+- `screen` — дополнительно позволяет выбрать резерв на сенсорном экране
+
 #### [rfid_power] {#rfid_power}
 
 **slot34** — мощность считывателя RFID слотов 3 и 4

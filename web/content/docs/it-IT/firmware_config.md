@@ -292,6 +292,13 @@ Consulta [Rilevamento filamento alternativo](design/rfid.md#enabling-openrfid) p
 
 Puoi anche [caricare una lingua touchscreen personalizzata](touchscreen_translations.md#uploading-a-language). La lingua del touchscreen è indipendente dalla preferenza del browser.
 
+#### [backup_toolhead] {#backup_toolhead}
+
+**mode** - [Testina di riserva](backup_toolhead.md) quando una bobina si blocca o finisce
+- `none` - Comportamento originale (predefinito)
+- `auto` - Passa a una testina con filamento compatibile
+- `screen` - Consente anche di scegliere una riserva sul touchscreen
+
 #### [rfid_power] {#rfid_power}
 
 **slot34** - Potenza del lettore RFID degli slot 3 e 4

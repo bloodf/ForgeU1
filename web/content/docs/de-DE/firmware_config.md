@@ -292,6 +292,13 @@ Die Einrichtung steht unter [Alternative Filamenterkennung](design/rfid.md#enabl
 
 Du kannst auch [eine eigene Touchscreen-Sprache hochladen](touchscreen_translations.md#uploading-a-language). Die Touchscreen-Sprache ist unabhängig von der Spracheinstellung im Browser.
 
+#### [backup_toolhead] {#backup_toolhead}
+
+**mode** - [Reserve-Druckkopf](backup_toolhead.md), wenn eine Spule klemmt oder leer ist
+- `none` - Verhalten der Originalfirmware (Standard)
+- `auto` - Wechselt zu einem Druckkopf mit passendem Filament
+- `screen` - Lässt dich zusätzlich eine Reserve auf dem Touchscreen wählen
+
 #### [rfid_power] {#rfid_power}
 
 **slot34**: RFID-Leseleistung für Steckplätze 3 und 4

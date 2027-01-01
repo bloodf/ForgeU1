@@ -292,6 +292,13 @@ Consultez [Détection alternative du filament](design/rfid.md#enabling-openrfid)
 
 Vous pouvez aussi [téléverser une langue personnalisée pour l’écran tactile](touchscreen_translations.md#uploading-a-language). La langue de l’écran tactile est indépendante de la préférence du navigateur.
 
+#### [backup_toolhead] {#backup_toolhead}
+
+**mode** - [Tête de secours](backup_toolhead.md) quand une bobine se bloque ou se vide
+- `none` - Comportement d’origine (par défaut)
+- `auto` - Passe à une tête avec un filament compatible
+- `screen` - Permet en plus de choisir une tête de secours sur l’écran tactile
+
 #### [rfid_power] {#rfid_power}
 
 **slot34** - Puissance du lecteur RFID des emplacements 3 et 4

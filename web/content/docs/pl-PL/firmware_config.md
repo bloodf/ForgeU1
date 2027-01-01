@@ -292,6 +292,13 @@ Instrukcję konfiguracji znajdziesz w sekcji [Alternatywne wykrywanie filamentu]
 
 Możesz też [przesłać własne tłumaczenie ekranu dotykowego](touchscreen_translations.md#uploading-a-language). Język ekranu dotykowego jest niezależny od ustawienia przeglądarki.
 
+#### [backup_toolhead] {#backup_toolhead}
+
+**mode** - [Głowica zapasowa](backup_toolhead.md), gdy szpula się zablokuje lub skończy
+- `none` - Zachowanie fabryczne (domyślnie)
+- `auto` - Przełącz na głowicę z pasującym filamentem
+- `screen` - Dodatkowo pozwala wybrać zapas na ekranie dotykowym
+
 #### [rfid_power] {#rfid_power}
 
 **slot34** - Moc czytników RFID w slotach 3 i 4

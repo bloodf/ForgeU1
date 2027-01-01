@@ -292,6 +292,13 @@ vi /home/lava/printer_data/config/extended/extended2.cfg
 
 [タッチスクリーン用の独自の言語をアップロード](touchscreen_translations.md#uploading-a-language)することもできます。タッチスクリーンの言語はブラウザーの言語設定とは別に管理されます。
 
+#### [backup_toolhead] {#backup_toolhead}
+
+**mode** — スプールが絡まったりなくなったりしたときの[予備ツールヘッド](backup_toolhead.md)
+- `none` — 純正と同じ動作（初期値）
+- `auto` — 一致するフィラメントを持つツールヘッドに切り替えます
+- `screen` — さらに、タッチスクリーンで予備を選択できます
+
 #### [rfid_power] {#rfid_power}
 
 **slot34** — スロット 3 と 4 の RFID リーダー出力

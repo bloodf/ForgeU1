@@ -292,6 +292,13 @@ Consulta [Detección alternativa de filamento](design/rfid.md#enabling-openrfid)
 
 También puedes [cargar un idioma personalizado para la pantalla táctil](touchscreen_translations.md#uploading-a-language). El idioma de la pantalla táctil es independiente de la preferencia del navegador.
 
+#### [backup_toolhead] {#backup_toolhead}
+
+**mode** - [Cabezal de reserva](backup_toolhead.md) cuando una bobina se atasca o se agota
+- `none` - Comportamiento original (predeterminado)
+- `auto` - Cambia a un cabezal con filamento compatible
+- `screen` - Además, permite elegir una reserva en la pantalla táctil
+
 #### [rfid_power] {#rfid_power}
 
 **slot34** - Potencia del lector RFID de las ranuras 3 y 4

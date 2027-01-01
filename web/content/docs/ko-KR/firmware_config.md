@@ -292,6 +292,13 @@ vi /home/lava/printer_data/config/extended/extended2.cfg
 
 [사용자 지정 터치스크린 언어를 업로드](touchscreen_translations.md#uploading-a-language)할 수도 있습니다. 터치스크린 언어는 브라우저 언어 설정과 별개입니다.
 
+#### [backup_toolhead] {#backup_toolhead}
+
+**mode** - 스풀이 걸리거나 소진될 때 사용하는 [예비 툴헤드](backup_toolhead.md)
+- `none` - 순정 동작(기본값)
+- `auto` - 필라멘트가 일치하는 툴헤드로 전환합니다
+- `screen` - 추가로 터치스크린에서 예비 툴헤드를 선택할 수 있습니다
+
 #### [rfid_power] {#rfid_power}
 
 **slot34** - 슬롯 3과 4의 RFID 리더 출력

@@ -292,6 +292,13 @@ Consulte [Detecção alternativa de filamento](design/rfid.md#enabling-openrfid)
 
 Você também pode [enviar um idioma personalizado para a tela sensível ao toque](touchscreen_translations.md#uploading-a-language). O idioma da tela é independente da preferência do navegador.
 
+#### [backup_toolhead] {#backup_toolhead}
+
+**mode** - [Cabeça reserva](backup_toolhead.md) quando um carretel travar ou acabar
+- `none` - Comportamento original (padrão)
+- `auto` - Troca para uma cabeça com filamento compatível
+- `screen` - Também permite escolher uma reserva na tela sensível ao toque
+
 #### [rfid_power] {#rfid_power}
 
 **slot34** - Potência do leitor RFID dos slots 3 e 4

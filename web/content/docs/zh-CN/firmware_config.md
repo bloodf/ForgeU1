@@ -292,6 +292,13 @@ vi /home/lava/printer_data/config/extended/extended2.cfg
 
 也可以[上传自定义触摸屏语言](touchscreen_translations.md#uploading-a-language)。触摸屏语言与浏览器首选语言相互独立。
 
+#### [backup_toolhead] {#backup_toolhead}
+
+**mode** - 料盘卡住或用完时使用的[备用工具头](backup_toolhead.md)
+- `none` - 原厂行为（默认）
+- `auto` - 切换到耗材匹配的工具头
+- `screen` - 还可以在触摸屏上选择备用工具头
+
 #### [rfid_power] {#rfid_power}
 
 **slot34** - 槽位 3 和 4 的 RFID 读卡器功率
