@@ -34,7 +34,7 @@ Imposta `if` nella funzione `firmware-config` per mostrarla solo su una versione
 if: test -e /var/run/printer-v1
 ```
 
-Usa `printer-v2` per le funzioni della scheda `gd32h757`. Controlla sempre l'indicatore che deve esistere, non l'assenza dell'altro. Combinalo con altre condizioni usando `&&`.
+Usa `printer-v2` per le funzioni della scheda `gd32h757`. Controlla sempre l'indicatore che deve esistere, non l'assenza dell'altro. Combinalo con altre condizioni in un elenco, oppure con `any`/`all` (vedi [funzioni di Firmware Config](../development.md#firmware-config-functions)).
 
 `if` nasconde solo l'impostazione. Non rimuove i file già creati dall'impostazione.
 

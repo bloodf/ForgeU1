@@ -188,6 +188,48 @@ Les overlays sont appliqués dans l’ordre suivant :
 1. Overlays propres au micrologiciel de `firmware-${firmware}/` (par ordre numérique)
 1. Overlays propres aux mods de `mods/${mod}/` (par ordre numérique), pour chaque `-${mod}` dans `PROFILE`, dans l’ordre indiqué
 
+### Fonctions de Firmware Config {#firmware-config-functions}
+
+Les overlays ajoutent des entrées à la page Firmware Config au moyen de fichiers YAML dans `/usr/local/share/firmware-config/functions/`. Chaque chargement de page évalue le `get_cmd` et le `if` de chaque entrée, et Firmware Config s’exécute avec une limite de mémoire de 96 Mo. Privilégiez donc les formes qui ne lancent pas de processus :
+
+- Un `get_cmd` qui est exactement `[/usr/local/bin/extended-config.py, get, <file>, <section>, <key>, <default>]` est lu dans le processus lui-même (même analyseur et mêmes valeurs par défaut que le script).
+- Un `if` qui utilise `config` compare une valeur de `extended2.cfg` sans exécuter de commande.
+
+Les sections d’état, les réglages, les actions, les actions rapides et les liens ne s’affichent que lorsque leur `if` facultatif est vérifié. Une condition prend l’une des formes suivantes :
+
+```yaml
+# Une commande shell, vraie lorsqu’elle se termine avec le code 0
+if: test -e /var/run/printer-v1
+
+# Une valeur de configuration. `default` s’applique si la clé n’est pas définie (vide si omis),
+# `file` lit un autre fichier de configuration qu’extended2.cfg et doit être un chemin absolu
+if: {config: [components, upgrade], default: none, is: stable}
+
+# `is` correspond à n’importe quelle valeur d’une liste, `not` à aucune d’elles
+if: {config: [components, upgrade], default: none, not: [none, beta]}
+
+# ET : toutes les conditions de la liste sont vérifiées. `all:` équivaut à une liste simple
+if:
+  - test -e /etc/FIRMWARE_UPGRADE_URL
+  - {config: [components, upgrade], default: none, is: [stable, beta]}
+
+# OU : au moins une est vérifiée. `any` et `all` peuvent être imbriqués
+if:
+  any:
+    - all:
+        - test -e /var/run/printer-v1
+        - {config: [camera, usb], default: none, is: paxx12}
+    - {config: [camera, internal], default: paxx12, is: paxx12}
+```
+
+`any` et `all` s’arrêtent à la première condition qui détermine le résultat ; placez donc les vérifications de configuration avant les commandes. Une liste simple n’est autorisée qu’au premier niveau ; à l’intérieur de `any` ou `all`, utilisez `all:`.
+
+Les valeurs sont comparées sous forme de texte. Les booléens YAML deviennent `true` et `false` ; mettez donc `yes`, `no`, `on` et `off` entre guillemets lorsque le fichier de configuration contient ces mots.
+
+Une entrée est masquée, et la raison journalisée, lorsque sa condition n’est pas valide ou ne peut pas être évaluée, par exemple en cas de clé inconnue, de liste vide, de commande qui dure plus de 5 secondes ou de fichier de configuration impossible à analyser. Une section d’état munie d’un `if` est également masquée tant qu’aucun de ses éléments n’a de valeur.
+
+La condition est vérifiée à nouveau avant l’exécution d’un réglage ou d’une action ; une page restée ouverte ne peut donc pas exécuter une entrée qui n’est plus disponible. `if` remplace `if_cmd`, `if_config` et le `condition` des liens. Une entrée qui comporte encore l’une de ces clés est masquée et journalisée.
+
 ### Intégrer les correctifs Klipper amont {#integrating-upstream-klipper-patches}
 
 L’overlay `11-patch-klipper` dans `firmware-extended/` rétroporte des commits Klipper amont. Pour ajouter des correctifs :

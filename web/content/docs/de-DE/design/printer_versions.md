@@ -34,7 +34,7 @@ Setze `if` in der Funktion `firmware-config`, um die Einstellung nur für eine V
 if: test -e /var/run/printer-v1
 ```
 
-Verwende `printer-v2` für Funktionen der Hauptplatine `gd32h757`. Prüfe immer, ob die benötigte Markierungsdatei vorhanden ist. Die Abwesenheit der anderen Datei reicht nicht aus. Mit `&&` kannst du die Prüfung mit anderen Bedingungen verknüpfen.
+Verwende `printer-v2` für Funktionen der Hauptplatine `gd32h757`. Prüfe immer, ob die benötigte Markierungsdatei vorhanden ist. Die Abwesenheit der anderen Datei reicht nicht aus. Verknüpfe die Prüfung mit anderen Bedingungen in einer Liste oder mit `any`/`all` (siehe [Funktionen in Firmware Config](../development.md#firmware-config-functions)).
 
 `if` blendet nur die Einstellung aus. Dateien, die durch diese Einstellung bereits angelegt wurden, bleiben bestehen.
 

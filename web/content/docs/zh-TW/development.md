@@ -188,6 +188,48 @@ Overlay 依下列順序套用：
 1. `firmware-${firmware}/` 中韌體專用的 overlay（依數字順序）
 1. `mods/${mod}/` 中模組專用的 overlay（依數字順序），依 `PROFILE` 中各個 `-${mod}` 的指定順序處理
 
+### Firmware Config 函式 {#firmware-config-functions}
+
+Overlay 透過 `/usr/local/share/firmware-config/functions/` 中的 YAML 檔案，在 Firmware Config 頁面新增項目。每次載入頁面都會評估每個項目的 `get_cmd` 與 `if`，而 Firmware Config 在 96 MB 記憶體限制內執行，因此請優先使用不啟動行程的寫法：
+
+- 當 `get_cmd` 正好是 `[/usr/local/bin/extended-config.py, get, <file>, <section>, <key>, <default>]` 時，會在行程內讀取（剖析器與預設值和該指令碼相同）。
+- 使用 `config` 的 `if` 直接比較 `extended2.cfg` 中的值，不執行指令。
+
+狀態區段、設定、動作、快速動作與連結僅在選用的 `if` 通過時顯示。條件可以是下列其中一種：
+
+```yaml
+# Shell 指令，結束代碼為 0 時為真
+if: test -e /var/run/printer-v1
+
+# 設定值。未設定該鍵時使用 `default`（省略則為空），
+# `file` 讀取 extended2.cfg 以外的設定檔，必須是絕對路徑
+if: {config: [components, upgrade], default: none, is: stable}
+
+# `is` 符合清單中的任一值，`not` 表示不符合其中任何一個
+if: {config: [components, upgrade], default: none, not: [none, beta]}
+
+# AND：清單中的每個條件都通過。`all:` 與一般清單作用相同
+if:
+  - test -e /etc/FIRMWARE_UPGRADE_URL
+  - {config: [components, upgrade], default: none, is: [stable, beta]}
+
+# OR：至少一個通過。`any` 與 `all` 可以巢狀使用
+if:
+  any:
+    - all:
+        - test -e /var/run/printer-v1
+        - {config: [camera, usb], default: none, is: paxx12}
+    - {config: [camera, internal], default: paxx12, is: paxx12}
+```
+
+`any` 與 `all` 在遇到第一個可決定結果的條件時停止，因此請將設定檢查放在指令之前。一般清單只能用在最上層；在 `any` 或 `all` 內請使用 `all:`。
+
+值以文字方式比較。YAML 布林值會變成 `true` 與 `false`，因此當設定檔中包含 `yes`、`no`、`on`、`off` 這些字詞時，請加上引號。
+
+當條件無效或無法評估時，項目會隱藏並記錄原因，例如未知的鍵、空清單、耗時超過 5 秒的指令，或無法剖析的設定檔。帶有 `if` 的狀態區段在所有項目都沒有值時也會隱藏。
+
+執行設定或動作前會再次檢查條件，因此開啟中的頁面無法執行已無法使用的項目。`if` 取代 `if_cmd`、`if_config` 與連結的 `condition`。仍含有這些鍵之一的項目會被隱藏並記錄。
+
 ### 整合上游 Klipper 補丁 {#integrating-upstream-klipper-patches}
 
 `firmware-extended/` 中的 `11-patch-klipper` overlay 會回植上游 Klipper 提交。新增補丁的步驟：

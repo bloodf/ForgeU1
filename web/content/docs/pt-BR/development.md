@@ -188,6 +188,48 @@ Os overlays são aplicados na seguinte ordem:
 1. Overlays específicos do firmware de `firmware-${firmware}/` (em ordem numérica)
 1. Overlays específicos de mods de `mods/${mod}/` (em ordem numérica), para cada `-${mod}` em `PROFILE`, na ordem informada
 
+### Funções do Firmware Config {#firmware-config-functions}
+
+Os overlays adicionam entradas à página do Firmware Config com arquivos YAML em `/usr/local/share/firmware-config/functions/`. Cada carregamento da página avalia o `get_cmd` e o `if` de cada entrada, e o Firmware Config roda com um limite de memória de 96 MB, então prefira formas que não iniciam um processo:
+
+- Um `get_cmd` exatamente igual a `[/usr/local/bin/extended-config.py, get, <file>, <section>, <key>, <default>]` é lido no próprio processo (mesmo parser e mesmos padrões do script).
+- Um `if` que usa `config` compara um valor do `extended2.cfg` sem executar um comando.
+
+Seções de status, configurações, ações, ações rápidas e links só aparecem quando o `if` opcional é atendido. Uma condição é uma das seguintes:
+
+```yaml
+# Um comando de shell, verdadeiro quando termina com 0
+if: test -e /var/run/printer-v1
+
+# Um valor de configuração. `default` vale quando a chave não está definida (vazio se omitido),
+# `file` lê outro arquivo de configuração que não o extended2.cfg e deve ser um caminho absoluto
+if: {config: [components, upgrade], default: none, is: stable}
+
+# `is` corresponde a qualquer valor de uma lista, `not` a nenhum deles
+if: {config: [components, upgrade], default: none, not: [none, beta]}
+
+# AND: todas as condições da lista são atendidas. `all:` faz o mesmo que uma lista simples
+if:
+  - test -e /etc/FIRMWARE_UPGRADE_URL
+  - {config: [components, upgrade], default: none, is: [stable, beta]}
+
+# OR: pelo menos uma é atendida. `any` e `all` podem ser aninhados
+if:
+  any:
+    - all:
+        - test -e /var/run/printer-v1
+        - {config: [camera, usb], default: none, is: paxx12}
+    - {config: [camera, internal], default: paxx12, is: paxx12}
+```
+
+`any` e `all` param na primeira condição que decide o resultado, então coloque as verificações de configuração antes dos comandos. Uma lista simples só é permitida no nível superior; dentro de `any` ou `all`, use `all:`.
+
+Os valores são comparados como texto. Booleanos do YAML viram `true` e `false`, então coloque `yes`, `no`, `on` e `off` entre aspas quando o arquivo de configuração contiver essas palavras.
+
+Uma entrada é ocultada, e o motivo registrado no log, quando a condição é inválida ou não pode ser avaliada, por exemplo com uma chave desconhecida, uma lista vazia, um comando que leva mais de 5 segundos ou um arquivo de configuração que não pode ser interpretado. Uma seção de status com `if` também fica oculta enquanto nenhum dos seus itens tiver um valor.
+
+A condição é verificada novamente antes de executar uma configuração ou ação, então uma página aberta não consegue executar uma entrada que não está mais disponível. `if` substitui `if_cmd`, `if_config` e o `condition` dos links. Uma entrada que ainda tenha uma dessas chaves é ocultada e registrada no log.
+
 ### Integração de patches do Klipper upstream {#integrating-upstream-klipper-patches}
 
 O overlay `11-patch-klipper` em `firmware-extended/` adapta commits upstream do Klipper. Para adicionar novos patches:

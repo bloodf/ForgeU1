@@ -188,6 +188,48 @@ Genişletme katmanları şu sırayla uygulanır:
 1. `firmware-${firmware}/` içindeki aygıt yazılımına özgü genişletme katmanları (numara sırasıyla)
 1. `PROFILE` içindeki her `-${mod}` için, verilen sırayla `mods/${mod}/` içindeki moda özgü genişletme katmanları (numara sırasıyla)
 
+### Firmware Config işlevleri {#firmware-config-functions}
+
+Genişletme katmanları, `/usr/local/share/firmware-config/functions/` içindeki YAML dosyalarıyla Firmware Config sayfasına girdi ekler. Her sayfa yüklemesinde her girdinin `get_cmd` ve `if` değeri değerlendirilir ve Firmware Config 96 MB bellek sınırı içinde çalışır; bu yüzden süreç başlatmayan biçimleri tercih edin:
+
+- Tam olarak `[/usr/local/bin/extended-config.py, get, <file>, <section>, <key>, <default>]` biçimindeki bir `get_cmd` süreç içinde okunur (betikle aynı ayrıştırıcı ve varsayılanlar).
+- `config` kullanan bir `if`, komut çalıştırmadan bir `extended2.cfg` değerini karşılaştırır.
+
+Durum bölümleri, ayarlar, eylemler, hızlı eylemler ve bağlantılar yalnızca isteğe bağlı `if` koşulları sağlandığında gösterilir. Bir koşul şunlardan biridir:
+
+```yaml
+# Bir kabuk komutu; 0 ile çıkarsa doğrudur
+if: test -e /var/run/printer-v1
+
+# Bir yapılandırma değeri. Anahtar ayarlanmamışsa `default` geçerlidir (belirtilmezse boş),
+# `file` extended2.cfg dışında bir yapılandırma dosyasını okur ve mutlak yol olmalıdır
+if: {config: [components, upgrade], default: none, is: stable}
+
+# `is` listedeki herhangi bir değerle eşleşir, `not` hiçbiriyle eşleşmez
+if: {config: [components, upgrade], default: none, not: [none, beta]}
+
+# AND: listedeki her koşul sağlanır. `all:` düz bir listeyle aynı işi yapar
+if:
+  - test -e /etc/FIRMWARE_UPGRADE_URL
+  - {config: [components, upgrade], default: none, is: [stable, beta]}
+
+# OR: en az biri sağlanır. `any` ve `all` iç içe kullanılabilir
+if:
+  any:
+    - all:
+        - test -e /var/run/printer-v1
+        - {config: [camera, usb], default: none, is: paxx12}
+    - {config: [camera, internal], default: paxx12, is: paxx12}
+```
+
+`any` ve `all`, sonucu belirleyen ilk koşulda durur; bu yüzden yapılandırma denetimlerini komutlardan önce yazın. Düz listeye yalnızca en üst düzeyde izin verilir; `any` veya `all` içinde `all:` kullanın.
+
+Değerler metin olarak karşılaştırılır. YAML mantıksal değerleri `true` ve `false` olur; yapılandırma dosyasında bu sözcükler varsa `yes`, `no`, `on` ve `off` değerlerini tırnak içine alın.
+
+Koşulu geçersizse veya değerlendirilemiyorsa girdi gizlenir ve nedeni günlüğe yazılır; örneğin bilinmeyen bir anahtar, boş bir liste, 5 saniyeden uzun süren bir komut veya ayrıştırılamayan bir yapılandırma dosyası. `if` içeren bir durum bölümü, öğelerinden hiçbirinin değeri yokken de gizlenir.
+
+Bir ayar veya eylem çalıştırılmadan önce koşul yeniden denetlenir; böylece açık kalmış bir sayfa artık kullanılamayan bir girdiyi çalıştıramaz. `if`; `if_cmd`, `if_config` ve bağlantıların `condition` anahtarının yerini alır. Bu anahtarlardan birini hâlâ içeren bir girdi gizlenir ve günlüğe yazılır.
+
 ### Kaynak Klipper yamalarını entegre etme {#integrating-upstream-klipper-patches}
 
 `firmware-extended/` içindeki `11-patch-klipper` genişletme katmanı, kaynak Klipper commit'lerini eski sürüme uyarlar. Yeni yamalar eklemek için:

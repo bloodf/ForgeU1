@@ -34,7 +34,7 @@ Définissez `if` dans la fonction `firmware-config` pour ne l’afficher que sur
 if: test -e /var/run/printer-v1
 ```
 
-Utilisez `printer-v2` pour les fonctionnalités de la carte mère `gd32h757`. Testez toujours l’indicateur qui doit exister, et non l’absence de l’autre. Combinez-le à d’autres conditions avec `&&`.
+Utilisez `printer-v2` pour les fonctionnalités de la carte mère `gd32h757`. Testez toujours l’indicateur qui doit exister, et non l’absence de l’autre. Combinez-le à d’autres conditions dans une liste, ou avec `any`/`all` (voir les [fonctions de Firmware Config](../development.md#firmware-config-functions)).
 
 `if` ne fait que masquer le réglage. Il ne supprime pas les fichiers déjà créés par celui-ci.
 
