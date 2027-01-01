@@ -34,7 +34,7 @@ U1에는 두 종류의 메인보드가 있습니다. `S60klipper`은 메인 MCU�
 if: test -e /var/run/printer-v1
 ```
 
-`gd32h757` 메인보드 전용 기능에는 `printer-v2`을 사용하세요. 항상 해당 플래그가 있는지 검사하세요. 반대쪽 플래그의 부재를 검사하면 안 됩니다. 다른 조건과는 목록이나 `any`/`all`로 결합하세요([Firmware Config 함수](../development.md#firmware-config-functions) 참조).
+`gd32h757` 메인보드 전용 기능에는 `printer-v2`를 사용하세요. 항상 해당 플래그가 있는지 검사하세요. 반대쪽 플래그의 부재를 검사하면 안 됩니다. 다른 조건과는 목록이나 `any`/`all`로 결합하세요([Firmware Config 함수](../development.md#firmware-config-functions) 참조).
 
 `if`는 설정을 숨기는 역할만 합니다. 설정이 이미 생성한 파일은 제거하지 않습니다.
 
